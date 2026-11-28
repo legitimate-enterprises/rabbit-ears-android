@@ -98,6 +98,7 @@ fun Root(app: AppModel) {
                     Phase.Starting -> Unit
                     Phase.Unreachable ->
                         Unreachable(
+                            app.lastServer,
                             { scope.launch { app.restore() } },
                             { scope.launch { app.signOut() } },
                         )
@@ -112,14 +113,14 @@ fun Root(app: AppModel) {
 }
 
 @Composable
-private fun Unreachable(retry: () -> Unit, signOut: () -> Unit) {
+private fun Unreachable(server: String, retry: () -> Unit, signOut: () -> Unit) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Can't reach your server", style = MaterialTheme.typography.headlineMedium)
-        Text("Check that it is running and that this phone is online.", color = Palette.secondary)
+        Text("Can't reach the server", style = MaterialTheme.typography.headlineMedium)
+        Text(server, color = Palette.secondary)
         Pill("Try again", retry, primary = true)
         Pill("Sign out", signOut)
     }

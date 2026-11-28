@@ -221,7 +221,7 @@ fun ManageHousehold() {
                     }
                 },
                 dismissButton = { TextButton({ asking = null }) { Text("Cancel") } },
-                title = { Text("Leave ${app.householdName}’s household?") },
+                title = { Text("Leave this household?") },
                 text = { Text("You stay in your own household, and nothing of yours is deleted.") },
                 containerColor = Palette.raised,
             )
