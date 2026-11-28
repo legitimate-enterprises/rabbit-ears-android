@@ -29,9 +29,9 @@ import kotlinx.serialization.Serializable
 
 
 /**
- * title (the default) is by title, movies and shows by Item.sortTitle, episodes and seasons by number; added is newest first, as Recently added. 
+ * title (the default) is by title, movies and shows by Item.sortTitle, episodes and seasons by number; added is newest first, as Recently added; daily, for an occasion's Home row and only with occasionId, is a shuffle seeded by the server's UTC day and the occasion, the same all that day and applied before paging, so a first page's members change from day to day. 
  *
- * Values: title,added
+ * Values: title,added,daily
  */
 @Serializable
 enum class ItemSort(val value: kotlin.String) {
@@ -40,7 +40,10 @@ enum class ItemSort(val value: kotlin.String) {
     title("title"),
 
     @SerialName(value = "added")
-    added("added");
+    added("added"),
+
+    @SerialName(value = "daily")
+    daily("daily");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use

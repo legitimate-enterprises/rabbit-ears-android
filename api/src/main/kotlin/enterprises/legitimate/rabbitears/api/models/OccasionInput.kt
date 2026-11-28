@@ -23,13 +23,14 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.OccasionWash
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * Exactly one of holiday, or month with day. February 29 anchors only leap years. phrases are trimmed, and a phrase equal to an earlier one ignoring case is dropped; a phrase blank once trimmed is refused. colors are none or exactly three. On createOccasion, phrases or colors absent give an occasion anchored to a holiday that holiday's built-in phrases or colors, and any other occasion none; an empty array gives none. On replaceOccasion, phrases or colors absent are left as stored, and an empty array clears them.
+ * Exactly one of holiday, or month with day. February 29 anchors only leap years. phrases are trimmed, and a phrase equal to an earlier one ignoring case is dropped; a phrase blank once trimmed is refused. colors are none or exactly three. On createOccasion, phrases or colors absent give an occasion anchored to a holiday that holiday's built-in phrases or colors, and any other occasion none; an empty array gives none. On replaceOccasion, phrases or colors absent are left as stored, and an empty array clears them. wash absent gives the server's defaults on createOccasion and is left as stored on replaceOccasion.
  *
  * @param name
  * @param daysBefore
@@ -41,6 +42,7 @@ import kotlinx.serialization.Contextual
  * @param day
  * @param phrases
  * @param colors Three colors, as #RRGGBB, for the wash behind the occasion's screen; absent or empty keeps the plain background.
+ * @param wash
  */
 @Serializable
 
@@ -77,7 +79,10 @@ data class OccasionInput (
 
     /* Three colors, as #RRGGBB, for the wash behind the occasion's screen; absent or empty keeps the plain background. */
     @SerialName(value = "colors")
-    val colors: kotlin.collections.List<kotlin.String>? = null
+    val colors: kotlin.collections.List<kotlin.String>? = null,
+
+    @SerialName(value = "wash")
+    val wash: OccasionWash? = null
 
 ) {
 

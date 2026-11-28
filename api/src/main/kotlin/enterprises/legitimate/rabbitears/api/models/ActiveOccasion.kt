@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.OccasionWash
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -33,6 +34,7 @@ import kotlinx.serialization.Contextual
  *
  * @param id
  * @param name
+ * @param wash
  * @param anchorDate
  * @param firstDate
  * @param lastDate
@@ -48,6 +50,9 @@ data class ActiveOccasion (
 
     @SerialName(value = "name")
     val name: kotlin.String,
+
+    @SerialName(value = "wash")
+    val wash: OccasionWash,
 
     @Contextual @SerialName(value = "anchorDate")
     val anchorDate: java.time.LocalDate,

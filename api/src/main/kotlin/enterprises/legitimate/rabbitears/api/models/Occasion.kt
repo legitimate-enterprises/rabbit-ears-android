@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.OccasionWash
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -37,6 +38,7 @@ import kotlinx.serialization.Contextual
  * @param daysAfter
  * @param keywordIds TMDB keyword ids; movies and shows carrying any are members.
  * @param phrases Phrases to title the occasion's Home row in place of its name, in the order given; ActiveOccasion.headline is one of them.
+ * @param wash
  * @param createdAt
  * @param modifiedAt
  * @param holiday A Holiday key; absent when anchored to month and day.
@@ -69,6 +71,9 @@ data class Occasion (
     /* Phrases to title the occasion's Home row in place of its name, in the order given; ActiveOccasion.headline is one of them. */
     @SerialName(value = "phrases")
     val phrases: kotlin.collections.List<kotlin.String>,
+
+    @SerialName(value = "wash")
+    val wash: OccasionWash,
 
     @Contextual @SerialName(value = "createdAt")
     val createdAt: java.time.OffsetDateTime,

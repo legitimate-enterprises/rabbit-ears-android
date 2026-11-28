@@ -14,7 +14,8 @@ class OccasionsTest {
 
     private fun occasion(id: String, name: String, extra: String = "") =
         """{"id":$id,"name":"$name",$extra"anchorDate":"2026-12-25","firstDate":"2026-12-01",""" +
-            """"lastDate":"2026-12-26"}"""
+            """"lastDate":"2026-12-26",""" +
+            """"wash":{"strength":200,"brightness":15,"sharpness":0,"reach":100}}"""
 
     private fun active(vararg occasions: String) =
         server.on(
