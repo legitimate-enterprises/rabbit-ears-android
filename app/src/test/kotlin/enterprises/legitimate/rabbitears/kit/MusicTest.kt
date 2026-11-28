@@ -322,6 +322,19 @@ class MusicModelTest {
     }
 
     @Test
+    fun anAlbumOffersTheArtistsOtherAlbums() = runBlocking {
+        server.on("GET /music/albums/50", body = MusicJson.album("50", "In Rainbows"))
+        server.on("GET /music/songs", body = Json.page(MusicJson.song("1")))
+        server.on(
+            "GET /music/albums",
+            body = Json.page(MusicJson.album("50"), MusicJson.album("51", year = 1997)),
+        )
+        assertEquals(listOf("51"), model.album("50")!!.moreByArtist.map { it.id })
+        val query = server.called("GET /music/albums").single().query!!
+        assertTrue(query, query.contains("artistId=40") && query.contains("sort=year"))
+    }
+
+    @Test
     fun anArtistHasFivePopularSongsAndAlbumsNewestFirst() = runBlocking {
         server.on("GET /music/artists/40", body = MusicJson.artist("40"))
         server.on("GET /music/songs", body = Json.page(MusicJson.song("1")))

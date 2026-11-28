@@ -23,7 +23,11 @@ data class ArtistDetail(
 )
 
 /** Album: the header and its songs in disc then track order. */
-data class AlbumDetail(val album: MusicAlbum, val songs: List<MusicSong>)
+data class AlbumDetail(
+    val album: MusicAlbum,
+    val songs: List<MusicSong>,
+    val moreByArtist: List<MusicAlbum> = emptyList(),
+)
 
 enum class AlbumSort(val label: String) {
     Title("Title"),
@@ -176,12 +180,29 @@ class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
 
     suspend fun album(id: String): AlbumDetail? =
         read({ album(id) }) {
+            val album = api.call { music.getMusicAlbum(id) }
             AlbumDetail(
-                api.call { music.getMusicAlbum(id) },
+                album,
                 pages { o ->
                     api.call { music.listMusicSongs(albumId = id, limit = PAGE, offset = o ?: 0) }
                         .let { it.items to it.nextOffset }
                 },
+                // The strip is extra; without it the album still shows.
+                runCatching {
+                        api.call {
+                            music.listMusicAlbums(
+                                artistId = album.artistId,
+                                sort = MusicAlbumSort.year,
+                                limit = MORE_BY_ARTIST + 1,
+                            )
+                        }
+                    }
+                    .getOrNull()
+                    ?.items
+                    .orEmpty()
+                    .filter { it.id != id }
+                    .take(MORE_BY_ARTIST)
+                    .sortedByDescending { it.year ?: 0 },
             )
         }
 
@@ -213,6 +234,7 @@ class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
 
     companion object {
         const val PAGE = 200
+        const val MORE_BY_ARTIST = 20
 
         fun sorted(albums: List<MusicAlbum>, sort: AlbumSort): List<MusicAlbum> =
             when (sort) {

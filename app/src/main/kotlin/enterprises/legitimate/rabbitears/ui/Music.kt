@@ -363,7 +363,12 @@ private fun MenuHeading(text: String) {
 }
 
 @Composable
-fun AlbumTile(album: MusicAlbum, modifier: Modifier = Modifier, selection: Selection? = null) {
+fun AlbumTile(
+    album: MusicAlbum,
+    modifier: Modifier = Modifier,
+    selection: Selection? = null,
+    detail: String? = album.artistName,
+) {
     val nav = LocalNav.current
     Column(
         modifier
@@ -378,7 +383,7 @@ fun AlbumTile(album: MusicAlbum, modifier: Modifier = Modifier, selection: Selec
         ) {
             StatusBadges(isDownloaded(album.id))
         }
-        TileText(album.title, album.artistName)
+        TileText(album.title, detail)
     }
 }
 
@@ -533,13 +538,17 @@ fun ArtistScreen(id: String) {
             item { SectionTitle("Popular") }
             itemsIndexed(d.popular, key = { _, s -> s.id }) { index, song ->
                 SongRow(song, index + 1, nav.music?.current?.id == song.id) {
-                    scope?.launch { nav.music?.play(d.popular, index, artist.name) }
+                    scope?.launch { nav.music?.play(d.popular, index, "${artist.name} · Popular") }
                 }
             }
         }
         item {
             Strip("Albums", d.albums) {
-                AlbumTile(it, Modifier.width(if (LocalWidth.current.bottomBar) 112.dp else 140.dp))
+                AlbumTile(
+                    it,
+                    Modifier.width(if (LocalWidth.current.bottomBar) 112.dp else 140.dp),
+                    detail = it.year?.toString(),
+                )
             }
         }
     }
@@ -613,6 +622,15 @@ fun AlbumScreen(id: String) {
                 SongRow(song, song.trackNumber ?: index + 1, nav.music?.current?.id == song.id) {
                     play(index, false)
                 }
+            }
+        }
+        item {
+            Strip("More by ${album.artistName}", d.moreByArtist) {
+                AlbumTile(
+                    it,
+                    Modifier.width(if (LocalWidth.current.bottomBar) 112.dp else 140.dp),
+                    detail = it.year?.toString(),
+                )
             }
         }
     }
