@@ -338,6 +338,13 @@ fun DownloadsPreferences() {
     ) {
         store.setSettings(profileId, settings.copy(preferLocal = it))
     }
+    Toggle(
+        "Ask before big downloads",
+        "Over 50 titles or a fifth of the space.",
+        !settings.dontAskBig,
+    ) {
+        store.setSettings(profileId, settings.copy(dontAskBig = !it))
+    }
     Toggle("Wi-Fi only", "Downloads only on Wi-Fi.", device.wifiOnly) {
         store.setDevice(device.copy(wifiOnly = it))
         downloads.schedule()
