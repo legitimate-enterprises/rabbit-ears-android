@@ -233,6 +233,13 @@ private fun Meta(parts: List<String>, tags: List<String> = emptyList(), left: St
 }
 
 @Composable
+private fun GenreTags(item: Item) {
+    val genres = item.genres.orEmpty().take(3)
+    if (genres.isNotEmpty())
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { genres.forEach { Tag(it.name) } }
+}
+
+@Composable
 private fun Actions(content: @Composable () -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -477,6 +484,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
                 media?.tags.orEmpty(),
                 c.remainingMs(item.id)?.let(Format::remaining),
             )
+            GenreTags(item)
         }
     val actions =
         @Composable {
@@ -624,6 +632,7 @@ private fun Show(item: Item) {
                     ),
                 )
                 left?.let { Text(it, color = Palette.accent, fontWeight = FontWeight.Medium) }
+                GenreTags(item)
             }
         }
     Page("Back", { MoreMenu(PlaylistKind.tv, item.id, item) }) {
