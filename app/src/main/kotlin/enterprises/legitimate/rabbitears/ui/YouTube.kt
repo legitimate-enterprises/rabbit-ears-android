@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -74,6 +75,9 @@ private enum class YouTubeView(val label: String) {
     Channels("Channels"),
     Unwatched("Unwatched"),
 }
+
+/** How many of a channel's other videos a video's page offers. */
+private const val MORE = 12
 
 private val Wide: Boolean
     @Composable get() = LocalWidth.current != WidthClass.Compact
@@ -382,6 +386,11 @@ fun VideoScreen(id: String) {
     val media by produceState<MediaSummary?>(null, id) { value = nav.catalog.media(id) }
     val verdict = verdict(id)
     val together = rememberTogether(id, video?.title)
+    val more by
+        produceState(emptyList<YouTubeVideo>(), video?.channelId) {
+            val channel = video?.channelId ?: return@produceState
+            value = model.channel(channel)?.videos.orEmpty().filter { it.id != id }.take(MORE)
+        }
     val uri = LocalUriHandler.current
     androidx.compose.foundation.lazy.LazyColumn(
         Modifier.fillMaxSize(),
@@ -491,6 +500,11 @@ fun VideoScreen(id: String) {
                         }
                     }
                 }
+            }
+        }
+        item {
+            Strip("More from ${v.channelTitle}", more) {
+                Box(Modifier.width(170.dp)) { VideoTile(it, channel = false) { version++ } }
             }
         }
     }
