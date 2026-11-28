@@ -144,9 +144,21 @@ private fun media(id: String, fileId: String? = null): MediaSummary? {
         .value
 }
 
+/** `1080p H.264 · Direct play` and [after], the verdict green when nothing is converted. */
+fun verdictLine(line: String, verdict: Verdict?, after: String = "") = buildAnnotatedString {
+    append(line)
+    verdict ?: return@buildAnnotatedString
+    append(" · ")
+    val free = verdict == Verdict.direct_play
+    withStyle(SpanStyle(if (free) Palette.ok else Palette.accent)) {
+        append(Format.verdict(verdict))
+    }
+    append(after)
+}
+
 /** How play would go on this device, asked again when the network changes. */
 @Composable
-private fun verdict(id: String): Verdict? {
+internal fun verdict(id: String): Verdict? {
     val nav = LocalNav.current
     val context = LocalContext.current
     val capabilities = remember { SystemCapabilities(context) }
@@ -378,20 +390,7 @@ private fun DetailLines(
         else media.defaultAudio?.let { KeyValue("Audio", key) { Text(media.label(it)) } }
         if (media.subtitles.isNotEmpty()) KeyValue("Subtitles", key) { Text(media.subtitleLine) }
         media.videoLine?.let { video ->
-            KeyValue("Video", key) {
-                Text(
-                    buildAnnotatedString {
-                        append(video)
-                        verdict ?: return@buildAnnotatedString
-                        append(" · ")
-                        val free = verdict == Verdict.direct_play
-                        withStyle(SpanStyle(if (free) Palette.ok else Palette.accent)) {
-                            append(Format.verdict(verdict))
-                        }
-                        append(" on this device")
-                    },
-                )
-            }
+            KeyValue("Video", key) { Text(verdictLine(video, verdict, " on this device")) }
         }
         if (!episode) KeyValue("File", key) { Text(media.fileLine, color = Palette.secondary) }
     }

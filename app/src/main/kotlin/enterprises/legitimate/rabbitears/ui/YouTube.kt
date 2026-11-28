@@ -380,6 +380,7 @@ fun VideoScreen(id: String) {
             value = model.video(id)
         }
     val media by produceState<MediaSummary?>(null, id) { value = nav.catalog.media(id) }
+    val verdict = verdict(id)
     val together = rememberTogether(id, video?.title)
     val uri = LocalUriHandler.current
     androidx.compose.foundation.lazy.LazyColumn(
@@ -476,7 +477,9 @@ fun VideoScreen(id: String) {
                     media
                         ?.takeIf { it.subtitles.isNotEmpty() }
                         ?.let { KeyValue("Subtitles", key) { Text(it.subtitleLine) } }
-                    media?.videoLine?.let { KeyValue("Video", key) { Text(it) } }
+                    media?.videoLine?.let {
+                        KeyValue("Video", key) { Text(verdictLine(it, verdict)) }
+                    }
                     KeyValue("Added", key) { Text(added(v)) }
                     v.sourceUrl?.let { url ->
                         KeyValue("Source", key) {
