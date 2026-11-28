@@ -13,6 +13,9 @@ import java.time.LocalDate
 
 /** The Add kid form, also used to edit [editing], whose PIN stays when the PIN fields are blank. */
 class AddKidForm(private val today: LocalDate = LocalDate.now(), val editing: Account? = null) {
+    /** The kid an earlier Add made, which a retry after a failed PIN saves instead of adding. */
+    var made: Account? = null
+
     enum class Field {
         Name,
         Birthday,

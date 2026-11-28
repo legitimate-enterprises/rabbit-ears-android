@@ -405,10 +405,13 @@ class AppModel(
     suspend fun addKid(form: AddKidForm) {
         val api = signedIn()
         try {
-            val kid = api.call { profiles.createProfile(form.input) }
+            val kid =
+                form.made?.also { api.call { profiles.replaceProfile(it.id, form.input) } }
+                    ?: api.call { profiles.createProfile(form.input) }.also { form.made = it }
             if (form.requirePin) api.call { profiles.setProfilePin(kid.id, PinRequest(form.pin)) }
             me = api.call { auth.getMe() }.also(::heard)
         } catch (e: Exception) {
+            if (form.made != null) runCatching { me = api.call { auth.getMe() }.also(::heard) }
             throw AppError.from(e, AppError.SignedOut)
         }
     }

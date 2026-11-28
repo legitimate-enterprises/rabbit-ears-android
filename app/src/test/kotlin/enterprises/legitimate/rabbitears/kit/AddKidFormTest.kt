@@ -9,6 +9,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -84,5 +85,31 @@ class AddKidFormTest {
         assertTrue(create, create.contains(""""movieCeiling":"PG""""))
         assertTrue(server.called("PUT /profiles/5/pin").single().body.contains("4321"))
         assertEquals(listOf("Helga", "Joan"), app.profiles.map { it.name })
+    }
+
+    @Test
+    fun aRetryAfterThePinFailedSavesTheKidAlreadyMade() = runBlocking {
+        val server = FakeServer()
+        val app = AppModel(MemoryCredentialStore(), "Pixel", server.http)
+        server.on("POST /auth/sign-in", 201, """{"token":"t","me":${Json.me()}}""")
+        app.signIn("192.168.1.20", "a@example.com", "pw")
+        server.on("POST /profiles", 201, Json.account("5", "Joan", kind = "kid"))
+        server.on("PUT /profiles/5/pin", 500)
+        server.on("GET /me", body = Json.me())
+        val form =
+            AddKidForm(today).apply {
+                name = "Joan"
+                birthday = LocalDate.of(2017, 8, 19)
+                requirePin = true
+                pin = "4321"
+                pinConfirmation = "4321"
+            }
+        assertThrows(AppError::class.java) { runBlocking { app.addKid(form) } }
+        server.on("PUT /profiles/5", body = Json.account("5", "Joan", kind = "kid"))
+        server.on("PUT /profiles/5/pin", 204)
+        app.addKid(form)
+        assertEquals(1, server.called("POST /profiles").size)
+        assertEquals(1, server.called("PUT /profiles/5").size)
+        assertEquals(2, server.called("PUT /profiles/5/pin").size)
     }
 }
