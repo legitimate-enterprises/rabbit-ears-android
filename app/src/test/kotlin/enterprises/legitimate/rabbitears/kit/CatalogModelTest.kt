@@ -239,6 +239,17 @@ class CatalogModelTest {
         model.load()
         assertTrue(model.loaded)
         assertEquals("The server answered 500.", model.error)
+        assertTrue(model.unavailable)
+    }
+
+    @Test
+    fun aFailedReloadKeepsTheLibraryItHas() = runBlocking {
+        library()
+        model.load()
+        server.on("GET /items", 500, "")
+        model.load()
+        assertEquals("The server answered 500.", model.error)
+        assertFalse(model.unavailable)
     }
 
     @Test

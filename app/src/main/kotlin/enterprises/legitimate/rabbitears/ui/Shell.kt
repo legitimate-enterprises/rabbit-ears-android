@@ -113,6 +113,21 @@ fun Root(app: AppModel) {
 }
 
 @Composable
+private fun LibraryUnavailable() {
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Can't load the library", style = MaterialTheme.typography.headlineMedium)
+        Text(nav.catalog.error.orEmpty(), color = Palette.secondary)
+        Pill("Try again", { scope.launch { nav.catalog.load() } })
+    }
+}
+
+@Composable
 private fun Unreachable(server: String, retry: () -> Unit, signOut: () -> Unit) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
@@ -354,13 +369,15 @@ private fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp,
             Route.Household -> ManageHousehold()
             Route.Friends -> Friends()
             else ->
-                when (tab) {
-                    Tab.Home -> Home()
-                    Tab.TV -> Grid(ItemKind.show)
-                    Tab.Movies -> Grid(ItemKind.movie)
-                    Tab.Music -> MusicTab()
-                    Tab.YouTube -> YouTubeTab()
-                }
+                if (LocalNav.current.catalog.unavailable) LibraryUnavailable()
+                else
+                    when (tab) {
+                        Tab.Home -> Home()
+                        Tab.TV -> Grid(ItemKind.show)
+                        Tab.Movies -> Grid(ItemKind.movie)
+                        Tab.Music -> MusicTab()
+                        Tab.YouTube -> YouTubeTab()
+                    }
         }
     }
 }

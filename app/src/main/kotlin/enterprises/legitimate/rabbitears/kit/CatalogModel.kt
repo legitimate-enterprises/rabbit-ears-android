@@ -65,6 +65,10 @@ class CatalogModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** A load failed with no library to show instead. */
+    val unavailable: Boolean
+        get() = error != null && catalog.isEmpty
+
     private var loading = false
 
     /** Counts loads, so only the latest one's answer lands. */

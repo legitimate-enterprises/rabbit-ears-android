@@ -69,6 +69,9 @@ class Catalog(
         kids: Collection<Item> = this.kids.values,
     ) = Catalog(items.toList(), watch.toList(), kids.toList())
 
+    val isEmpty: Boolean
+        get() = items.isEmpty()
+
     /** A copy with one item's watch state replaced, so Compose sees a new value. */
     fun with(state: WatchState): Catalog = copy(watch = watch.values + state)
 
