@@ -86,12 +86,12 @@ class HouseholdTest {
     }
 
     @Test
-    fun anotherAdultLooksAfterKidsAndTheirOwnPinAndSharesAnyoneOfTheHousehold() {
+    fun anotherAdultLooksAfterKidsAndTheirOwnPinSharesAnyoneOfTheHouseholdAndRemovesVisitors() {
         assertEquals(setOf(EditKid, SetPin, Remove, Share), MemberAction.allowed(kid, bea, "1"))
         assertEquals(setOf(SetPin, Share), MemberAction.allowed(bea, bea, "1"))
         assertEquals(setOf(Share), MemberAction.allowed(owner, bea, "1"))
         assertEquals(emptySet<MemberAction>(), MemberAction.allowed(invited, bea, "1"))
-        assertEquals(emptySet<MemberAction>(), MemberAction.allowed(visitor, bea, "1"))
+        assertEquals(setOf(Remove), MemberAction.allowed(visitor, bea, "1"))
     }
 
     @Test

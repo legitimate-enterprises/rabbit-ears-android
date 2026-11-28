@@ -30,12 +30,14 @@ enum class MemberAction {
         /**
          * Any adult edits, removes and sets PINs for kids; each adult sets their own PIN; only the
          * owner manages other adults and makes kids adults. Any adult shares anyone joined whose
-         * household this is, themself included. An adult only visiting does none of it.
+         * household this is, themself included, and removes an adult only visiting. An adult only
+         * visiting does none of it.
          */
         fun allowed(member: Account, active: Account?, ownerId: String?): Set<MemberAction> {
             if (active?.kind != AccountKind.adult || active.present == true) return emptySet()
+            if (member.present == true) return setOf(Remove)
             val owner = active.id == ownerId
-            val share = if (member.pending || member.present == true) emptySet() else setOf(Share)
+            val share = if (member.pending) emptySet() else setOf(Share)
             if (member.kind == AccountKind.kid)
                 return share +
                     if (owner) setOf(EditKid, SetPin, Remove, MakeAdult)
