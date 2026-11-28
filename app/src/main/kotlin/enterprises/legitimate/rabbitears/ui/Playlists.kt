@@ -99,7 +99,11 @@ fun playlistCaption(p: Playlist): String =
 @Composable
 fun PlaylistTile(p: Playlist, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
-    Column(modifier.clickable { nav.open(Route.Playlist(p.id)) }) {
+    var held by remember { mutableStateOf(false) }
+    PlaylistMenu(p, held, { held = false }, onTile = true)
+    // Nothing to offer, as to a kid on a device that keeps no downloads, opens no menu.
+    val more = { held = true }.takeIf { p.isOwned || nav.downloads != null }
+    Column(modifier.pick(null, p.id, more) { nav.open(Route.Playlist(p.id)) }) {
         Art(
             p.imageUrl ?: p.artItemId?.let { ArtworkPath.item(it, p.posterUrl) },
             artColor(p.id),
@@ -109,6 +113,135 @@ fun PlaylistTile(p: Playlist, modifier: Modifier = Modifier) {
             StatusBadges(isDownloaded(DownloadTarget(playlistId = p.id)), shared = p.isShared)
         }
         TileText(p.name, listOfNotNull(playlistCaption(p), p.sharedBy).joinToString(" · "))
+    }
+}
+
+/**
+ * A playlist's menu, with the dialogs its actions open: Download, Edit rules, Edit order through
+ * [onOrder], and for its owner Share, Rename, Set image, Remove image and Delete. [onTile] words it
+ * as a tile's long press does. [onRules] runs once rules are saved, [onDeleted] once it is gone.
+ */
+@Composable
+fun PlaylistMenu(
+    playlist: Playlist,
+    shown: Boolean,
+    close: () -> Unit,
+    onTile: Boolean,
+    onOrder: (() -> Unit)? = null,
+    onRules: () -> Unit = {},
+    onDeleted: () -> Unit = {},
+) {
+    val nav = LocalNav.current
+    val model = nav.playlists
+    val scope = rememberCoroutineScope()
+    var sharing by remember { mutableStateOf(false) }
+    if (sharing) ShareDialog(playlist) { sharing = false }
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting)
+        ConfirmDialog(
+            if (onTile) "Delete “${playlist.name}”?" else "Delete this playlist?",
+            null,
+            "Delete",
+            { scope.launch { if (model.delete(playlist)) onDeleted() } },
+        ) {
+            deleting = false
+        }
+    var renaming by remember { mutableStateOf(false) }
+    if (renaming)
+        NameDialog(
+            "Rename playlist",
+            "Save",
+            playlist.name,
+            model.error,
+            { model.rename(playlist, it) },
+        ) {
+            renaming = false
+        }
+    var ruling by remember { mutableStateOf(false) }
+    if (ruling)
+        EditRules(
+            { model.draft(playlist.id, playlist.kind, playlist.name) },
+            { model.saveRules(playlist.id, it).also { saved -> if (saved) onRules() } },
+        ) {
+            ruling = false
+        }
+    var imaging by remember { mutableStateOf<ImageRequest?>(null) }
+    imaging?.let {
+        ImageDialog(it) { changed ->
+            imaging = null
+            if (changed) scope.launch { model.load() }
+        }
+    }
+    var downloading by remember { mutableStateOf<DownloadAsk?>(null) }
+    downloading?.let { DownloadDialog(it) { downloading = null } }
+    val ask =
+        DownloadAsk(
+            DownloadTarget(playlistId = playlist.id),
+            playlist.name,
+            playlist.kind == PlaylistKind.music,
+        )
+    DropdownMenu(shown, close) {
+        DownloadMenuItem(ask, close) { downloading = it }
+        if (playlist.editsRules)
+            DropdownMenuItem(
+                { Text("Edit rules…") },
+                {
+                    close()
+                    ruling = true
+                },
+                enabled = !nav.app.offline,
+            )
+        onOrder?.let {
+            DropdownMenuItem(
+                { Text("Edit order") },
+                {
+                    close()
+                    it()
+                },
+                enabled = !nav.app.offline,
+            )
+        }
+        if (playlist.isOwned) {
+            DropdownMenuItem(
+                { Text("Share") },
+                {
+                    close()
+                    sharing = true
+                },
+            )
+            DropdownMenuItem(
+                { Text(if (onTile) "Rename" else "Rename playlist") },
+                {
+                    close()
+                    renaming = true
+                },
+            )
+            DropdownMenuItem(
+                { Text("Set image") },
+                {
+                    close()
+                    imaging = ImageRequest.of(playlist, model.profileId)
+                },
+            )
+            if (playlist.imageUrl != null)
+                DropdownMenuItem(
+                    { Text("Remove image") },
+                    {
+                        close()
+                        val target = ImageTarget.Playlist(model.profileId, playlist.id)
+                        scope.launch {
+                            if (CustomImageModel(model.api).remove(target)) model.load()
+                        }
+                    },
+                )
+            DropdownMenuItem(
+                { Text(if (onTile) "Delete" else "Delete playlist") },
+                {
+                    close()
+                    deleting = true
+                },
+            )
+        }
     }
 }
 
@@ -293,6 +426,9 @@ fun LazyGridScope.playlistCells(
                 color = Palette.dim,
             )
         }
+    nav.playlists.error?.let {
+        item(span = { GridItemSpan(maxLineSpan) }) { Text(it, color = Palette.accent) }
+    }
     items(mine, key = { it.id }) { PlaylistTile(it) }
 }
 
@@ -303,45 +439,7 @@ fun PlaylistScreen(id: String) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { if (!model.loaded) model.load() }
     val playlist = model.playlists.firstOrNull { it.id == id }
-    var sharing by remember { mutableStateOf(false) }
-    if (sharing && playlist != null) ShareDialog(playlist) { sharing = false }
-    var deleting by remember { mutableStateOf(false) }
-    if (deleting && playlist != null)
-        ConfirmDialog(
-            "Delete this playlist?",
-            null,
-            "Delete",
-            { scope.launch { if (model.delete(playlist)) nav.back() } },
-        ) {
-            deleting = false
-        }
-    var renaming by remember { mutableStateOf(false) }
-    if (renaming && playlist != null)
-        NameDialog(
-            "Rename playlist",
-            "Save",
-            playlist.name,
-            model.error,
-            { model.rename(playlist, it) },
-        ) {
-            renaming = false
-        }
     var version by remember { mutableStateOf(0) }
-    var ruling by remember { mutableStateOf(false) }
-    if (ruling && playlist != null)
-        EditRules(
-            { model.draft(playlist.id, playlist.kind, playlist.name) },
-            { model.saveRules(playlist.id, it).also { saved -> if (saved) version++ } },
-        ) {
-            ruling = false
-        }
-    var imaging by remember { mutableStateOf<ImageRequest?>(null) }
-    imaging?.let {
-        ImageDialog(it) { changed ->
-            imaging = null
-            if (changed) scope.launch { model.load() }
-        }
-    }
     val loaded = rememberLoaded(id, version) { model.entries(id) }
     val entries = loaded.value
     val editable = model.adult && playlist?.isEditable == true
@@ -386,78 +484,16 @@ fun PlaylistScreen(id: String) {
                     )
                         Box {
                             var open by remember { mutableStateOf(false) }
-                            var downloading by remember { mutableStateOf<DownloadAsk?>(null) }
                             IconAction(R.drawable.ic_more, "More", { open = true })
-                            val ask =
-                                DownloadAsk(
-                                    DownloadTarget(playlistId = playlist.id),
-                                    playlist.name,
-                                    playlist.kind == PlaylistKind.music,
-                                )
-                            downloading?.let { DownloadDialog(it) { downloading = null } }
-                            DropdownMenu(open, { open = false }) {
-                                DownloadMenuItem(ask, { open = false }) { downloading = it }
-                                if (playlist.editsRules)
-                                    DropdownMenuItem(
-                                        { Text("Edit rules…") },
-                                        {
-                                            open = false
-                                            ruling = true
-                                        },
-                                        enabled = !nav.app.offline,
-                                    )
-                                if (editable)
-                                    DropdownMenuItem(
-                                        { Text("Edit order") },
-                                        {
-                                            open = false
-                                            arranging = true
-                                        },
-                                        enabled = !nav.app.offline,
-                                    )
-                                if (playlist.isOwned) {
-                                    DropdownMenuItem(
-                                        { Text("Share") },
-                                        {
-                                            open = false
-                                            sharing = true
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        { Text("Rename playlist") },
-                                        {
-                                            open = false
-                                            renaming = true
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        { Text("Set image") },
-                                        {
-                                            open = false
-                                            imaging = ImageRequest.of(playlist, model.profileId)
-                                        },
-                                    )
-                                    if (playlist.imageUrl != null)
-                                        DropdownMenuItem(
-                                            { Text("Remove image") },
-                                            {
-                                                open = false
-                                                val target =
-                                                    ImageTarget.Playlist(model.profileId, id)
-                                                scope.launch {
-                                                    if (CustomImageModel(model.api).remove(target))
-                                                        model.load()
-                                                }
-                                            },
-                                        )
-                                    DropdownMenuItem(
-                                        { Text("Delete playlist") },
-                                        {
-                                            open = false
-                                            deleting = true
-                                        },
-                                    )
-                                }
+                            PlaylistMenu(
+                                playlist,
+                                open,
+                                { open = false },
+                                onTile = false,
+                                onOrder = { arranging = true }.takeIf { editable },
+                                onRules = { version++ },
+                            ) {
+                                nav.back()
                             }
                         }
                 }
