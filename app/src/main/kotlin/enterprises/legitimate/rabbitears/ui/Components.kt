@@ -611,6 +611,34 @@ fun KeyValue(key: String, keyWidth: Dp, value: @Composable () -> Unit) {
     }
 }
 
+/** Asks before a destructive [confirm], with [text] under the [title] when there is one. */
+@Composable
+fun ConfirmDialog(
+    title: String,
+    text: String?,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onDone: () -> Unit,
+) {
+    AlertDialog(
+        onDone,
+        {
+            TextButton(
+                {
+                    onDone()
+                    onConfirm()
+                },
+            ) {
+                Text(confirm, color = Palette.accent)
+            }
+        },
+        dismissButton = { TextButton(onDone) { Text("Cancel") } },
+        title = { Text(title) },
+        text = text?.let { { Text(it) } },
+        containerColor = Palette.raised,
+    )
+}
+
 /**
  * A dialog asking for one name, with [extra] under it; [onSubmit] answers whether it was taken,
  * [error] why not.

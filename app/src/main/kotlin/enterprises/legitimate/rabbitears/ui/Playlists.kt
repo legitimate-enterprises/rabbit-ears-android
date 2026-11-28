@@ -304,6 +304,16 @@ fun PlaylistScreen(id: String) {
     val playlist = model.playlists.firstOrNull { it.id == id }
     var sharing by remember { mutableStateOf(false) }
     if (sharing && playlist != null) ShareDialog(playlist) { sharing = false }
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting && playlist != null)
+        ConfirmDialog(
+            "Delete this playlist?",
+            null,
+            "Delete",
+            { scope.launch { if (model.delete(playlist)) nav.back() } },
+        ) {
+            deleting = false
+        }
     var renaming by remember { mutableStateOf(false) }
     if (renaming && playlist != null)
         NameDialog(
@@ -407,7 +417,7 @@ fun PlaylistScreen(id: String) {
                                         { Text("Delete playlist") },
                                         {
                                             open = false
-                                            scope.launch { if (model.delete(playlist)) nav.back() }
+                                            deleting = true
                                         },
                                     )
                                 }

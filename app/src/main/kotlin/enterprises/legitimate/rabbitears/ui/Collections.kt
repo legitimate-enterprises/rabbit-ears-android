@@ -205,6 +205,16 @@ fun CollectionScreen(id: String) {
     val rowPx = with(LocalDensity.current) { ORDER_ROW.toPx() }
     LaunchedEffect(id) { model.get(id) }
     val collection = model.collections.firstOrNull { it.id == id }
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting && collection != null)
+        ConfirmDialog(
+            "Delete this collection?",
+            "Its movies stay in your library.",
+            "Delete",
+            { scope.launch { if (model.delete(collection)) nav.back() } },
+        ) {
+            deleting = false
+        }
     val loaded = rememberLoaded(id, version) { model.movies(id) }
     // Sends a movie that now sits elsewhere than [from], then shows the server's order. Only the
     // newest interaction's reload is applied, so an older one cannot undo a move shown since.
@@ -289,9 +299,7 @@ fun CollectionScreen(id: String) {
                                         }
                                         MenuAction("Delete collection") {
                                             close()
-                                            scope.launch {
-                                                if (model.delete(collection)) nav.back()
-                                            }
+                                            deleting = true
                                         }
                                     }
                                 } else null,
