@@ -441,14 +441,23 @@ fun PlaylistScreen(id: String) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (playlist.itemCount > 0) {
+                        // Offline, part of it on the device plays as it does; none of it cannot.
+                        val playable =
+                            entries?.any { it.itemId == null || nav.canPlay(it.itemId!!) } ?: true
                         Pill(
                             "Play",
                             { play(null, false) },
                             primary = true,
                             icon = R.drawable.ic_play,
+                            enabled = playable,
                         )
                         if (playlist.kind == PlaylistKind.music)
-                            Pill("Shuffle", { play(null, true) }, icon = R.drawable.ic_shuffle)
+                            Pill(
+                                "Shuffle",
+                                { play(null, true) },
+                                icon = R.drawable.ic_shuffle,
+                                enabled = playable,
+                            )
                     }
                 }
             }

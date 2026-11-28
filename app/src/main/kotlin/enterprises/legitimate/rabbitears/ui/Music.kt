@@ -438,13 +438,24 @@ private fun SongRow(
 
 /** Play and Shuffle, and the star of the artist or album [id] is. */
 @Composable
-private fun PlayShuffle(id: String, kind: FavoriteKind, onPlay: (shuffled: Boolean) -> Unit) {
+private fun PlayShuffle(
+    id: String,
+    kind: FavoriteKind,
+    playable: Boolean,
+    onPlay: (shuffled: Boolean) -> Unit,
+) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Pill("Play", { onPlay(false) }, primary = true, icon = R.drawable.ic_play)
-        Pill("Shuffle", { onPlay(true) }, icon = R.drawable.ic_shuffle)
+        Pill(
+            "Play",
+            { onPlay(false) },
+            primary = true,
+            icon = R.drawable.ic_play,
+            enabled = playable,
+        )
+        Pill("Shuffle", { onPlay(true) }, icon = R.drawable.ic_shuffle, enabled = playable)
         FavoriteStar(id, kind)
     }
 }
@@ -517,7 +528,10 @@ fun ArtistScreen(id: String) {
                 }
             }
         }
-        item { PlayShuffle(artist.id, FavoriteKind.artist, play) }
+        item {
+            val playable = (d.popular.map { it.id } + d.albums.map { it.id }).any(nav::canPlay)
+            PlayShuffle(artist.id, FavoriteKind.artist, playable, play)
+        }
         artist.overview?.let { item { Text(it, color = Palette.secondary, lineHeight = 21.sp) } }
         if (d.popular.isNotEmpty()) {
             item { SectionTitle("Popular") }
@@ -590,7 +604,11 @@ fun AlbumScreen(id: String) {
                 }
             }
         }
-        item { PlayShuffle(album.id, FavoriteKind.album) { play(0, it) } }
+        item {
+            PlayShuffle(album.id, FavoriteKind.album, d.songs.any { nav.canPlay(it.id) }) {
+                play(0, it)
+            }
+        }
         d.songs.forEachIndexed { index, song ->
             val disc = song.discNumber ?: 1
             if (discs.size > 1 && d.songs.indexOfFirst { (it.discNumber ?: 1) == disc } == index)

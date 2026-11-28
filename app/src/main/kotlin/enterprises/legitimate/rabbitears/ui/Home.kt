@@ -154,6 +154,8 @@ fun Home() {
                 }
             item {
                 Strip("Next up", nextUp) {
+                    // Offline, a title the device lacks opens its page, where Play is disabled.
+                    val playable = c.start(it)?.let { s -> nav.canPlay(s.itemId) } ?: true
                     WideTile(
                         Held.Title(it),
                         art(it),
@@ -162,7 +164,7 @@ fun Home() {
                         {
                             // Plays as the title's menu does: resuming a position kept.
                             val start = c.start(it)
-                            if (start == null) open(it)
+                            if (start == null || !playable) open(it)
                             else
                                 nav.play(
                                     start.itemId,
@@ -172,7 +174,7 @@ fun Home() {
                         },
                         Modifier.width(tileWidth),
                         kind = placeholderKind(it.kind.value),
-                        plays = c.playLabel(it),
+                        plays = c.playLabel(it).takeIf { playable },
                         details = { open(it) },
                     )
                 }
