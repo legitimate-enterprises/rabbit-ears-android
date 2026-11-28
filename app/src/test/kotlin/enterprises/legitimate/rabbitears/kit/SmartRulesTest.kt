@@ -198,6 +198,23 @@ class SmartRulesTest {
     }
 
     @Test
+    fun theNewListDialogsSmartSwitchCarriesTheNameIntoTheRulesOnlineOnly() = runBlocking {
+        assertNull(SmartDraft.next("Rainy", PlaylistKind.tv, smart = false, offline = false))
+        assertNull(SmartDraft.next("Rainy", PlaylistKind.tv, smart = true, offline = true))
+        assertNull(SmartDraft.next("Rainy", null, smart = true, offline = false)?.kind)
+        val draft = SmartDraft.next("Rainy", PlaylistKind.tv, smart = true, offline = false)!!
+        assertEquals("Rainy", draft.name)
+        assertEquals(PlaylistKind.tv, draft.kind)
+        draft.setValue(0, 0, "Rain")
+        server.on("POST /profiles/1/playlists", 201, Json.playlist("5", "Rainy"))
+        server.on("PUT /profiles/1/playlists/5/rules", body = RULES)
+        server.on("GET /profiles/1/playlists/5", body = Json.playlist("5", "Rainy", smart = true))
+        assertEquals("5", playlists.create(draft)?.id)
+        val body = server.called("POST /profiles/1/playlists").single().body
+        assertTrue(body, body.startsWith("""{"name":"Rainy","kind":"tv""""))
+    }
+
+    @Test
     fun creatingMakesTheListThenPutsItsRules() = runBlocking {
         server.on("POST /profiles/1/playlists", 201, Json.playlist("5", "Rainy"))
         server.on("PUT /profiles/1/playlists/5/rules", body = RULES)

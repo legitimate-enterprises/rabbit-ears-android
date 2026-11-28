@@ -60,6 +60,21 @@ fun SmartBadge() {
     }
 }
 
+/** A new list's Smart switch, off and disabled offline, where rules cannot be written. */
+@Composable
+fun SmartSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    val offline = LocalNav.current.app.offline
+    Box(Modifier.padding(top = 12.dp)) {
+        Toggle(
+            "Smart",
+            if (offline) "Needs the server" else "Fills itself from rules you set.",
+            on && !offline,
+            !offline,
+            onChange,
+        )
+    }
+}
+
 private fun matchLabel(m: SmartMatch) =
     when (m) {
         SmartMatch.all -> "all"

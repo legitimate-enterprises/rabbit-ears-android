@@ -145,7 +145,13 @@ fun Preferences() {
 }
 
 @Composable
-internal fun Toggle(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(
+    title: String,
+    detail: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -158,6 +164,7 @@ internal fun Toggle(title: String, detail: String, checked: Boolean, onChange: (
         Switch(
             checked,
             onChange,
+            enabled = enabled,
             colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent),
         )
     }

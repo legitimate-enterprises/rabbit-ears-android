@@ -87,19 +87,11 @@ fun CollectionTile(c: Collection, modifier: Modifier = Modifier) {
 }
 
 /** The Movies tab's Collections view: New collection for adults, a note while empty, the tiles. */
-fun LazyGridScope.collectionCells(nav: Navigator, onNewSmart: () -> Unit, onNew: () -> Unit) {
+fun LazyGridScope.collectionCells(nav: Navigator, onNew: () -> Unit) {
     val all = nav.collections.collections
     if (!nav.app.isKid)
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("New collection", onNew, icon = R.drawable.ic_playlist_add)
-                Pill(
-                    "New smart collection",
-                    onNewSmart,
-                    icon = R.drawable.ic_sparkle,
-                    enabled = !nav.app.offline,
-                )
-            }
+            Pill("New collection", onNew, icon = R.drawable.ic_playlist_add)
         }
     if (nav.collections.loaded && all.isEmpty())
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -108,21 +100,27 @@ fun LazyGridScope.collectionCells(nav: Navigator, onNewSmart: () -> Unit, onNew:
     items(all, key = { it.id }) { CollectionTile(it) }
 }
 
+/** Names a collection; Smart continues into the rules that choose its movies. */
 @Composable
 fun NewCollection(onDone: () -> Unit) {
-    val model = LocalNav.current.collections
-    NameDialog("New collection", "Create", "", model.error, { model.create(it) != null }, onDone)
-}
-
-/** A collection whose rules choose its movies. */
-@Composable
-fun NewSmartCollection(onDone: () -> Unit) {
-    val model = LocalNav.current.collections
-    val draft = remember { SmartDraft(null) }
-    SmartRulesDialog(
-        "New smart collection",
-        draft,
-        { model.create(draft) != null },
+    val nav = LocalNav.current
+    val model = nav.collections
+    var smart by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf<SmartDraft?>(null) }
+    draft?.let {
+        SmartRulesDialog("New smart collection", it, { model.create(it) != null }, onDone = onDone)
+        return
+    }
+    NameDialog(
+        "New collection",
+        "Create",
+        "",
+        model.error,
+        { name ->
+            draft = SmartDraft.next(name, null, smart, nav.app.offline)
+            draft == null && model.create(name) != null
+        },
+        extra = { SmartSwitch(smart) { smart = it } },
         onDone = onDone,
     )
 }

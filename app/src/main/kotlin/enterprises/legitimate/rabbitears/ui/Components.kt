@@ -611,7 +611,10 @@ fun KeyValue(key: String, keyWidth: Dp, value: @Composable () -> Unit) {
     }
 }
 
-/** A dialog asking for one name; [onSubmit] answers whether it was taken, [error] why not. */
+/**
+ * A dialog asking for one name, with [extra] under it; [onSubmit] answers whether it was taken,
+ * [error] why not.
+ */
 @Composable
 fun NameDialog(
     title: String,
@@ -619,6 +622,7 @@ fun NameDialog(
     initial: String,
     error: String?,
     onSubmit: suspend (String) -> Boolean,
+    extra: @Composable () -> Unit = {},
     onDone: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -646,6 +650,7 @@ fun NameDialog(
                     singleLine = true,
                 )
                 error?.let { Text(it, color = Palette.accent) }
+                extra()
             }
         },
     )

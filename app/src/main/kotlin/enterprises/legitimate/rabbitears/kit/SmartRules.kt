@@ -384,5 +384,12 @@ class SmartDraft(kind: PlaylistKind?, name: String = "", rules: SmartRules? = nu
 
     companion object {
         private val ROW = Regex("""groups\.(\d+)\.conditions\.(\d+)\.\w+""")
+
+        /**
+         * Create in a New playlist or New collection dialog: a draft named [name] to continue into
+         * the rule editor while [smart] and online, which rules need; null makes the plain list.
+         */
+        fun next(name: String, kind: PlaylistKind?, smart: Boolean, offline: Boolean) =
+            if (smart && !offline) SmartDraft(kind, name) else null
     }
 }

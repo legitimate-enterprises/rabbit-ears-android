@@ -237,29 +237,33 @@ fun AddTo(
     )
 }
 
+/** Names a playlist; Smart continues into its rules, where the adult may change its [kind]. */
 @Composable
 fun NewPlaylist(kind: PlaylistKind, onDone: () -> Unit) {
-    val model = LocalNav.current.playlists
+    val nav = LocalNav.current
+    val model = nav.playlists
+    var smart by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf<SmartDraft?>(null) }
+    draft?.let {
+        SmartRulesDialog(
+            "New smart playlist",
+            it,
+            { model.create(it) != null },
+            kindLocked = false,
+            onDone = onDone,
+        )
+        return
+    }
     NameDialog(
         "New playlist",
         "Create",
         "",
         model.error,
-        { model.create(it, kind) != null },
-        onDone,
-    )
-}
-
-/** A playlist whose rules choose its entries, of a [kind] the dialog lets the adult change. */
-@Composable
-fun NewSmartPlaylist(kind: PlaylistKind, onDone: () -> Unit) {
-    val model = LocalNav.current.playlists
-    val draft = remember { SmartDraft(kind) }
-    SmartRulesDialog(
-        "New smart playlist",
-        draft,
-        { model.create(draft) != null },
-        kindLocked = false,
+        { name ->
+            draft = SmartDraft.next(name, kind, smart, nav.app.offline)
+            draft == null && model.create(name, kind) != null
+        },
+        extra = { SmartSwitch(smart) { smart = it } },
         onDone = onDone,
     )
 }
@@ -274,21 +278,12 @@ private fun addHint(kind: PlaylistKind) =
 fun LazyGridScope.playlistCells(
     kind: PlaylistKind,
     nav: Navigator,
-    onNewSmart: () -> Unit,
     onNew: () -> Unit,
 ) {
     val mine = nav.playlists.of(kind)
     if (!nav.app.isKid)
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("New playlist", onNew, icon = R.drawable.ic_playlist_add)
-                Pill(
-                    "New smart playlist",
-                    onNewSmart,
-                    icon = R.drawable.ic_sparkle,
-                    enabled = !nav.app.offline,
-                )
-            }
+            Pill("New playlist", onNew, icon = R.drawable.ic_playlist_add)
         }
     if (nav.playlists.loaded && mine.isEmpty())
         item(span = { GridItemSpan(maxLineSpan) }) {
