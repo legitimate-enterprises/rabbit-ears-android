@@ -85,11 +85,19 @@ import kotlinx.coroutines.launch
 fun Details(id: String) {
     val nav = LocalNav.current
     // A search can find a title the catalog has not loaded yet; ask the server for it.
-    val fetched by
-        produceState<Item?>(null, id) {
-            value = runCatching { nav.catalog.api.call { items.getItem(id) } }.getOrNull()
+    // Null until the server answers, then the item or why not.
+    val answer by
+        produceState<Result<Item>?>(null, id) {
+            value = runCatching { nav.catalog.api.call { items.getItem(id) } }
         }
-    val item = nav.catalog.catalog.item(id) ?: fetched ?: return BackBar("Back")
+    val fetched = answer?.getOrNull()
+    val item =
+        nav.catalog.catalog.item(id)
+            ?: fetched
+            ?: return Column {
+                BackBar("Back")
+                if (answer != null) Text("Not available", color = Palette.dim)
+            }
     Refreshable(nav.catalog::reload) {
         when (item.kind) {
             ItemKind.movie -> Movie(item, fetched?.editions.orEmpty())

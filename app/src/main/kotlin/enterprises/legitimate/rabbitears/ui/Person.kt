@@ -56,7 +56,7 @@ fun PersonScreen(id: String) {
                 ?: return@LazyVerticalGrid run {
                     if (loaded)
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            Text("Not available.", color = Palette.dim)
+                            Text("Not available", color = Palette.dim)
                         }
                 }
         item(span = { GridItemSpan(maxLineSpan) }) {
