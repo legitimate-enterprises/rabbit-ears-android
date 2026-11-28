@@ -12,6 +12,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -303,6 +307,7 @@ private fun PlayerScreen(route: Route.Player) {
     }
 
     var shown by remember { mutableStateOf(true) }
+    var idle by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var scrubbing by remember { mutableStateOf<Long?>(null) }
     BackHandler(sheet != null) { sheet = null }
@@ -322,9 +327,13 @@ private fun PlayerScreen(route: Route.Player) {
         }
     }
     LaunchedEffect(touches, sheet, scrubbing, output.playing) {
-        delay(3_000)
-        if (sheet == null && scrubbing == null && output.playing) shown = false
+        delay(CONTROLS_MS)
+        if (sheet == null && scrubbing == null && output.playing) {
+            idle = true
+            shown = false
+        }
     }
+    val fade = controlsAlpha(shown, idle)
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
@@ -340,7 +349,11 @@ private fun PlayerScreen(route: Route.Player) {
                 null,
                 onClickLabel = "Show controls",
             ) {
-                if (sheet != null) sheet = null else if (shown) shown = false else poke()
+                if (sheet != null) sheet = null
+                else if (shown) {
+                    idle = false
+                    shown = false
+                } else poke()
             },
         )
         model.cue(now)?.let {
@@ -360,8 +373,9 @@ private fun PlayerScreen(route: Route.Player) {
                 textAlign = TextAlign.Center,
             )
         }
-        if (shown && !pip) {
+        if (fade > 0f && !pip) {
             Controls(
+                fade,
                 model = model,
                 output = output,
                 title =
@@ -427,11 +441,12 @@ private fun PlayerScreen(route: Route.Player) {
                 onNext = { playNext() },
             )
         }
-        if (shown && !pip)
+        if (fade > 0f && !pip)
             together?.pausedNotice?.let {
                 Text(
                     it,
                     Modifier.align(Alignment.Center)
+                        .alpha(fade)
                         .offset(y = (-68).dp)
                         .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
                         .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -464,8 +479,26 @@ private fun PlayerScreen(route: Route.Player) {
     }
 }
 
+/**
+ * The controls' opacity: whole at once when [shown], else gone at once, or fading out over
+ * [FADE_MS] when they were left [idle].
+ */
+@Composable
+private fun controlsAlpha(shown: Boolean, idle: Boolean): Float =
+    animateFloatAsState(
+            if (shown) 1f else 0f,
+            if (shown || !idle) snap() else tween(FADE_MS, easing = EaseOut),
+            label = "controls",
+        )
+        .value
+
+/** How long the controls stay while playing untouched, and how long they take to fade. */
+private const val CONTROLS_MS = 2_000L
+private const val FADE_MS = 1_000
+
 @Composable
 private fun Controls(
+    fade: Float,
     model: PlayerModel,
     output: ExoOutput,
     title: String,
@@ -486,6 +519,7 @@ private fun Controls(
 ) {
     Box(
         Modifier.fillMaxSize()
+            .alpha(fade)
             .background(
                 Brush.verticalGradient(
                     0f to Color.Black.copy(alpha = 0.6f),
@@ -968,6 +1002,7 @@ private fun StationPlayerScreen(station: Station) {
     }
 
     var shown by remember { mutableStateOf(true) }
+    var idle by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     BackHandler(sheet != null) { sheet = null }
     var touches by remember { mutableLongStateOf(0L) }
@@ -983,9 +1018,13 @@ private fun StationPlayerScreen(station: Station) {
         }
     }
     LaunchedEffect(touches, sheet, output.playing) {
-        delay(3_000)
-        if (sheet == null && output.playing) shown = false
+        delay(CONTROLS_MS)
+        if (sheet == null && output.playing) {
+            idle = true
+            shown = false
+        }
     }
+    val fade = controlsAlpha(shown, idle)
     val onAir = tuner.onAir
     val lines = Stations.caption(onAir, station.kind)
     val onPip = pipActivity?.let {
@@ -1052,7 +1091,11 @@ private fun StationPlayerScreen(station: Station) {
                 null,
                 onClickLabel = "Show controls",
             ) {
-                if (sheet != null) sheet = null else if (shown) shown = false else poke()
+                if (sheet != null) sheet = null
+                else if (shown) {
+                    idle = false
+                    shown = false
+                } else poke()
             },
         )
         model.cue(now)?.let {
@@ -1072,10 +1115,11 @@ private fun StationPlayerScreen(station: Station) {
                 textAlign = TextAlign.Center,
             )
         }
-        if (shown && !pip) {
+        if (fade > 0f && !pip) {
             val length = onAir.now?.durationMs ?: 0
             Box(
                 Modifier.fillMaxSize()
+                    .alpha(fade)
                     .background(
                         Brush.verticalGradient(
                             0f to Color.Black.copy(alpha = 0.6f),
