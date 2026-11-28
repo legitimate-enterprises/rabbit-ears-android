@@ -38,6 +38,10 @@ class FriendsModel(val api: Api, val profileId: String, val adult: Boolean) {
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** A line for the screen, as after a send. */
+    var notice by mutableStateOf<String?>(null)
+        private set
+
     /** The count beside Friends in Preferences: requests received. */
     val badge: Int
         get() = received.size
@@ -71,7 +75,7 @@ class FriendsModel(val api: Api, val profileId: String, val adult: Boolean) {
 
     /**
      * Asks whoever holds [email] to be friends. Null once the server took it, whoever holds the
-     * email, after which [SENT] is the only thing to say; else the line under the field.
+     * email, after which [notice] is [SENT], the only thing to say; else the line under the field.
      */
     suspend fun send(email: String): String? {
         try {
@@ -83,15 +87,16 @@ class FriendsModel(val api: Api, val profileId: String, val adult: Boolean) {
                 else -> AppError.from(e, AppError.SignedOut).message
             }
         }
+        notice = SENT
         load()
         return null
     }
 
     /**
      * Makes the sender a friend. A request gone meanwhile leaves quietly; one whose sender can no
-     * longer be a friend leaves with the notice returned.
+     * longer be a friend leaves with a [notice] saying so.
      */
-    suspend fun accept(request: IncomingFriendRequest): String? {
+    suspend fun accept(request: IncomingFriendRequest) {
         try {
             api.call { profiles.acceptFriendRequest(request.id) }
         } catch (e: Exception) {
@@ -99,14 +104,13 @@ class FriendsModel(val api: Api, val profileId: String, val adult: Boolean) {
                 NOT_FOUND -> received -= request
                 CONFLICT -> {
                     received -= request
-                    return "This person can no longer be added."
+                    notice = "This person can no longer be added."
                 }
                 else -> error = AppError.from(e, AppError.SignedOut).message
             }
-            return null
+            return
         }
         load()
-        return null
     }
 
     /**

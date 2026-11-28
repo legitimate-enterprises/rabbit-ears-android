@@ -81,7 +81,9 @@ class FriendsTest {
         friends()
         requests(outgoing = listOf(outgoing("6", "dot@example.com")))
         server.on("POST /friend-requests", 202, outgoing("6", "dot@example.com"))
+        assertNull(model.notice)
         assertNull(model.send("  dot@example.com "))
+        assertEquals(FriendsModel.SENT, model.notice)
         // The server answers a repeat with the request it already has.
         assertNull(model.send("Dot@Example.com"))
         val sent = server.called("POST /friend-requests")
@@ -98,6 +100,7 @@ class FriendsTest {
     fun aMalformedEmailAndTooManySendsSaySoUnderTheField() = runBlocking {
         server.error("POST /friend-requests", 400, "bad_request", "email is not an email")
         assertEquals("Enter a valid email address.", model.send("dot@example.com"))
+        assertNull(model.notice)
         server.error("POST /friend-requests", 429, "too_many_requests")
         assertEquals(
             "You've sent a lot of requests today. Try again later.",
@@ -122,12 +125,14 @@ class FriendsTest {
         server.on("POST /friend-requests/5/accept", 204)
         requests(listOf(incoming("8", "Rex")))
         friends(Json.account("75", "Ivy"))
-        assertNull(model.accept(model.received[0]))
+        model.accept(model.received[0])
+        assertNull(model.notice)
         assertEquals(listOf("75"), model.friends.map { it.id })
         assertEquals(listOf("Rex"), model.received.map { it.fromName })
 
         server.error("POST /friend-requests/8/accept", 409, "conflict")
-        assertEquals("This person can no longer be added.", model.accept(model.received[0]))
+        model.accept(model.received[0])
+        assertEquals("This person can no longer be added.", model.notice)
         assertTrue(model.received.isEmpty())
     }
 
@@ -138,7 +143,8 @@ class FriendsTest {
         model.load()
         server.error("POST /friend-requests/5/accept", 404, "not_found")
         requests()
-        assertNull(model.accept(model.received[0]))
+        model.accept(model.received[0])
+        assertNull(model.notice)
         assertTrue(model.received.isEmpty())
         assertNull(model.error)
     }

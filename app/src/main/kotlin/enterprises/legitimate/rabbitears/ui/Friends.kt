@@ -122,15 +122,13 @@ fun Friends() {
                 Pill("Add Friend", { adding = true }, primary = true, enabled = !nav.app.offline)
             }
         }
+        model.notice?.let { item { Text(it, color = Palette.secondary) } }
         model.error?.let { item { Text(it, color = Palette.accent) } }
         if (model.received.isNotEmpty()) {
             item { SectionTitle("Requests") }
             items(model.received, key = { it.id }) { request ->
                 RequestRow(request, !nav.app.offline) { accept ->
-                    scope.launch {
-                        if (accept) model.accept(request)?.let { nav.app.live.notice = it }
-                        else model.decline(request)
-                    }
+                    scope.launch { if (accept) model.accept(request) else model.decline(request) }
                 }
             }
         }
@@ -325,10 +323,7 @@ private fun AddFriend(model: FriendsModel, close: () -> Unit) {
                         scope.launch {
                             error = model.send(email)
                             busy = false
-                            if (error == null) {
-                                close()
-                                nav.app.live.notice = FriendsModel.SENT
-                            }
+                            if (error == null) close()
                         }
                     },
                     Modifier.weight(1f),
