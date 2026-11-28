@@ -69,7 +69,7 @@ fun Grid(kind: ItemKind) {
     var stored by rememberStored("grid.${kind.name}.filter", GridFilter.All)
     var sort by rememberStored("grid.${kind.name}.sort", GridSort.RecentlyAdded)
     var genre by rememberSaveable(kind) { mutableStateOf<String?>(null) }
-    var downloadedOnly by rememberSaveable(kind) { mutableStateOf(false) }
+    val downloadedOnly = nav.downloadedFilter.on
     val playable = rememberPlayable(downloadedOnly)
     var view by rememberSaveable(kind) { mutableStateOf(GridView.Titles) }
     var creating by remember { mutableStateOf(false) }
@@ -215,9 +215,7 @@ fun Grid(kind: ItemKind) {
                         ) {
                             filters.forEach { Chip(it.label, it == filter) { stored = it } }
                             if (nav.catalog.offline != null)
-                                Chip("Downloaded", downloadedOnly) {
-                                    downloadedOnly = !downloadedOnly
-                                }
+                                Chip("Downloaded", downloadedOnly) { nav.downloadedFilter.toggle() }
                         }
                         if (wide) {
                             Select("Sort", sort.label, GridSort.entries, { it.label }) { sort = it }

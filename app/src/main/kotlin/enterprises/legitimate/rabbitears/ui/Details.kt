@@ -496,6 +496,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
                             },
                             primary = true,
                             icon = R.drawable.ic_play,
+                            enabled = nav.canPlay(item.id),
                         )
                         if (resuming)
                             Pill(
@@ -681,6 +682,7 @@ private fun ShowActions(show: Item, target: Item?, seasons: List<Item>) {
                 { nav.play(t.id, if (resuming) c.watchState(t.id)?.positionMs ?: 0 else 0) },
                 primary = true,
                 icon = R.drawable.ic_play,
+                enabled = nav.canPlay(t.id),
             )
         }
         FavoriteStar(show.id, FavoriteKind.show)
@@ -748,6 +750,7 @@ private fun Season(item: Item) {
                         },
                         primary = true,
                         icon = R.drawable.ic_play,
+                        enabled = nav.canPlay(t.id),
                     )
                 }
                 FavoriteStar(item.id, FavoriteKind.season)
@@ -957,6 +960,7 @@ private fun Episode(item: Item) {
                             { nav.play(item.id, if (resuming) position else 0) },
                             primary = true,
                             icon = R.drawable.ic_play,
+                            enabled = nav.canPlay(item.id),
                         )
                         if (resuming) Pill("Start over", { nav.play(item.id, 0) })
                     }

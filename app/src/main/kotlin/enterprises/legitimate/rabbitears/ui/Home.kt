@@ -312,6 +312,7 @@ private fun TitleHero(c: Catalog, item: Item, wide: Boolean) {
             val watch = c.watchState(item.id)
             nav.play(item.id, watch?.positionMs ?: 0, editionId = watch?.editionId)
         },
+        playable = nav.canPlay(item.id),
     )
 }
 
@@ -327,6 +328,7 @@ private fun VideoHero(video: YouTubeVideo, wide: Boolean) {
         wide,
         details = { nav.open(Route.Video(video.id)) },
         play = { nav.play(video.id, video.positionMs, title = video.title) },
+        playable = nav.canPlay(video.id),
     )
 }
 
@@ -340,6 +342,7 @@ private fun Hero(
     wide: Boolean,
     details: () -> Unit,
     play: () -> Unit,
+    playable: Boolean,
 ) =
     Hold(held, null, details) { gesture ->
         Art(
@@ -386,6 +389,7 @@ private fun Hero(
                             play,
                             primary = true,
                             icon = R.drawable.ic_play,
+                            enabled = playable,
                         )
                         if (wide) Pill("Details", details)
                         progress?.let {

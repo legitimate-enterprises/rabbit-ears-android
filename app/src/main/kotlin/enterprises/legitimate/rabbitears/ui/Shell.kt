@@ -145,6 +145,7 @@ private fun Browse(app: AppModel) {
         if (!app.offline) downloads.sync(api, profile.id)
     }
     // Browsing downloads, the server is asked again now and then.
+    LaunchedEffect(nav, app.offline) { nav.downloadedFilter.offline(app.offline) }
     LaunchedEffect(app.offline) {
         while (app.offline) {
             delay(RECONNECT_MS)

@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateListOf
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.CatalogModel
 import enterprises.legitimate.rabbitears.kit.CollectionsModel
+import enterprises.legitimate.rabbitears.kit.DownloadState
+import enterprises.legitimate.rabbitears.kit.DownloadedFilter
 import enterprises.legitimate.rabbitears.kit.Downloads
 import enterprises.legitimate.rabbitears.kit.FavoritesModel
 import enterprises.legitimate.rabbitears.kit.FriendsModel
@@ -86,6 +88,26 @@ class Navigator(
     val downloads: Downloads? = null,
 ) {
     private val offline = catalog.offline
+    val downloadedFilter = DownloadedFilter()
+    private var playableOf: DownloadState? = null
+    private var playableIds = emptySet<String>()
+
+    /**
+     * What this device can play, read again as downloads change, and so for a composable to follow.
+     */
+    fun playable(): Set<String>? {
+        val library = offline ?: return null
+        val state = downloads?.store?.state
+        if (state !== playableOf) {
+            playableOf = state
+            playableIds = library.playableIds()
+        }
+        return playableIds
+    }
+
+    /** Whether [itemId] plays now: from the server, or from this device while the server is out. */
+    fun canPlay(itemId: String) = !app.offline || playable()?.contains(itemId) == true
+
     val stack = mutableStateListOf<Route>()
     val musicLibrary by lazy { MusicModel(catalog.api, offline) }
     val youtube by lazy { YouTubeModel(catalog.api, catalog.profileId, offline) }

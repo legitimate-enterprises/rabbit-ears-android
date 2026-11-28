@@ -766,4 +766,21 @@ fun MediaRow(
 }
 
 @Composable
-fun MenuAction(label: String, onClick: () -> Unit) = DropdownMenuItem({ Text(label) }, onClick)
+fun MenuAction(
+    label: String,
+    enabled: Boolean = true,
+    note: String? = null,
+    onClick: () -> Unit,
+) =
+    DropdownMenuItem(
+        {
+            Column {
+                Text(label)
+                note?.let {
+                    Text(it, color = Palette.dim, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        onClick,
+        enabled = enabled,
+    )

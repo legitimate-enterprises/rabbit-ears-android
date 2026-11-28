@@ -102,7 +102,7 @@ fun YouTubeTab() {
                 else -> null
             }?.takeIf { model.error == null }
         }
-    var downloadedOnly by rememberSaveable { mutableStateOf(false) }
+    val downloadedOnly = nav.downloadedFilter.on
     val playable = rememberPlayable(downloadedOnly)
     val videos = loaded.value?.filter { playable == null || it.id in playable }
     val reload: suspend () -> Unit = {
@@ -145,9 +145,7 @@ fun YouTubeTab() {
                                     else YouTubeView.Unwatched
                             }
                             if (nav.catalog.offline != null)
-                                Chip("Downloaded", downloadedOnly) {
-                                    downloadedOnly = !downloadedOnly
-                                }
+                                Chip("Downloaded", downloadedOnly) { nav.downloadedFilter.toggle() }
                         }
                         if (Wide) sortMenu()
                     }
@@ -173,8 +171,9 @@ fun YouTubeTab() {
                     items(model.channels.orEmpty(), key = { it.id }) { channel ->
                         Column(
                             Modifier.pick(selection, channel.id) {
-                                nav.open(Route.Channel(channel.id))
-                            },
+                                    nav.open(Route.Channel(channel.id))
+                                }
+                                .dimmedOffline(channel.id),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             // The badge sits outside the circle's clip, on its square's corner.
@@ -262,7 +261,7 @@ private fun VideoTile(
             )
     val progress = video.resumeProgress()
     Hold(Held.Video(video, changed), selection, { nav.open(Route.Video(video.id)) }) { gesture ->
-        Column(gesture) {
+        Column(gesture.dimmedOffline(video.id)) {
             Art(
                 ArtworkPath.item(video.id, video.posterUrl),
                 artColor(video.id),

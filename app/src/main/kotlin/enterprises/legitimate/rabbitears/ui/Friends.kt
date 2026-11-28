@@ -71,13 +71,17 @@ fun FriendsEntry() {
     FriendsLoad(model)
     Text("Friends", style = MaterialTheme.typography.titleLarge)
     Row(
-        Modifier.fillMaxWidth().clickable { nav.open(Route.Friends) },
+        Modifier.fillMaxWidth().clickable(enabled = !nav.app.offline) { nav.open(Route.Friends) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text("Friends", style = MaterialTheme.typography.titleMedium)
-            Text(Format.plural(model.friends.size, "friend"), color = Palette.secondary)
+            Text(
+                if (nav.app.offline) "Needs the server"
+                else Format.plural(model.friends.size, "friend"),
+                color = Palette.secondary,
+            )
         }
         if (model.badge > 0)
             Text(
@@ -115,7 +119,7 @@ fun Friends() {
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.headlineMedium,
                 )
-                Pill("Add Friend", { adding = true }, primary = true)
+                Pill("Add Friend", { adding = true }, primary = true, enabled = !nav.app.offline)
             }
         }
         model.error?.let { item { Text(it, color = Palette.accent) } }

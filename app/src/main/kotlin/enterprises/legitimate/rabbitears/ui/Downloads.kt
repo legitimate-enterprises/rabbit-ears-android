@@ -37,6 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -72,8 +75,12 @@ fun DownloadMenuItem(ask: DownloadAsk, close: () -> Unit, onDownload: (DownloadA
             close()
             downloads.remove(profileId, ask.target)
         }
-    else if (!nav.app.offline)
-        MenuAction("Download") {
+    else
+        MenuAction(
+            "Download",
+            enabled = !nav.app.offline,
+            note = "Needs the server".takeIf { nav.app.offline },
+        ) {
             close()
             onDownload(ask)
         }
@@ -240,6 +247,20 @@ private fun notificationAsker(): () -> Unit {
     }
 }
 
+/**
+ * While the server is out of reach, dims what this device can't play to a third of its opacity and
+ * drains its color.
+ */
+@Composable
+fun Modifier.dimmedOffline(id: String): Modifier {
+    val nav = LocalNav.current
+    if (nav.canPlay(id)) return this
+    return graphicsLayer {
+        alpha = 0.33f
+        colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+    }
+}
+
 /** Whether the profile has [target] on the device, by [DownloadStore.badged]. */
 @Composable
 fun isDownloaded(target: DownloadTarget): Boolean {
@@ -248,17 +269,9 @@ fun isDownloaded(target: DownloadTarget): Boolean {
     return store.badged(nav.catalog.profileId, target)
 }
 
-/**
- * What the profile can play from this device while [on], read again as downloads change; null when
- * off, or when the device keeps no downloads to filter by.
- */
+/** [Navigator.playable] while [on], else null. */
 @Composable
-fun rememberPlayable(on: Boolean): Set<String>? {
-    val nav = LocalNav.current
-    val library = nav.catalog.offline ?: return null
-    val state = nav.downloads?.store?.state
-    return remember(on, state) { if (on) library.playableIds() else null }
-}
+fun rememberPlayable(on: Boolean): Set<String>? = LocalNav.current.playable().takeIf { on }
 
 @Composable fun isDownloaded(id: String) = isDownloaded(DownloadTarget(itemId = id))
 

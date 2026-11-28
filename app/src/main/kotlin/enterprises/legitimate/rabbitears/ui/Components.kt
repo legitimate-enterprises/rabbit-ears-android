@@ -319,7 +319,7 @@ fun PosterTile(
     val held = Held.Title(item)
     val progress = held.progress()
     Hold(held, selection, onClick, modifier) { gesture ->
-        Column(gesture) {
+        Column(gesture.dimmedOffline(item.id)) {
             Art(
                 ArtworkPath.item(item.id, item.posterUrl),
                 artColor(item.id),
@@ -354,7 +354,7 @@ fun WideTile(
     details: (() -> Unit)? = null,
 ) {
     Hold(held, null, onClick, modifier, details, plays) { gesture ->
-        Column(gesture) {
+        Column(gesture.dimmedOffline(held.id)) {
             Art(
                 art,
                 artColor(held.id),

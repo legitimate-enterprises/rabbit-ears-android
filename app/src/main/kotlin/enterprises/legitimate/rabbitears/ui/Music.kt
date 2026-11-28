@@ -82,7 +82,7 @@ fun MusicTab() {
     var sort by rememberStored("music.albumSort", AlbumSort.Title)
     var songSort by rememberStored("music.songSort", SongSort.Title)
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
-    var downloadedOnly by rememberSaveable { mutableStateOf(false) }
+    val downloadedOnly = nav.downloadedFilter.on
     val playable = rememberPlayable(downloadedOnly)
     val genres by produceState(emptyList<Genre>(), library) { value = library.genres() }
     val selection = remember { Selection() }
@@ -131,7 +131,7 @@ fun MusicTab() {
         }
     val filtered = view == MusicView.Albums || view == MusicView.Artists || view == MusicView.Songs
     val downloaded =
-        if (nav.catalog.offline != null) ({ downloadedOnly = !downloadedOnly } to downloadedOnly)
+        if (nav.catalog.offline != null) ({ nav.downloadedFilter.toggle() } to downloadedOnly)
         else null
     val sortMenu =
         @Composable {
@@ -234,8 +234,9 @@ fun MusicTab() {
                         items(artists.orEmpty(), key = { it.id }) { artist ->
                             Column(
                                 Modifier.pick(selection, artist.id) {
-                                    nav.open(Route.Artist(artist.id))
-                                },
+                                        nav.open(Route.Artist(artist.id))
+                                    }
+                                    .dimmedOffline(artist.id),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 // The badge sits outside the circle's clip, on its square's corner.
@@ -368,7 +369,11 @@ private fun MenuHeading(text: String) {
 @Composable
 fun AlbumTile(album: MusicAlbum, modifier: Modifier = Modifier, selection: Selection? = null) {
     val nav = LocalNav.current
-    Column(modifier.pick(selection, album.id) { nav.open(Route.Album(album.id)) }) {
+    Column(
+        modifier
+            .pick(selection, album.id) { nav.open(Route.Album(album.id)) }
+            .dimmedOffline(album.id),
+    ) {
         Art(
             ArtworkPath.item(album.id, album.posterUrl),
             artColor(album.id),
@@ -394,7 +399,7 @@ private fun SongRow(
     val color = if (current) Palette.accent else Palette.text
     Hold(Held.Song(song), selection, onClick) { gesture ->
         Row(
-            Modifier.fillMaxWidth().then(gesture).padding(vertical = 12.dp),
+            Modifier.fillMaxWidth().then(gesture).dimmedOffline(song.id).padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {

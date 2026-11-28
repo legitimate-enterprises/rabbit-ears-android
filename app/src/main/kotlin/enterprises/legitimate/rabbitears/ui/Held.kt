@@ -122,7 +122,11 @@ private fun SelectEntry(selection: Selection?, id: String, close: () -> Unit) {
 private fun PlayEntry(item: Item, close: () -> Unit) {
     val nav = LocalNav.current
     val start = nav.catalog.catalog.let { it.start(it.item(item.id) ?: item) } ?: return
-    MenuAction(if (start.positionMs > 0) "Resume" else "Play") {
+    MenuAction(
+        if (start.positionMs > 0) "Resume" else "Play",
+        nav.canPlay(start.itemId),
+        "Needs the server".takeUnless { nav.canPlay(start.itemId) },
+    ) {
         close()
         nav.play(start.itemId, start.positionMs, editionId = start.editionId)
     }
@@ -131,7 +135,11 @@ private fun PlayEntry(item: Item, close: () -> Unit) {
 @Composable
 private fun PlayEntry(video: YouTubeVideo, close: () -> Unit) {
     val nav = LocalNav.current
-    MenuAction(if (video.positionMs > 0) "Resume" else "Play") {
+    MenuAction(
+        if (video.positionMs > 0) "Resume" else "Play",
+        nav.canPlay(video.id),
+        "Needs the server".takeUnless { nav.canPlay(video.id) },
+    ) {
         close()
         nav.play(video.id, video.positionMs, title = video.title)
     }
