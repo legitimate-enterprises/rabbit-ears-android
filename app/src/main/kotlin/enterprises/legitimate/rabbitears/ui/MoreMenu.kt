@@ -118,8 +118,8 @@ fun ActionMenu(
                 kind == PlaylistKind.music,
             )
         extras?.invoke(close)
-        DownloadMenuItem(ask, close) { downloading = it }
         item?.let { ItemActions(it, actions) }
+        DownloadMenuItem(ask, close) { downloading = it }
         if (TitleAction.Playlist in actions) {
             if (item != null) HorizontalDivider(color = Palette.divider)
             if (TitleAction.Playlist in actions)
