@@ -50,6 +50,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -231,7 +232,7 @@ fun Shell(nav: Navigator) {
     val bar = music?.showing == true && !pane
     if (LocalWidth.current.bottomBar) {
         Column {
-            Destination(tab, route, Modifier.weight(1f).padding(horizontal = 16.dp), true)
+            Destination(tab, route, Modifier.weight(1f), 16.dp, true)
             if (bar) music?.let { MiniPlayer(it) }
             BottomBar(tabs, tab, select)
         }
@@ -240,7 +241,7 @@ fun Shell(nav: Navigator) {
             Rail(tabs, tab, select)
             VerticalDivider(color = Palette.divider)
             Column(Modifier.weight(1f)) {
-                Destination(tab, route, Modifier.weight(1f).padding(horizontal = 24.dp), !bar)
+                Destination(tab, route, Modifier.weight(1f), 24.dp, !bar)
                 if (bar) music?.let { NowPlayingBar(it) }
             }
         }
@@ -319,14 +320,21 @@ private fun TabLabel(tab: Tab, selected: Boolean) {
 }
 
 @Composable
-private fun Destination(tab: Tab, route: Route?, modifier: Modifier, bottom: Boolean) {
+private fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp, bottom: Boolean) {
     // The bottom bar, the rail or the now-playing bar already pads for the system bars on its
     // side.
     val sides =
         if (LocalWidth.current.bottomBar) WindowInsetsSides.Top + WindowInsetsSides.Horizontal
         else if (bottom) WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom
         else WindowInsetsSides.Top + WindowInsetsSides.End
-    Box(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(sides))) {
+    // An occasion's wash spans the gutters and the status bar too, behind the content.
+    Box(
+        modifier
+            .fillMaxSize()
+            .occasionWash((route as? Route.Occasion)?.occasion)
+            .padding(horizontal = gutter)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
+    ) {
         when (route) {
             is Route.Details -> Details(route.id)
             Route.Search -> Search()

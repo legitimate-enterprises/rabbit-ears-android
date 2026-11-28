@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.OccasionWash
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -154,17 +155,69 @@ class OccasionsTest {
         )
     }
 
+    private val christmas = listOf("#1F6B45", "#B3263E", "#E0B252")
+
+    private fun assertGlow(
+        argb: Long,
+        x: Float,
+        y: Float,
+        radius: Float,
+        stops: List<Pair<Float, Float>>,
+        glow: Wash.Glow,
+    ) {
+        assertEquals(argb.toInt(), glow.argb)
+        assertEquals(x, glow.x, 0.001f)
+        assertEquals(y, glow.y, 0.001f)
+        assertEquals(radius, glow.radius, 0.001f)
+        assertEquals(stops.size, glow.stops.size)
+        stops.zip(glow.stops).forEach { (want, got) ->
+            assertEquals(want.first, got.first, 0.00001f)
+            assertEquals(want.second, got.second, 0.00001f)
+        }
+    }
+
     @Test
-    fun theWashNeedsAllThreeValidColoursToShow() {
-        assertEquals(
-            listOf(0xFFC8102E.toInt(), 0xFF00843D.toInt(), 0xFFFFD100.toInt()),
-            OccasionWash.palette(listOf("#C8102E", "#00843d", "#FFD100")),
+    fun theWashBrightensEachColorAndGlowsItFromItsCornerOfATrianglePointingDown() {
+        val glows = Wash.glows(christmas, OccasionWash(200, 15, 0, 100), 400f, 1000f)!!
+        assertEquals(3, glows.size)
+        val corner = listOf(0f to 0.48f, 0f to 0.48f, 0.5f to 0.192f, 1f to 0f)
+        assertGlow(0xFFE5BE6C, 400f, 0f, 500f, corner, glows[0])
+        assertGlow(0xFF418161, 0f, 0f, 500f, corner, glows[1])
+        val middle = listOf(0f to 0.6f, 0f to 0.6f, 0.5f to 0.24f, 1f to 0f)
+        assertGlow(0xFFBE475B, 200f, 1000f, 500f, middle, glows[2])
+    }
+
+    @Test
+    fun theWashCapsTheOpacityAt1HoldsItToTheSharpnessAndScalesTheRadiusByTheReach() {
+        val glows = Wash.glows(christmas, OccasionWash(400, 0, 40, 140), 1000f, 400f)!!
+        assertGlow(
+            0xFF1F6B45,
+            0f,
+            0f,
+            1120f,
+            listOf(0f to 0.96f, 0.4f to 0.96f, 0.7f to 0.384f, 1f to 0f),
+            glows[1],
         )
-        assertNull(OccasionWash.palette(listOf("#C8102E", "#00843D")))
-        assertNull(OccasionWash.palette(emptyList()))
-        assertNull(OccasionWash.palette(null))
-        assertNull(OccasionWash.palette(listOf("#C8102E", "#00843D", "nope")))
-        assertNull(OccasionWash.palette(listOf("C8102E", "#00843D", "#FFD100")))
-        assertNull(OccasionWash.palette(listOf("#C8102E0", "#00843D", "#FFD100")))
+        assertGlow(
+            0xFFB3263E,
+            500f,
+            400f,
+            1120f,
+            listOf(0f to 1f, 0.4f to 1f, 0.7f to 0.4f, 1f to 0f),
+            glows[2],
+        )
+    }
+
+    @Test
+    fun theWashNeedsAllThreeValidColorsToShow() {
+        val wash = OccasionWash(200, 15, 0, 100)
+        fun glows(colors: List<String>?) = Wash.glows(colors, wash, 400f, 1000f)
+        assertNull(glows(listOf("#C8102E", "#00843D")))
+        assertNull(glows(emptyList()))
+        assertNull(glows(null))
+        assertNull(glows(listOf("#C8102E", "#00843D", "nope")))
+        assertNull(glows(listOf("C8102E", "#00843D", "#FFD100")))
+        assertNull(glows(listOf("#C8102E0", "#00843D", "#FFD100")))
+        assertEquals(3, glows(listOf("#C8102E", "#00843d", "#FFD100"))?.size)
     }
 }

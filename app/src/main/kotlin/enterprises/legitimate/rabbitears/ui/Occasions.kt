@@ -17,68 +17,51 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
 import enterprises.legitimate.rabbitears.kit.Catalog
-import enterprises.legitimate.rabbitears.kit.OccasionWash
+import enterprises.legitimate.rabbitears.kit.Wash
 import enterprises.legitimate.rabbitears.ui.theme.Palette
-import kotlin.math.max
 
 /**
- * One occasion: every title the profile may see in it, under the occasion's name and over a soft
- * wash of its colours.
+ * One occasion: every title the profile may see in it, under the occasion's name. The shell draws
+ * its wash.
  */
 @Composable
 fun OccasionScreen(occasion: ActiveOccasion) {
     val nav = LocalNav.current
     val loaded = rememberLoaded(occasion.id) { nav.occasions.members(occasion.id) }
-    Box(Modifier.fillMaxSize().occasionWash(occasion.colors)) {
-        Refreshable({ loaded.reload() }) {
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item { BackBar("Back") }
-                item { Text(occasion.name, style = MaterialTheme.typography.headlineMedium) }
-                if (loaded.value?.isEmpty() == true)
-                    item { Text("Nothing in this occasion yet.", color = Palette.dim) }
-                items(loaded.value.orEmpty(), key = { it.id }) { title ->
-                    MediaRow(
-                        Catalog.title(title),
-                        nav.catalog.catalog.caption(title),
-                        { nav.open(Route.Details(title.id)) },
-                        { AlbumArt(title.id, title.posterUrl, 48.dp, 6.dp) },
-                        downloaded = isDownloaded(title.id),
-                        held = Held.Title(title, null),
-                    )
-                }
-                item { Box(Modifier.height(16.dp)) }
+    Refreshable({ loaded.reload() }) {
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { BackBar("Back") }
+            item { Text(occasion.name, style = MaterialTheme.typography.headlineMedium) }
+            if (loaded.value?.isEmpty() == true)
+                item { Text("Nothing in this occasion yet.", color = Palette.dim) }
+            items(loaded.value.orEmpty(), key = { it.id }) { title ->
+                MediaRow(
+                    Catalog.title(title),
+                    nav.catalog.catalog.caption(title),
+                    { nav.open(Route.Details(title.id)) },
+                    { AlbumArt(title.id, title.posterUrl, 48.dp, 6.dp) },
+                    downloaded = isDownloaded(title.id),
+                    held = Held.Title(title, null),
+                )
             }
+            item { Box(Modifier.height(16.dp)) }
         }
     }
 }
 
-/**
- * Three very large soft spots of the occasion's colours at the top corners and top edge, a little
- * stronger behind the title, fading out below the first rows. Static; without three valid colours
- * the background stays plain.
- */
-private fun Modifier.occasionWash(colors: List<String>?): Modifier {
-    val palette = OccasionWash.palette(colors) ?: return this
+/** [occasion]'s wash under whatever this draws over it, the area's whole size; none for null. */
+fun Modifier.occasionWash(occasion: ActiveOccasion?): Modifier {
+    if (occasion == null) return this
     return drawBehind {
-        val radius = max(size.width * 0.8f, size.height * 0.5f)
-        val spots =
-            listOf(
-                Offset(0f, 0f) to 0.24f,
-                Offset(size.width / 2, 0f) to 0.30f,
-                Offset(size.width, 0f) to 0.24f,
-            )
-        palette.zip(spots).forEach { (argb, spot) ->
-            val (center, strength) = spot
-            val color = Color(argb)
+        Wash.glows(occasion.colors, occasion.wash, size.width, size.height)?.forEach { glow ->
+            val color = Color(glow.argb)
             drawRect(
                 Brush.radialGradient(
-                    listOf(
-                        color.copy(alpha = strength),
-                        color.copy(alpha = strength * 0.4f),
-                        Color.Transparent,
-                    ),
-                    center,
-                    radius,
+                    *glow.stops
+                        .map { (at, alpha) -> at to color.copy(alpha = alpha) }
+                        .toTypedArray(),
+                    center = Offset(glow.x, glow.y),
+                    radius = glow.radius,
                 ),
             )
         }

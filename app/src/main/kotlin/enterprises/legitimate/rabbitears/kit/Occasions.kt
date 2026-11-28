@@ -5,7 +5,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
 import enterprises.legitimate.rabbitears.api.models.Item
+import enterprises.legitimate.rabbitears.api.models.OccasionWash
 import java.time.LocalDate
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** An occasion in season and the titles the profile may see in it. */
 class OccasionShelf(val occasion: ActiveOccasion, val items: List<Item>) {
@@ -15,16 +19,57 @@ class OccasionShelf(val occasion: ActiveOccasion, val items: List<Item>) {
 }
 
 /**
- * The three colours of an occasion's wash as opaque ARGB, or null unless there are exactly three
- * `#RRGGBB` ones, in which case the screen keeps its plain background.
+ * An occasion's wash: its three colors as radial glows behind its screen, drawn as OccasionWash in
+ * the API spec says every client draws them.
  */
-object OccasionWash {
+object Wash {
+    /**
+     * A glow centered at ([x], [y]); each stop pairs a fraction of [radius] with the opacity there.
+     */
+    class Glow(
+        val argb: Int,
+        val x: Float,
+        val y: Float,
+        val radius: Float,
+        val stops: List<Pair<Float, Float>>,
+    )
+
     private val hex = Regex("^#[0-9A-Fa-f]{6}$")
 
-    fun palette(colors: List<String>?): List<Int>? =
-        colors
-            ?.takeIf { it.size == 3 && it.all(hex::matches) }
-            ?.map { 0xFF000000.toInt() or it.drop(1).toInt(16) }
+    /**
+     * Where colors 1, 2 and 3 glow, as fractions of the width and height: a triangle pointing down.
+     * Pointing up is (0, 1), (0.5, 0), (1, 1).
+     */
+    private val at = listOf(0f to 0f, 0.5f to 1f, 1f to 0f)
+
+    /** Each color's peak opacity at a strength of 100. */
+    private val base = listOf(0.24f, 0.30f, 0.24f)
+
+    /** Painted first to last, so the middle glow lies over the corners'. */
+    private val order = listOf(2, 0, 1)
+
+    /**
+     * The glows in paint order over a [width] by [height] area, or null unless exactly three colors
+     * are `#RRGGBB`.
+     */
+    fun glows(colors: List<String>?, wash: OccasionWash, width: Float, height: Float): List<Glow>? {
+        if (colors?.size != 3 || !colors.all(hex::matches)) return null
+        val b = wash.brightness / 100.0
+        val s = wash.sharpness / 100f
+        val radius = max(0.8f * width, 0.5f * height) * wash.reach / 100f
+        return order.map { i ->
+            val (r, g, bl) =
+                colors[i].drop(1).chunked(2).map { (it.toInt(16) * (1 - b) + 255 * b).roundToInt() }
+            val a = min(1f, base[i] * wash.strength / 100f)
+            Glow(
+                0xFF shl 24 or (r shl 16) or (g shl 8) or bl,
+                at[i].first * width,
+                at[i].second * height,
+                radius,
+                listOf(0f to a, s to a, s + (1 - s) / 2 to 0.4f * a, 1f to 0f),
+            )
+        }
+    }
 }
 
 /**
