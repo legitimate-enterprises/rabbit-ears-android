@@ -183,22 +183,22 @@ internal fun Round(
 ) {
     if (held != null)
         return Hold(held, null, onClick) { gesture ->
-            RoundBody(gesture, art, id, name, downloaded, kind)
+            RoundBody(art, id, name, downloaded, kind, gesture)
         }
-    RoundBody(Modifier.clickable(onClick = onClick), art, id, name, downloaded, kind)
+    RoundBody(art, id, name, downloaded, kind, Modifier.clickable(onClick = onClick))
 }
 
 @Composable
 private fun RoundBody(
-    gesture: Modifier,
     art: String,
     id: String,
     name: String,
     downloaded: Boolean,
     kind: PlaceholderKind?,
+    modifier: Modifier,
 ) {
     Column(
-        Modifier.width(96.dp).then(gesture),
+        Modifier.width(96.dp).then(modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
