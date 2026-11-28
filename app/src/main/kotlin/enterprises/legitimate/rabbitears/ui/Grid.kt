@@ -122,7 +122,7 @@ fun Grid(kind: ItemKind) {
             GridView.Collections -> Format.plural(nav.collections.collections.size, "collection")
             GridView.Titles -> Format.plural(titles.size, if (tv) "show" else "movie")
         }
-    val genreName = genres.firstOrNull { it.id == genre }?.name ?: "Any"
+    val genreName = genres.firstOrNull { it.id == genre }?.name ?: "All genres"
     val reload: suspend () -> Unit = {
         when (view) {
             GridView.Titles -> model.reload()
@@ -169,7 +169,7 @@ fun Grid(kind: ItemKind) {
                                             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                             color = Palette.dim,
                                         )
-                                        Checked("Any", genre == null) {
+                                        Checked("All genres", genre == null) {
                                             genre = null
                                             open = false
                                         }
@@ -220,7 +220,7 @@ fun Grid(kind: ItemKind) {
                                     "Genre",
                                     genreName,
                                     listOf(null) + genres,
-                                    { it?.name ?: "Any" },
+                                    { it?.name ?: "All genres" },
                                 ) {
                                     genre = it?.id
                                 }
