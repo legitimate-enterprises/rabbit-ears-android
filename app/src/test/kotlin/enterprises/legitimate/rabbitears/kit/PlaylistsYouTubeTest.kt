@@ -285,6 +285,18 @@ class YouTubeTest {
     }
 
     @Test
+    fun aSearchAsksTheServerForTitlesNewestFirst() = runBlocking {
+        server.on("GET /youtube/videos", body = Json.page(video("1")))
+        assertEquals(emptyList<String>(), model.search("   ").map { it.id })
+        assertTrue("a blank search asks nothing", server.calls.isEmpty())
+        assertEquals(listOf("1"), model.search("  lathe tools ").map { it.id })
+        val query = server.calls.single().query!!
+        assertTrue(query, query.contains("q=lathe tools") && query.contains("sort=newest"))
+        model.search("x".repeat(250))
+        assertTrue(server.calls.last().query!!.contains("q=" + "x".repeat(200) + "&"))
+    }
+
+    @Test
     fun newFromChannelsIsTheTwentyNewestUnwatched() = runBlocking {
         server.on("GET /youtube/videos", body = Json.page(video("1")))
         assertEquals(1, model.newFromChannels().size)

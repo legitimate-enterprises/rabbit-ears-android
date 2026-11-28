@@ -60,6 +60,28 @@ class YouTubeModel(
             }
             .orEmpty()
 
+    /**
+     * Videos whose title holds [query], newest first; offline, those on the device. A blank query
+     * asks nothing.
+     */
+    suspend fun search(query: String): List<YouTubeVideo> {
+        val q =
+            query.trim().take(QUERY).ifEmpty {
+                return emptyList()
+            }
+        return read({ videos().filter { it.title.contains(q, ignoreCase = true) } }) {
+                api.call {
+                        youtube.listYouTubeVideos(
+                            q = q,
+                            sort = YouTubeVideoSort.newest,
+                            limit = PAGE,
+                        )
+                    }
+                    .items
+            }
+            .orEmpty()
+    }
+
     /** Home's New from your channels. */
     suspend fun newFromChannels(): List<YouTubeVideo> =
         videos(VideoSort.Newest, unwatched = true, limit = NEW)
@@ -171,6 +193,8 @@ class YouTubeModel(
 
     companion object {
         const val PAGE = 200
+        /** The longest search sent; the rest is cut. */
+        const val QUERY = 200
         const val NEW = 20
     }
 }

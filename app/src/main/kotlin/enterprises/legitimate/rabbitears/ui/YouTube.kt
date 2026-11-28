@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,10 +22,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -41,9 +44,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,6 +74,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class YouTubeView(val label: String) {
@@ -129,7 +136,12 @@ fun YouTubeTab() {
         ) {
             row {
                 Column {
-                    Header("YouTube", count, trailing = { SelectToggle(selection, selectKind) }) {
+                    Header(
+                        "YouTube",
+                        count,
+                        trailing = { SelectToggle(selection, selectKind) },
+                        search = Route.YouTubeSearch,
+                    ) {
                         sortMenu()
                     }
                     // Unwatched is the Videos tab filtered, so it is a chip there.
@@ -217,6 +229,55 @@ fun YouTubeTab() {
         }
     }
 }
+
+/** Search over video titles: what the server finds, newest first, once typing pauses. */
+@Composable
+fun YouTubeSearch() {
+    val nav = LocalNav.current
+    var query by rememberSaveable { mutableStateOf("") }
+    var found by remember { mutableStateOf<List<YouTubeVideo>?>(null) }
+    var revision by remember { mutableIntStateOf(0) }
+    val focus = remember { FocusRequester() }
+    // Back from one of its results, a search keeps the keyboard down.
+    LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
+    LaunchedEffect(query, revision) {
+        if (query.isBlank()) return@LaunchedEffect run { found = null }
+        delay(SEARCH_PAUSE_MS)
+        found = nav.youtube.search(query)
+    }
+    LazyVerticalGrid(
+        GridCells.Adaptive(if (Wide) 240.dp else 168.dp),
+        Modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(if (Wide) 16.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        row {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconAction(R.drawable.ic_back, "Back", { nav.back() })
+                OutlinedTextField(
+                    query,
+                    { query = it },
+                    Modifier.weight(1f).focusRequester(focus),
+                    placeholder = { Text("Search YouTube") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                )
+            }
+        }
+        nav.youtube.error?.let { row { Text(it, color = Palette.accent) } }
+        if (found?.isEmpty() == true) row { Text("No videos yet.", color = Palette.dim) }
+        items(found.orEmpty(), key = { it.id }) { VideoTile(it, channel = true) { revision++ } }
+        row { Box(Modifier.height(80.dp)) }
+    }
+}
+
+/** How long typing must pause before a search is sent. */
+private const val SEARCH_PAUSE_MS = 250L
 
 @Composable
 private fun VideoSortMenu(sort: VideoSort, onPick: (VideoSort) -> Unit) {

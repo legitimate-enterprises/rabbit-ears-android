@@ -381,6 +381,8 @@ fun Header(
     title: String,
     count: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
+    /** Where Search goes. */
+    search: Route = Route.Search,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val nav = LocalNav.current
@@ -401,9 +403,9 @@ fun Header(
         if (compact) actions()
         IconAction(R.drawable.ic_star, "Favorites", { nav.open(Route.Favorites) })
         if (compact) {
-            IconAction(R.drawable.ic_search, "Search", { nav.open(Route.Search) })
+            IconAction(R.drawable.ic_search, "Search", { nav.open(search) })
             ProfileButton()
-        } else SearchPill()
+        } else SearchPill(search)
     }
 }
 
@@ -455,7 +457,7 @@ fun ProfileButton(named: Boolean = false) {
 
 /** The tablet header's search field; it opens Search, where typing happens. */
 @Composable
-fun SearchPill() {
+fun SearchPill(search: Route = Route.Search) {
     val nav = LocalNav.current
     Row(
         Modifier.widthIn(max = 320.dp)
@@ -463,7 +465,7 @@ fun SearchPill() {
             .height(48.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(Palette.raised)
-            .clickable { nav.open(Route.Search) }
+            .clickable { nav.open(search) }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

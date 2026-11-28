@@ -25,6 +25,9 @@ sealed interface Route {
 
     data object Search : Route
 
+    /** Search over YouTube's video titles, which the YouTube tab's Search opens. */
+    data object YouTubeSearch : Route
+
     data object Favorites : Route
 
     /**
