@@ -150,9 +150,9 @@ fun ActionMenu(
 }
 
 /**
- * A video's menu: Download, an adult's Mark as watched and, while it is in progress, Dismiss, and
- * when [favorite] its star. Both close the menu, since the video shown is not read again until
- * [changed] runs.
+ * A video's menu: Download, an adult's Mark as watched and, while it is in progress, Dismiss, Go to
+ * channel and, when [favorite], its star. Both close the menu, since the video shown is not read
+ * again until [changed] runs.
  */
 @Composable
 fun VideoMenu(
@@ -185,6 +185,10 @@ fun VideoMenu(
                 close()
                 scope.launch { if (nav.youtube.dismiss(video)) changed() }
             }
+        MenuAction("Go to channel") {
+            close()
+            nav.open(Route.Channel(video.channelId))
+        }
         if (favorite && TitleAction.Favorite in actions)
             FavoriteMenuItem(video.id, TitleKind.Video.favoriteKind)
     }
@@ -194,8 +198,6 @@ fun VideoMenu(
 /** The ⋮ of a video's page; [changed] runs after its watched state is written. */
 @Composable
 fun VideoMore(video: YouTubeVideo, changed: () -> Unit) {
-    val nav = LocalNav.current
-    if (nav.app.isKid && nav.downloads == null) return
     var open by remember { mutableStateOf(false) }
     Box {
         IconAction(R.drawable.ic_more, "More", { open = true })
