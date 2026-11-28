@@ -122,6 +122,10 @@ class HouseholdModel(private val app: AppModel) {
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** Until the first answer, failed or not. */
+    var loading by mutableStateOf(true)
+        private set
+
     /** Whether the active adult is only visiting, so may only leave. */
     val visiting: Boolean
         get() = app.serverActiveProfile?.present == true
@@ -143,6 +147,7 @@ class HouseholdModel(private val app: AppModel) {
         } catch (e: AppError) {
             error = e.message
         }
+        loading = false
     }
 
     suspend fun saveKid(kid: Account, form: AddKidForm) = change {

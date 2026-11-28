@@ -74,6 +74,16 @@ class HouseholdTest {
     private val visitor = placed(Json.account("6", "Jo"), 2, present = true)
 
     @Test
+    fun loadingLastsUntilTheFirstAnswerEvenAFailedOne() = runBlocking {
+        signedIn()
+        assertTrue(model.loading)
+        server.on("GET /profiles", 500, """{"code":"internal","message":"down"}""")
+        model.load()
+        assertFalse(model.loading)
+        assertEquals("down", model.error)
+    }
+
+    @Test
     fun theOwnerManagesEveryoneButThemselves() {
         assertEquals(setOf(SetPin, Share), MemberAction.allowed(owner, owner, "1"))
         assertEquals(

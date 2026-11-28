@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -120,6 +121,7 @@ fun ManageHousehold() {
             app.householdName?.let { Text("$it’s household", color = Palette.secondary) }
         }
         (error ?: model.error)?.let { Text(it, color = Palette.accent) }
+        if (model.loading) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
         if (model.incoming.isNotEmpty() || model.outgoing.isNotEmpty()) {
             SectionTitle("Offers")
             model.incoming.forEach { offer ->
