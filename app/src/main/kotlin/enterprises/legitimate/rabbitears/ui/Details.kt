@@ -95,7 +95,7 @@ fun Details(id: String) {
             ItemKind.movie -> Movie(item, fetched?.editions.orEmpty())
             ItemKind.show -> Show(item)
             ItemKind.season -> Season(item)
-            ItemKind.episode -> Episode(item)
+            ItemKind.episode -> Episode(item, fetched?.editions.orEmpty())
         }
     }
 }
@@ -891,18 +891,27 @@ private fun EpisodeRow(item: Item, current: Boolean, wide: Boolean) {
 }
 
 @Composable
-private fun Episode(item: Item) {
+private fun Episode(item: Item, editions: List<Edition>) {
     val nav = LocalNav.current
     val c = nav.catalog.catalog
     val credits = credits(item.id)
-    val media = media(item.id)
     val verdict = verdict(item.id)
     val related = related(item.id)
     val season = c.parent(item)
     val show = c.show(item)
-    val resuming = c.isInProgress(item.id)
-    val position = c.watchState(item.id)?.positionMs ?: 0
     val together = rememberTogether(item.id)
+    val watch = c.watchState(item.id)
+    var picked by remember(item.id) { mutableStateOf<String?>(null) }
+    // Watch together always plays the default edition, so neither member picks one.
+    val choosing = editions.size > 1 && together?.current == null
+    val edition =
+        if (choosing)
+            editions.firstOrNull { it.id == picked } ?: Editions.preselected(editions, watch)
+        else Editions.default(editions)
+    val editionId = Editions.requested(editions, edition).takeIf { choosing }
+    val media = media(item.id, Editions.described(editions, edition))
+    val resuming = Editions.resumes(editions, edition, watch)
+    val position = watch?.positionMs ?: 0
     val scope = rememberCoroutineScope()
     val lines =
         credits?.let { crewLines(it, episode = true) }.orEmpty() +
@@ -957,12 +966,28 @@ private fun Episode(item: Item) {
                     else {
                         Pill(
                             if (resuming) "Resume" else "Play",
-                            { nav.play(item.id, if (resuming) position else 0) },
+                            {
+                                nav.play(
+                                    item.id,
+                                    if (resuming) position else 0,
+                                    editionId = editionId,
+                                )
+                            },
                             primary = true,
                             icon = R.drawable.ic_play,
                             enabled = nav.canPlay(item.id),
                         )
-                        if (resuming) Pill("Start over", { nav.play(item.id, 0) })
+                        if (resuming)
+                            Pill("Start over", { nav.play(item.id, 0, editionId = editionId) })
+                        if (choosing && edition != null)
+                            Choice(
+                                edition.name,
+                                editions,
+                                Editions::label,
+                                "Edition, ${edition.name}",
+                            ) {
+                                picked = it.id
+                            }
                     }
                     FavoriteStar(item.id, FavoriteKind.episode)
                     if (!resuming) WatchedPill(item)
