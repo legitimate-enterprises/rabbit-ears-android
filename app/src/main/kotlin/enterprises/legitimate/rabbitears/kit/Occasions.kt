@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
 import enterprises.legitimate.rabbitears.api.models.Item
+import enterprises.legitimate.rabbitears.api.models.ItemSort
 import enterprises.legitimate.rabbitears.api.models.OccasionWash
 import java.time.LocalDate
 import kotlin.math.max
@@ -122,6 +123,7 @@ class OccasionsModel(
             api.call {
                     items.listItems(
                         occasionId = occasion.id,
+                        sort = ItemSort.daily,
                         limit = SHELF + if (excluding == null) 0 else 1,
                     )
                 }

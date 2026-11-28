@@ -4,6 +4,7 @@ import enterprises.legitimate.rabbitears.api.models.OccasionWash
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -153,6 +154,16 @@ class OccasionsTest {
             "date=2026-12-03&itemId=31",
             server.called("GET /profiles/7/occasions").single().query,
         )
+    }
+
+    @Test
+    fun aHomeRowIsTheDaysShuffleAndTheOccasionScreenKeepsTheServersOrder() = runBlocking {
+        active(occasion("1", "Christmas"))
+        titles(1L to listOf(Json.item("1", "movie", "Elf")))
+        model.load()
+        assertTrue(server.called("GET /items").single().query!!.contains("sort=daily"))
+        model.members("1")
+        assertFalse(server.called("GET /items").last().query!!.contains("sort="))
     }
 
     private val christmas = listOf("#1F6B45", "#B3263E", "#E0B252")
