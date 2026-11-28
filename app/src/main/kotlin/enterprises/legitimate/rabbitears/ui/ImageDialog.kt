@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,8 +81,8 @@ fun StationImageActions(station: Station, reload: suspend () -> Unit) {
 }
 
 /**
- * Set image: a photo from the system picker, one of the playlist's titles' artwork, or a link the
- * server fetches. [onDone] is told whether the image changed.
+ * Set image: a photo from the system picker or a file, one of the playlist's titles' artwork, or a
+ * link the server fetches. [onDone] is told whether the image changed.
  */
 @Composable
 fun ImageDialog(request: ImageRequest, onDone: (Boolean) -> Unit) {
@@ -102,6 +103,10 @@ fun ImageDialog(request: ImageRequest, onDone: (Boolean) -> Unit) {
         rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
             uri?.let { run { ImageSource.File(jpeg(context, it) ?: ByteArray(0)) } }
         }
+    val files =
+        rememberLauncherForActivityResult(OpenDocument()) { uri ->
+            uri?.let { run { ImageSource.File(jpeg(context, it) ?: ByteArray(0)) } }
+        }
     AlertDialog(
         { onDone(false) },
         confirmButton = { TextButton({ onDone(false) }) { Text("Cancel") } },
@@ -119,6 +124,7 @@ fun ImageDialog(request: ImageRequest, onDone: (Boolean) -> Unit) {
                         )
                     },
                 )
+                Pill("Choose a file", { files.launch(arrayOf("image/*")) })
                 Text("Pick a title's artwork", style = MaterialTheme.typography.titleSmall)
                 when {
                     choices == null -> Text("Loading…", color = Palette.dim)
