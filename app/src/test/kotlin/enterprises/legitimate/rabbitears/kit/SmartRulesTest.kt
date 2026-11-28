@@ -198,6 +198,19 @@ class SmartRulesTest {
     }
 
     @Test
+    fun rulesHoldAtMostTwentyGroupsAndFiftyConditions() {
+        val draft = SmartDraft(PlaylistKind.movies)
+        repeat(19) { draft.addGroup() }
+        assertFalse(draft.canAddGroup)
+        draft.addGroup()
+        assertEquals(20, draft.groups.size)
+        repeat(30) { draft.addCondition(0) }
+        assertFalse(draft.canAddCondition)
+        draft.addCondition(1)
+        assertEquals(50, draft.groups.sumOf { it.conditions.size })
+    }
+
+    @Test
     fun theNewListDialogsSmartSwitchCarriesTheNameIntoTheRulesOnlineOnly() = runBlocking {
         assertNull(SmartDraft.next("Rainy", PlaylistKind.tv, smart = false, offline = false))
         assertNull(SmartDraft.next("Rainy", PlaylistKind.tv, smart = true, offline = true))

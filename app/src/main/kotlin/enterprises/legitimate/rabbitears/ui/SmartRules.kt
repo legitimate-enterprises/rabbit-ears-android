@@ -173,12 +173,17 @@ fun SmartRulesDialog(
                         group.conditions.forEachIndexed { c, _ ->
                             ConditionRow(draft, g, c, enabled)
                         }
-                        TextButton({ draft.addCondition(g) }, enabled = enabled) {
+                        TextButton(
+                            { draft.addCondition(g) },
+                            enabled = enabled && draft.canAddCondition,
+                        ) {
                             Text("+ Condition")
                         }
                     }
                 }
-                TextButton({ draft.addGroup() }, enabled = enabled) { Text("+ Group") }
+                TextButton({ draft.addGroup() }, enabled = enabled && draft.canAddGroup) {
+                    Text("+ Group")
+                }
                 draft.error?.let { Text(it, color = Palette.accent) }
                 if (draft.personal)
                     Text(

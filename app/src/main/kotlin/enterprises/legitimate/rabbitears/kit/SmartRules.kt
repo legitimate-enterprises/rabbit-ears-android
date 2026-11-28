@@ -250,6 +250,12 @@ class SmartDraft(kind: PlaylistKind?, name: String = "", rules: SmartRules? = nu
     val personal: Boolean
         get() = groups.any { g -> g.conditions.any { it.field in SmartCatalog.PERSONAL } }
 
+    val canAddCondition: Boolean
+        get() = groups.sumOf { it.conditions.size } < CONDITION_LIMIT
+
+    val canAddGroup: Boolean
+        get() = groups.size < GROUP_LIMIT && canAddCondition
+
     /** Whether a row may go; the rules keep at least one condition. */
     val removable: Boolean
         get() = groups.size > 1 || groups.single().conditions.size > 1
@@ -281,6 +287,7 @@ class SmartDraft(kind: PlaylistKind?, name: String = "", rules: SmartRules? = nu
     }
 
     fun addCondition(g: Int) {
+        if (!canAddCondition) return
         groups = groups.mapIndexed { i, group ->
             if (i == g) group.copy(conditions = group.conditions + ConditionDraft(fields.first()))
             else group
@@ -289,6 +296,7 @@ class SmartDraft(kind: PlaylistKind?, name: String = "", rules: SmartRules? = nu
     }
 
     fun addGroup() {
+        if (!canAddGroup) return
         groups = groups + GroupDraft(conditions = listOf(ConditionDraft(fields.first())))
     }
 
@@ -384,6 +392,8 @@ class SmartDraft(kind: PlaylistKind?, name: String = "", rules: SmartRules? = nu
 
     companion object {
         private val ROW = Regex("""groups\.(\d+)\.conditions\.(\d+)\.\w+""")
+        const val GROUP_LIMIT = 20
+        const val CONDITION_LIMIT = 50
 
         /**
          * Create in a New playlist or New collection dialog: a draft named [name] to continue into
