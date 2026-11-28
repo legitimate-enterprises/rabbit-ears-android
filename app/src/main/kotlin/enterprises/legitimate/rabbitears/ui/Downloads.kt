@@ -438,7 +438,7 @@ private fun RequestRow(request: DownloadRequest) {
         Column(Modifier.weight(1f)) {
             Text(request.name.ifEmpty { "Download" }, style = MaterialTheme.typography.titleMedium)
             Text(
-                (listOf(Format.bytes(size)) + states).joinToString(" · "),
+                (listOf(Format.bytes(size), label(request.quality)) + states).joinToString(" · "),
                 color = Palette.secondary,
             )
             failed.firstNotNullOfOrNull { it.error }?.let { Text(it, color = Palette.dim) }
