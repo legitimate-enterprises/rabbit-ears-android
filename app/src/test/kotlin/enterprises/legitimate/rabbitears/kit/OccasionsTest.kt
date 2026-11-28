@@ -134,6 +134,16 @@ class OccasionsTest {
     }
 
     @Test
+    fun theOccasionScreenSaysWhyItsMembersCouldNotBeRead() = runBlocking {
+        server.on("GET /items", 500, "")
+        assertNull(model.members("1"))
+        assertEquals("The server answered 500.", model.error)
+        server.on("GET /items", body = Json.page(Json.item("1", "movie", "Elf 1")))
+        model.members("1")
+        assertNull(model.error)
+    }
+
+    @Test
     fun aDetailsRowHoldsTheOtherMembersOfEachOccasionTheTitleIsIn() = runBlocking {
         active(occasion("1", "Christmas"), occasion("2", "Halloween"))
         server.respond = { request ->

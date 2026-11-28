@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -608,6 +609,19 @@ fun KeyValue(key: String, keyWidth: Dp, value: @Composable () -> Unit) {
     ) {
         Text(key, Modifier.width(keyWidth), color = Palette.dim)
         Box(Modifier.weight(1f)) { value() }
+    }
+}
+
+/** Why a screen's read failed, with Try again. */
+@Composable
+fun ErrorNote(text: String, retry: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(text, color = Palette.accent, textAlign = TextAlign.Center)
+        Pill("Try again", retry)
     }
 }
 

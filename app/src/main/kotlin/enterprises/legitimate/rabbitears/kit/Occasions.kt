@@ -85,6 +85,10 @@ class OccasionsModel(
     var shelves by mutableStateOf<List<OccasionShelf>>(emptyList())
         private set
 
+    /** Why an occasion's own screen could not read its members. */
+    var error by mutableStateOf<String?>(null)
+        private set
+
     /**
      * Reads the shelves again. Home never breaks over this: a failed read keeps the shelves shown
      * and says nothing, and a title list that fails drops only its own occasion.
@@ -96,15 +100,24 @@ class OccasionsModel(
         shelves = active.mapNotNull { shelf(it) }
     }
 
-    /** Every title the profile may see in an occasion, for its own screen; null if unreadable. */
+    /**
+     * Every title the profile may see in an occasion, for its own screen; null if unreadable, with
+     * [error] saying why.
+     */
     suspend fun members(occasionId: String): List<Item>? = runCatching {
         pages { offset ->
             api.call {
-                    items.listItems(occasionId = occasionId, limit = PAGE, offset = offset ?: 0)
+                    items.listItems(
+                        occasionId = occasionId,
+                        limit = PAGE,
+                        offset = offset ?: 0,
+                    )
                 }
                 .let { it.items to it.nextOffset }
         }
     }
+        .onSuccess { error = null }
+        .onFailure { error = AppError.from(it, AppError.SignedOut).message }
         .getOrNull()
 
     /** A details page's rows: each occasion in season [itemId] is in, with its other titles. */
