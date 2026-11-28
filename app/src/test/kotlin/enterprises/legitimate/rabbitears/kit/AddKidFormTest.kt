@@ -1,5 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
+import enterprises.legitimate.rabbitears.api.models.Account
 import enterprises.legitimate.rabbitears.api.models.CeilingSuggestion
 import enterprises.legitimate.rabbitears.api.models.FilterMode
 import enterprises.legitimate.rabbitears.api.models.MovieRating
@@ -47,6 +49,20 @@ class AddKidFormTest {
         form.apply(CeilingSuggestion(12, MovieRating.PGMinus13, TvRating.TVMinus14))
         assertEquals(MovieRating.G, form.movieCeiling)
         assertEquals(TvRating.TVMinusPG, form.tvCeiling)
+    }
+
+    @Test
+    fun aKidsColorIsSentAsPickedAndAnEditKeepsTheirs() {
+        assertNull(AddKidForm(today).input.color)
+        val kid =
+            Serializer.kotlinxSerializationJson.decodeFromString(
+                Account.serializer(),
+                Json.account("5", "Joan", kind = "kid", color = "#2E6B5B"),
+            )
+        val form = AddKidForm(today, editing = kid)
+        assertEquals("#2E6B5B", form.input.color)
+        form.color = "#3C4170"
+        assertEquals("#3C4170", form.input.color)
     }
 
     @Test

@@ -40,6 +40,9 @@ class AddKidForm(private val today: LocalDate = LocalDate.now(), val editing: Ac
     var tvCeiling by mutableStateOf(TvRating.TVMinusY7)
         private set
 
+    /** One of [ProfileColors.PALETTE]; null lets the server pick a new kid's. */
+    var color by mutableStateOf<String?>(null)
+
     var requirePin by mutableStateOf(false)
     var pin by mutableStateOf("")
     var pinConfirmation by mutableStateOf("")
@@ -56,6 +59,7 @@ class AddKidForm(private val today: LocalDate = LocalDate.now(), val editing: Ac
             kid.movieCeiling?.let { movieCeiling = it }
             kid.tvCeiling?.let { tvCeiling = it }
             ceilingsEdited = true
+            color = kid.color
             requirePin = kid.hasPin
         }
     }
@@ -91,6 +95,7 @@ class AddKidForm(private val today: LocalDate = LocalDate.now(), val editing: Ac
                 filterMode = filterMode,
                 movieCeiling = if (ratings) movieCeiling else null,
                 tvCeiling = if (ratings) tvCeiling else null,
+                color = color,
             )
         }
 

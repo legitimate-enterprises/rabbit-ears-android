@@ -171,7 +171,7 @@ internal fun Toggle(
 }
 
 @Composable
-private fun Swatches(selected: String?, onPick: (String) -> Unit) {
+internal fun Swatches(selected: String?, onPick: (String) -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

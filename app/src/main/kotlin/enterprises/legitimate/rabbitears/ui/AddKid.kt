@@ -184,6 +184,8 @@ fun AddKid(
                 // Allow-list changes apply at once; a new kid gets one after it is saved.
                 if (kid != null && household != null) AllowListEditor(kid, household)
             }
+            Text("Color", color = Palette.secondary, style = MaterialTheme.typography.bodyMedium)
+            Swatches(form.color) { form.color = it }
             Column(
                 Modifier.fillMaxWidth()
                     .background(Palette.raised, MaterialTheme.shapes.medium)
