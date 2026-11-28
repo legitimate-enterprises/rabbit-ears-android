@@ -468,9 +468,9 @@ fun PlaylistScreen(id: String) {
             }
             entryRows(
                 nav,
-                playlist.kind,
                 entries,
                 { play(it.id, false) },
+                "Nothing in this playlist yet.",
                 editable = model.adult && playlist.isEditable,
             ) {
                 version++
@@ -481,15 +481,15 @@ fun PlaylistScreen(id: String) {
 
 fun LazyListScope.entryRows(
     nav: Navigator,
-    kind: PlaylistKind,
     entries: List<PlaylistEntry>?,
     onSong: (PlaylistEntry) -> Unit,
+    empty: String,
     editable: Boolean = true,
     onRemoved: () -> Unit,
 ) {
     val model = nav.playlists
     model.error?.let { item { Text(it, color = Palette.accent) } }
-    if (entries?.isEmpty() == true) item { Text(addHint(kind), color = Palette.dim) }
+    if (entries?.isEmpty() == true) item { Text(empty, color = Palette.dim) }
     itemsIndexed(entries.orEmpty(), key = { _, e -> e.id }) { index, entry ->
         val scope = rememberCoroutineScope()
         EntryRow(

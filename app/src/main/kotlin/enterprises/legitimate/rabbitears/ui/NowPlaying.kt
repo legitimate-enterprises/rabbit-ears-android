@@ -409,7 +409,8 @@ private fun QueueList(player: MusicPlayer, modifier: Modifier = Modifier) {
     var dragged by remember { mutableIntStateOf(-1) }
     var offset by remember { mutableFloatStateOf(0f) }
     val upNext = player.queue.upNext
-    if (upNext.isEmpty()) return Text("Nothing up next.", modifier, color = Palette.dim)
+    if (upNext.isEmpty())
+        return Text("Nothing is queued after this song.", modifier, color = Palette.dim)
     LazyColumn(modifier) {
         itemsIndexed(upNext, key = { _, e -> e.id }) { index, entry ->
             var swipe by remember { mutableFloatStateOf(0f) }
@@ -515,11 +516,24 @@ private fun UpNextHeader(player: MusicPlayer, big: Boolean) {
                     if (big) MaterialTheme.typography.headlineMedium.copy(fontSize = 22.sp)
                     else MaterialTheme.typography.titleMedium,
             )
+            val upNext = player.queue.upNext
             if (big && player.queue.source.isNotEmpty())
-                Text("Playing from ${player.queue.source}", color = Palette.secondary)
+                Text(
+                    listOf(
+                            "Playing from ${player.queue.source}",
+                            Format.plural(upNext.size, "song"),
+                            Format.minutes(upNext.sumOf { it.song.durationMs ?: 0 }),
+                        )
+                        .joinToString(" · "),
+                    color = Palette.secondary,
+                )
         }
-        if (player.queue.upNext.isNotEmpty())
-            TextButton({ player.clearUpNext() }) { Text("Clear", color = Palette.accent) }
+        TextButton({ player.clearUpNext() }, enabled = player.queue.upNext.isNotEmpty()) {
+            Text(
+                "Clear",
+                color = if (player.queue.upNext.isEmpty()) Palette.dim else Palette.accent,
+            )
+        }
     }
 }
 
@@ -958,8 +972,12 @@ private fun StationNowPlaying(player: MusicPlayer, tuner: StationTuner) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("Up next", style = MaterialTheme.typography.titleMedium)
-                Text("$name chooses what plays next.", color = Palette.secondary)
-                if (upNext.isEmpty()) Text("Nothing up next.", color = Palette.dim)
+                Text(
+                    "On $name. The station sets the order; songs cannot be skipped.",
+                    color = Palette.secondary,
+                )
+                if (upNext.isEmpty())
+                    Text("Nothing is scheduled after this song.", color = Palette.dim)
                 upNext.forEach { next ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

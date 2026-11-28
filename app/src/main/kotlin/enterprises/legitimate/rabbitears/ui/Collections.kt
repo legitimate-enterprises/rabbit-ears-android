@@ -429,6 +429,14 @@ fun CollectionScreen(id: String) {
                         )
                     }
                 }
+            if (ordering)
+                item {
+                    Text(
+                        "Drag a movie to reorder. Everyone who can see this collection sees your order.",
+                        color = Palette.secondary,
+                        fontSize = 13.sp,
+                    )
+                }
             else
                 items(movies.orEmpty(), key = { it.id }) { movie ->
                     val remove = {
