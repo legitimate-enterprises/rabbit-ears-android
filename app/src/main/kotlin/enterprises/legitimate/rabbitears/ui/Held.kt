@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Item
+import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.Selection
@@ -88,6 +89,7 @@ fun Hold(
                                 dismiss()
                                 it()
                             }
+                            GoToShow(item, dismiss)
                         }
                     },
                     after = held.local,
@@ -105,6 +107,18 @@ fun Hold(
                     FavoriteMenuItem(held.id, FavoriteKind.song)
                 }
         }
+    }
+}
+
+/** An episode's show, from a tile that plays the episode. */
+@Composable
+private fun GoToShow(item: Item, close: () -> Unit) {
+    val nav = LocalNav.current
+    if (item.kind != ItemKind.episode) return
+    val show = nav.catalog.catalog.show(item) ?: return
+    MenuAction("Go to show") {
+        close()
+        nav.open(Route.Details(show.id))
     }
 }
 
