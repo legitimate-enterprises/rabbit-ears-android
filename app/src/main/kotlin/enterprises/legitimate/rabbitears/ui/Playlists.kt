@@ -734,14 +734,6 @@ private fun ShareDialog(playlist: Playlist, onDone: () -> Unit) {
                         Icon(painterResource(R.drawable.ic_home), null, Modifier.size(18.dp))
                     }
                 }
-                item {
-                    Text(
-                        "Everyone in the household can see it.",
-                        Modifier.padding(top = 4.dp),
-                        color = Palette.dim,
-                        fontSize = 13.sp,
-                    )
-                }
                 item { SectionTitle("Profiles", Modifier.padding(top = 18.dp)) }
                 if (model.profiles.isEmpty())
                     item { Text("No one else to share with yet.", color = Palette.dim) }

@@ -127,11 +127,10 @@ fun TogetherNote(together: WatchTogetherModel, title: String) {
     val text =
         when {
             together.inSync && partner != null ->
-                "Pause and play on either device apply to both. ${partner.name} is watching " +
-                    "on ${partner.deviceName}."
+                "${partner.name} is watching on ${partner.deviceName}."
             together.waitingLabel(now) != null ->
                 "Someone else who opens $title and taps Watch together in the next 5 minutes " +
-                    "will play in sync with you. Pause and play on either device apply to both."
+                    "will play in sync with you."
             together.joinLabel(now) != null && host != null ->
                 "$host wants to watch this together. Join in the next " +
                     "${together.timeLeft(now)} to play in sync."
