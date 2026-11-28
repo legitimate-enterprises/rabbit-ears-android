@@ -59,6 +59,31 @@ class OfflineLibrary(
     fun has(itemId: String) = store.onDevice(profileId, itemId) != null
 
     /**
+     * Every id playable from this device: each downloaded title and the containers above it, so a
+     * show, season, album, artist or channel counts once any one of its titles is.
+     */
+    fun playableIds(): Set<String> =
+        store
+            .titles(profileId)
+            .filter { it.state == TitleState.OnDevice }
+            .flatMap { t ->
+                listOf(t.itemId) +
+                    when (t.kind) {
+                        Kind.movie,
+                        Kind.episode ->
+                            generateSequence(meta.item(t.itemId)) { it.parentId?.let(meta::item) }
+                                .map { it.id }
+                        Kind.song ->
+                            meta
+                                .song(t.itemId)
+                                ?.let { sequenceOf(it.albumId, it.artistId, it.albumArtistId) }
+                                .orEmpty()
+                        Kind.video -> listOfNotNull(meta.video(t.itemId)?.channelId).asSequence()
+                    }
+            }
+            .toSet()
+
+    /**
      * The server's answer from [remote], or the device's from [local] when the server is out of
      * reach and its last answer was not kept; a refusal from the server stands.
      */

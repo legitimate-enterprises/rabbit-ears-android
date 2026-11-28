@@ -310,6 +310,27 @@ class CatalogTest {
     }
 
     @Test
+    fun downloadedKeepsTitlesOnTheDeviceAndComposesWithOtherFilters() {
+        val c = catalog(Json.watch(1, watched = true))
+        val here = setOf("1", "3", "10")
+        assertEquals(listOf("1", "2", "3"), c.grid(ItemKind.movie).map { it.id })
+        assertEquals(listOf("1", "3"), c.grid(ItemKind.movie, downloaded = here).map { it.id })
+        assertEquals(listOf("10"), c.grid(ItemKind.show, downloaded = here).map { it.id })
+        assertEquals(
+            listOf("3"),
+            c.grid(ItemKind.movie, GridFilter.Unwatched, downloaded = here).map { it.id },
+        )
+        assertEquals(
+            listOf("1"),
+            c.grid(ItemKind.movie, genre = "1", downloaded = here).map { it.id },
+        )
+        assertEquals(
+            emptyList<String>(),
+            c.grid(ItemKind.movie, downloaded = emptySet()).map { it.id },
+        )
+    }
+
+    @Test
     fun gridFiltersSortsAndCounts() {
         val c = catalog(Json.watch(1, watched = true), Json.watch(101, position = 1000))
         assertEquals(listOf("1", "2", "3"), c.grid(ItemKind.movie).map { it.id })

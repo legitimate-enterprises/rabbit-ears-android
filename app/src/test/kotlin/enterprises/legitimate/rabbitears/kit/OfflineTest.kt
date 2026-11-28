@@ -240,6 +240,27 @@ class OfflineTest {
     }
 
     @Test
+    fun playableIdsAreTheTitlesAndTheContainersAboveThem() {
+        library()
+        meta(
+            "song-7",
+            """{"id":"7","libraryId":"2","albumId":"30","albumTitle":"Blue","albumArtistId":"41",""" +
+                """"artistId":"40","artistName":"Joni","title":"River","lossless":true}""",
+        )
+        meta(
+            "video-9",
+            """{"id":"9","libraryId":"3","channelId":"90","channelTitle":"Tom","title":"Vlog",""" +
+                """"watched":false,"positionMs":0,"addedAt":"${Json.T}"}""",
+        )
+        onDevice(DownloadTarget(itemId = "30"), "7" to Kind.song)
+        onDevice(DownloadTarget(itemId = "9"), "9" to Kind.video)
+        assertEquals(
+            setOf("1", "10", "11", "101", "103", "7", "30", "40", "41", "9", "90"),
+            offline.playableIds(),
+        )
+    }
+
+    @Test
     fun aPlaylistPlaysOnlyItsDownloadedRows() = runBlocking {
         library()
         meta(

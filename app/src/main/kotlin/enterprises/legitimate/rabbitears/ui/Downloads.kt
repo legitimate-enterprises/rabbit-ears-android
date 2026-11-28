@@ -248,6 +248,18 @@ fun isDownloaded(target: DownloadTarget): Boolean {
     return store.badged(nav.catalog.profileId, target)
 }
 
+/**
+ * What the profile can play from this device while [on], read again as downloads change; null when
+ * off, or when the device keeps no downloads to filter by.
+ */
+@Composable
+fun rememberPlayable(on: Boolean): Set<String>? {
+    val nav = LocalNav.current
+    val library = nav.catalog.offline ?: return null
+    val state = nav.downloads?.store?.state
+    return remember(on, state) { if (on) library.playableIds() else null }
+}
+
 @Composable fun isDownloaded(id: String) = isDownloaded(DownloadTarget(itemId = id))
 
 /**

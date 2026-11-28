@@ -69,6 +69,8 @@ fun Grid(kind: ItemKind) {
     var stored by rememberStored("grid.${kind.name}.filter", GridFilter.All)
     var sort by rememberStored("grid.${kind.name}.sort", GridSort.RecentlyAdded)
     var genre by rememberSaveable(kind) { mutableStateOf<String?>(null) }
+    var downloadedOnly by rememberSaveable(kind) { mutableStateOf(false) }
+    val playable = rememberPlayable(downloadedOnly)
     var view by rememberSaveable(kind) { mutableStateOf(GridView.Titles) }
     var creating by remember { mutableStateOf(false) }
     var creatingCollection by remember { mutableStateOf(false) }
@@ -115,7 +117,7 @@ fun Grid(kind: ItemKind) {
             GridView.Stations,
         )
     val genres = c.genres(kind)
-    val titles = c.grid(kind, filter, sort, genre, nav.favorites.ids)
+    val titles = c.grid(kind, filter, sort, genre, nav.favorites.ids, playable)
     val wide = LocalWidth.current != WidthClass.Compact
     val count =
         when (view) {
@@ -212,6 +214,10 @@ fun Grid(kind: ItemKind) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             filters.forEach { Chip(it.label, it == filter) { stored = it } }
+                            if (nav.catalog.offline != null)
+                                Chip("Downloaded", downloadedOnly) {
+                                    downloadedOnly = !downloadedOnly
+                                }
                         }
                         if (wide) {
                             Select("Sort", sort.label, GridSort.entries, { it.label }) { sort = it }
@@ -246,7 +252,11 @@ fun Grid(kind: ItemKind) {
             }
             if (model.loaded && titles.isEmpty())
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(if (tv) "No shows match." else "No movies match.", color = Palette.dim)
+                    Text(
+                        if (playable != null) "Nothing downloaded here yet."
+                        else if (tv) "No shows match." else "No movies match.",
+                        color = Palette.dim,
+                    )
                 }
             items(titles, key = { it.id }) { item ->
                 val unwatched = c.unwatchedCount(item.id)

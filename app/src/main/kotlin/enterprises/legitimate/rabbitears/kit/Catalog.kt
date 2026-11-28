@@ -228,10 +228,13 @@ class Catalog(
         genre: String? = null,
         /** The profile's favorites, which [GridFilter.Favorites] keeps. */
         favorites: Set<String> = emptySet(),
+        /** When set, keeps only the titles in it: [OfflineLibrary.playableIds]. */
+        downloaded: Set<String>? = null,
     ): List<Item> =
         (if (filter == GridFilter.Kids) items.values + kids.values else items.values)
             .distinctBy { it.id }
             .filter { it.kind == kind }
+            .filter { downloaded == null || it.id in downloaded }
             .filter { item -> genre == null || item.genres.orEmpty().any { it.id == genre } }
             .filter {
                 when (filter) {

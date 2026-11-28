@@ -102,7 +102,9 @@ fun YouTubeTab() {
                 else -> null
             }?.takeIf { model.error == null }
         }
-    val videos = loaded.value
+    var downloadedOnly by rememberSaveable { mutableStateOf(false) }
+    val playable = rememberPlayable(downloadedOnly)
+    val videos = loaded.value?.filter { playable == null || it.id in playable }
     val reload: suspend () -> Unit = {
         coroutineScope {
             launch { model.loadChannels() }
@@ -136,12 +138,16 @@ fun YouTubeTab() {
             if (view != YouTubeView.Channels)
                 row {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f)) {
+                        Row(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
                             Chip("Unwatched", view == YouTubeView.Unwatched) {
                                 view =
                                     if (view == YouTubeView.Unwatched) YouTubeView.Videos
                                     else YouTubeView.Unwatched
                             }
+                            if (nav.catalog.offline != null)
+                                Chip("Downloaded", downloadedOnly) {
+                                    downloadedOnly = !downloadedOnly
+                                }
                         }
                         if (Wide) sortMenu()
                     }
@@ -153,7 +159,8 @@ fun YouTubeTab() {
                     if (videos?.isEmpty() == true)
                         row {
                             Text(
-                                if (view == YouTubeView.Unwatched) "You're all caught up."
+                                if (playable != null) "Nothing downloaded here yet."
+                                else if (view == YouTubeView.Unwatched) "You're all caught up."
                                 else "No videos yet.",
                                 color = Palette.dim,
                             )

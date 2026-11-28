@@ -82,6 +82,8 @@ fun MusicTab() {
     var sort by rememberStored("music.albumSort", AlbumSort.Title)
     var songSort by rememberStored("music.songSort", SongSort.Title)
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
+    var downloadedOnly by rememberSaveable { mutableStateOf(false) }
+    val playable = rememberPlayable(downloadedOnly)
     val genres by produceState(emptyList<Genre>(), library) { value = library.genres() }
     val selection = remember { Selection() }
     val selectKind =
@@ -115,22 +117,35 @@ fun MusicTab() {
         LocalWidth.current == WidthClass.Expanded &&
             player?.current != null &&
             player.station == null
-    val albums = library.albums?.let { MusicModel.sorted(it, sort) }
+    val albums = library.albums?.let { MusicModel.sorted(it, sort) }?.filter { playable.has(it.id) }
+    val artists = library.artists?.filter { playable.has(it.id) }
+    val songs = library.songs?.filter { playable.has(it.id) }
     val playlists = nav.playlists.of(PlaylistKind.music)
     val count =
         when (view) {
             MusicView.Albums -> albums?.let { Format.plural(it.size, "album") }
-            MusicView.Artists -> library.artists?.let { Format.plural(it.size, "artist") }
+            MusicView.Artists -> artists?.let { Format.plural(it.size, "artist") }
             MusicView.Playlists -> Format.plural(playlists.size, "playlist")
-            MusicView.Songs -> library.songs?.let { Format.plural(it.size, "song") }
+            MusicView.Songs -> songs?.let { Format.plural(it.size, "song") }
             MusicView.Stations -> Format.plural(nav.stations.of(PlaylistKind.music).size, "station")
         }
     val filtered = view == MusicView.Albums || view == MusicView.Artists || view == MusicView.Songs
+    val downloaded =
+        if (nav.catalog.offline != null) ({ downloadedOnly = !downloadedOnly } to downloadedOnly)
+        else null
     val sortMenu =
         @Composable {
             when (view) {
                 MusicView.Albums ->
-                    SortMenu(AlbumSort.entries, sort, { it.label }, { sort = it }, genres, genre) {
+                    SortMenu(
+                        AlbumSort.entries,
+                        sort,
+                        { it.label },
+                        { sort = it },
+                        genres,
+                        genre,
+                        downloaded,
+                    ) {
                         genre = it
                     }
                 MusicView.Songs ->
@@ -141,11 +156,20 @@ fun MusicTab() {
                         { songSort = it },
                         genres,
                         genre,
+                        downloaded,
                     ) {
                         genre = it
                     }
                 MusicView.Artists ->
-                    SortMenu(emptyList<SongSort>(), null, { it.label }, {}, genres, genre) {
+                    SortMenu(
+                        emptyList<SongSort>(),
+                        null,
+                        { it.label },
+                        {},
+                        genres,
+                        genre,
+                        downloaded,
+                    ) {
                         genre = it
                     }
                 else -> Unit
@@ -154,8 +178,8 @@ fun MusicTab() {
     val shown =
         when (view) {
             MusicView.Albums -> albums.orEmpty().map { it.id }
-            MusicView.Artists -> library.artists.orEmpty().map { it.id }
-            MusicView.Songs -> library.songs.orEmpty().map { it.id }
+            MusicView.Artists -> artists.orEmpty().map { it.id }
+            MusicView.Songs -> songs.orEmpty().map { it.id }
             MusicView.Playlists,
             MusicView.Stations -> emptyList()
         }
@@ -197,15 +221,17 @@ fun MusicTab() {
                 library.error?.let {
                     item(span = { GridItemSpan(maxLineSpan) }) { Text(it, color = Palette.accent) }
                 }
+                val none = if (playable != null) "Nothing downloaded here yet." else "No music yet."
                 when (view) {
                     MusicView.Albums -> {
-                        if (albums?.isEmpty() == true) empty("No music yet.")
+                        if (albums?.isEmpty() == true) empty(none)
                         items(albums.orEmpty(), key = { it.id }) {
                             AlbumTile(it, selection = selection)
                         }
                     }
-                    MusicView.Artists ->
-                        items(library.artists.orEmpty(), key = { it.id }) { artist ->
+                    MusicView.Artists -> {
+                        if (artists?.isEmpty() == true) empty(none)
+                        items(artists.orEmpty(), key = { it.id }) { artist ->
                             Column(
                                 Modifier.pick(selection, artist.id) {
                                     nav.open(Route.Artist(artist.id))
@@ -233,14 +259,16 @@ fun MusicTab() {
                                 )
                             }
                         }
+                    }
                     MusicView.Playlists ->
                         playlistCells(PlaylistKind.music, nav, { creatingSmart = true }) {
                             creating = true
                         }
                     MusicView.Stations -> stationCells(PlaylistKind.music, nav, wide)
-                    MusicView.Songs ->
+                    MusicView.Songs -> {
+                        if (songs?.isEmpty() == true) empty(none)
                         itemsIndexed(
-                            library.songs.orEmpty(),
+                            songs.orEmpty(),
                             key = { _, s -> s.id },
                             span = { _, _ -> GridItemSpan(maxLineSpan) },
                         ) { index, song ->
@@ -252,10 +280,11 @@ fun MusicTab() {
                                 selection = selection,
                             ) {
                                 player?.scope?.launch {
-                                    player.play(library.songs.orEmpty(), index, "Songs")
+                                    player.play(songs.orEmpty(), index, "Songs")
                                 }
                             }
                         }
+                    }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.height(80.dp)) }
             }
@@ -274,7 +303,12 @@ fun MusicTab() {
 private fun androidx.compose.foundation.lazy.grid.LazyGridScope.empty(text: String) =
     item(span = { GridItemSpan(maxLineSpan) }) { Text(text, color = Palette.dim) }
 
-/** Sort, when the view has one, and Genre, when the library has any, in one menu. */
+private fun Set<String>?.has(id: String) = this == null || id in this
+
+/**
+ * Sort, when the view has one, Genre, when the library has any, and [downloaded], the toggle and
+ * its state when the device keeps downloads, in one menu.
+ */
 @Composable
 private fun <S> SortMenu(
     sorts: List<S>,
@@ -283,9 +317,10 @@ private fun <S> SortMenu(
     onSort: (S) -> Unit,
     genres: List<Genre>,
     genre: String?,
+    downloaded: Pair<() -> Unit, Boolean>?,
     onGenre: (String?) -> Unit,
 ) {
-    if (sorts.isEmpty() && genres.isEmpty()) return
+    if (sorts.isEmpty() && genres.isEmpty() && downloaded == null) return
     var open by remember { mutableStateOf(false) }
     Box {
         IconAction(R.drawable.ic_filter, "Sort and filter", { open = true })
@@ -299,8 +334,16 @@ private fun <S> SortMenu(
                     }
                 }
             }
-            if (genres.isNotEmpty()) {
+            if (downloaded != null) {
                 if (sorts.isNotEmpty()) HorizontalDivider()
+                MenuHeading("Filter")
+                Checked("Downloaded", downloaded.second) {
+                    downloaded.first()
+                    open = false
+                }
+            }
+            if (genres.isNotEmpty()) {
+                if (sorts.isNotEmpty() || downloaded != null) HorizontalDivider()
                 MenuHeading("Genre")
                 Checked("Any", genre == null) {
                     onGenre(null)
