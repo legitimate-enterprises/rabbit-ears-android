@@ -305,7 +305,11 @@ fun ChannelScreen(id: String) {
                     }
                 }
             }
-            val d = detail ?: return@LazyVerticalGrid row { model.error?.let { Text(it) } }
+            val d =
+                detail
+                    ?: return@LazyVerticalGrid row {
+                        model.error?.let { ErrorNote(it) { scope.launch { loaded.reload() } } }
+                    }
             val channel = d.channel
             row {
                 Row(

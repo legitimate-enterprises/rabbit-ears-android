@@ -498,7 +498,9 @@ fun ArtistScreen(id: String) {
     val d =
         detail.value
             ?: return DetailPage(detail::reload) {
-                nav.musicLibrary.error?.let { e -> item { Text(e) } }
+                nav.musicLibrary.error?.let { e ->
+                    item { ErrorNote(e) { scope?.launch { detail.reload() } } }
+                }
             }
     val artist = d.artist
     val play = { shuffled: Boolean ->
@@ -564,7 +566,9 @@ fun AlbumScreen(id: String) {
     val d =
         detail.value
             ?: return DetailPage(detail::reload) {
-                nav.musicLibrary.error?.let { e -> item { Text(e) } }
+                nav.musicLibrary.error?.let { e ->
+                    item { ErrorNote(e) { scope?.launch { detail.reload() } } }
+                }
             }
     val album = d.album
     val play = { start: Int, shuffled: Boolean ->
