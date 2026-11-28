@@ -364,10 +364,12 @@ class PlayerModel(
     /** The player refused the stream: the entry is marked bad and the next one plays. */
     suspend fun playerFailed(reason: String) {
         if (isLocal) {
+            ClientErrors.shared?.report("playback.local", reason)
             error = "This download can't be played."
             return
         }
-        val session = stream?.sessionId ?: return
+        val session =
+            stream?.sessionId ?: return run { ClientErrors.shared?.report("playback", reason) }
         // A stream fetched at home fails when home is left.
         api.endpoint.confirmHome(api, capabilities.facts().path, force = api.endpoint.atHome)
         val event =

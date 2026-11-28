@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.Me
 import enterprises.legitimate.rabbitears.kit.Api
 import enterprises.legitimate.rabbitears.kit.AppModel
+import enterprises.legitimate.rabbitears.kit.ClientErrors
 import enterprises.legitimate.rabbitears.kit.DownloadStore
 import enterprises.legitimate.rabbitears.kit.Downloads
 import enterprises.legitimate.rabbitears.kit.HttpTransfer
@@ -65,6 +66,15 @@ class RabbitEarsApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ClientErrors.shared =
+            ClientErrors(
+                    File(filesDir, "client-errors.json"),
+                    BuildConfig.VERSION_NAME,
+                    "Android ${Build.VERSION.RELEASE}",
+                    { credentials.token != null },
+                    scope,
+                )
+                .also { it.install() }
         LocalData.migrate(
             credentials,
             listOf(downloadsDir, responsesDir, httpDir),

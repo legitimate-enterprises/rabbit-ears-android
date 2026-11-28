@@ -44,7 +44,10 @@ android {
         release { signingConfig = signingConfigs.findByName("upload") }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     lint {
         warningsAsErrors = true

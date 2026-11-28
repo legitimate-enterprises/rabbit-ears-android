@@ -39,6 +39,7 @@ open class AppError(override val message: String) : Exception(message) {
         /** Maps a thrown error; [unauthorized] names what a 401 means where it was made. */
         fun from(error: Throwable, unauthorized: AppError = WrongCredentials): AppError {
             if (error is AppError) return error
+            if (ClientErrors.unexpected(error)) ClientErrors.shared?.report(error)
             val api =
                 ApiError.from(error)
                     // Text not written for people, such as a decoder's, is never shown.

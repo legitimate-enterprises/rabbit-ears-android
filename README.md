@@ -12,8 +12,15 @@ Ears server or is invited to one, on a phone or a tablet.
   against. `make spec VERSION=<server version>` replaces it with another
   release's and regenerates `api`; `make lint` fails when the two disagree.
 - Unit tests run on the JVM, with no emulator.
+- The app reports errors worth the server admin's attention to the server's
+  Logs: an answer it cannot read, a refusal it has no flow for, an internal
+  error put in front of the person, a crash, and a playback failure the
+  server is not otherwise told of. They wait on the device, scrubbed of
+  credentials and addresses, until the server answers, and go with the
+  sign-in.
 - `make test-e2e` downloads a movie from a real server, resumes it from half
-  and decodes it. The server is built from its repository at the tag for
+  and decodes it, and reads an error the app reports back from the server's
+  logs. The server is built from its repository at the tag for
   `openapi.yaml`'s version, cloned under `build/`. Set
   `RABBIT_EARS_SERVER_SRC` to a checkout of that repository to use it
   instead.

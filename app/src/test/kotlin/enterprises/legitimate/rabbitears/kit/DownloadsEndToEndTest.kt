@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.apis.AdminApi
 import enterprises.legitimate.rabbitears.api.models.Download
 import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
@@ -14,6 +15,7 @@ import enterprises.legitimate.rabbitears.api.models.UnlockRequest
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -26,7 +28,8 @@ import org.junit.Test
 /**
  * A real server on its own fixtures: scripts/downloads-e2e.sh starts one and sets RABBIT_EARS_E2E
  * to its address and RABBIT_EARS_FIXTURES to the media. A movie goes through the real downloader
- * onto disk, resumes from half, and decodes whole with ffmpeg.
+ * onto disk, resumes from half, and decodes whole with ffmpeg; an error the app reports reads back
+ * from the server's logs.
  */
 class DownloadsEndToEndTest {
     private val base = System.getenv("RABBIT_EARS_E2E")
@@ -196,6 +199,30 @@ class DownloadsEndToEndTest {
         downloader.run(api, { profile }, emptySet(), unmetered = true)
         assertTrue(store.state.titles.values.all { it.state == TitleState.OnDevice })
         assertTrue("released on the server", claims().isEmpty())
+    }
+
+    @Test
+    fun aReportedErrorReadsBackFromTheLogs() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null && fixtures != null)
+        val endpoint = ServerEndpoint.parse(base!!)!!
+        val api = signIn(endpoint)
+        val queue = File(Files.createTempDirectory("e2e-errors").toFile(), "queue.json")
+        val errors = ClientErrors(queue, "1.0.7", "Android 16", { true }, this)
+        val marker = "e2e ${UUID.randomUUID()}"
+        errors.report("details", "$marker at https://ada:pw@media.example.com/x?token=1", "trace")
+        errors.flush(api)
+        assertTrue("the server took the batch", errors.entries.isEmpty())
+        val logs = api.call {
+            AdminApi(endpoint.api, http)
+                .listLogs(source = "client", platform = Platform.android, q = marker)
+        }
+        val entry = logs.items.single()
+        assertEquals("$marker at https://media.example.com/x", entry.message)
+        assertEquals("details", entry.client?.context)
+        assertEquals("trace", entry.client?.detail)
+        assertEquals("1.0.7", entry.client?.appVersion)
+        assertEquals("Android 16", entry.client?.osVersion)
+        assertEquals(Platform.android, entry.client?.platform)
     }
 
     /** The album "First Light" once a Music library over the fixtures has scanned its songs. */

@@ -238,9 +238,11 @@ class MusicPlayer(
      * none left the song cannot play.
      */
     suspend fun outputFailed(reason: String) {
-        val session = stream?.sessionId ?: return
+        val session =
+            stream?.sessionId ?: return run { ClientErrors.shared?.report("music", reason) }
         val song = current ?: return
         if (session == LocalPlayback.SESSION) {
+            ClientErrors.shared?.report("music.local", reason)
             finish()
             return cannotPlay(song, queue, picked)
         }

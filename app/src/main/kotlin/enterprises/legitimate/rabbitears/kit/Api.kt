@@ -96,12 +96,21 @@ class Api(
     val together by lazy { TogetherApi(endpoint.api, http) }
     val youtube by lazy { YoutubeApi(endpoint.api, http) }
 
+    /**
+     * Sends the queued client errors after a signed-in call succeeds, unless a kept answer stood in
+     * for the server; reports a signed-in answer the app could not read.
+     */
     suspend fun <T> call(block: Api.() -> T): T =
         try {
             withContext(Dispatchers.IO) { block() }
+                .also {
+                    if (token != null && ResponseCache.keptOnly.get() != true)
+                        ClientErrors.shared?.send(this)
+                }
         } catch (e: Exception) {
             if (e is IOException) onUnreachable()
             if (ApiError.from(e)?.code == "device_locked") onLocked()
+            if (token != null && ClientErrors.undecoded(e)) ClientErrors.shared?.report(e)
             throw e
         }
 

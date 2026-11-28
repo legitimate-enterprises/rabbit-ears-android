@@ -185,6 +185,7 @@ class AppModel(
             store.token = null
             downloads?.wipe()
             cache?.clear()
+            ClientErrors.shared?.clear()
             phase = Phase.SignedOut
         }
     }
@@ -510,6 +511,7 @@ class AppModel(
         store.token = null
         downloads?.wipe()
         cache?.clear()
+        ClientErrors.shared?.clear()
         offline = false
         me = null
         activeProfile = null
