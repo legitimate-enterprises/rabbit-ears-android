@@ -45,6 +45,8 @@ class Api(
     private val onLocked: () -> Unit = {},
     /** What every read goes through, kept answers standing in for the server's. */
     cache: ResponseCache? = null,
+    /** Told when a call finds no server: an IOException, never an answer of any status. */
+    private val onUnreachable: () -> Unit = {},
 ) {
     private val signed: OkHttpClient =
         base
@@ -98,6 +100,7 @@ class Api(
         try {
             withContext(Dispatchers.IO) { block() }
         } catch (e: Exception) {
+            if (e is IOException) onUnreachable()
             if (ApiError.from(e)?.code == "device_locked") onLocked()
             throw e
         }

@@ -47,6 +47,10 @@ class AppModel(
     /** What the server says has changed, for what is on screen to load again. */
     val live = LiveFeed(cache)
 
+    init {
+        cache?.onUnreachable(::unreachable)
+    }
+
     var phase by mutableStateOf(Phase.Starting)
         private set
 
@@ -159,7 +163,7 @@ class AppModel(
             return
         }
         phase = Phase.Starting
-        val api = Api(server, token, http, ::lockedOut, cache)
+        val api = Api(server, token, http, ::lockedOut, cache, ::unreachable)
         try {
             enter(api, api.call { auth.getMe() }, launching = true)
             refreshName(api)
@@ -183,7 +187,7 @@ class AppModel(
      */
     private fun browseOffline(api: Api): Boolean {
         val stored = downloads ?: return false
-        if (stored.state.titles.values.none { it.state == TitleState.OnDevice }) return false
+        if (!hasDownloads()) return false
         val me =
             stored.state.me?.let {
                 runCatching { DownloadStore.json.decodeFromString(Me.serializer(), it) }.getOrNull()
@@ -203,6 +207,17 @@ class AppModel(
         // With no server to say so, the profile browsing is the one whose kept answers show.
         cache?.profile = activeProfile?.id
         return true
+    }
+
+    private fun hasDownloads() =
+        downloads?.state?.titles?.values?.any { it.state == TitleState.OnDevice } == true
+
+    /**
+     * A call or a refresh found no server while browsing with something downloaded: browse what is
+     * downloaded, and [reconnect] asks again.
+     */
+    private fun unreachable() {
+        if (phase == Phase.Browsing && api != null && hasDownloads()) offline = true
     }
 
     /**
@@ -288,7 +303,7 @@ class AppModel(
             runCatching { Api(endpoint, result.token, http).call { auth.signOut() } }
             throw AppError.TokenNotKept
         }
-        val api = Api(endpoint, result.token, http, ::lockedOut, cache)
+        val api = Api(endpoint, result.token, http, ::lockedOut, cache, ::unreachable)
         val choices = result.households.orEmpty()
         if (choices.size > 1) {
             this.api = api

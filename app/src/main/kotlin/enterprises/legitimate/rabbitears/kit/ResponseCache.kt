@@ -49,6 +49,7 @@ class ResponseCache(private val directory: File, private val downloads: Download
     private var changed = false
 
     private var signal: () -> Unit = {}
+    private var unreachable: () -> Unit = {}
 
     class Kept(val at: Long, val body: ByteArray)
 
@@ -64,6 +65,9 @@ class ResponseCache(private val directory: File, private val downloads: Download
 
     /** [signal] runs once the refreshes in flight are all done and any changed what was kept. */
     fun onChange(signal: () -> Unit) = synchronized(this) { this.signal = signal }
+
+    /** [signal] runs when a read finds no server, whether or not a kept answer stood in for it. */
+    fun onUnreachable(signal: () -> Unit) = synchronized(this) { unreachable = signal }
 
     /** Signed out: nothing kept stays, and nothing is kept until a profile is active again. */
     fun clear() =
@@ -189,6 +193,7 @@ class ResponseCache(private val directory: File, private val downloads: Download
             try {
                 chain.proceed(request)
             } catch (e: IOException) {
+                unreachable()
                 if (kept != null) return answer(kept, request, segments)
                 throw e
             }
@@ -223,7 +228,10 @@ class ResponseCache(private val directory: File, private val downloads: Download
             .newCall(request)
             .enqueue(
                 object : Callback {
-                    override fun onFailure(call: Call, e: IOException) = refreshed(key, false)
+                    override fun onFailure(call: Call, e: IOException) {
+                        unreachable()
+                        refreshed(key, false)
+                    }
 
                     override fun onResponse(call: Call, response: Response) {
                         var changed = false

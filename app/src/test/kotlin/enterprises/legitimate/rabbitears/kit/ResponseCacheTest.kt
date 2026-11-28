@@ -235,6 +235,23 @@ class ResponseCacheTest {
     }
 
     @Test
+    fun aKeptAnswerStandingInForAServerOutOfReachSaysSoOnceButAnErrorStatusDoesNot() = runBlocking {
+        movies()
+        var told = 0
+        cache.onUnreachable { told++ }
+        delay(50)
+        server.error("GET /items", 500, "internal")
+        assertEquals(listOf("20"), movies())
+        until { asked("/items") == 2 }
+        delay(50)
+        assertEquals(0, told)
+        server.on("GET /items", body = Json.page(Json.item("20", "movie", "Dune")))
+        server.before = { throw IOException("no route to host") }
+        assertEquals(listOf("20"), movies())
+        until { told == 1 }
+    }
+
+    @Test
     fun aWriteThatNeverReachedTheServerLeavesReadsOnTheKeptAnswer() = runBlocking {
         movies()
         server.before = { throw IOException("no route to host") }
