@@ -1,7 +1,6 @@
 package enterprises.legitimate.rabbitears.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,24 +27,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.Collection
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
+import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.Catalog
@@ -61,10 +50,8 @@ import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.SmartDraft
 import enterprises.legitimate.rabbitears.kit.caption
 import enterprises.legitimate.rabbitears.kit.manageable
-import enterprises.legitimate.rabbitears.kit.moved
 import enterprises.legitimate.rabbitears.kit.moviesEditable
 import enterprises.legitimate.rabbitears.ui.theme.Palette
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @Composable
@@ -196,13 +183,9 @@ fun CollectionScreen(id: String) {
     var version by remember { mutableStateOf(0) }
     var renaming by remember { mutableStateOf(false) }
     var ordering by remember { mutableStateOf(false) }
-    var dragged by remember { mutableStateOf<String?>(null) }
-    var startAt by remember { mutableIntStateOf(0) }
-    var offset by remember { mutableFloatStateOf(0f) }
     // The reload that follows a move clears the model's error, so a refusal is kept here.
     var refused by remember { mutableStateOf<String?>(null) }
     var moves by remember { mutableIntStateOf(0) }
-    val rowPx = with(LocalDensity.current) { ORDER_ROW.toPx() }
     LaunchedEffect(id) { model.get(id) }
     val collection = model.collections.firstOrNull { it.id == id }
     var deleting by remember { mutableStateOf(false) }
@@ -218,20 +201,24 @@ fun CollectionScreen(id: String) {
     val loaded = rememberLoaded(id, version) { model.movies(id) }
     // Sends a movie that now sits elsewhere than [from], then shows the server's order. Only the
     // newest interaction's reload is applied, so an older one cannot undo a move shown since.
-    val settle = { movieId: String, from: Int ->
-        moves += 1
-        val mine = moves
-        val at = loaded.value.orEmpty().indexOfFirst { it.id == movieId }
-        scope.launch {
-            if (at != from && !model.move(id, movieId, at)) refused = model.error
-            if (mine == moves) loaded.reload()
+    val order =
+        rememberOrdering<Item>(
+            { it.id },
+            { loaded.value.orEmpty() },
+            { loaded.value = it },
+            {
+                refused = null
+                moves += 1
+            },
+        ) { movie, from ->
+            moves += 1
+            val mine = moves
+            val at = loaded.value.orEmpty().indexOfFirst { it.id == movie.id }
+            scope.launch {
+                if (at != from && !model.move(id, movie.id, at)) refused = model.error
+                if (mine == moves) loaded.reload()
+            }
         }
-    }
-    val step = { movieId: String, index: Int, by: Int ->
-        refused = null
-        loaded.value = loaded.value.orEmpty().moved(movieId, index + by)
-        settle(movieId, index)
-    }
     val movies = loaded.value
     val adult = !nav.app.isKid
     val manageable = collection?.manageable(adult) == true
@@ -341,36 +328,7 @@ fun CollectionScreen(id: String) {
             if (ordering)
                 itemsIndexed(movies.orEmpty(), key = { _, m -> m.id }) { index, movie ->
                     val title = Catalog.title(movie)
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .height(ORDER_ROW)
-                            .graphicsLayer {
-                                translationY = if (movie.id == dragged) offset else 0f
-                            }
-                            .semantics {
-                                customActions =
-                                    listOfNotNull(
-                                        CustomAccessibilityAction("Move up") {
-                                                step(movie.id, index, -1)
-                                                true
-                                            }
-                                            .takeIf { index > 0 },
-                                        CustomAccessibilityAction("Move down") {
-                                                step(movie.id, index, 1)
-                                                true
-                                            }
-                                            .takeIf { index < movies.orEmpty().lastIndex },
-                                    )
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            "${index + 1}",
-                            Modifier.width(24.dp),
-                            color = Palette.dim,
-                            textAlign = TextAlign.End,
-                        )
+                    OrderRow(order, movie, movie.id, index, movies.orEmpty().size, title) {
                         AlbumArt(movie.id, movie.posterUrl, 48.dp, 6.dp)
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -386,47 +344,6 @@ fun CollectionScreen(id: String) {
                                 maxLines = 1,
                             )
                         }
-                        Icon(
-                            painterResource(R.drawable.ic_drag),
-                            "Reorder $title",
-                            Modifier.size(44.dp).padding(10.dp).pointerInput(movie.id) {
-                                detectVerticalDragGestures(
-                                    onDragStart = {
-                                        refused = null
-                                        moves += 1
-                                        dragged = movie.id
-                                        offset = 0f
-                                        startAt =
-                                            loaded.value.orEmpty().indexOfFirst {
-                                                it.id == movie.id
-                                            }
-                                    },
-                                    onDragEnd = {
-                                        dragged = null
-                                        settle(movie.id, startAt)
-                                    },
-                                    onDragCancel = {
-                                        dragged = null
-                                        settle(
-                                            movie.id,
-                                            loaded.value.orEmpty().indexOfFirst {
-                                                it.id == movie.id
-                                            },
-                                        )
-                                    },
-                                ) { _, delta ->
-                                    offset += delta
-                                    val shown = loaded.value.orEmpty()
-                                    val at = shown.indexOfFirst { it.id == movie.id }
-                                    val to = at + (offset / rowPx).roundToInt().coerceIn(-1, 1)
-                                    if (to != at && to in shown.indices) {
-                                        loaded.value = shown.moved(movie.id, to)
-                                        offset -= (to - at) * rowPx
-                                    }
-                                }
-                            },
-                            tint = Palette.secondary,
-                        )
                     }
                 }
             if (ordering)
@@ -472,6 +389,3 @@ fun CollectionScreen(id: String) {
         }
     }
 }
-
-/** Rows are a fixed height so a drag moves one place per row's height. */
-private val ORDER_ROW = 64.dp

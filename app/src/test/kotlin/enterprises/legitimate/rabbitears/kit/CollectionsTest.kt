@@ -100,14 +100,6 @@ class CollectionsTest {
     }
 
     @Test
-    fun aDraggedMovieShowsAtItsNewPlaceAtOnce() {
-        val shown = listOf("5", "6", "7").map { Json.item(it, "movie") }.map(::item)
-        assertEquals(listOf("6", "7", "5"), shown.moved("5", 2).map { it.id })
-        assertEquals(listOf("7", "5", "6"), shown.moved("7", 0).map { it.id })
-        assertEquals(shown, shown.moved("9", 1))
-    }
-
-    @Test
     fun movingSendsTheIndexAndTheListShowsTheFlagTheServerSet() = runBlocking {
         loaded()
         server.on(

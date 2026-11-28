@@ -71,6 +71,22 @@ class PlaylistsTest {
         """{"entryId":$entryId,"itemId":$itemId,"kind":"$kind"$extra}"""
 
     @Test
+    fun aMovedEntryKeepsWhatItIsAndGoesToItsPlace() = runBlocking {
+        val json = entry("5", "movie", movie)
+        val moved =
+            Serializer.kotlinxSerializationJson.decodeFromString(PlaylistEntry.serializer(), json)
+        server.on("PUT /profiles/1/playlists/1/entries/5", body = json)
+        server.on("GET /profiles/1/playlists/1", body = playlist("1"))
+        assertTrue(model.move(moved, 2))
+        val put = server.called("PUT /profiles/1/playlists/1/entries/5").single().body
+        assertTrue(put, put.contains(""""itemId":"5""""))
+        assertTrue(put, put.contains(""""position":2"""))
+        server.error("PUT /profiles/1/playlists/1/entries/5", 409, "conflict", "the entry moved")
+        assertFalse(model.move(moved, 0))
+        assertEquals("the entry moved", model.error)
+    }
+
+    @Test
     fun loadsAndFiltersByKind() = runBlocking {
         server.on("GET /profiles/1/playlists", body = Json.page(playlist("1"), playlist("2", "tv")))
         model.load()

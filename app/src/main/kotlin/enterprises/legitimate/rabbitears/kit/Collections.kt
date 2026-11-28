@@ -19,13 +19,6 @@ fun Collection.manageable(adult: Boolean): Boolean = adult && source == Collecti
 /** Whether [adult] may add, remove and reorder its movies, which a smart one's rules choose. */
 fun Collection.moviesEditable(adult: Boolean): Boolean = manageable(adult) && smart != true
 
-/** The movies with [itemId] at [to], as a drag shows them before the server answers. */
-fun List<Item>.moved(itemId: String, to: Int): List<Item> {
-    val at = indexOfFirst { it.id == itemId }
-    if (at < 0) return this
-    return toMutableList().apply { add(to.coerceIn(0, lastIndex), removeAt(at)) }
-}
-
 /**
  * The movie collections the active profile may see. A TMDB collection is read-only and a custom one
  * belongs to the household; kids' writes are answered with 403, so the screens offer them none.

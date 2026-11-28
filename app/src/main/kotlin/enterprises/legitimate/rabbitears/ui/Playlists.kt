@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -343,6 +344,30 @@ fun PlaylistScreen(id: String) {
     }
     val loaded = rememberLoaded(id, version) { model.entries(id) }
     val entries = loaded.value
+    val editable = model.adult && playlist?.isEditable == true
+    var arranging by remember { mutableStateOf(false) }
+    // The reload that follows a move clears the model's error, so a refusal is kept here.
+    var refused by remember { mutableStateOf<String?>(null) }
+    var moves by remember { mutableIntStateOf(0) }
+    // Only the newest interaction's reload is applied, so an older one cannot undo a move since.
+    val order =
+        rememberOrdering<PlaylistEntry>(
+            { it.id },
+            { loaded.value.orEmpty() },
+            { loaded.value = it },
+            {
+                refused = null
+                moves += 1
+            },
+        ) { entry, from ->
+            moves += 1
+            val mine = moves
+            val at = loaded.value.orEmpty().indexOfFirst { it.id == entry.id }
+            scope.launch {
+                if (at != from && !model.move(entry, at)) refused = model.error
+                if (mine == moves) loaded.reload()
+            }
+        }
     val play = { entryId: String?, shuffled: Boolean ->
         playlist?.let { scope.launch { playFrom(nav, it, entryId, shuffled) } }
         Unit
@@ -355,7 +380,10 @@ fun PlaylistScreen(id: String) {
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 BackBar("Back") {
-                    if (playlist != null && (playlist.isOwned || nav.downloads != null))
+                    if (arranging) TextButton({ arranging = false }) { Text("Done") }
+                    else if (
+                        playlist != null && (playlist.isOwned || nav.downloads != null || editable)
+                    )
                         Box {
                             var open by remember { mutableStateOf(false) }
                             var downloading by remember { mutableStateOf<DownloadAsk?>(null) }
@@ -375,6 +403,15 @@ fun PlaylistScreen(id: String) {
                                         {
                                             open = false
                                             ruling = true
+                                        },
+                                        enabled = !nav.app.offline,
+                                    )
+                                if (editable)
+                                    DropdownMenuItem(
+                                        { Text("Edit order") },
+                                        {
+                                            open = false
+                                            arranging = true
                                         },
                                         enabled = !nav.app.offline,
                                     )
@@ -443,38 +480,66 @@ fun PlaylistScreen(id: String) {
                     playlist.sharedBy?.let { Text(it, color = Palette.dim) }
                 }
             }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (playlist.itemCount > 0) {
-                        // Offline, part of it on the device plays as it does; none of it cannot.
-                        val playable =
-                            entries?.any { it.itemId == null || nav.canPlay(it.itemId!!) } ?: true
-                        Pill(
-                            "Play",
-                            { play(null, false) },
-                            primary = true,
-                            icon = R.drawable.ic_play,
-                            enabled = playable,
-                        )
-                        if (playlist.kind == PlaylistKind.music)
+            if (!arranging)
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (playlist.itemCount > 0) {
+                            // Offline, part of it on the device plays as it does; none of it
+                            // cannot.
+                            val playable =
+                                entries?.any { it.itemId == null || nav.canPlay(it.itemId!!) }
+                                    ?: true
                             Pill(
-                                "Shuffle",
-                                { play(null, true) },
-                                icon = R.drawable.ic_shuffle,
+                                "Play",
+                                { play(null, false) },
+                                primary = true,
+                                icon = R.drawable.ic_play,
                                 enabled = playable,
                             )
+                            if (playlist.kind == PlaylistKind.music)
+                                Pill(
+                                    "Shuffle",
+                                    { play(null, true) },
+                                    icon = R.drawable.ic_shuffle,
+                                    enabled = playable,
+                                )
+                        }
                     }
                 }
-            }
-            entryRows(
-                nav,
-                entries,
-                { play(it.id, false) },
-                "Nothing in this playlist yet.",
-                editable = model.adult && playlist.isEditable,
-            ) {
-                version++
-            }
+            if (arranging) {
+                (refused ?: model.error)?.let { item { Text(it, color = Palette.accent) } }
+                itemsIndexed(entries.orEmpty(), key = { _, e -> e.id }) { index, entry ->
+                    OrderRow(order, entry, entry.id, index, entries.orEmpty().size, entry.title) {
+                        entry.collectionId?.let { CollectionArt(it, entry.artUrl, 48.dp, 6.dp) }
+                            ?: AlbumArt(entry.artId!!, entry.artUrl, 48.dp, 6.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                entry.title,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(entry.caption, fontSize = 12.sp, color = Palette.dim, maxLines = 1)
+                        }
+                    }
+                }
+                item {
+                    Text(
+                        "Drag to reorder. Everyone who can see this playlist sees your order.",
+                        color = Palette.secondary,
+                        fontSize = 13.sp,
+                    )
+                }
+            } else
+                entryRows(
+                    nav,
+                    entries,
+                    { play(it.id, false) },
+                    "Nothing in this playlist yet.",
+                    editable = editable,
+                ) {
+                    version++
+                }
         }
     }
 }
