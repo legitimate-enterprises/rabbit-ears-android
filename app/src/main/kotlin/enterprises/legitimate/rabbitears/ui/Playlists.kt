@@ -110,7 +110,11 @@ fun PlaylistTile(p: Playlist, modifier: Modifier = Modifier) {
             Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small),
             PlaceholderKind.Playlist,
         ) {
-            StatusBadges(isDownloaded(DownloadTarget(playlistId = p.id)), shared = p.isShared)
+            StatusBadges(
+                isDownloaded(DownloadTarget(playlistId = p.id)),
+                shared = p.isShared,
+                smart = p.isSmart,
+            )
         }
         TileText(p.name, listOfNotNull(playlistCaption(p), p.sharedBy).joinToString(" · "))
     }

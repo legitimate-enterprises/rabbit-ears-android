@@ -56,8 +56,10 @@ import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.DownloadPlan
 import enterprises.legitimate.rabbitears.kit.DownloadRequest
 import enterprises.legitimate.rabbitears.kit.Format
+import enterprises.legitimate.rabbitears.kit.StatusMark
 import enterprises.legitimate.rabbitears.kit.TitleState
 import enterprises.legitimate.rabbitears.kit.pages
+import enterprises.legitimate.rabbitears.kit.statusMarks
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
@@ -276,8 +278,8 @@ fun rememberPlayable(on: Boolean): Set<String>? = LocalNav.current.playable().ta
 @Composable fun isDownloaded(id: String) = isDownloaded(DownloadTarget(itemId = id))
 
 /**
- * The marks in the artwork's bottom end corner, laid right to left with Downloaded rightmost,
- * Shared beside it and In your order leftmost; [overBar] lifts them above a [TileBar].
+ * The marks in the artwork's bottom end corner, laid right to left in [statusMarks]' order;
+ * [overBar] lifts them above a [TileBar].
  */
 @Composable
 fun BoxScope.StatusBadges(
@@ -285,15 +287,21 @@ fun BoxScope.StatusBadges(
     shared: Boolean = false,
     overBar: Boolean = false,
     ordered: Boolean = false,
+    smart: Boolean = false,
 ) {
     Row(
         Modifier.align(Alignment.BottomEnd)
             .padding(end = 6.dp, bottom = if (overBar) 10.dp else 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (ordered) StatusBadge(R.drawable.ic_swap_vert, "In your order")
-        if (shared) StatusBadge(R.drawable.ic_people, "Shared")
-        if (downloaded) StatusBadge(R.drawable.ic_download, "Downloaded")
+        statusMarks(downloaded, shared, smart, ordered).asReversed().forEach {
+            when (it) {
+                StatusMark.Downloaded -> StatusBadge(R.drawable.ic_download, "Downloaded")
+                StatusMark.Shared -> StatusBadge(R.drawable.ic_people, "Shared")
+                StatusMark.Smart -> StatusBadge(R.drawable.ic_sparkle, "Smart", Palette.dim)
+                StatusMark.Ordered -> StatusBadge(R.drawable.ic_swap_vert, "In your order")
+            }
+        }
     }
 }
 
@@ -309,14 +317,14 @@ fun DownloadedMark() {
 }
 
 @Composable
-private fun StatusBadge(icon: Int, label: String) {
+private fun StatusBadge(icon: Int, label: String, tint: Color = Palette.accent) {
     Box(
         Modifier.size(22.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape).semantics {
             contentDescription = label
         },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), null, Modifier.size(14.dp), tint = Palette.accent)
+        Icon(painterResource(icon), null, Modifier.size(14.dp), tint = tint)
     }
 }
 

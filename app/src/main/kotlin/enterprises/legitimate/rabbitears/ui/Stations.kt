@@ -165,6 +165,11 @@ fun StationTile(station: Station, modifier: Modifier = Modifier, onNow: Boolean 
     Column(modifier.then(tap)) {
         Box(Modifier.fillMaxWidth().aspectRatio(shape(station)).clip(MaterialTheme.shapes.small)) {
             StationArt(station, Modifier.matchParentSize())
+            StatusBadges(
+                false,
+                smart = station.smart == true,
+                overBar = onNow && Stations.onNowFraction(station.onAir) != null,
+            )
             if (onNow) {
                 PlayMark()
                 Stations.onNowFraction(station.onAir)?.let { TileBar(it, label = null) }
@@ -203,12 +208,19 @@ private fun StationRow(station: Station) {
                 .clip(MaterialTheme.shapes.small),
         )
         Column(Modifier.weight(1f)) {
-            Text(
-                station.name,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    station.name,
+                    Modifier.weight(1f, fill = false),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (station.smart == true) SmartMark()
+            }
             CaptionLines(Stations.caption(station.onAir, station.kind))
         }
     }

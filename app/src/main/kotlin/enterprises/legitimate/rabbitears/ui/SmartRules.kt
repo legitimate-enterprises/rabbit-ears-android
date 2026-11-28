@@ -60,6 +60,17 @@ fun SmartBadge() {
     }
 }
 
+/** A text row's Smart mark, after a smart list's name. */
+@Composable
+fun SmartMark() {
+    Icon(
+        painterResource(R.drawable.ic_sparkle),
+        "Smart",
+        Modifier.size(14.dp),
+        tint = Palette.dim,
+    )
+}
+
 /** A new list's Smart switch, off and disabled offline, where rules cannot be written. */
 @Composable
 fun SmartSwitch(on: Boolean, onChange: (Boolean) -> Unit) {

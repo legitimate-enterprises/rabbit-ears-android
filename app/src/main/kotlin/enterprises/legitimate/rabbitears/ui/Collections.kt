@@ -67,6 +67,7 @@ fun CollectionTile(c: Collection, modifier: Modifier = Modifier) {
             StatusBadges(
                 isDownloaded(DownloadTarget(collectionId = c.id)),
                 ordered = c.customOrder == true,
+                smart = c.smart == true,
             )
         }
         TileText(c.name, c.caption)
