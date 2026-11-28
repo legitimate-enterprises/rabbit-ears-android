@@ -63,10 +63,13 @@ fun Who(app: AppModel) {
         if (profile.hasPin) asking = profile
         else
             scope.launch {
-                error =
-                    runCatching { app.choose(profile) }
-                        .exceptionOrNull()
-                        ?.let { AppError.from(it).message }
+                // A PIN set since the list loaded is asked for.
+                val refused = runCatching {
+                    app.choose(profile)
+                }
+                    .exceptionOrNull()
+                    ?.let { AppError.from(it) }
+                if (refused == AppError.PinRequired) asking = profile else error = refused?.message
             }
     }
 
