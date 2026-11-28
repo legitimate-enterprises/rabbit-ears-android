@@ -4,7 +4,7 @@ import java.io.IOException
 
 /** What went wrong, in the words the account boards use. */
 open class AppError(override val message: String) : Exception(message) {
-    object BadServer : AppError("Enter a server address, such as https://media.example.com.")
+    object BadServer : AppError("Enter a server address, such as media.example.com.")
 
     object Unreachable : AppError("Can't reach that server.")
 
@@ -20,7 +20,7 @@ open class AppError(override val message: String) : Exception(message) {
 
     object SignedOut : AppError("Signed out.")
 
-    object WrongPassword : AppError("The password is wrong.")
+    object WrongPassword : AppError("The current password is wrong.")
 
     object InviteInvalid : AppError("This invite is no longer valid. Ask for a new one.")
 
@@ -41,8 +41,9 @@ open class AppError(override val message: String) : Exception(message) {
             if (error is AppError) return error
             val api =
                 ApiError.from(error)
+                    // Text not written for people, such as a decoder's, is never shown.
                     ?: return if (error is IOException) Unreachable
-                    else AppError(error.message ?: "Something went wrong.")
+                    else AppError("Something went wrong.")
             return when (api.code) {
                 "unauthorized" -> unauthorized
                 "pin_locked" -> PinLocked
