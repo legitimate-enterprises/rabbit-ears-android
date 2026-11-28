@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -251,6 +252,11 @@ fun AddKid(
         val state =
             rememberDatePickerState(
                 form.birthday.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+                selectableDates =
+                    object : SelectableDates {
+                        override fun isSelectableDate(utcTimeMillis: Long) =
+                            utcTimeMillis <= System.currentTimeMillis()
+                    },
             )
         DatePickerDialog(
             { picking = false },
