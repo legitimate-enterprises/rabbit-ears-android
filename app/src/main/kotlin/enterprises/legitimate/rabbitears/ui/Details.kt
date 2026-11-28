@@ -835,6 +835,7 @@ private fun EpisodeRow(item: Item, current: Boolean, wide: Boolean) {
                 .clip(MaterialTheme.shapes.medium)
                 .background(if (current) Palette.raised else Color.Transparent)
                 .then(gesture)
+                .dimmedOffline(item.id)
                 .padding(if (wide) 12.dp else 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
