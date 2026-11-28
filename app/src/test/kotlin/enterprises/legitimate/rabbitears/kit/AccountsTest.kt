@@ -59,7 +59,7 @@ class AccountsTest {
         val preview = app.joinPreview("192.168.1.20", "7kq4mnp2")
         assertEquals("Bea", preview.name)
         assertEquals("Helga", preview.invitedBy)
-        assertNull(server.calls.single().auth)
+        assertNull(server.called("GET /join/7KQ4-MNP2").single().auth)
     }
 
     @Test
@@ -69,7 +69,7 @@ class AccountsTest {
             AppError.InviteInvalid,
             runCatching { app.joinPreview("192.168.1.20", code) }.exceptionOrNull(),
         )
-        assertEquals(1, server.calls.size)
+        assertEquals(1, server.called("GET /join/7KQ4-MNP2").size)
         val away = runCatching { app.joinPreview("media.example.com", "7KQ4-MNP2") }
         assertEquals(AppError.InsecureServer, away.exceptionOrNull())
     }

@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.AcceptRequest
@@ -137,12 +138,19 @@ class AppModel(
     /** What the server last called itself, stored so it shows before the network answers. */
     private var serverName by mutableStateOf(store.serverName)
 
+    /** What servers an invite reached called themselves, by base address. */
+    private val serverNames = mutableStateMapOf<String, String>()
+
     /**
-     * Names the place [typed] reaches, for headings: the server's own name once it is the stored
-     * server and has given one, else the product's.
+     * Names the place [typed] reaches, for headings: the server's own name once it has given one,
+     * else the product's.
      */
-    fun placeName(typed: String): String =
-        serverName?.takeIf { ServerEndpoint.parse(typed)?.base == store.server } ?: "Rabbit Ears"
+    fun placeName(typed: String): String {
+        val base = ServerEndpoint.parse(typed)?.base
+        return base?.let(serverNames::get)
+            ?: serverName?.takeIf { base == store.server }
+            ?: "Rabbit Ears"
+    }
 
     private fun nameServer(name: String?) {
         serverName = name?.takeIf { it.isNotBlank() }
@@ -259,8 +267,15 @@ class AppModel(
     suspend fun joinPreview(server: String, code: String): JoinPreview {
         val endpoint = secure(server)
         val canonical = JoinCode.normalize(code) ?: throw AppError.InviteInvalid
+        val api = Api(endpoint, null, http)
+        // Best effort: an invite names the server before anyone signs in to it.
+        runCatching { api.call { system.getHealth() } }
+            .getOrNull()
+            ?.serverName
+            ?.takeIf { it.isNotBlank() }
+            ?.let { serverNames[endpoint.base] = it }
         return try {
-            Api(endpoint, null, http).call { auth.getJoin(canonical) }
+            api.call { auth.getJoin(canonical) }
         } catch (e: Exception) {
             throw if (ApiError.from(e)?.status == 404) AppError.InviteInvalid else AppError.from(e)
         }

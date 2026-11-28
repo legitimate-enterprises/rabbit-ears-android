@@ -538,6 +538,19 @@ class AppModelTest {
     }
 
     @Test
+    fun anInvitesServerNamesItselfBeforeAnyoneSignsIn() = runBlocking {
+        server.on("GET /health", body = health("Home Media"))
+        server.on(
+            "GET /join/7KQ4-MNP2",
+            body = """{"name":"Bea","expiresAt":"${Json.T}","invitedBy":"Helga"}""",
+        )
+        app.joinPreview("192.168.1.20", "7KQ4-MNP2")
+        assertEquals("Home Media", app.placeName("192.168.1.20"))
+        assertEquals("Rabbit Ears", app.placeName("192.168.1.30"))
+        assertNull(store.serverName)
+    }
+
+    @Test
     fun theStoredNameShowsAtLaunchAndIsReadAgainFromTheServer() = runBlocking {
         stored(Json.me())
         store.serverName = "Old Name"
