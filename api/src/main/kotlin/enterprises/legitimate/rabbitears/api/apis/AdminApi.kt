@@ -76,6 +76,7 @@ import enterprises.legitimate.rabbitears.api.models.OccasionMemberPage
 import enterprises.legitimate.rabbitears.api.models.PasswordInput
 import enterprises.legitimate.rabbitears.api.models.Person
 import enterprises.legitimate.rabbitears.api.models.PersonInput
+import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.SearchResult
 import enterprises.legitimate.rabbitears.api.models.SeekPreview
 import enterprises.legitimate.rabbitears.api.models.SeekPreviewPage
@@ -2604,6 +2605,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * 
      * @param level Minimum level; entries at or above it match. (optional)
      * @param source  (optional)
+     * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)
      * @param q Case-insensitive substring of the message. (optional)
@@ -2616,8 +2618,8 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun downloadLogs(level: LogLevel? = null, source: kotlin.String? = null, since: java.time.OffsetDateTime? = null, until: java.time.OffsetDateTime? = null, q: kotlin.String? = null) : kotlin.String {
-        val localVarResponse = downloadLogsWithHttpInfo(level = level, source = source, since = since, until = until, q = q)
+    fun downloadLogs(level: LogLevel? = null, source: kotlin.String? = null, platform: Platform? = null, since: java.time.OffsetDateTime? = null, until: java.time.OffsetDateTime? = null, q: kotlin.String? = null) : kotlin.String {
+        val localVarResponse = downloadLogsWithHttpInfo(level = level, source = source, platform = platform, since = since, until = until, q = q)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as kotlin.String
@@ -2640,6 +2642,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * 
      * @param level Minimum level; entries at or above it match. (optional)
      * @param source  (optional)
+     * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)
      * @param q Case-insensitive substring of the message. (optional)
@@ -2649,8 +2652,8 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun downloadLogsWithHttpInfo(level: LogLevel?, source: kotlin.String?, since: java.time.OffsetDateTime?, until: java.time.OffsetDateTime?, q: kotlin.String?) : ApiResponse<kotlin.String?> {
-        val localVariableConfig = downloadLogsRequestConfig(level = level, source = source, since = since, until = until, q = q)
+    fun downloadLogsWithHttpInfo(level: LogLevel?, source: kotlin.String?, platform: Platform?, since: java.time.OffsetDateTime?, until: java.time.OffsetDateTime?, q: kotlin.String?) : ApiResponse<kotlin.String?> {
+        val localVariableConfig = downloadLogsRequestConfig(level = level, source = source, platform = platform, since = since, until = until, q = q)
 
         return request<Unit, kotlin.String>(
             localVariableConfig
@@ -2662,12 +2665,13 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      *
      * @param level Minimum level; entries at or above it match. (optional)
      * @param source  (optional)
+     * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)
      * @param q Case-insensitive substring of the message. (optional)
      * @return RequestConfig
      */
-    fun downloadLogsRequestConfig(level: LogLevel?, source: kotlin.String?, since: java.time.OffsetDateTime?, until: java.time.OffsetDateTime?, q: kotlin.String?) : RequestConfig<Unit> {
+    fun downloadLogsRequestConfig(level: LogLevel?, source: kotlin.String?, platform: Platform?, since: java.time.OffsetDateTime?, until: java.time.OffsetDateTime?, q: kotlin.String?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
@@ -2676,6 +2680,9 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
                 }
                 if (source != null) {
                     put("source", listOf(source.toString()))
+                }
+                if (platform != null) {
+                    put("platform", listOf(platform.toString()))
                 }
                 if (since != null) {
                     put("since", listOf(parseDateToQueryString<java.time.OffsetDateTime>(since)))
@@ -4836,6 +4843,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * 
      * @param level Minimum level; entries at or above it match. (optional)
      * @param source  (optional)
+     * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)
      * @param q Case-insensitive substring of the message. (optional)
@@ -4850,8 +4858,8 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listLogs(level: LogLevel? = null, source: kotlin.String? = null, since: java.time.OffsetDateTime? = null, until: java.time.OffsetDateTime? = null, q: kotlin.String? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : LogEntryPage {
-        val localVarResponse = listLogsWithHttpInfo(level = level, source = source, since = since, until = until, q = q, limit = limit, offset = offset)
+    fun listLogs(level: LogLevel? = null, source: kotlin.String? = null, platform: Platform? = null, since: java.time.OffsetDateTime? = null, until: java.time.OffsetDateTime? = null, q: kotlin.String? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : LogEntryPage {
+        val localVarResponse = listLogsWithHttpInfo(level = level, source = source, platform = platform, since = since, until = until, q = q, limit = limit, offset = offset)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as LogEntryPage
@@ -4874,6 +4882,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * 
      * @param level Minimum level; entries at or above it match. (optional)
      * @param source  (optional)
+     * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)
      * @param q Case-insensitive substring of the message. (optional)
@@ -4885,8 +4894,8 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listLogsWithHttpInfo(level: LogLevel?, source: kotlin.String?, since: java.time.OffsetDateTime?, until: java.time.OffsetDateTime?, q: kotlin.String?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<LogEntryPage?> {
-        val localVariableConfig = listLogsRequestConfig(level = level, source = source, since = since, until = until, q = q, limit = limit, offset = offset)
+    fun listLogsWithHttpInfo(level: LogLevel?, source: kotlin.String?, platform: Platform?, since: java.time.OffsetDateTime?, until: java.time.OffsetDateTime?, q: kotlin.String?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<LogEntryPage?> {
+        val localVariableConfig = listLogsRequestConfig(level = level, source = source, platform = platform, since = since, until = until, q = q, limit = limit, offset = offset)
 
         return request<Unit, LogEntryPage>(
             localVariableConfig
@@ -4898,6 +4907,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      *
      * @param level Minimum level; entries at or above it match. (optional)
      * @param source  (optional)
+     * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)
      * @param q Case-insensitive substring of the message. (optional)
@@ -4905,7 +4915,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @param offset  (optional, default to 0)
      * @return RequestConfig
      */
-    fun listLogsRequestConfig(level: LogLevel?, source: kotlin.String?, since: java.time.OffsetDateTime?, until: java.time.OffsetDateTime?, q: kotlin.String?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
+    fun listLogsRequestConfig(level: LogLevel?, source: kotlin.String?, platform: Platform?, since: java.time.OffsetDateTime?, until: java.time.OffsetDateTime?, q: kotlin.String?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
@@ -4914,6 +4924,9 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
                 }
                 if (source != null) {
                     put("source", listOf(source.toString()))
+                }
+                if (platform != null) {
+                    put("platform", listOf(platform.toString()))
                 }
                 if (since != null) {
                     put("since", listOf(parseDateToQueryString<java.time.OffsetDateTime>(since)))

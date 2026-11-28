@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.ClientErrorOrigin
 import enterprises.legitimate.rabbitears.api.models.LogLevel
 
 import kotlinx.serialization.Serializable
@@ -37,12 +38,13 @@ import kotlinx.serialization.encoding.Encoder
  * @param id
  * @param at
  * @param level
- * @param source Subsystem: scan, tmdb, playback, transcode, task, auth, http or server.
+ * @param source Subsystem: scan, tmdb, playback, transcode, task, auth, http or server; client for an entry a client app reported.
  * @param message
  * @param sessionId
  * @param itemId
  * @param ffmpegCommand The exact command line an encoder was started with.
  * @param transcodeReason Why the playback decision was not direct play.
+ * @param client
  */
 @Serializable
 
@@ -57,7 +59,7 @@ data class LogEntry (
     @Contextual @SerialName(value = "level")
     val level: LogLevel,
 
-    /* Subsystem: scan, tmdb, playback, transcode, task, auth, http or server. */
+    /* Subsystem: scan, tmdb, playback, transcode, task, auth, http or server; client for an entry a client app reported. */
     @SerialName(value = "source")
     val source: kotlin.String,
 
@@ -76,7 +78,10 @@ data class LogEntry (
 
     /* Why the playback decision was not direct play. */
     @SerialName(value = "transcodeReason")
-    val transcodeReason: kotlin.String? = null
+    val transcodeReason: kotlin.String? = null,
+
+    @SerialName(value = "client")
+    val client: ClientErrorOrigin? = null
 
 ) {
 

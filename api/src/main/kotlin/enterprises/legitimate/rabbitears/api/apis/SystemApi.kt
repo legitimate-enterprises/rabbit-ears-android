@@ -28,6 +28,8 @@ import okhttp3.Call
 import okhttp3.HttpUrl
 
 import enterprises.legitimate.rabbitears.api.models.Attribution
+import enterprises.legitimate.rabbitears.api.models.ClientErrorBatch
+import enterprises.legitimate.rabbitears.api.models.Error
 import enterprises.legitimate.rabbitears.api.models.Health
 
 import kotlinx.serialization.SerialName
@@ -192,6 +194,78 @@ open class SystemApi(basePath: kotlin.String = defaultBasePath, client: Call.Fac
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = false,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /client-errors
+     * Stores errors a client app met, for the admin Logs page.
+     * For an error worth an admin&#39;s attention: one that put an error screen in front of the person, stopped what they asked for, or was not caught. The device, its platform and the acting profile are the caller&#39;s, never the body&#39;s. An entry whose id is stored already, sent before or replayed, is skipped, and the answer is still 204. An &#x60;at&#x60; ahead of the server&#39;s clock is taken as now. listLogs shows each entry at level error with source &#x60;client&#x60;. More than 100 entries from one device within an hour answer 429 and store none of the batch, so a replayed batch past that is rejected with too_many_requests. The server keeps client entries 30 days, at most the newest 10,000, apart from its own entries, so clients cannot push those out. The text is shown to admins as sent, with control characters escaped and credentials the server recognizes redacted: a client sends no tokens, passwords, PINs, email addresses, stream URLs or other URLs with credentials in them.
+     * @param clientErrorBatch 
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun reportClientErrors(clientErrorBatch: ClientErrorBatch) : Unit {
+        val localVarResponse = reportClientErrorsWithHttpInfo(clientErrorBatch = clientErrorBatch)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /client-errors
+     * Stores errors a client app met, for the admin Logs page.
+     * For an error worth an admin&#39;s attention: one that put an error screen in front of the person, stopped what they asked for, or was not caught. The device, its platform and the acting profile are the caller&#39;s, never the body&#39;s. An entry whose id is stored already, sent before or replayed, is skipped, and the answer is still 204. An &#x60;at&#x60; ahead of the server&#39;s clock is taken as now. listLogs shows each entry at level error with source &#x60;client&#x60;. More than 100 entries from one device within an hour answer 429 and store none of the batch, so a replayed batch past that is rejected with too_many_requests. The server keeps client entries 30 days, at most the newest 10,000, apart from its own entries, so clients cannot push those out. The text is shown to admins as sent, with control characters escaped and credentials the server recognizes redacted: a client sends no tokens, passwords, PINs, email addresses, stream URLs or other URLs with credentials in them.
+     * @param clientErrorBatch 
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun reportClientErrorsWithHttpInfo(clientErrorBatch: ClientErrorBatch) : ApiResponse<Unit?> {
+        val localVariableConfig = reportClientErrorsRequestConfig(clientErrorBatch = clientErrorBatch)
+
+        return request<ClientErrorBatch, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation reportClientErrors
+     *
+     * @param clientErrorBatch 
+     * @return RequestConfig
+     */
+    fun reportClientErrorsRequestConfig(clientErrorBatch: ClientErrorBatch) : RequestConfig<ClientErrorBatch> {
+        val localVariableBody = clientErrorBatch
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/client-errors",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
             body = localVariableBody
         )
     }
