@@ -182,6 +182,11 @@ private fun PlayerScreen(route: Route.Player) {
     var handed by remember { mutableStateOf(false) }
     LaunchedEffect(synced, handed) { if (synced || handed) together?.run() }
     DisposableEffect(together) { onDispose { together?.detach() } }
+    // Closing leaves a Watch together in sync, which ends it for both: no player would follow it.
+    val close = {
+        if (synced) sessions.launch { together?.leave() }
+        nav.back()
+    }
     val playNext = {
         nextId?.let {
             nav.back()
@@ -264,7 +269,7 @@ private fun PlayerScreen(route: Route.Player) {
     }
     // At the end Up next offers what follows; with nothing next, or in a Watch together, it closes.
     output.onEnded = {
-        if (together?.current != null) nav.back()
+        if (together?.current != null) close()
         else
             scope.launch {
                 val next = runCatching {
@@ -301,6 +306,7 @@ private fun PlayerScreen(route: Route.Player) {
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var scrubbing by remember { mutableStateOf<Long?>(null) }
     BackHandler(sheet != null) { sheet = null }
+    BackHandler(sheet == null && synced) { close() }
     var touches by remember { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -372,7 +378,7 @@ private fun PlayerScreen(route: Route.Player) {
                 duration = duration,
                 scrubbing = scrubbing,
                 hasNext = nextId != null,
-                onBack = { nav.back() },
+                onBack = close,
                 onPip =
                     pipActivity?.let {
                         {
