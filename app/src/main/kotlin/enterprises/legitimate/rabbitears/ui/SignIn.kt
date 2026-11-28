@@ -66,7 +66,7 @@ fun SignIn(app: AppModel) {
     var email by rememberSaveable { mutableStateOf("") }
     // Saved instance state may be written to disk by the system; a password stays in memory.
     var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<AppError?>(null) }
     var busy by remember { mutableStateOf(false) }
     val found = remember { mutableStateListOf<FoundServer>() }
     val scope = rememberCoroutineScope()
@@ -99,7 +99,7 @@ fun SignIn(app: AppModel) {
             try {
                 app.signIn(server, email, password)
             } catch (e: AppError) {
-                error = e.message
+                error = e
             }
             busy = false
         }
@@ -117,6 +117,8 @@ fun SignIn(app: AppModel) {
             { server = it },
             Modifier.fillMaxWidth(),
             label = { Text("Server") },
+            isError = error?.aboutServer == true,
+            supportingText = error?.takeIf { it.aboutServer }?.let { { Text(it.message) } },
             singleLine = true,
             keyboardOptions =
                 KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
@@ -148,7 +150,7 @@ fun SignIn(app: AppModel) {
                 KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { submit() }),
         )
-        error?.let { Text(it, color = Palette.accent) }
+        error?.takeIf { !it.aboutServer }?.let { Text(it.message, color = Palette.accent) }
         Pill(
             if (busy) "Signing in…" else "Sign in",
             ::submit,

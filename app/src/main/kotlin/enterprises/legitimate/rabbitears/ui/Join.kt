@@ -85,6 +85,8 @@ fun Join(app: AppModel, back: () -> Unit) {
                     { server = it },
                     Modifier.fillMaxWidth(),
                     label = { Text("Server") },
+                    isError = error != null,
+                    supportingText = error?.let { { Text(it.message) } },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
@@ -107,7 +109,6 @@ fun Join(app: AppModel, back: () -> Unit) {
                             autoCorrectEnabled = false,
                         ),
                 )
-                error?.let { Text(it.message, color = Palette.accent) }
                 Pill(
                     "Continue",
                     {

@@ -4,6 +4,10 @@ import java.io.IOException
 
 /** What went wrong, in the words the account boards use. */
 open class AppError(override val message: String) : Exception(message) {
+    /** An error about the server typed, which shows under its field. */
+    val aboutServer: Boolean
+        get() = this === BadServer || this === Unreachable || this === InsecureServer
+
     object BadServer : AppError("Enter a server address, such as media.example.com.")
 
     object Unreachable : AppError("Can't reach that server.")
