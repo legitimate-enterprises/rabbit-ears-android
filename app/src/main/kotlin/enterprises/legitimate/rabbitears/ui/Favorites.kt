@@ -123,7 +123,13 @@ fun Favorites() {
         item { Strip("Episodes", found.episodes, tile = title) }
         item {
             Strip("Artists", found.artists) {
-                Round(ArtworkPath.item(it.id, it.posterUrl), it.id, it.name, isDownloaded(it.id)) {
+                Round(
+                    ArtworkPath.item(it.id, it.posterUrl),
+                    it.id,
+                    it.name,
+                    isDownloaded(it.id),
+                    held = Held.Artist(it.id),
+                ) {
                     nav.open(Route.Artist(it.id))
                 }
             }

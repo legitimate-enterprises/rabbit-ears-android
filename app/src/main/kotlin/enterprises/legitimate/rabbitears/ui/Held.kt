@@ -11,13 +11,15 @@ import androidx.compose.ui.Modifier
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
+import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.kit.TitleKind
 import enterprises.legitimate.rabbitears.kit.resumeProgress
+import kotlinx.coroutines.launch
 
-/** A movie, show, season, episode, video or song that a tile or row stands for. */
+/** A movie, show, season, episode, video, album, artist or song that a tile or row stands for. */
 sealed interface Held {
     val id: String
 
@@ -41,6 +43,15 @@ sealed interface Held {
         override val id
             get() = song.id
     }
+
+    /** An album, whose menu plays, shuffles and stars it. */
+    class Album(val album: MusicAlbum) : Held {
+        override val id
+            get() = album.id
+    }
+
+    /** An artist, whose menu only stars them. */
+    class Artist(override val id: String) : Held
 }
 
 /** The watched fraction its tile or row shows, as its menu's Play would resume. */
@@ -50,7 +61,9 @@ fun Held.progress(): Double? =
         is Held.Title ->
             LocalNav.current.catalog.catalog.let { it.resumeProgress(it.item(id) ?: item) }
         is Held.Video -> video.resumeProgress()
-        is Held.Song -> null
+        is Held.Song,
+        is Held.Album,
+        is Held.Artist -> null
     }
 
 /**
@@ -106,6 +119,18 @@ fun Hold(
                     SelectEntry(selection, held.id, close)
                     FavoriteMenuItem(held.id, FavoriteKind.song)
                 }
+            is Held.Album ->
+                DropdownMenu(shown, close) {
+                    SelectEntry(selection, held.id, close)
+                    PlayEntry(held.album, false, close)
+                    PlayEntry(held.album, true, close)
+                    FavoriteMenuItem(held.id, FavoriteKind.album)
+                }
+            is Held.Artist ->
+                DropdownMenu(shown, close) {
+                    SelectEntry(selection, held.id, close)
+                    FavoriteMenuItem(held.id, FavoriteKind.artist)
+                }
         }
     }
 }
@@ -143,6 +168,23 @@ private fun PlayEntry(item: Item, close: () -> Unit) {
     ) {
         close()
         nav.play(start.itemId, start.positionMs, editionId = start.editionId)
+    }
+}
+
+@Composable
+private fun PlayEntry(album: MusicAlbum, shuffled: Boolean, close: () -> Unit) {
+    val nav = LocalNav.current
+    MenuAction(
+        if (shuffled) "Shuffle" else "Play",
+        nav.canPlay(album.id),
+        "Needs the server".takeUnless { nav.canPlay(album.id) },
+    ) {
+        close()
+        val music = nav.music ?: return@MenuAction
+        music.scope.launch {
+            val songs = nav.musicLibrary.album(album.id)?.songs ?: return@launch
+            music.play(songs, source = album.title, shuffled = shuffled)
+        }
     }
 }
 

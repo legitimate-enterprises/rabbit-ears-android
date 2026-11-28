@@ -230,32 +230,36 @@ fun MusicTab() {
                     MusicView.Artists -> {
                         if (artists?.isEmpty() == true) empty(none)
                         items(artists.orEmpty(), key = { it.id }) { artist ->
-                            Column(
-                                Modifier.pick(selection, artist.id) {
-                                        nav.open(Route.Artist(artist.id))
+                            Hold(
+                                Held.Artist(artist.id),
+                                selection,
+                                { nav.open(Route.Artist(artist.id)) },
+                            ) { gesture ->
+                                Column(
+                                    gesture.dimmedOffline(artist.id),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    // The badge sits outside the circle's clip, on its square's
+                                    // corner.
+                                    Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                                        Art(
+                                            ArtworkPath.item(artist.id, artist.posterUrl),
+                                            artColor(artist.id),
+                                            Modifier.matchParentSize().clip(CircleShape),
+                                            PlaceholderKind.Artist,
+                                        )
+                                        StatusBadges(isDownloaded(artist.id))
                                     }
-                                    .dimmedOffline(artist.id),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                // The badge sits outside the circle's clip, on its square's corner.
-                                Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                                    Art(
-                                        ArtworkPath.item(artist.id, artist.posterUrl),
-                                        artColor(artist.id),
-                                        Modifier.matchParentSize().clip(CircleShape),
-                                        PlaceholderKind.Artist,
+                                    Text(
+                                        artist.name,
+                                        Modifier.padding(top = 6.dp),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
                                     )
-                                    StatusBadges(isDownloaded(artist.id))
                                 }
-                                Text(
-                                    artist.name,
-                                    Modifier.padding(top = 6.dp),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                )
                             }
                         }
                     }
@@ -370,20 +374,18 @@ fun AlbumTile(
     detail: String? = album.artistName,
 ) {
     val nav = LocalNav.current
-    Column(
-        modifier
-            .pick(selection, album.id) { nav.open(Route.Album(album.id)) }
-            .dimmedOffline(album.id),
-    ) {
-        Art(
-            ArtworkPath.item(album.id, album.posterUrl),
-            artColor(album.id),
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small),
-            PlaceholderKind.Album,
-        ) {
-            StatusBadges(isDownloaded(album.id))
+    Hold(Held.Album(album), selection, { nav.open(Route.Album(album.id)) }, modifier) { gesture ->
+        Column(gesture.dimmedOffline(album.id)) {
+            Art(
+                ArtworkPath.item(album.id, album.posterUrl),
+                artColor(album.id),
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small),
+                PlaceholderKind.Album,
+            ) {
+                StatusBadges(isDownloaded(album.id))
+            }
+            TileText(album.title, detail)
         }
-        TileText(album.title, detail)
     }
 }
 
