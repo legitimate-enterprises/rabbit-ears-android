@@ -13,6 +13,7 @@ import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicSong
+import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.kit.TitleKind
@@ -38,7 +39,7 @@ sealed interface Held {
             get() = video.id
     }
 
-    /** A song, whose menu only stars it; a tap plays it. */
+    /** A song, whose menu stars, downloads and adds it; a tap plays it. */
     class Song(val song: MusicSong) : Held {
         override val id
             get() = song.id
@@ -115,10 +116,17 @@ fun Hold(
                     PlayEntry(held.video, dismiss)
                 }
             is Held.Song ->
-                DropdownMenu(shown, close) {
-                    SelectEntry(selection, held.id, close)
-                    FavoriteMenuItem(held.id, FavoriteKind.song)
-                }
+                ActionMenu(
+                    shown,
+                    close,
+                    PlaylistKind.music,
+                    held.id,
+                    name = held.song.title,
+                    extras = { dismiss ->
+                        SelectEntry(selection, held.id, dismiss)
+                        FavoriteMenuItem(held.id, FavoriteKind.song)
+                    },
+                )
             is Held.Album ->
                 DropdownMenu(shown, close) {
                     SelectEntry(selection, held.id, close)
