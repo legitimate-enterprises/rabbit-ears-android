@@ -377,7 +377,12 @@ private fun PlayerScreen(route: Route.Player) {
                 now = scrubbing ?: now,
                 duration = duration,
                 scrubbing = scrubbing,
-                hasNext = nextId != null,
+                next =
+                    when {
+                        upcoming != null -> "Next"
+                        next != null -> "Next episode"
+                        else -> null
+                    },
                 onBack = close,
                 onPip =
                     pipActivity?.let {
@@ -468,7 +473,7 @@ private fun Controls(
     now: Long,
     duration: Long,
     scrubbing: Long?,
-    hasNext: Boolean,
+    next: String?,
     sync: (@Composable () -> Unit)?,
     onBack: () -> Unit,
     onPip: (() -> Unit)?,
@@ -571,7 +576,7 @@ private fun Controls(
                             "Subtitles",
                             { onSheet(Sheet.Subtitles) },
                         )
-                        if (hasNext) IconAction(R.drawable.ic_next, "Next", onNext)
+                        next?.let { IconAction(R.drawable.ic_next, it, onNext) }
                     }
                 }
             }
