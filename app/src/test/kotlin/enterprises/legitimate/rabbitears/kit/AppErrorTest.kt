@@ -36,6 +36,15 @@ class AppErrorTest {
     }
 
     @Test
+    fun onlyAServerThatIsNotAnsweringOffersTryAgain() {
+        fun offers(kind: Kind) = AppError.NoServer(kind, "media.example.com").offersTryAgain
+        assertTrue(offers(Kind.NotAnswering))
+        Kind.entries.filter { it != Kind.NotAnswering }.forEach { assertFalse(offers(it)) }
+        assertFalse(AppError.BadServer.offersTryAgain)
+        assertFalse(AppError.WrongCredentials.offersTryAgain)
+    }
+
+    @Test
     fun theAccountBoardsNameABareHostAndTheCurrentPassword() {
         assertEquals(
             "Enter a server address, such as media.example.com.",

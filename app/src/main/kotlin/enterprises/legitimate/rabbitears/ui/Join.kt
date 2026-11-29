@@ -70,6 +70,17 @@ fun Join(app: AppModel, back: () -> Unit) {
         }
     }
 
+    fun check() = attempt {
+        val at = app.check(server)
+        server = at.endpoint.typed
+        if (at.allowed) {
+            checked = at
+            val looked = app.joinPreview(server, code)
+            name = looked.name
+            preview = looked
+        } else asking = at
+    }
+
     asking?.let { at ->
         NotEncryptedDialog(at, { asking = null }) {
             checked = app.connectUnencrypted(at)
@@ -94,11 +105,14 @@ fun Join(app: AppModel, back: () -> Unit) {
                     {
                         server = it
                         checked = null
+                        if (error?.aboutServer == true) error = null
                     },
                     checked,
                     checking = false,
                     error,
                 )
+                if (error?.offersTryAgain == true)
+                    TextButton(::check) { Text("Try again", color = Palette.accent) }
                 OutlinedTextField(
                     code,
                     { text ->
@@ -121,18 +135,7 @@ fun Join(app: AppModel, back: () -> Unit) {
                 )
                 Pill(
                     "Continue",
-                    {
-                        attempt {
-                            val at = app.check(server)
-                            server = at.endpoint.typed
-                            if (at.allowed) {
-                                checked = at
-                                val looked = app.joinPreview(server, code)
-                                name = looked.name
-                                preview = looked
-                            } else asking = at
-                        }
-                    },
+                    ::check,
                     Modifier.fillMaxWidth().height(48.dp),
                     primary = true,
                     enabled = !busy,

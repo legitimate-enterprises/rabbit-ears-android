@@ -40,8 +40,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -85,7 +83,6 @@ fun SignIn(app: AppModel) {
     var chosen by remember { mutableStateOf<ServerCheck?>(null) }
     var checking by remember { mutableStateOf<Job?>(null) }
     var asking by remember { mutableStateOf<ServerCheck?>(null) }
-    val field = remember { FocusRequester() }
     val found = remember { mutableStateListOf<FoundServer>() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -180,16 +177,10 @@ fun SignIn(app: AppModel) {
             chosen,
             checking != null,
             error?.takeIf { it.aboutServer },
-            Modifier.focusRequester(field),
             onLeave = ::check,
         )
-        if (error is AppError.NoServer)
-            Row {
-                TextButton(::check) { Text("Try again", color = Palette.accent) }
-                TextButton({ field.requestFocus() }) {
-                    Text("Change the address", color = Palette.accent)
-                }
-            }
+        if (error?.offersTryAgain == true)
+            TextButton(::check) { Text("Try again", color = Palette.accent) }
         if (found.isNotEmpty())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 found.forEach { s ->

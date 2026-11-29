@@ -13,6 +13,12 @@ open class AppError(override val message: String) : Exception(message) {
         get() =
             this === BadServer || this === Unreachable || this === NotEncrypted || this is NoServer
 
+    /**
+     * Nothing typed is wrong, so asking again can succeed; every other failed check needs an edit.
+     */
+    val offersTryAgain: Boolean
+        get() = this is NoServer && kind == NoServer.Kind.NotAnswering
+
     object BadServer : AppError("Enter a server address, such as media.example.com.")
 
     object Unreachable : AppError("Can't reach that server.")
