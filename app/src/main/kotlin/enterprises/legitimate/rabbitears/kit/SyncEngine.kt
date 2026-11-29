@@ -210,9 +210,10 @@ class SyncEngine(
 
     /**
      * Whether actions wait unsent whose writes a page would overwrite: the page is then dropped and
-     * the pass flushes again. No action is queued in this build, so none waits.
+     * the pass flushes again. Any change queued may be one, an error report never.
      */
-    @Suppress("UNUSED_PARAMETER") private fun changesQueued(db: SQLiteConnection): Boolean = false
+    private fun changesQueued(db: SQLiteConnection): Boolean =
+        db.rows(ActionQueue.CHANGES_QUEUED) { it.getLong(0) }.single() > 0
 
     /**
      * Applies a diff page whole with the sync state it leads to, or nothing: false, writing

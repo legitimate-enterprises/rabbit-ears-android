@@ -596,6 +596,43 @@ class SyncEngineTest {
     }
 
     @Test
+    fun aPageMeetingUnsentActionsIsDroppedUntilAFlushEmptiesTheQueue() = runBlocking {
+        adopt(version = 5, titles = listOf("Antenna"))
+        replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        changes { 200 to SyncFixture.diff(8, tables = listOf(movie(3, "Dish"))) }
+        val replica = replica
+
+        engine(
+                flush = {
+                    if (flushes.incrementAndGet() == 2)
+                        replica.write { it.execute("DELETE FROM queue.action") }
+                },
+            )
+            .catchUp()
+
+        assertEquals(2, flushes.get())
+        assertEquals(
+            "the dropped page is read again",
+            listOf("schema=1&since=5", "schema=1&since=5"),
+            queries,
+        )
+        assertEquals(listOf("1", "3"), rows("SELECT id FROM item ORDER BY id"))
+        assertEquals(listOf("8 nil"), state())
+    }
+
+    @Test
+    fun aQueuedErrorReportDropsNoPage() = runBlocking {
+        adopt(version = 5, titles = listOf("Antenna"))
+        replica.write { it.execute(ReplicaFixture.enqueueReport("r")) }
+        changes { 200 to SyncFixture.diff(8, tables = listOf(movie(3, "Dish"))) }
+
+        engine().catchUp()
+
+        assertEquals("a report writes no row a page could overwrite", 1, flushes.get())
+        assertEquals(listOf("1", "3"), rows("SELECT id FROM item ORDER BY id"))
+    }
+
+    @Test
     fun aLocalResetSnapshotsAgainAndKeepsWhatTheQueueHolds() = runBlocking {
         adopt(version = 5, titles = listOf("Antenna"))
         replica.write { it.execute(ReplicaFixture.keep("a")) }

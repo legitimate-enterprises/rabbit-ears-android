@@ -1,10 +1,16 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.SyncActionBatch
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +29,10 @@ class SyncSessionTest {
     private val store = MemoryCredentialStore()
     private val app = AppModel(store, "Pixel 9", server.http, replicaDirectory = fixture.directory)
 
+    /** Answers each batch sent to /sync/actions. */
+    @Volatile
+    private var replay: (SyncActionBatch) -> Pair<Int, String> = { ActionQueueCase.answer(it) }
+
     @Before
     fun setUp() {
         server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()}}""")
@@ -34,6 +44,12 @@ class SyncSessionTest {
                 request.url.encodedPath.endsWith("/sync/changes") ->
                     if ("since=" in request.url.query.orEmpty()) 200 to SyncFixture.diff(1)
                     else 200 to SyncFixture.mode("snapshot")
+                request.url.encodedPath.endsWith("/sync/actions") ->
+                    replay(
+                        ActionQueueCase.decode(
+                            Buffer().also { request.body!!.writeTo(it) }.readUtf8(),
+                        ),
+                    )
                 else -> null
             }
         }
@@ -41,7 +57,11 @@ class SyncSessionTest {
         server.file = { if (it.url.encodedPath.endsWith("/sync/snapshot")) snapshot else null }
     }
 
-    @After fun tearDown() = runBlocking { fixture.remove() }
+    @After
+    fun tearDown() = runBlocking {
+        ClientErrors.shared = null
+        fixture.remove()
+    }
 
     private suspend fun until(condition: suspend () -> Boolean) {
         repeat(300) {
@@ -124,16 +144,101 @@ class SyncSessionTest {
     }
 
     @Test
-    fun aSignOutDeletesTheReplicaAndTheQueue() = runBlocking {
+    fun aSignOutSendsWhatIsQueuedThenDeletesTheReplicaAndTheQueue() = runBlocking {
         val sync = synced()
-        sync.replica.write { it.execute(ReplicaFixture.keep("a")) }
+        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
 
         app.signOut()
 
         assertEquals(AppModel.Phase.SignedOut, app.phase)
+        assertEquals(
+            listOf("POST /sync/actions", "POST /auth/sign-out"),
+            server.calls
+                .map { it.route }
+                .filter { it == "POST /sync/actions" || it == "POST /auth/sign-out" },
+        )
         assertFalse(fixture.directory.exists())
         assertNull(app.sync)
-        assertEquals(1, server.called("POST /auth/sign-out").size)
+    }
+
+    @Test
+    fun aSignOutWaitsOutAQueueTheServerDoesNotAnswerForThreeSecondsAtMost() = runBlocking {
+        val sync = synced()
+        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        server.before = { if (it == "POST /sync/actions") Thread.sleep(10_000) }
+
+        val started = System.nanoTime()
+        app.signOut()
+        val waited = (System.nanoTime() - started) / 1_000_000
+
+        assertTrue("$waited ms", waited in SyncSession.LAST_FLUSH..SyncSession.LAST_FLUSH + 2_000)
+        assertFalse(fixture.directory.exists())
+    }
+
+    @Test
+    fun aFlushTheServerAnswersUnauthorizedSignsTheDeviceOut() = runBlocking {
+        val sync = synced()
+        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        replay = { 401 to """{"code":"unauthorized","message":"Signed out."}""" }
+
+        sync.follow()
+
+        until { app.phase == AppModel.Phase.SignedOut }
+        assertEquals(AppModel.Phase.SignedOut, app.phase)
+        assertNull(app.sync)
+    }
+
+    @Test
+    fun anActionRefusedAsAClientBugIsReportedAndOthersAreNot() = runBlocking {
+        val sync = synced()
+        val scope = CoroutineScope(Job())
+        val file = File(fixture.downloads.apply { mkdirs() }, "errors.json")
+        val errors = ClientErrors(file, "1", "16", { true }, scope)
+        ClientErrors.shared = errors
+        replay = {
+            ActionQueueCase.answer(
+                it,
+                rejecting = mapOf("putWatchState" to "not_replayable", "recordPlay" to "forbidden"),
+            )
+        }
+        sync.replica.write { db ->
+            db.execute(ReplicaFixture.enqueue("a"))
+            db.execute(ReplicaFixture.enqueue("b").replace("'putWatchState'", "'recordPlay'"))
+        }
+
+        sync.queue.flush()
+
+        assertEquals(
+            "forbidden is no client bug",
+            listOf("sync.replay putWatchState was rejected as not_replayable"),
+            errors.entries
+                .filter { it.context == "sync.replay" }
+                .map { "${it.context} ${it.message}" },
+        )
+        until { app.live.notice != null }
+        assertEquals(
+            "the person is told as before",
+            true,
+            app.live.notice?.startsWith("Couldn't save"),
+        )
+        scope.cancel()
+    }
+
+    @Test
+    fun aRefusedActionIsNamedInPlainWords() = runBlocking {
+        val sync = synced()
+        replay = { ActionQueueCase.answer(it, rejecting = mapOf("putWatchState" to "forbidden")) }
+        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+
+        sync.queue.flush()
+
+        until { app.live.notice != null }
+        assertEquals("Couldn't save watch progress.", app.live.notice)
+        assertEquals("Couldn't save a playlist share.", SyncSession.rejected("createPlaylistShare"))
+        assertEquals("Couldn't save an allow list.", SyncSession.rejected("disallowItem"))
+        assertEquals("Couldn't save a favorite.", SyncSession.rejected("putFavorite"))
+        assertEquals("Couldn't save a favorite.", SyncSession.rejected("deleteFavorite"))
+        assertEquals("Couldn't save a change.", SyncSession.rejected("lockDevice"))
     }
 
     @Test

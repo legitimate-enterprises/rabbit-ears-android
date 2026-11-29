@@ -11,15 +11,18 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 
 /**
- * The replica of the signed-in server and the engine that keeps it in step, from sign-in to
- * sign-out. Each commit to the replica moves [live]'s count for it.
+ * The replica of the signed-in server, the queue of this device's actions on it and the engine that
+ * keeps it in step, from sign-in to sign-out. Each commit to the replica moves [live]'s count for
+ * it.
  */
 class SyncSession
 private constructor(
     val replica: Replica,
+    val queue: ActionQueue,
     val engine: SyncEngine,
     private val live: LiveFeed,
 ) {
@@ -69,12 +72,15 @@ private constructor(
     }
 
     /**
-     * Stops syncing and closes the replica, keeping its files for the next session; [wipe], for a
-     * replica no longer this device's, deletes it and whatever is still unsent.
+     * Stops syncing and closes the replica, keeping its files for the next session. [wipe], for a
+     * replica no longer this device's, first gives the queue [LAST_FLUSH] to reach the server, then
+     * deletes the replica and whatever is still unsent.
      */
     suspend fun end(wipe: Boolean) {
         scope.cancel()
-        if (wipe) runCatching { replica.wipe() } else replica.close()
+        if (!wipe) return replica.close()
+        if (!replica.isEmpty) withTimeoutOrNull(LAST_FLUSH) { queue.flush() }
+        runCatching { replica.wipe() }
     }
 
     private fun check() {
@@ -83,7 +89,33 @@ private constructor(
         live.notice = "Update Rabbit Ears to keep this device in sync."
     }
 
+    private class Unsent : Exception("Actions wait unsent.")
+
     companion object {
+        /** The longest a sign-out waits for the queue to reach the server, in milliseconds. */
+        const val LAST_FLUSH = 3_000L
+
+        /** Replay rejection codes that mean this build sent what the server never takes. */
+        private val CLIENT_BUGS = setOf("not_replayable", "bad_request")
+
+        /** The line a user reads when the server refused one of their changes. */
+        fun rejected(operation: String): String {
+            val named =
+                listOf(
+                    "Share" to "a playlist share",
+                    "Playlist" to "a playlist",
+                    "Collection" to "a collection",
+                    "Station" to "a station",
+                    "WatchState" to "watch progress",
+                    "Kids" to "a kids' content setting",
+                    "recordPlay" to "a play",
+                    "Preferences" to "profile settings",
+                    "llowItem" to "an allow list",
+                    "Favorite" to "a favorite",
+                )
+            return "Couldn't save ${named.firstOrNull { it.first in operation }?.second ?: "a change"}."
+        }
+
         /** Opens what [directory] keeps, and catches up off the way in. */
         suspend fun open(
             directory: File,
@@ -104,16 +136,43 @@ private constructor(
                     unopened,
                 )
             replica.dropOutdated()
+            val api = Api(endpoint, token, http)
+            // The engine the queue wakes after a flush, set once both exist.
+            var woken: SyncEngine? = null
+            val queue =
+                ActionQueue(
+                    replica,
+                    api,
+                    notice = { operation, code ->
+                        if (code in CLIENT_BUGS)
+                            ClientErrors.shared?.report(
+                                "sync.replay",
+                                "$operation was rejected as $code",
+                            )
+                        live.notice = rejected(operation)
+                    },
+                    afterFlush = { woken?.wake() },
+                )
             val engine =
                 SyncEngine(
                     replica,
-                    Api(endpoint, token, http),
-                    // No action is queued in this build, so none is sent.
-                    flush = {},
+                    api,
+                    flush = {
+                        // No replica yet to send against: the snapshot comes first.
+                        if (!replica.isEmpty)
+                            when (val flushed = queue.flush()) {
+                                ActionQueue.Flush.Done -> {}
+                                // The engine signs out on it, as on a refused read.
+                                is ActionQueue.Flush.Refused -> throw flushed.error
+                                ActionQueue.Flush.Offline,
+                                ActionQueue.Flush.Unsupported -> throw Unsent()
+                            }
+                    },
                     // Signing out ends the loop it runs in, which must not cut it short.
                     signOut = { withContext(NonCancellable) { signOut() } },
                 )
-            return SyncSession(replica, engine, live)
+            woken = engine
+            return SyncSession(replica, queue, engine, live)
         }
     }
 }

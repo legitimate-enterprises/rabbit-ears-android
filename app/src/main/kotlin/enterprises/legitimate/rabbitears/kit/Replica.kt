@@ -303,6 +303,7 @@ class Replica(val directory: File) {
         val opened = store(name)
         try {
             check(opened.writer)
+            checkApplied(opened.writer)
         } catch (e: Exception) {
             runCatching { opened.writer.close() }
             repeat(READERS) { opened.readers.tryReceive().getOrNull()?.close() }
@@ -365,6 +366,18 @@ class Replica(val directory: File) {
             db.transaction {
                 if (db.rows("PRAGMA quick_check") { it.getText(0) }.firstOrNull() != "ok")
                     throw Failure.Damaged
+                // A queue of integer profile ids holds actions no server replays: they go.
+                val profile =
+                    db.rows(
+                            "SELECT type FROM pragma_table_info('action') WHERE name = 'profile_id'",
+                        ) {
+                            it.getText(0)
+                        }
+                        .firstOrNull()
+                if (profile != null && profile != "BLOB") {
+                    db.execute("DROP TABLE IF EXISTS action")
+                    db.execute("DROP TABLE IF EXISTS action_touch")
+                }
                 QUEUE_SCHEMA.forEach(db::execute)
             }
         }
@@ -479,6 +492,14 @@ class Replica(val directory: File) {
                 "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value)",
             )
 
+        /**
+         * The replica's record of the last action applied to it, written in the action's
+         * transaction. The replica and the queue commit apart, so a crash can keep a change whose
+         * action the queue lost; such a replica fails its check at open, for a fresh snapshot. An
+         * action kept without its change is sent, and catch-up brings the change.
+         */
+        const val APPLIED_TABLE = "action_applied"
+
         private const val POINTER = "current"
         private const val QUEUE = "queue.sqlite"
         private const val READERS = 4
@@ -503,6 +524,29 @@ class Replica(val directory: File) {
             if (!sound || meta == null) throw Failure.Damaged
             if (meta.first !in SCHEMAS) throw Failure.Unsupported(meta.first)
             return meta.second
+        }
+
+        /**
+         * Seqs are never reused, so a replica that applied one past the last the queue issued holds
+         * a change the queue lost.
+         */
+        private fun checkApplied(db: SQLiteConnection) {
+            val table = APPLIED_TABLE
+            val exists =
+                db.rows(
+                    "SELECT 1 FROM main.sqlite_schema WHERE type = 'table' AND name = ?",
+                    table,
+                ) {}
+            if (exists.isEmpty()) return
+            val applied =
+                db.rows("SELECT max(seq) FROM main.$table") {
+                    if (it.isNull(0)) 0 else it.getLong(0)
+                }
+            val issued =
+                db.rows("SELECT seq FROM queue.sqlite_sequence WHERE name = 'action'") {
+                    it.getLong(0)
+                }
+            if (applied.single() > (issued.firstOrNull() ?: 0)) throw Failure.Damaged
         }
 
         private fun isCorrupt(e: Exception): Boolean =
