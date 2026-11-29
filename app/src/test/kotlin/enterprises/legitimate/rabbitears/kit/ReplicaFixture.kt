@@ -122,6 +122,11 @@ class ReplicaFixture {
             db.rows("SELECT key FROM meta ORDER BY key") { it.getText(0) }
         }
 
+    fun queuedActions(): List<String> =
+        driver.open(queue.path).use { db ->
+            db.rows("SELECT uuid FROM action ORDER BY seq") { it.getText(0) }
+        }
+
     suspend fun remove() {
         opened.forEach { runCatching { it.wipe() } }
         root.deleteRecursively()
@@ -160,6 +165,17 @@ class ReplicaFixture {
 
     companion object {
         val driver = BundledSQLiteDriver()
+
+        fun enqueue(uuid: String) =
+            "INSERT INTO queue.action(uuid, operation_id, method, path, body, profile_id, at) " +
+                "VALUES ('$uuid', 'putWatchState', 'PUT', '/profiles/${uid(1)}/watch-state/${uid(5)}', " +
+                "x'7b7d', ${sqlId(1)}, 1800000000000)"
+
+        /** A queued reportClientErrors, which writes no replica row. */
+        fun enqueueReport(uuid: String) =
+            "INSERT INTO queue.action(uuid, operation_id, method, path, body, profile_id, at) " +
+                "VALUES ('$uuid', 'reportClientErrors', 'POST', '/client-errors', x'7b7d', " +
+                "${sqlId(1)}, 1800000000000)"
 
         /** A value kept in the queue's `meta`, which outlives every snapshot. */
         fun keep(key: String) = "INSERT INTO queue.meta VALUES ('$key', 1)"

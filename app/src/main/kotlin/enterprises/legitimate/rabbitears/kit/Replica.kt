@@ -241,6 +241,32 @@ class Replica(val directory: File) {
         }
     }
 
+    /**
+     * A value kept in the queue's `meta` by key, which outlives every snapshot, for reading before
+     * there is one; null when none or unreadable.
+     */
+    fun kept(key: String): ByteArray? = runCatching {
+        driver.open(queueFile.path, SQLITE_OPEN_READONLY).use { db ->
+            db.execute("PRAGMA busy_timeout = $BUSY_MS")
+            db.rows("SELECT value FROM meta WHERE key = ?", key) { it.getBlob(0) }.firstOrNull()
+        }
+    }
+        .getOrNull()
+
+    /** Best effort, once opened. */
+    fun keep(value: ByteArray, key: String) {
+        runCatching {
+            driver.open(queueFile.path).use { db ->
+                db.execute("PRAGMA busy_timeout = $BUSY_MS")
+                db.execute(
+                    "INSERT INTO meta VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                    key,
+                    value,
+                )
+            }
+        }
+    }
+
     /** Signed out, or on another server: the replica and the unsent actions go. */
     suspend fun wipe() {
         close()
@@ -339,7 +365,7 @@ class Replica(val directory: File) {
             db.transaction {
                 if (db.rows("PRAGMA quick_check") { it.getText(0) }.firstOrNull() != "ok")
                     throw Failure.Damaged
-                db.execute(QUEUE_SCHEMA)
+                QUEUE_SCHEMA.forEach(db::execute)
             }
         }
     }
@@ -437,9 +463,21 @@ class Replica(val directory: File) {
                     words.first() to words.drop(1).toSet()
                 }
 
-        /** The action queue's own values by key, which outlive every snapshot. */
-        private const val QUEUE_SCHEMA =
-            "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value)"
+        /**
+         * Foreign keys are off on every connection, so an action's touched keys are deleted with it
+         * by hand. `at` is a UTC instant in Unix milliseconds; key parts keep the type each was
+         * stored with.
+         */
+        private val QUEUE_SCHEMA =
+            listOf(
+                "CREATE TABLE IF NOT EXISTS action (seq INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "uuid TEXT NOT NULL UNIQUE, operation_id TEXT NOT NULL, method TEXT NOT NULL, " +
+                    "path TEXT NOT NULL, body BLOB, profile_id BLOB NOT NULL, at INTEGER NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS action_touch (action INTEGER NOT NULL, " +
+                    "table_name TEXT NOT NULL, key1 NOT NULL, key2, key3)",
+                "CREATE INDEX IF NOT EXISTS action_touch_action ON action_touch(action)",
+                "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value)",
+            )
 
         private const val POINTER = "current"
         private const val QUEUE = "queue.sqlite"

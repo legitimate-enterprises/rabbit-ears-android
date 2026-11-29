@@ -11,8 +11,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -237,6 +239,57 @@ class ReplicaTest {
             listOf("a"),
             replica.read { db -> db.rows("SELECT key FROM queue.meta") { it.getText(0) } },
         )
+    }
+
+    @Test
+    fun unsentActionsOutliveASwap() = runBlocking {
+        val replica = fixture.open()
+        replica.adopt(fixture.snapshot(version = 5))
+        replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+
+        replica.adopt(fixture.snapshot(version = 7))
+
+        assertEquals(
+            listOf("a"),
+            replica.read { db -> db.rows("SELECT uuid FROM queue.action") { it.getText(0) } },
+        )
+    }
+
+    @Test
+    fun theQueueKeepsActionsAndTheKeysTheyTouch() = runBlocking {
+        val replica = fixture.open()
+        replica.adopt(fixture.snapshot(version = 5))
+
+        val touched = replica.write { db ->
+            db.execute(ReplicaFixture.enqueue("a"))
+            db.execute(
+                "INSERT INTO queue.action_touch(action, table_name, key1, key2) " +
+                    "VALUES (last_insert_rowid(), 'watch_state', 1, 5)",
+            )
+            db.execute("INSERT INTO queue.meta(key, value) VALUES ('flushed', 1)")
+            db.rows(
+                "SELECT a.uuid, t.table_name, t.key1, t.key2, t.key3 FROM queue.action a " +
+                    "JOIN queue.action_touch t ON t.action = a.seq",
+            ) { s ->
+                (0 until 5).map { s.value(it) }
+            }
+        }
+
+        assertEquals(listOf(listOf("a", "watch_state", 1L, 5L, null)), touched)
+    }
+
+    @Test
+    fun aKeptValueOutlivesEverySnapshotAndIsReadBeforeOne() = runBlocking {
+        val replica = fixture.open()
+        assertNull(replica.kept("me"))
+
+        replica.keep(byteArrayOf(1, 2), "me")
+        replica.adopt(fixture.snapshot(version = 5))
+        replica.adopt(fixture.snapshot(version = 7))
+        replica.keep(byteArrayOf(3), "me")
+
+        assertArrayEquals(byteArrayOf(3), replica.kept("me"))
+        assertArrayEquals(byteArrayOf(3), fixture.open().kept("me"))
     }
 
     @Test
