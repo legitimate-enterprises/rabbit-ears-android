@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -703,6 +704,17 @@ private fun ScrubBar(
         )
         Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(Palette.accent, CircleShape))
         val density = LocalDensity.current
+        if (duration > 0)
+            model.chapters.list
+                .filter { it.startMs in 1 until duration }
+                .forEach {
+                    val gap = (it.startMs.toFloat() / duration * width).roundToInt()
+                    Box(
+                        Modifier.offset { IntOffset(gap - 1.5.dp.roundToPx(), 0) }
+                            .size(3.dp, 6.dp)
+                            .background(Color(0xFF0B0F14)),
+                    )
+                }
         val knob = with(density) { (fraction * width).roundToInt() - 8.dp.roundToPx() }
         Box(
             Modifier.offset { IntOffset(knob, 0) }
@@ -710,18 +722,23 @@ private fun ScrubBar(
                 .background(Palette.accent, CircleShape),
         )
         if (scrubbing != null) {
-            model.previewPath(scrubbing)?.let { path ->
+            val path = model.previewPath(scrubbing)
+            val chapter = model.chapter(scrubbing)
+            if (path != null || chapter != null) {
                 val card = 176.dp
                 val cardPx = with(density) { card.toPx() }
                 val center =
                     (fraction * width).coerceIn(cardPx / 2, maxOf(cardPx / 2, width - cardPx / 2))
+                // Measured unbounded and held by its bottom just above the bar, whatever its
+                // height.
                 PreviewCard(
                     path,
                     Format.clock(scrubbing / 1000),
-                    model.chapter(scrubbing),
+                    chapter,
                     card,
                     Modifier.offset { IntOffset((center - cardPx / 2).roundToInt(), 0) }
-                        .offset(y = (-136).dp),
+                        .offset(y = (-40).dp)
+                        .wrapContentHeight(Alignment.Bottom, unbounded = true),
                 )
             }
         }
@@ -730,7 +747,7 @@ private fun ScrubBar(
 
 @Composable
 private fun PreviewCard(
-    path: String,
+    path: String?,
     time: String,
     chapter: String?,
     width: Dp,
@@ -739,11 +756,19 @@ private fun PreviewCard(
     Column(
         modifier.width(width).clip(MaterialTheme.shapes.small).background(Palette.raised),
     ) {
-        Art(path, Palette.ground, Modifier.fillMaxWidth().aspectRatio(16f / 9))
+        path?.let { Art(it, Palette.ground, Modifier.fillMaxWidth().aspectRatio(16f / 9)) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
             Text(time, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            chapter?.let { Text(it, color = Palette.secondary, fontSize = 12.sp, maxLines = 1) }
+            chapter?.let {
+                Text(
+                    it,
+                    color = Palette.secondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
