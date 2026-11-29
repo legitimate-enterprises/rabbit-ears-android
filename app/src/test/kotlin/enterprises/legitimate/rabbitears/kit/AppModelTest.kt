@@ -4,6 +4,7 @@ import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 import enterprises.legitimate.rabbitears.api.models.Me
+import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.kit.AppModel.Phase
 import java.io.IOException
 import java.nio.file.Files
@@ -265,6 +266,24 @@ class AppModelTest {
                 .body
                 .contains(""""autoplay":false"""),
         )
+        val skips =
+            Json.account("1", "Helga").dropLast(1) +
+                ""","skipForwardSeconds":30,"skipBackSeconds":20}"""
+        server.on("GET /me", body = Json.me(1, skips))
+        app.setPreferences(
+            app.activeProfile!!,
+            skipForward = SkipSeconds._30,
+            skipBack = SkipSeconds._20,
+        )
+        assertTrue(
+            server
+                .called("PUT /profiles/1/preferences")
+                .last()
+                .body
+                .contains(""""skipForwardSeconds":30,"skipBackSeconds":20"""),
+        )
+        assertEquals(SkipSeconds._30, app.activeProfile?.skipForwardSeconds)
+        assertEquals(SkipSeconds._20, app.activeProfile?.skipBackSeconds)
 
         server.error("PUT /profiles/1/preferences", 400, "bad_request", "Pick one of the colors.")
         val error = runCatching {

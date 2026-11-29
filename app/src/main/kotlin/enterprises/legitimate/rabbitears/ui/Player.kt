@@ -409,6 +409,8 @@ private fun PlayerScreen(route: Route.Player) {
                         next != null -> "Next episode"
                         else -> null
                     },
+                skipForward = nav.app.activeProfile?.skipForwardSeconds?.value ?: 10,
+                skipBack = nav.app.activeProfile?.skipBackSeconds?.value ?: 10,
                 onBack = close,
                 onPip =
                     pipActivity?.let {
@@ -515,6 +517,8 @@ private fun Controls(
     duration: Long,
     scrubbing: Long?,
     next: String?,
+    skipForward: Int,
+    skipBack: Int,
     sync: (@Composable () -> Unit)?,
     onBack: () -> Unit,
     onPip: (() -> Unit)?,
@@ -565,7 +569,7 @@ private fun Controls(
                 horizontalArrangement = Arrangement.spacedBy(44.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Skip(R.drawable.ic_replay, "Back 10 seconds") { onSkip(-10_000) }
+                Skip(R.drawable.ic_replay, "Back", -skipBack, onSkip)
                 IconButton(
                     onToggle,
                     Modifier.size(72.dp),
@@ -583,7 +587,7 @@ private fun Controls(
                         Modifier.size(40.dp),
                     )
                 }
-                Skip(R.drawable.ic_forward, "Forward 10 seconds") { onSkip(10_000) }
+                Skip(R.drawable.ic_forward, "Forward", skipForward, onSkip)
             }
             Column(
                 Modifier.padding(bottom = 16.dp),
@@ -678,16 +682,23 @@ private fun ChapterLine(
     }
 }
 
+/** The number drawn, the description and the jump all come from [seconds], negative going back. */
 @Composable
-private fun Skip(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+private fun Skip(@DrawableRes icon: Int, direction: String, seconds: Int, onSkip: (Long) -> Unit) {
+    val amount = kotlin.math.abs(seconds)
     IconButton(
-        onClick,
+        { onSkip(seconds * 1_000L) },
         Modifier.size(56.dp),
         colors = IconButtonDefaults.iconButtonColors(contentColor = Palette.text),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), label, Modifier.size(36.dp))
-            Text("10", Modifier.offset(y = 2.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Icon(painterResource(icon), "$direction $amount seconds", Modifier.size(36.dp))
+            Text(
+                "$amount",
+                Modifier.offset(y = 2.dp),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }

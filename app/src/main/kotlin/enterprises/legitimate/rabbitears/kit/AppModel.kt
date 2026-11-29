@@ -19,6 +19,7 @@ import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.ProfilePreferences
 import enterprises.legitimate.rabbitears.api.models.SignInRequest
 import enterprises.legitimate.rabbitears.api.models.SignInResult
+import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.UnlockRequest
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -457,21 +458,23 @@ class AppModel(
     }
 
     /**
-     * Saves a profile's color, its Autoplay or, for an adult's own, whether kids' content is
-     * hidden, then reads the household again so every avatar shows it.
+     * Saves a profile's color, its Autoplay, its skip amounts or, for an adult's own, whether kids'
+     * content is hidden, then reads the household again so every avatar shows it.
      */
     suspend fun setPreferences(
         profile: Account,
         color: String? = null,
         hideKidsContent: Boolean? = null,
         autoplay: Boolean? = null,
+        skipForward: SkipSeconds? = null,
+        skipBack: SkipSeconds? = null,
     ) {
         val api = signedIn()
         try {
             api.call {
                 profiles.setProfilePreferences(
                     profile.id,
-                    ProfilePreferences(color, hideKidsContent, autoplay),
+                    ProfilePreferences(color, hideKidsContent, autoplay, skipForward, skipBack),
                 )
             }
             me = api.call { auth.getMe() }.also(::heard)

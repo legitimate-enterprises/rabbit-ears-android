@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.api.models.Account
 import enterprises.legitimate.rabbitears.api.models.AccountKind
+import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.adminUrl
@@ -93,6 +94,22 @@ fun Preferences() {
                 scope.launch {
                     error =
                         runCatching { app.setPreferences(profile, autoplay = it) }
+                            .exceptionOrNull()
+                            ?.let { e -> AppError.from(e).message }
+                }
+            }
+            SkipPicker("Skip forward", profile.skipForwardSeconds) {
+                scope.launch {
+                    error =
+                        runCatching { app.setPreferences(profile, skipForward = it) }
+                            .exceptionOrNull()
+                            ?.let { e -> AppError.from(e).message }
+                }
+            }
+            SkipPicker("Skip back", profile.skipBackSeconds) {
+                scope.launch {
+                    error =
+                        runCatching { app.setPreferences(profile, skipBack = it) }
                             .exceptionOrNull()
                             ?.let { e -> AppError.from(e).message }
                 }
@@ -167,6 +184,17 @@ internal fun Toggle(
             enabled = enabled,
             colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent),
         )
+    }
+}
+
+/** A profile that predates skip amounts has the server's default, 10. */
+@Composable
+private fun SkipPicker(title: String, chosen: SkipSeconds?, onPick: (SkipSeconds) -> Unit) {
+    Text(title, style = MaterialTheme.typography.titleMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SkipSeconds.entries.forEach {
+            Chip("${it.value} s", it == (chosen ?: SkipSeconds._10)) { onPick(it) }
+        }
     }
 }
 
