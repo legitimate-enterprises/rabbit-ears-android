@@ -84,7 +84,9 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
+    implementation("androidx.sqlite:sqlite-bundled:2.7.1")
     implementation("androidx.work:work-runtime:2.11.2")
     implementation(project(":api"))
+    testImplementation("androidx.sqlite:sqlite-bundled-jvm:2.7.1")
     testImplementation("junit:junit:4.13.2")
 }
