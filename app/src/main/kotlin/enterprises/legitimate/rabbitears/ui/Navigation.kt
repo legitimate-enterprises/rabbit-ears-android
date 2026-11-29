@@ -70,8 +70,6 @@ sealed interface Route {
 
     data object Preferences : Route
 
-    data object Household : Route
-
     data object Friends : Route
 
     /** Tuned in to a movies or TV station; a music station plays in the music player. */

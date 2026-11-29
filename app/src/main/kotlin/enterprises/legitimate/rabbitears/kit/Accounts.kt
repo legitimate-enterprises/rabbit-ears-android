@@ -1,7 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
-import enterprises.legitimate.rabbitears.api.models.HouseholdAdultInput
 import enterprises.legitimate.rabbitears.api.models.PasswordChange
+import enterprises.legitimate.rabbitears.api.models.PinRequest
 
 /** The server's admin console, offered while an admin is browsing. */
 val AppModel.adminUrl: String?
@@ -17,15 +17,31 @@ suspend fun AppModel.changePassword(current: String, new: String) {
     }
 }
 
-/** Adds a pending adult to the household and returns what to hand them. */
-suspend fun AppModel.addAdult(name: String, email: String): Invite {
-    val added =
-        try {
-            signedIn().call { profiles.addHouseholdAdult(HouseholdAdultInput(name, email)) }
-        } catch (e: Exception) {
-            if (ApiError.from(e)?.code == "conflict") throw AppError.EmailTaken
-            throw AppError.from(e, AppError.SignedOut)
+/** Whether the active adult is only visiting the device's household, so may leave it. */
+val AppModel.visiting: Boolean
+    get() = serverActiveProfile?.present == true
+
+/** Sets the active profile's own PIN, or removes it when null, then reads the household again. */
+suspend fun AppModel.setOwnPin(pin: String?) {
+    val id = activeProfile?.id ?: throw AppError.SignedOut
+    try {
+        signedIn().call {
+            if (pin != null) profiles.setProfilePin(id, PinRequest(pin))
+            else profiles.clearProfilePin(id)
         }
+    } catch (e: Exception) {
+        throw AppError.from(e, AppError.SignedOut)
+    }
     reload()
-    return invite(added)
+}
+
+/** Takes the visiting adult out of this household, back to Who's watching or signed out. */
+suspend fun AppModel.leaveHousehold() {
+    val active = serverActiveProfile ?: return
+    try {
+        signedIn().call { profiles.deleteProfile(active.id) }
+    } catch (e: Exception) {
+        throw AppError.from(e, AppError.SignedOut)
+    }
+    reenter()
 }

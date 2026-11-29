@@ -83,8 +83,6 @@ open class AppError(override val message: String) : Exception(message) {
 
     object InviteInvalid : AppError("This invite is no longer valid. Ask for a new one.")
 
-    object EmailTaken : AppError("That email already has an account.")
-
     object PinNeedsServer : AppError("A profile with a PIN opens once your server is reachable.")
 
     object TokenNotKept : AppError("This device couldn't keep the sign-in. Try again.")

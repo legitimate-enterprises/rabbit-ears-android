@@ -386,7 +386,6 @@ private fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp,
             is Route.Station -> StationScreen(route.id)
             is Route.StationEditor -> StationEditor(route.stationId)
             Route.Preferences -> Preferences()
-            Route.Household -> ManageHousehold()
             Route.Friends -> Friends()
             else ->
                 if (LocalNav.current.catalog.unavailable) LibraryUnavailable()

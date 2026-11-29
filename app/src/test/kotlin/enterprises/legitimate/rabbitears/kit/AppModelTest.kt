@@ -199,7 +199,7 @@ class AppModelTest {
         }
 
     @Test
-    fun whoIsWatchingListsJoinedMembersAndKnowsWhoMayAddKids() = runBlocking {
+    fun whoIsWatchingListsJoinedMembers() = runBlocking {
         val kid = Json.account("3", "Joan", kind = "kid")
         val pending = Json.account("4", "Gary", pending = true)
         server.on(
@@ -209,21 +209,7 @@ class AppModelTest {
         )
         app.signIn("192.168.1.20", "a@example.com", "pw")
         assertEquals(listOf("Helga", "Joan"), app.profiles.map { it.name })
-        assertTrue(app.canAddKid)
         assertEquals("Helga", app.householdName)
-    }
-
-    @Test
-    fun onlyKidsOnAManualAllowListAreListManaged() = runBlocking {
-        val ratings = Json.account("3", "Joan", kind = "kid")
-        val listed = Json.account("4", "Eli", kind = "kid", filterMode = "allow_list")
-        server.on(
-            "POST /auth/sign-in",
-            201,
-            """{"token":"t1","me":${Json.me(1, Json.account("1", "Helga"), ratings, listed)}}""",
-        )
-        app.signIn("192.168.1.20", "a@example.com", "pw")
-        assertEquals(listOf("Eli"), app.listKids.map { it.name })
     }
 
     @Test
@@ -341,7 +327,6 @@ class AppModelTest {
         app.switchProfile()
         assertEquals(Phase.ChoosingProfile, app.phase)
         assertFalse(app.locked)
-        assertTrue(app.canAddKid)
     }
 
     @Test
@@ -372,7 +357,7 @@ class AppModelTest {
     }
 
     @Test
-    fun addKidWhileLockedUnlocksTheActiveAdultWithoutLeavingWhoIsWatching() = runBlocking {
+    fun unlockingWhileLockedStaysOnWhoIsWatching() = runBlocking {
         val gary = Json.account("2", "Gary", hasPin = true)
         store.server = "http://192.168.1.20:8477"
         store.token = "t1"
@@ -381,7 +366,6 @@ class AppModelTest {
             body = Json.me(2, Json.account("1", "Helga"), gary).dropLast(1) + ""","locked":true}""",
         )
         app.restore()
-        assertTrue(app.canAddKid)
         assertTrue(app.locked)
 
         server.on("POST /profiles/2/unlock", 204)
@@ -425,7 +409,6 @@ class AppModelTest {
         assertNull(store.token)
         assertNull(app.api)
         assertEquals("https://192.168.1.20", app.lastServer)
-        assertFalse(app.canAddKid)
     }
 
     private fun stored(me: String, memory: ProfileMemory = ProfileMemory()) {

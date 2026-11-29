@@ -184,7 +184,7 @@ fun WhichHousehold(app: AppModel) {
     }
 }
 
-/** A household or adult picked from several, after its [leading] avatar or badge. */
+/** A household picked from several, after its [leading] badge. */
 @Composable
 internal fun ChoiceRow(
     name: String,

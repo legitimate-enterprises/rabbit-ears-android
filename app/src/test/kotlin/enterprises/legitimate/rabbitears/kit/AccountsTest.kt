@@ -2,6 +2,7 @@ package enterprises.legitimate.rabbitears.kit
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,24 +18,49 @@ class AccountsTest {
     }
 
     @Test
-    fun theOwnerAddsAnAdultAndGetsTheCodeToHandOver() = runBlocking {
+    fun anAdultSetsOrRemovesTheirOwnPinThenTheHouseholdIsReadAgain() = runBlocking {
         signedIn()
-        assertTrue(app.isOwner)
-        val bea = Json.account("3", "Bea", pending = true)
-        val code =
-            """{"id":"1","code":"7KQ4-MNP2","link":"/join/7KQ4-MNP2","accountId":"3",""" +
-                """"expiresAt":"${Json.T}","createdAt":"${Json.T}","modifiedAt":"${Json.T}"}"""
-        server.on("POST /household/adults", 201, """{"account":$bea,"joinCode":$code}""")
-        server.on("GET /me", body = Json.me(1, Json.account("1", "Helga"), bea))
-        val invite = app.addAdult("Bea", "bea@example.com")
-        assertEquals(Invite("7KQ4-MNP2", "https://192.168.1.20/join/7KQ4-MNP2"), invite)
-        val sent = server.called("POST /household/adults").single().body
-        assertTrue(sent, sent.contains(""""name":"Bea"""") && sent.contains("bea@example.com"))
-        assertEquals("Bea", app.me?.profiles?.last()?.name)
+        server.on("POST /profiles/1/unlock", 204)
+        app.choose(app.profiles.single())
+        server.on("PUT /profiles/1/pin", 204)
+        server.on("DELETE /profiles/1/pin", 204)
+        server.on("GET /me", body = Json.me(1, Json.account("1", "Helga", hasPin = true)))
+        app.setOwnPin("2468")
+        assertEquals("""{"pin":"2468"}""", server.called("PUT /profiles/1/pin").single().body)
+        assertTrue(app.activeProfile!!.hasPin)
+        app.setOwnPin(null)
+        assertEquals(1, server.called("DELETE /profiles/1/pin").size)
+        assertEquals(2, server.called("GET /me").size)
 
-        server.error("POST /household/adults", 409, "conflict")
-        val error = runCatching { app.addAdult("Bea", "bea@example.com") }.exceptionOrNull()
-        assertEquals(AppError.EmailTaken, error)
+        server.error("PUT /profiles/1/pin", 400, "bad_request", "Use four digits.")
+        val error = runCatching { app.setOwnPin("12") }.exceptionOrNull()
+        assertEquals("Use four digits.", error?.message)
+    }
+
+    @Test
+    fun anAdultOnlyVisitingMayLeave() = runBlocking {
+        val jo = Json.account("6", "Jo").dropLast(1) + ""","households":2,"present":true}"""
+        val me = Json.me(6, Json.account("1", "Helga"), jo)
+        server.on("POST /auth/sign-in", 201, """{"token":"t1","me":$me}""")
+        server.on("GET /me", body = me)
+        server.on("POST /me/lock", 204)
+        app.signIn("192.168.1.20", "jo@example.com", "pw")
+        assertTrue(app.visiting)
+
+        server.on("DELETE /profiles/6", 204)
+        app.leaveHousehold()
+        assertEquals(1, server.called("DELETE /profiles/6").size)
+        assertEquals(AppModel.Phase.ChoosingProfile, app.phase)
+        // A device of the visitor's own there is signed out by the server.
+        server.error("GET /me", 401, "unauthorized")
+        app.leaveHousehold()
+        assertEquals(AppModel.Phase.SignedOut, app.phase)
+    }
+
+    @Test
+    fun anAdultOfTheHouseholdIsNotVisiting() = runBlocking {
+        signedIn()
+        assertFalse(app.visiting)
     }
 
     @Test

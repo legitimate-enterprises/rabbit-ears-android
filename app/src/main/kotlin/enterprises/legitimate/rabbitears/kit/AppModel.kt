@@ -6,15 +6,12 @@ import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.AcceptRequest
 import enterprises.legitimate.rabbitears.api.models.Account
 import enterprises.legitimate.rabbitears.api.models.AccountKind
-import enterprises.legitimate.rabbitears.api.models.CeilingSuggestion
 import enterprises.legitimate.rabbitears.api.models.DeviceHouseholdInput
 import enterprises.legitimate.rabbitears.api.models.Event
 import enterprises.legitimate.rabbitears.api.models.EventKind
-import enterprises.legitimate.rabbitears.api.models.FilterMode
 import enterprises.legitimate.rabbitears.api.models.HouseholdChoice
 import enterprises.legitimate.rabbitears.api.models.JoinPreview
 import enterprises.legitimate.rabbitears.api.models.Me
-import enterprises.legitimate.rabbitears.api.models.PinRequest
 import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.ProfilePreferences
 import enterprises.legitimate.rabbitears.api.models.SignInRequest
@@ -112,27 +109,9 @@ class AppModel(
             else me.profiles.firstOrNull { it.id == me.activeProfileId }
         }
 
-    /**
-     * Any adult of the household adds kids while they are the server's active profile, unlocked
-     * first when [locked]; an adult only visiting it manages nothing there.
-     */
-    val canAddKid: Boolean
-        get() =
-            serverActiveProfile?.let { it.kind == AccountKind.adult && it.present != true } == true
-
-    /** Whether the server's active profile owns the household, so manages its adults. */
-    val isOwner: Boolean
-        get() = me?.let { it.household?.adultId == it.activeProfileId } == true
-
     /** Held at Who's watching by the server until a profile is unlocked. */
     val locked: Boolean
         get() = me?.locked == true
-
-    /** Kids whose filter is a manual allow list, which an adult adds titles and channels to. */
-    val listKids: List<Account>
-        get() = profiles.filter {
-            it.kind == AccountKind.kid && it.filterMode == FilterMode.allow_list
-        }
 
     val isKid: Boolean
         get() = activeProfile?.kind == AccountKind.kid
@@ -550,25 +529,6 @@ class AppModel(
 
     /** The lock last sent, which an unlock waits on. */
     private var locking: CompletableDeferred<Unit>? = null
-
-    suspend fun suggestCeilings(form: AddKidForm): CeilingSuggestion? = runCatching {
-        signedIn().call { profiles.suggestCeilings(form.birthday) }
-    }
-        .getOrNull()
-
-    suspend fun addKid(form: AddKidForm) {
-        val api = signedIn()
-        try {
-            val kid =
-                form.made?.also { api.call { profiles.replaceProfile(it.id, form.input) } }
-                    ?: api.call { profiles.createProfile(form.input) }.also { form.made = it }
-            if (form.requirePin) api.call { profiles.setProfilePin(kid.id, PinRequest(form.pin)) }
-            me = api.call { auth.getMe() }.also(::heard)
-        } catch (e: Exception) {
-            if (form.made != null) runCatching { me = api.call { auth.getMe() }.also(::heard) }
-            throw AppError.from(e, AppError.SignedOut)
-        }
-    }
 
     /**
      * Saves a profile's color, its Autoplay, its skip amounts or, for an adult's own, whether kids'

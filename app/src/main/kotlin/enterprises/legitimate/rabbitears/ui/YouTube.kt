@@ -415,21 +415,16 @@ fun ChannelScreen(id: String) {
             }
             if (!nav.app.isKid)
                 row {
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text("For kids", Modifier.weight(1f))
-                            Switch(
-                                channel.forKids == true,
-                                {
-                                    scope.launch { if (model.setForKids(channel.id, it)) version++ }
-                                },
-                                colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent),
-                            )
-                        }
-                        AllowedForKids(channel.id, nav.app.listKids)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("For kids", Modifier.weight(1f))
+                        Switch(
+                            channel.forKids == true,
+                            { scope.launch { if (model.setForKids(channel.id, it)) version++ } },
+                            colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent),
+                        )
                     }
                 }
             channel.overview?.let {

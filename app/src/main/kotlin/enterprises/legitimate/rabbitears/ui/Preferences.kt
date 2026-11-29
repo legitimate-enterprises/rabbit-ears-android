@@ -1,6 +1,5 @@
 package enterprises.legitimate.rabbitears.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,11 +34,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.api.models.Account
-import enterprises.legitimate.rabbitears.api.models.AccountKind
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.adminUrl
+import enterprises.legitimate.rabbitears.kit.visiting
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
@@ -50,14 +49,11 @@ fun Preferences() {
     val profile = app.activeProfile ?: return
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
-    var addingKid by remember { mutableStateOf(false) }
-    var addingAdult by remember { mutableStateOf(false) }
     var changingPassword by remember { mutableStateOf(false) }
+    var changingPin by remember { mutableStateOf(false) }
     val uri = LocalUriHandler.current
-    BackHandler(addingKid) { addingKid = false }
-    if (addingKid) return AddKid(app) { addingKid = false }
-    if (addingAdult) AddAdult(app) { addingAdult = false }
     if (changingPassword) ChangePassword { changingPassword = false }
+    if (changingPin) ChangePin(profile) { changingPin = false }
     val save = { who: Account, color: String?, hide: Boolean? ->
         scope.launch {
             error =
@@ -138,21 +134,13 @@ fun Preferences() {
                     ) {
                         app.rememberProfiles(memory.copy(skipPin = it))
                     }
-                app.profiles
-                    .filter { it.kind == AccountKind.kid }
-                    .forEach { kid ->
-                        Text("${kid.name}’s color", style = MaterialTheme.typography.titleMedium)
-                        Swatches(kid.color) { save(kid, it, null) }
-                    }
             }
             DownloadsPreferences()
             if (!app.isKid) {
-                Text("Household", style = MaterialTheme.typography.titleLarge)
-                if (app.canAddKid) Pill("Add a kid", { addingKid = true })
-                if (app.isOwner) Pill("Add an adult", { addingAdult = true })
-                Pill("Manage household", { nav.open(Route.Household) })
                 Text("Account", style = MaterialTheme.typography.titleLarge)
                 Pill("Password", { changingPassword = true })
+                if (app.visiting) LeaveHousehold { error = it }
+                else Pill("PIN", { changingPin = true })
                 app.adminUrl?.let { admin -> Pill("Admin", { uri.openUri(admin) }) }
                 DeleteAccount()
                 FriendsEntry()

@@ -1,36 +1,20 @@
 package enterprises.legitimate.rabbitears.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
-import enterprises.legitimate.rabbitears.api.models.Account
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.Catalog
-import enterprises.legitimate.rabbitears.kit.KidAllowList
 import enterprises.legitimate.rabbitears.kit.TitleAction
 import enterprises.legitimate.rabbitears.kit.TitleKind
 import enterprises.legitimate.rabbitears.kit.titleActions
@@ -227,37 +211,5 @@ private fun ItemActions(shown: Item, actions: List<TitleAction>) {
         }
         if (item.kidsContentOverride != null)
             MenuAction("Use rating") { scope.launch { nav.catalog.useRating(item.id) } }
-        AllowedForKids(item.id, nav.app.listKids)
-    }
-}
-
-/**
- * One checkbox per list-managed kid, checked when that kid's allow list holds [id]; nothing when
- * the household has no such kid.
- */
-@Composable
-fun AllowedForKids(id: String, kids: List<Account>) {
-    if (kids.isEmpty()) return
-    val api = LocalNav.current.catalog.api
-    val allow = remember(id) { KidAllowList(api, id) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(allow) { allow.load() }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text("Allowed for kids on a list", color = Palette.dim, fontSize = 12.sp)
-        kids.forEach { kid ->
-            Row(
-                Modifier.fillMaxWidth().clickable { scope.launch { allow.toggle(kid.id) } },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Checkbox(
-                    kid.id in allow.allowed,
-                    null,
-                    colors = CheckboxDefaults.colors(checkedColor = Palette.accent),
-                )
-                Text(kid.name)
-            }
-        }
-        allow.error?.let { Text(it, color = Palette.accent, fontSize = 12.sp) }
     }
 }
