@@ -25,6 +25,12 @@ enum class VideoSort(val label: String, val api: YouTubeVideoSort) {
     Title("Title", YouTubeVideoSort.title),
     Channel("Channel", YouTubeVideoSort.channel),
     Length("Length", YouTubeVideoSort.length),
+    Played("Recently played", YouTubeVideoSort.played),
+}
+
+enum class ChannelSort(val label: String, val api: YouTubeChannelSort) {
+    Title("Title", YouTubeChannelSort.title),
+    Latest("Latest video", YouTubeChannelSort.latest),
 }
 
 /**
@@ -46,12 +52,24 @@ class YouTubeModel(
     suspend fun videos(
         sort: VideoSort,
         unwatched: Boolean = false,
+        inProgress: Boolean = false,
+        channelId: String? = null,
         limit: Int = PAGE,
     ): List<YouTubeVideo> =
-        read({ videos().filter { !unwatched || !it.watched } }) {
+        read(
+                {
+                    videos().filter {
+                        (!unwatched || !it.watched) &&
+                            (!inProgress || it.positionMs > 0 && !it.watched) &&
+                            (channelId == null || it.channelId == channelId)
+                    }
+                },
+            ) {
                 api.call {
                         youtube.listYouTubeVideos(
+                            channelId = channelId,
                             unwatched = unwatched.takeIf { it },
+                            inProgress = inProgress.takeIf { it },
                             sort = sort.api,
                             limit = limit,
                         )
@@ -100,13 +118,13 @@ class YouTubeModel(
             }
             .orEmpty()
 
-    suspend fun loadChannels() {
+    suspend fun loadChannels(sort: ChannelSort = ChannelSort.Title) {
         channels =
             read({ channels() }) {
                 pages { o ->
                     api.call {
                             youtube.listYouTubeChannels(
-                                sort = YouTubeChannelSort.title,
+                                sort = sort.api,
                                 limit = PAGE,
                                 offset = o ?: 0,
                             )

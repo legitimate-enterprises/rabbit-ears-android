@@ -154,7 +154,10 @@ class CatalogModelTest {
         server.on("GET /profiles/1/watch-state", body = Json.page())
         model.load()
         model.loadKids(ItemKind.movie)
-        assertEquals(listOf("2"), model.catalog.grid(ItemKind.movie, GridFilter.Kids).map { it.id })
+        assertEquals(
+            listOf("2"),
+            model.catalog.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+        )
         assertTrue(kidsCalls().isEmpty())
     }
 
@@ -164,7 +167,7 @@ class CatalogModelTest {
         val model = hiding()
         model.load()
         assertTrue(kidsCalls().isEmpty())
-        assertTrue(model.catalog.grid(ItemKind.show, GridFilter.Kids).isEmpty())
+        assertTrue(model.catalog.grid(ItemKind.show, Filters(setOf(ListFilter.Kids))).isEmpty())
 
         model.loadKids(ItemKind.show)
         assertEquals(
@@ -172,11 +175,14 @@ class CatalogModelTest {
             kidsCalls().map { Regex("kind=(\\w+)").find(it.query!!)!!.groupValues[1] }.sorted(),
         )
         val c = model.catalog
-        assertEquals(listOf("30"), c.grid(ItemKind.show, GridFilter.Kids).map { it.id })
+        assertEquals(
+            listOf("30"),
+            c.grid(ItemKind.show, Filters(setOf(ListFilter.Kids))).map { it.id },
+        )
         assertEquals(listOf("501"), c.episodes("30").map { it.id })
         assertEquals(listOf("10"), c.grid(ItemKind.show).map { it.id })
         assertTrue(c.recentlyAdded.none { it.id == "30" })
-        assertTrue(c.grid(ItemKind.movie, GridFilter.Kids).isEmpty())
+        assertTrue(c.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).isEmpty())
     }
 
     @Test
@@ -186,12 +192,15 @@ class CatalogModelTest {
         model.load()
         model.loadKids(ItemKind.movie)
         model.reload()
-        assertEquals(listOf("5"), model.catalog.grid(ItemKind.movie, GridFilter.Kids).map { it.id })
+        assertEquals(
+            listOf("5"),
+            model.catalog.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+        )
 
         model.hideKids(false)
         assertFalse(model.hideKidsContent)
         assertNull(model.catalog.item("5"))
-        assertTrue(model.catalog.grid(ItemKind.movie, GridFilter.Kids).isEmpty())
+        assertTrue(model.catalog.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).isEmpty())
     }
 
     @Test

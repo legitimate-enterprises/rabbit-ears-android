@@ -48,9 +48,6 @@ class FavoritesModel(val api: Api, val profileId: String) {
     var error by mutableStateOf<String?>(null)
         private set
 
-    val ids: Set<String>
-        get() = favorites.mapTo(HashSet()) { it.itemId }
-
     operator fun contains(id: String) = favorites.any { it.itemId == id }
 
     /** The ids of [kind]'s favorites, most recently starred first. */

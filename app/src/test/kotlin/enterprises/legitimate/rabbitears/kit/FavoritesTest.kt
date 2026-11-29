@@ -45,7 +45,6 @@ class FavoritesTest {
         assertEquals(listOf("40"), model.of(FavoriteKind.artist))
         assertTrue("2" in model)
         assertFalse("3" in model)
-        assertEquals(setOf("1", "2", "40"), model.ids)
     }
 
     @Test

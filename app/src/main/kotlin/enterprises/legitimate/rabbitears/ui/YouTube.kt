@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -59,7 +57,9 @@ import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.ArtworkPath
+import enterprises.legitimate.rabbitears.kit.ChannelSort
 import enterprises.legitimate.rabbitears.kit.Format
+import enterprises.legitimate.rabbitears.kit.ListFilter
 import enterprises.legitimate.rabbitears.kit.MediaSummary
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.SelectKind
@@ -80,7 +80,6 @@ import kotlinx.coroutines.launch
 private enum class YouTubeView(val label: String) {
     Videos("Videos"),
     Channels("Channels"),
-    Unwatched("Unwatched"),
 }
 
 /** How many of a channel's other videos a video's page offers. */
@@ -98,35 +97,81 @@ fun YouTubeTab() {
     val model = nav.youtube
     var view by rememberSaveable { mutableStateOf(YouTubeView.Videos) }
     var sort by rememberStored("youtube.videoSort", VideoSort.Newest)
+    var channelSort by rememberStored("youtube.channelSort", ChannelSort.Title)
+    val list = "youtube.${view.name}"
+    val filters = nav.filtersOf(list)
     var revision by remember { mutableIntStateOf(0) }
     val selection = remember { Selection() }
     val selectKind = if (view == YouTubeView.Channels) SelectKind.Channel else SelectKind.Video
     LaunchedEffect(view) { selection.end() }
     val watched = nav.app.live.watched
-    LaunchedEffect(model, revision, watched) { model.loadChannels() }
+    LaunchedEffect(model, revision, watched, channelSort) { model.loadChannels(channelSort) }
     // A failed read is null, so the list keeps what it showed.
     val loaded =
-        rememberLoaded(view, sort, revision, watched) {
-            when (view) {
-                YouTubeView.Videos -> model.videos(sort)
-                YouTubeView.Unwatched -> model.videos(VideoSort.Newest, unwatched = true)
-                else -> null
-            }?.takeIf { model.error == null }
+        rememberLoaded(view, sort, filters, revision, watched) {
+            if (view != YouTubeView.Videos) return@rememberLoaded null
+            model
+                .videos(
+                    sort,
+                    unwatched = ListFilter.Unwatched in filters.on,
+                    inProgress = ListFilter.InProgress in filters.on,
+                    channelId = filters.pick,
+                )
+                .takeIf { model.error == null }
         }
     val downloadedOnly = nav.downloadedFilter.on
     val playable = rememberPlayable(downloadedOnly)
-    val videos = loaded.value?.filter { playable == null || it.id in playable }
+    // Favorites keeps only the videos starred themselves.
+    val starred = nav.favorites.of(FavoriteKind.video).toSet()
+    val videos =
+        loaded.value?.filter {
+            (playable == null || it.id in playable) &&
+                (ListFilter.Favorites !in filters.on || it.id in starred)
+        }
+    val channels =
+        model.channels?.filter { ListFilter.Unwatched !in filters.on || it.unwatchedCount > 0 }
     val reload: suspend () -> Unit = {
         coroutineScope {
-            launch { model.loadChannels() }
+            launch { model.loadChannels(channelSort) }
             launch { loaded.reload() }
         }
     }
-    val count = model.channels?.let { Format.plural(it.size, "channel") }
+    val controls =
+        if (view == YouTubeView.Channels)
+            nav.controls(
+                list,
+                ChannelSort.entries.map {
+                    Option(it.label, it == channelSort) { channelSort = it }
+                },
+                listOf(ListFilter.Unwatched),
+                "Show ${Format.plural(channels?.size ?: 0, "channel")}",
+                downloaded = false,
+            )
+        else
+            nav.controls(
+                list,
+                VideoSort.entries.map { Option(it.label, it == sort) { sort = it } },
+                listOf(ListFilter.Unwatched, ListFilter.InProgress, ListFilter.Favorites),
+                "Show ${Format.plural(videos?.size ?: 0, "video")}",
+                pickName = "Channel",
+                options = model.channels.orEmpty().map { it.id to it.title },
+            )
+    val filtered = controls.active > 0
+    // shortcut: the videos shown are one page, so a filtered count is at most a page's; count
+    // with the server's totals once the videos page on scroll.
+    val count =
+        if (view == YouTubeView.Channels)
+            model.channels?.let { Format.count(channels!!.size, it.size, "channel", filtered) }
+        else
+            videos?.let { shown ->
+                model.channels?.let {
+                    Format.count(shown.size, it.sumOf { c -> c.videoCount }, "video", filtered)
+                }
+            }
     val shown =
-        (if (view == YouTubeView.Channels) model.channels?.map { it.id } else videos?.map { it.id })
+        (if (view == YouTubeView.Channels) channels?.map { it.id } else videos?.map { it.id })
             .orEmpty()
-    val sortMenu = @Composable { if (view == YouTubeView.Videos) VideoSortMenu(sort) { sort = it } }
+    val wide = Wide
     Refreshable(reload) {
         LazyVerticalGrid(
             GridCells.Adaptive(if (Wide) 240.dp else 168.dp),
@@ -136,55 +181,42 @@ fun YouTubeTab() {
         ) {
             row {
                 Column {
-                    Header(
-                        "YouTube",
-                        count,
-                        trailing = { SelectToggle(selection, selectKind) },
-                        search = Route.YouTubeSearch,
+                    Header("YouTube", count, search = Route.YouTubeSearch)
+                    ViewTabs(
+                        YouTubeView.entries,
+                        view,
+                        { it.label },
+                        trailing =
+                            if (Wide) null
+                            else
+                                ({
+                                    PhoneControls(controls)
+                                    SelectToggle(selection, selectKind)
+                                }),
                     ) {
-                        sortMenu()
-                    }
-                    // Unwatched is the Videos tab filtered, so it is a chip there.
-                    val tab = if (view == YouTubeView.Channels) view else YouTubeView.Videos
-                    ViewTabs(listOf(YouTubeView.Videos, YouTubeView.Channels), tab, { it.label }) {
-                        if (it != tab) view = it
+                        view = it
                     }
                 }
             }
-            if (view != YouTubeView.Channels)
-                row {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
-                            Chip("Unwatched", view == YouTubeView.Unwatched) {
-                                view =
-                                    if (view == YouTubeView.Unwatched) YouTubeView.Videos
-                                    else YouTubeView.Unwatched
-                            }
-                            if (nav.catalog.offline != null)
-                                Chip("Downloaded", downloadedOnly) { nav.downloadedFilter.toggle() }
-                        }
-                        if (Wide) sortMenu()
-                    }
-                }
+            if (wide) row { WideControls(controls) { SelectToggle(selection, selectKind) } }
             model.error?.let { row { Text(it, color = Palette.accent) } }
+            val none =
+                when {
+                    playable != null -> "Nothing downloaded here yet."
+                    filtered -> "No videos match."
+                    else -> "No videos yet."
+                }
             when (view) {
-                YouTubeView.Videos,
-                YouTubeView.Unwatched -> {
-                    if (videos?.isEmpty() == true)
-                        row {
-                            Text(
-                                if (playable != null) "Nothing downloaded here yet."
-                                else if (view == YouTubeView.Unwatched) "You're all caught up."
-                                else "No videos yet.",
-                                color = Palette.dim,
-                            )
-                        }
+                YouTubeView.Videos -> {
+                    if (videos?.isEmpty() == true) row { Text(none, color = Palette.dim) }
                     items(videos.orEmpty(), key = { it.id }) {
                         VideoTile(it, channel = true, selection = selection) { revision++ }
                     }
                 }
-                YouTubeView.Channels ->
-                    items(model.channels.orEmpty(), key = { it.id }) { channel ->
+                YouTubeView.Channels -> {
+                    if (channels?.isEmpty() == true && filtered)
+                        row { Text("You're all caught up.", color = Palette.dim) }
+                    items(channels.orEmpty(), key = { it.id }) { channel ->
                         Column(
                             Modifier.pick(selection, channel.id) {
                                     nav.open(Route.Channel(channel.id))
@@ -221,6 +253,7 @@ fun YouTubeTab() {
                             )
                         }
                     }
+                }
             }
             row { Box(Modifier.height(80.dp)) }
         }
@@ -278,35 +311,6 @@ fun YouTubeSearch() {
 
 /** How long typing must pause before a search is sent. */
 private const val SEARCH_PAUSE_MS = 250L
-
-@Composable
-private fun VideoSortMenu(sort: VideoSort, onPick: (VideoSort) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconAction(R.drawable.ic_filter, "Sort: ${sort.label}", { open = true })
-        DropdownMenu(open, { open = false }) {
-            VideoSort.entries.forEach {
-                DropdownMenuItem(
-                    { Text(it.label) },
-                    {
-                        onPick(it)
-                        open = false
-                    },
-                    trailingIcon =
-                        if (it == sort)
-                            ({
-                                Icon(
-                                    painterResource(R.drawable.ic_check),
-                                    null,
-                                    tint = Palette.accent,
-                                )
-                            })
-                        else null,
-                )
-            }
-        }
-    }
-}
 
 /** The caption names the channel on the YouTube tab and the date on a channel. */
 @Composable

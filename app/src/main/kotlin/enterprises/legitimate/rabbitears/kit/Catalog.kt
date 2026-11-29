@@ -9,15 +9,27 @@ import enterprises.legitimate.rabbitears.api.models.WatchState
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import java.time.OffsetDateTime
 
-enum class GridFilter(val label: String) {
-    All("All"),
+/** The toggles a list's filters may hold; each list offers its own of them. */
+enum class ListFilter(val label: String) {
     Unwatched("Unwatched"),
     InProgress("In progress"),
     Favorites("Favorites"),
     Kids("Kids"),
 }
 
-/** A sort or filter stored by [name]; [default] when none is stored or it no longer exists. */
+/**
+ * A list's filters, which all hold at once; none is the default. [pick] is the one genre or channel
+ * id the list is narrowed to.
+ */
+data class Filters(val on: Set<ListFilter> = emptySet(), val pick: String? = null) {
+    fun flip(filter: ListFilter) = copy(on = if (filter in on) on - filter else on + filter)
+
+    /** How many are on, as the Filter button's badge counts them. */
+    val count: Int
+        get() = on.size + if (pick != null) 1 else 0
+}
+
+/** A sort stored by [name]; [default] when none is stored or it no longer exists. */
 inline fun <reified E : Enum<E>> enumNamed(name: String?, default: E): E =
     enumValues<E>().firstOrNull { it.name == name } ?: default
 
@@ -40,6 +52,7 @@ enum class GridSort(val label: String) {
     RecentlyAdded("Recently added"),
     Title("Title"),
     Year("Released"),
+    LastWatched("Last watched"),
 }
 
 /**
@@ -224,37 +237,42 @@ class Catalog(
      */
     fun resumeProgress(item: Item): Double? = start(item)?.let { progress(it.itemId) }
 
+    /** [filters]' pick is a genre id. */
     fun grid(
         kind: ItemKind,
-        filter: GridFilter = GridFilter.All,
+        filters: Filters = Filters(),
         sort: GridSort = GridSort.RecentlyAdded,
-        genre: String? = null,
-        /** The profile's favorites, which [GridFilter.Favorites] keeps. */
+        /** The profile's favorites, which [ListFilter.Favorites] keeps: those starred directly. */
         favorites: Set<String> = emptySet(),
         /** When set, keeps only the titles in it: [OfflineLibrary.playableIds]. */
         downloaded: Set<String>? = null,
-    ): List<Item> =
-        (if (filter == GridFilter.Kids) items.values + kids.values else items.values)
+    ): List<Item> {
+        val on = filters.on
+        val genre = filters.pick
+        return (if (ListFilter.Kids in on) items.values + kids.values else items.values)
             .distinctBy { it.id }
             .filter { it.kind == kind }
             .filter { downloaded == null || it.id in downloaded }
             .filter { item -> genre == null || item.genres.orEmpty().any { it.id == genre } }
-            .filter {
-                when (filter) {
-                    GridFilter.All -> true
-                    GridFilter.Unwatched -> unwatchedCount(it.id) > 0
-                    GridFilter.InProgress -> isInProgress(it.id) || showStarted(it)
-                    GridFilter.Favorites -> it.id in favorites
-                    GridFilter.Kids -> it.kidsContent == true
-                }
-            }
+            .filter { ListFilter.Unwatched !in on || unwatchedCount(it.id) > 0 }
+            .filter { ListFilter.InProgress !in on || isInProgress(it.id) || showStarted(it) }
+            .filter { ListFilter.Favorites !in on || it.id in favorites }
+            .filter { ListFilter.Kids !in on || it.kidsContent == true }
             .sortedWith(
                 when (sort) {
                     GridSort.RecentlyAdded -> compareByDescending { it.addedAt }
                     GridSort.Title -> compareBy(String.CASE_INSENSITIVE_ORDER) { sortTitle(it) }
                     GridSort.Year -> compareByDescending { year(it) ?: 0 }
+                    GridSort.LastWatched -> compareByDescending { lastWatched(it) ?: EPOCH }
                 },
             )
+    }
+
+    /** When a movie last played, or a show's latest episode. */
+    private fun lastWatched(item: Item): OffsetDateTime? =
+        (if (item.kind == ItemKind.show) episodes(item.id) else listOf(item))
+            .mapNotNull { watch[it.id]?.lastPlayedAt }
+            .maxOrNull()
 
     fun genres(kind: ItemKind): List<Genre> =
         items.values

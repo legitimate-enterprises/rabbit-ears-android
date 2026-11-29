@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +50,7 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.kit.AlbumSort
 import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.Format
+import enterprises.legitimate.rabbitears.kit.ListFilter
 import enterprises.legitimate.rabbitears.kit.MusicModel
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.SelectKind
@@ -81,7 +80,9 @@ fun MusicTab() {
     var view by rememberSaveable { mutableStateOf(MusicView.Albums) }
     var sort by rememberStored("music.albumSort", AlbumSort.Title)
     var songSort by rememberStored("music.songSort", SongSort.Title)
-    var genre by rememberSaveable { mutableStateOf<String?>(null) }
+    val list = "music.${view.name}"
+    val genre = nav.filtersOf(list).pick
+    val on = nav.filtersOf(list).on
     val downloadedOnly = nav.downloadedFilter.on
     val playable = rememberPlayable(downloadedOnly)
     val genres by produceState(emptyList<Genre>(), library) { value = library.genres() }
@@ -115,63 +116,56 @@ fun MusicTab() {
         LocalWidth.current == WidthClass.Expanded &&
             player?.current != null &&
             player.station == null
-    val albums = library.albums?.let { MusicModel.sorted(it, sort) }?.filter { playable.has(it.id) }
-    val artists = library.artists?.filter { playable.has(it.id) }
-    val songs = library.songs?.filter { playable.has(it.id) }
+    // Favorites keeps only what was starred as this list's own kind.
+    fun starred(kind: FavoriteKind) =
+        if (ListFilter.Favorites in on) nav.favorites.of(kind).toSet() else null
+    val albums =
+        library.albums
+            ?.let { MusicModel.sorted(it, sort) }
+            ?.filter { playable.has(it.id) && starred(FavoriteKind.album).has(it.id) }
+    val artists = library.artists?.filter { starred(FavoriteKind.artist).has(it.id) }
+    val songs =
+        library.songs?.filter { playable.has(it.id) && starred(FavoriteKind.song).has(it.id) }
     val playlists = nav.playlists.of(PlaylistKind.music)
+    val options = genres.map { it.id to it.name }
+    fun controls(noun: String, shown: Int?, sorts: List<Option>, downloaded: Boolean = true) =
+        nav.controls(
+            list,
+            sorts,
+            listOf(ListFilter.Favorites),
+            "Show ${Format.plural(shown ?: 0, noun)}",
+            downloaded,
+            options = options,
+        )
+    val controls =
+        when (view) {
+            MusicView.Albums ->
+                controls(
+                    "album",
+                    albums?.size,
+                    AlbumSort.entries.map { Option(it.label, it == sort) { sort = it } },
+                )
+            MusicView.Artists -> controls("artist", artists?.size, emptyList(), downloaded = false)
+            MusicView.Songs ->
+                controls(
+                    "song",
+                    songs?.size,
+                    SongSort.entries.map { Option(it.label, it == songSort) { songSort = it } },
+                )
+            MusicView.Playlists,
+            MusicView.Stations -> null
+        }
+    val filtered = (controls?.active ?: 0) > 0
+    fun counted(shown: Int?, total: Int?, noun: String) = shown?.let {
+        Format.count(it, total ?: it, noun, filtered)
+    }
     val count =
         when (view) {
-            MusicView.Albums -> albums?.let { Format.plural(it.size, "album") }
-            MusicView.Artists -> artists?.let { Format.plural(it.size, "artist") }
+            MusicView.Albums -> counted(albums?.size, library.albumTotal, "album")
+            MusicView.Artists -> counted(artists?.size, library.artistTotal, "artist")
             MusicView.Playlists -> Format.plural(playlists.size, "playlist")
-            MusicView.Songs -> songs?.let { Format.plural(it.size, "song") }
+            MusicView.Songs -> counted(songs?.size, library.songTotal, "song")
             MusicView.Stations -> Format.plural(nav.stations.of(PlaylistKind.music).size, "station")
-        }
-    val filtered = view == MusicView.Albums || view == MusicView.Artists || view == MusicView.Songs
-    val downloaded =
-        if (nav.catalog.offline != null) ({ nav.downloadedFilter.toggle() } to downloadedOnly)
-        else null
-    val sortMenu =
-        @Composable {
-            when (view) {
-                MusicView.Albums ->
-                    SortMenu(
-                        AlbumSort.entries,
-                        sort,
-                        { it.label },
-                        { sort = it },
-                        genres,
-                        genre,
-                        downloaded,
-                    ) {
-                        genre = it
-                    }
-                MusicView.Songs ->
-                    SortMenu(
-                        SongSort.entries,
-                        songSort,
-                        { it.label },
-                        { songSort = it },
-                        genres,
-                        genre,
-                        downloaded,
-                    ) {
-                        genre = it
-                    }
-                MusicView.Artists ->
-                    SortMenu(
-                        emptyList<SongSort>(),
-                        null,
-                        { it.label },
-                        {},
-                        genres,
-                        genre,
-                        downloaded,
-                    ) {
-                        genre = it
-                    }
-                else -> Unit
-            }
         }
     val shown =
         when (view) {
@@ -197,9 +191,7 @@ fun MusicTab() {
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
-                        Header("Music", count, trailing = { SelectToggle(selection, selectKind) }) {
-                            sortMenu()
-                        }
+                        Header("Music", count)
                         ViewTabs(
                             MusicView.entries.filter {
                                 it != MusicView.Playlists ||
@@ -207,14 +199,21 @@ fun MusicTab() {
                             },
                             view,
                             { it.label },
+                            trailing =
+                                if (wide) null
+                                else
+                                    ({
+                                        controls?.let { PhoneControls(it) }
+                                        SelectToggle(selection, selectKind)
+                                    }),
                         ) {
                             view = it
                         }
                     }
                 }
-                if (wide && filtered)
+                if (wide && controls != null)
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Row(Modifier.fillMaxWidth(), Arrangement.End) { sortMenu() }
+                        WideControls(controls) { SelectToggle(selection, selectKind) }
                     }
                 library.error?.let {
                     item(span = { GridItemSpan(maxLineSpan) }) { Text(it, color = Palette.accent) }
@@ -305,66 +304,6 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.empty(text: Stri
     item(span = { GridItemSpan(maxLineSpan) }) { Text(text, color = Palette.dim) }
 
 private fun Set<String>?.has(id: String) = this == null || id in this
-
-/**
- * Sort, when the view has one, Genre, when the library has any, and [downloaded], the toggle and
- * its state when the device keeps downloads, in one menu.
- */
-@Composable
-private fun <S> SortMenu(
-    sorts: List<S>,
-    sort: S?,
-    label: (S) -> String,
-    onSort: (S) -> Unit,
-    genres: List<Genre>,
-    genre: String?,
-    downloaded: Pair<() -> Unit, Boolean>?,
-    onGenre: (String?) -> Unit,
-) {
-    if (sorts.isEmpty() && genres.isEmpty() && downloaded == null) return
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconAction(R.drawable.ic_filter, "Sort and filter", { open = true })
-        DropdownMenu(open, { open = false }) {
-            if (sorts.isNotEmpty()) {
-                MenuHeading("Sort")
-                sorts.forEach {
-                    Checked(label(it), it == sort) {
-                        onSort(it)
-                        open = false
-                    }
-                }
-            }
-            if (downloaded != null) {
-                if (sorts.isNotEmpty()) HorizontalDivider()
-                MenuHeading("Filter")
-                Checked("Downloaded", downloaded.second) {
-                    downloaded.first()
-                    open = false
-                }
-            }
-            if (genres.isNotEmpty()) {
-                if (sorts.isNotEmpty() || downloaded != null) HorizontalDivider()
-                MenuHeading("Genre")
-                Checked("Any", genre == null) {
-                    onGenre(null)
-                    open = false
-                }
-                genres.forEach {
-                    Checked(it.name, it.id == genre) {
-                        onGenre(it.id)
-                        open = false
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MenuHeading(text: String) {
-    Text(text, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = Palette.dim)
-}
 
 @Composable
 fun AlbumTile(

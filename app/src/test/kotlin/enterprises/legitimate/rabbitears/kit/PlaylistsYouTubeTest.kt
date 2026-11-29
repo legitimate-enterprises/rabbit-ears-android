@@ -285,6 +285,32 @@ class YouTubeTest {
     }
 
     @Test
+    fun inProgressAChannelAndRecentlyPlayedAskTheServer() = runBlocking {
+        server.on("GET /youtube/videos", body = Json.page(video("1")))
+        model.videos(VideoSort.Played, inProgress = true, channelId = "30")
+        val query = server.calls.single().query!!
+        assertTrue(
+            query,
+            query.contains("inProgress=true") &&
+                query.contains("channelId=30") &&
+                query.contains("sort=played") &&
+                !query.contains("unwatched"),
+        )
+    }
+
+    @Test
+    fun channelsSortByTitleOrTheirLatestVideo() = runBlocking {
+        server.on("GET /youtube/channels", body = Json.page(channel))
+        model.loadChannels(ChannelSort.Latest)
+        model.loadChannels()
+        val sorts = server.calls.map { it.query!! }
+        assertTrue(
+            sorts.toString(),
+            sorts[0].contains("sort=latest") && sorts[1].contains("sort=title"),
+        )
+    }
+
+    @Test
     fun aSearchAsksTheServerForTitlesNewestFirst() = runBlocking {
         server.on("GET /youtube/videos", body = Json.page(video("1")))
         assertEquals(emptyList<String>(), model.search("   ").map { it.id })

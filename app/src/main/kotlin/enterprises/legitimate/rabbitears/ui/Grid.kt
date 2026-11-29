@@ -1,27 +1,15 @@
 package enterprises.legitimate.rabbitears.ui
 
 import android.content.Context
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,15 +22,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import enterprises.legitimate.rabbitears.R
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.kit.Format
-import enterprises.legitimate.rabbitears.kit.GridFilter
 import enterprises.legitimate.rabbitears.kit.GridSort
+import enterprises.legitimate.rabbitears.kit.ListFilter
 import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.kit.enumNamed
@@ -57,8 +44,8 @@ private enum class GridView {
 }
 
 /**
- * TV (shows) and Movies share one grid: filter chips, sort, genre and unwatched marks, and the
- * Playlists, Collections and Stations views.
+ * TV (shows) and Movies share one grid: sort and filters, genre and unwatched marks, and the
+ * Playlists, Collections and Stations views, which have no controls.
  */
 @Composable
 fun Grid(kind: ItemKind) {
@@ -66,9 +53,10 @@ fun Grid(kind: ItemKind) {
     val model = nav.catalog
     val c = model.catalog
     val tv = kind == ItemKind.show
-    var stored by rememberStored("grid.${kind.name}.filter", GridFilter.All)
-    var sort by rememberStored("grid.${kind.name}.sort", GridSort.RecentlyAdded)
-    var genre by rememberSaveable(kind) { mutableStateOf<String?>(null) }
+    val list = "grid.${kind.name}"
+    var sort by rememberStored("$list.sort", GridSort.RecentlyAdded)
+    val filters = nav.filtersOf(list)
+    val kidsOn = ListFilter.Kids in filters.on
     val downloadedOnly = nav.downloadedFilter.on
     val playable = rememberPlayable(downloadedOnly)
     var view by rememberSaveable(kind) { mutableStateOf(GridView.Titles) }
@@ -91,19 +79,10 @@ fun Grid(kind: ItemKind) {
     }
     if (creating) NewPlaylist(type) { creating = false }
     if (creatingCollection) NewCollection { creatingCollection = false }
-    val filters =
-        listOfNotNull(
-            GridFilter.All,
-            GridFilter.Unwatched,
-            GridFilter.InProgress,
-            GridFilter.Favorites,
-            GridFilter.Kids.takeUnless { nav.app.isKid },
-        )
-    // The filter is stored per device, so a kid may find an adult's Kids.
-    val filter = stored.takeIf { it in filters } ?: GridFilter.All
-    // A Hide that keeps kids' titles out of the catalog has the Kids pill ask the server for them.
-    LaunchedEffect(kind, filter, model.hideKidsContent, nav.app.offline) {
-        if (filter == GridFilter.Kids && !nav.app.offline) model.loadKids(kind)
+    // A Hide that keeps kids' titles out of the catalog has the Kids filter ask the server for
+    // them.
+    LaunchedEffect(kind, kidsOn, model.hideKidsContent, nav.app.offline) {
+        if (kidsOn && !nav.app.offline) model.loadKids(kind)
     }
     val views =
         listOfNotNull(
@@ -112,17 +91,31 @@ fun Grid(kind: ItemKind) {
             GridView.Playlists.takeIf { nav.playlists.offersView(type) },
             GridView.Stations,
         )
-    val genres = c.genres(kind)
-    val titles = c.grid(kind, filter, sort, genre, nav.favorites.ids, playable)
+    val starred = nav.favorites.of(if (tv) FavoriteKind.show else FavoriteKind.movie).toSet()
+    val titles = c.grid(kind, filters, sort, starred, playable)
+    val noun = if (tv) "show" else "movie"
+    val controls =
+        nav.controls(
+            list,
+            GridSort.entries.map { Option(it.label, it == sort) { sort = it } },
+            listOfNotNull(
+                ListFilter.Unwatched,
+                ListFilter.InProgress,
+                ListFilter.Favorites,
+                ListFilter.Kids.takeUnless { nav.app.isKid },
+            ),
+            "Show ${Format.plural(titles.size, noun)}",
+            options = c.genres(kind).map { it.id to it.name },
+        )
     val wide = LocalWidth.current != WidthClass.Compact
     val count =
         when (view) {
             GridView.Playlists -> Format.plural(nav.playlists.of(type).size, "playlist")
             GridView.Stations -> Format.plural(nav.stations.of(type).size, "station")
             GridView.Collections -> Format.plural(nav.collections.collections.size, "collection")
-            GridView.Titles -> Format.plural(titles.size, if (tv) "show" else "movie")
+            GridView.Titles ->
+                Format.count(titles.size, c.grid(kind).size, noun, controls.active > 0)
         }
-    val genreName = genres.firstOrNull { it.id == genre }?.name ?: "All genres"
     val reload: suspend () -> Unit = {
         when (view) {
             GridView.Titles -> model.reload()
@@ -141,49 +134,7 @@ fun Grid(kind: ItemKind) {
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
-                    Header(
-                        if (tv) "TV" else "Movies",
-                        count,
-                        trailing = { SelectToggle(selection, selectKind) },
-                    ) {
-                        if (!wide) {
-                            var open by remember { mutableStateOf(false) }
-                            Box {
-                                IconAction(R.drawable.ic_filter, "Sort and filter", { open = true })
-                                DropdownMenu(open, { open = false }) {
-                                    Text(
-                                        "Sort",
-                                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        color = Palette.dim,
-                                    )
-                                    GridSort.entries.forEach {
-                                        Checked(it.label, it == sort) {
-                                            sort = it
-                                            open = false
-                                        }
-                                    }
-                                    if (genres.isNotEmpty()) {
-                                        HorizontalDivider()
-                                        Text(
-                                            "Genre",
-                                            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            color = Palette.dim,
-                                        )
-                                        Checked("All genres", genre == null) {
-                                            genre = null
-                                            open = false
-                                        }
-                                        genres.forEach {
-                                            Checked(it.name, it.id == genre) {
-                                                genre = it.id
-                                                open = false
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Header(if (tv) "TV" else "Movies", count)
                     ViewTabs(
                         views,
                         view,
@@ -193,39 +144,21 @@ fun Grid(kind: ItemKind) {
                                 else -> it.name
                             }
                         },
+                        trailing =
+                            if (wide) null
+                            else
+                                ({
+                                    if (view == GridView.Titles) PhoneControls(controls)
+                                    SelectToggle(selection, selectKind)
+                                }),
                     ) {
                         view = it
                     }
                 }
             }
-            if (view == GridView.Titles)
+            if (view == GridView.Titles && wide)
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            filters.forEach { Chip(it.label, it == filter) { stored = it } }
-                            if (nav.catalog.offline != null)
-                                Chip("Downloaded", downloadedOnly) { nav.downloadedFilter.toggle() }
-                        }
-                        if (wide) {
-                            Select("Sort", sort.label, GridSort.entries, { it.label }) { sort = it }
-                            if (genres.isNotEmpty())
-                                Select(
-                                    "Genre",
-                                    genreName,
-                                    listOf(null) + genres,
-                                    { it?.name ?: "All genres" },
-                                ) {
-                                    genre = it?.id
-                                }
-                        }
-                    }
+                    WideControls(controls) { SelectToggle(selection, selectKind) }
                 }
             if (view == GridView.Playlists) {
                 playlistCells(type, nav) { creating = true }
@@ -274,47 +207,11 @@ fun Grid(kind: ItemKind) {
     }
 }
 
-/** The tablet's outlined Sort and Genre controls: a dim label, the value, a chevron. */
+/** A sort the active profile keeps on this device under [list], so it outlasts the app. */
 @Composable
-private fun <T> Select(
-    label: String,
-    value: String,
-    options: List<T>,
-    name: (T) -> String,
-    onPick: (T) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(
-            { open = true },
-            Modifier.height(36.dp),
-            shape = MaterialTheme.shapes.extraSmall,
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.text),
-        ) {
-            Text(label, color = Palette.dim)
-            Text(value, Modifier.padding(start = 6.dp))
-            Icon(
-                painterResource(R.drawable.ic_chevron_down),
-                null,
-                Modifier.padding(start = 6.dp).height(18.dp),
-            )
-        }
-        DropdownMenu(open, { open = false }) {
-            options.forEach {
-                Checked(name(it), name(it) == value) {
-                    onPick(it)
-                    open = false
-                }
-            }
-        }
-    }
-}
-
-/** A sort or filter kept on this device under [key], so it outlasts the app. */
-@Composable
-inline fun <reified E : Enum<E>> rememberStored(key: String, default: E): MutableState<E> {
+inline fun <reified E : Enum<E>> rememberStored(list: String, default: E): MutableState<E> {
     val prefs = LocalContext.current.getSharedPreferences("browse", Context.MODE_PRIVATE)
+    val key = "${LocalNav.current.catalog.profileId}.$list"
     val state = remember(key) { mutableStateOf(enumNamed(prefs.getString(key, null), default)) }
     LaunchedEffect(key, state.value) { prefs.edit { putString(key, state.value.name) } }
     return state

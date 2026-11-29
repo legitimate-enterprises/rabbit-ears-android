@@ -318,11 +318,13 @@ class CatalogTest {
         assertEquals(listOf("10"), c.grid(ItemKind.show, downloaded = here).map { it.id })
         assertEquals(
             listOf("3"),
-            c.grid(ItemKind.movie, GridFilter.Unwatched, downloaded = here).map { it.id },
+            c.grid(ItemKind.movie, Filters(setOf(ListFilter.Unwatched)), downloaded = here).map {
+                it.id
+            },
         )
         assertEquals(
             listOf("1"),
-            c.grid(ItemKind.movie, genre = "1", downloaded = here).map { it.id },
+            c.grid(ItemKind.movie, Filters(pick = "1"), downloaded = here).map { it.id },
         )
         assertEquals(
             emptyList<String>(),
@@ -334,8 +336,14 @@ class CatalogTest {
     fun gridFiltersSortsAndCounts() {
         val c = catalog(Json.watch(1, watched = true), Json.watch(101, position = 1000))
         assertEquals(listOf("1", "2", "3"), c.grid(ItemKind.movie).map { it.id })
-        assertEquals(listOf("2", "3"), c.grid(ItemKind.movie, GridFilter.Unwatched).map { it.id })
-        assertEquals(listOf("2"), c.grid(ItemKind.movie, GridFilter.Kids).map { it.id })
+        assertEquals(
+            listOf("2", "3"),
+            c.grid(ItemKind.movie, Filters(setOf(ListFilter.Unwatched))).map { it.id },
+        )
+        assertEquals(
+            listOf("2"),
+            c.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+        )
         assertEquals(
             listOf("3", "1", "2"),
             c.grid(ItemKind.movie, sort = GridSort.Title).map { it.id },
@@ -344,14 +352,23 @@ class CatalogTest {
             listOf("3", "1", "2"),
             c.grid(ItemKind.movie, sort = GridSort.Year).map { it.id },
         )
-        assertEquals(listOf("1"), c.grid(ItemKind.movie, genre = "1").map { it.id })
-        assertEquals(listOf("10"), c.grid(ItemKind.show, GridFilter.InProgress).map { it.id })
-        assertEquals(listOf("20"), c.grid(ItemKind.show, GridFilter.Kids).map { it.id })
-        val started = catalog(Json.watch(2, position = 1000))
-        assertEquals(listOf("2"), started.grid(ItemKind.movie, GridFilter.InProgress).map { it.id })
+        assertEquals(listOf("1"), c.grid(ItemKind.movie, Filters(pick = "1")).map { it.id })
         assertEquals(
-            listOf("All", "Unwatched", "In progress", "Favorites", "Kids"),
-            GridFilter.entries.map { it.label },
+            listOf("10"),
+            c.grid(ItemKind.show, Filters(setOf(ListFilter.InProgress))).map { it.id },
+        )
+        assertEquals(
+            listOf("20"),
+            c.grid(ItemKind.show, Filters(setOf(ListFilter.Kids))).map { it.id },
+        )
+        val started = catalog(Json.watch(2, position = 1000))
+        assertEquals(
+            listOf("2"),
+            started.grid(ItemKind.movie, Filters(setOf(ListFilter.InProgress))).map { it.id },
+        )
+        assertEquals(
+            listOf("Unwatched", "In progress", "Favorites", "Kids"),
+            ListFilter.entries.map { it.label },
         )
         assertEquals(listOf("Drama"), c.genres(ItemKind.show).map { it.name })
         assertEquals(5, c.unwatchedCount("10"))
@@ -363,20 +380,72 @@ class CatalogTest {
         val starred = setOf("3", "10", "101")
         assertEquals(
             listOf("3"),
-            c.grid(ItemKind.movie, GridFilter.Favorites, favorites = starred).map { it.id },
+            c.grid(ItemKind.movie, Filters(setOf(ListFilter.Favorites)), favorites = starred).map {
+                it.id
+            },
         )
         assertEquals(
             listOf("10"),
-            c.grid(ItemKind.show, GridFilter.Favorites, favorites = starred).map { it.id },
+            c.grid(ItemKind.show, Filters(setOf(ListFilter.Favorites)), favorites = starred).map {
+                it.id
+            },
         )
-        assertTrue(c.grid(ItemKind.movie, GridFilter.Favorites).isEmpty())
+        assertTrue(c.grid(ItemKind.movie, Filters(setOf(ListFilter.Favorites))).isEmpty())
         assertEquals(3, c.grid(ItemKind.movie, favorites = starred).size)
+    }
+
+    @Test
+    fun filtersCombineAndEachTakesItsOwnPart() {
+        val c = catalog(Json.watch(1, watched = true), Json.watch(3, position = 1000))
+        val starred = setOf("1", "2")
+        val unwatched = Filters(setOf(ListFilter.Unwatched))
+        assertEquals(listOf("2", "3"), c.grid(ItemKind.movie, unwatched).map { it.id })
+        assertEquals(
+            listOf("2"),
+            c.grid(ItemKind.movie, unwatched.flip(ListFilter.Favorites), favorites = starred).map {
+                it.id
+            },
+        )
+        assertTrue(c.grid(ItemKind.movie, unwatched.copy(pick = "1")).isEmpty())
+        assertEquals(
+            listOf("3"),
+            c.grid(ItemKind.movie, unwatched.flip(ListFilter.InProgress)).map { it.id },
+        )
+        assertEquals(Filters(), unwatched.flip(ListFilter.Unwatched))
+        assertEquals(0, Filters().count)
+        assertEquals(2, unwatched.copy(pick = "1").count)
+    }
+
+    @Test
+    fun lastWatchedPutsTheLatestPlayedFirstAndTheUnplayedLast() {
+        val c =
+            catalog(
+                Json.watch(1, watched = true, played = "2025-05-01T00:00:00Z"),
+                Json.watch(3, position = 1000, played = "2025-06-01T00:00:00Z"),
+                Json.watch(401, watched = true, played = "2025-04-01T00:00:00Z"),
+                Json.watch(102, position = 1000, played = "2025-07-01T00:00:00Z"),
+            )
+        assertEquals(
+            listOf("3", "1", "2"),
+            c.grid(ItemKind.movie, sort = GridSort.LastWatched).map { it.id },
+        )
+        assertEquals(
+            listOf("10", "20"),
+            c.grid(ItemKind.show, sort = GridSort.LastWatched).map { it.id },
+        )
+        assertEquals(
+            listOf("Recently added", "Title", "Released", "Last watched"),
+            GridSort.entries.map { it.label },
+        )
     }
 
     @Test
     fun theKidsPillFollowsTheServersFlagNotTheRating() {
         // Flow is rated R with the override on; Alien is rated PG with it off.
-        assertEquals(listOf("2"), catalog().grid(ItemKind.movie, GridFilter.Kids).map { it.id })
+        assertEquals(
+            listOf("2"),
+            catalog().grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+        )
     }
 
     private val held =
@@ -408,10 +477,20 @@ class CatalogTest {
     @Test
     fun heldKidsTitlesShowOnlyUnderThePillAndOpenLikeAnyTitle() {
         val c = holding(Json.watch(501, position = 1000))
-        assertEquals(listOf("5", "2"), c.grid(ItemKind.movie, GridFilter.Kids).map { it.id })
-        assertEquals(listOf("30", "20"), c.grid(ItemKind.show, GridFilter.Kids).map { it.id })
-        assertTrue("5" !in c.grid(ItemKind.movie, GridFilter.Unwatched).map { it.id })
-        assertTrue("30" !in c.grid(ItemKind.show, GridFilter.InProgress).map { it.id })
+        assertEquals(
+            listOf("5", "2"),
+            c.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+        )
+        assertEquals(
+            listOf("30", "20"),
+            c.grid(ItemKind.show, Filters(setOf(ListFilter.Kids))).map { it.id },
+        )
+        assertTrue(
+            "5" !in c.grid(ItemKind.movie, Filters(setOf(ListFilter.Unwatched))).map { it.id },
+        )
+        assertTrue(
+            "30" !in c.grid(ItemKind.show, Filters(setOf(ListFilter.InProgress))).map { it.id },
+        )
 
         assertEquals("Bing", Catalog.title(c.item("30")!!))
         assertEquals(listOf("31"), c.children("30").map { it.id })
@@ -441,17 +520,26 @@ class CatalogTest {
     @Test
     fun aHeldTitleChangedInPlaceKeepsTheHeldOnesAndLeavesThePillWhenNoLongerKids() {
         val c = holding()
-        assertEquals(listOf("5", "2"), c.grid(ItemKind.movie, GridFilter.Kids).map { it.id })
+        assertEquals(
+            listOf("5", "2"),
+            c.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+        )
         val off = c.with(item(Json.item("5", "movie", "Cars", kids = false)))
-        assertEquals(listOf("2"), off.grid(ItemKind.movie, GridFilter.Kids).map { it.id })
-        assertEquals(listOf("30", "20"), off.grid(ItemKind.show, GridFilter.Kids).map { it.id })
+        assertEquals(
+            listOf("2"),
+            off.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+        )
+        assertEquals(
+            listOf("30", "20"),
+            off.grid(ItemKind.show, Filters(setOf(ListFilter.Kids))).map { it.id },
+        )
     }
 
     @Test
     fun aStoredChoiceIsReadBackByNameElseTheDefault() {
         assertEquals(GridSort.Year, enumNamed("Year", GridSort.RecentlyAdded))
         assertEquals(GridSort.RecentlyAdded, enumNamed("Gone", GridSort.RecentlyAdded))
-        assertEquals(GridFilter.All, enumNamed(null, GridFilter.All))
+        assertEquals(GridSort.Title, enumNamed(null, GridSort.Title))
     }
 
     @Test

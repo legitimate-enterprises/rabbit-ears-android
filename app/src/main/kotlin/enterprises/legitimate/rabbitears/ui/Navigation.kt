@@ -2,6 +2,7 @@ package enterprises.legitimate.rabbitears.ui
 
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.CatalogModel
 import enterprises.legitimate.rabbitears.kit.CollectionsModel
@@ -9,6 +10,7 @@ import enterprises.legitimate.rabbitears.kit.DownloadState
 import enterprises.legitimate.rabbitears.kit.DownloadedFilter
 import enterprises.legitimate.rabbitears.kit.Downloads
 import enterprises.legitimate.rabbitears.kit.FavoritesModel
+import enterprises.legitimate.rabbitears.kit.Filters
 import enterprises.legitimate.rabbitears.kit.FriendsModel
 import enterprises.legitimate.rabbitears.kit.MusicModel
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
@@ -92,6 +94,9 @@ class Navigator(
 ) {
     private val offline = catalog.offline
     val downloadedFilter = DownloadedFilter()
+
+    /** Each list's filters by its name, kept while the app runs and gone on the next launch. */
+    val listFilters = mutableStateMapOf<String, Filters>()
     private var playableOf: DownloadState? = null
     private var playableIds = emptySet<String>()
 

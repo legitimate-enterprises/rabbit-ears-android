@@ -380,18 +380,16 @@ fun WideTile(
 }
 
 /**
- * The page header: title and count, [trailing] at any width, then on a phone the page's own
- * actions, Search and the profile; with a rail, a search pill stands in and the profile sits on the
- * rail. The count drops under the title when the actions leave it no room beside it.
+ * The page header: title and count, then on a phone Search and the profile; with a rail, a search
+ * pill stands in and the profile sits on the rail. The count drops under the title when the actions
+ * leave it no room beside it.
  */
 @Composable
 fun Header(
     title: String,
     count: String? = null,
-    trailing: @Composable RowScope.() -> Unit = {},
     /** Where Search goes. */
     search: Route = Route.Search,
-    actions: @Composable RowScope.() -> Unit = {},
 ) {
     val nav = LocalNav.current
     val compact = LocalWidth.current == WidthClass.Compact
@@ -409,8 +407,6 @@ fun Header(
                 Text(it, Modifier.padding(bottom = 6.dp), color = Palette.dim, maxLines = 1)
             }
         }
-        trailing()
-        if (compact) actions()
         IconAction(R.drawable.ic_star, "Favorites", { nav.open(Route.Favorites) })
         if (compact) {
             IconAction(R.drawable.ic_search, "Search", { nav.open(search) })
@@ -549,11 +545,18 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 /**
  * The views a library screen switches between, under its header and bleeding past the content
- * padding to the window's edges. One view draws nothing.
+ * padding to the window's edges, with [trailing] at the line's end. One view and nothing trailing
+ * draws nothing.
  */
 @Composable
-fun <T> ViewTabs(views: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
-    if (views.size < 2) return
+fun <T> ViewTabs(
+    views: List<T>,
+    selected: T,
+    label: (T) -> String,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+    onSelect: (T) -> Unit,
+) {
+    if (views.size < 2 && trailing == null) return
     val phone = LocalWidth.current.bottomBar
     // The content padding Shell gives the destination.
     val bleed = if (phone) 16.dp else 24.dp
@@ -570,42 +573,52 @@ fun <T> ViewTabs(views: List<T>, selected: T, label: (T) -> String, onSelect: (T
             layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
         },
     ) {
-        Row(
-            Modifier.horizontalScroll(rememberScrollState())
-                .padding(start = if (phone) 4.dp else 12.dp)
-                .selectableGroup(),
-        ) {
-            views.forEach { view ->
-                val current = view == selected
-                val interaction = remember { MutableInteractionSource() }
-                val focused by interaction.collectIsFocusedAsState()
-                Box(
-                    Modifier.height(48.dp)
-                        .widthIn(min = 48.dp)
-                        .then(if (focused) Modifier.border(2.dp, Palette.accent) else Modifier)
-                        .selectable(current, interaction, ripple(), role = Role.Tab) {
-                            onSelect(view)
-                        }
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        label(view),
-                        color = if (current) Palette.text else Palette.secondary,
-                        fontWeight = if (current) FontWeight.Bold else null,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    if (current)
-                        Box(
-                            Modifier.align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .background(
-                                    Palette.accent,
-                                    RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp),
-                                ),
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = if (phone) 4.dp else 12.dp)
+                    .selectableGroup(),
+            ) {
+                views.forEach { view ->
+                    val current = view == selected
+                    val interaction = remember { MutableInteractionSource() }
+                    val focused by interaction.collectIsFocusedAsState()
+                    Box(
+                        Modifier.height(48.dp)
+                            .widthIn(min = 48.dp)
+                            .then(if (focused) Modifier.border(2.dp, Palette.accent) else Modifier)
+                            .selectable(current, interaction, ripple(), role = Role.Tab) {
+                                onSelect(view)
+                            }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label(view),
+                            color = if (current) Palette.text else Palette.secondary,
+                            fontWeight = if (current) FontWeight.Bold else null,
+                            style = MaterialTheme.typography.labelLarge,
                         )
+                        if (current)
+                            Box(
+                                Modifier.align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .background(
+                                        Palette.accent,
+                                        RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp),
+                                    ),
+                            )
+                    }
                 }
+            }
+            trailing?.let {
+                Row(
+                    Modifier.padding(end = if (phone) 4.dp else 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = it,
+                )
             }
         }
         HorizontalDivider(color = Palette.tonal)

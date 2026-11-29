@@ -396,6 +396,19 @@ class MusicModelTest {
     }
 
     @Test
+    fun aGenreCountsAgainstTheWholeListLastRead() = runBlocking {
+        server.on("GET /music/albums", body = Json.page(MusicJson.album("1"), MusicJson.album("2")))
+        model.loadAlbums()
+        server.on("GET /music/albums", body = Json.page(MusicJson.album("1")))
+        model.loadAlbums(genreId = "8")
+        assertEquals(listOf("1"), model.albums?.map { it.id })
+        assertEquals(2, model.albumTotal)
+        server.on("GET /music/songs", body = Json.page(MusicJson.song("1")))
+        model.loadSongs(genreId = "8")
+        assertNull(model.songTotal)
+    }
+
+    @Test
     fun aWatchChangeElsewhereReadsEachListAgain() = runBlocking {
         server.on("GET /music/albums", body = Json.page(MusicJson.album("1")))
         server.on("GET /music/artists", body = Json.page(MusicJson.artist("40")))

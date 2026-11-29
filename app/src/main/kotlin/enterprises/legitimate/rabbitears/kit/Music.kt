@@ -30,10 +30,10 @@ data class AlbumDetail(
 )
 
 enum class AlbumSort(val label: String) {
+    Added("Recently added"),
     Title("Title"),
     Artist("Artist"),
     Year("Year"),
-    Added("Recently added"),
 }
 
 enum class SongSort(val label: String, val api: MusicSongSort) {
@@ -60,6 +60,19 @@ class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
         private set
 
     var error by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * How many each list held when last read without a genre, which a genre's count is out of; null
+     * before then.
+     */
+    var albumTotal by mutableStateOf<Int?>(null)
+        private set
+
+    var artistTotal by mutableStateOf<Int?>(null)
+        private set
+
+    var songTotal by mutableStateOf<Int?>(null)
         private set
 
     /** What each list was last read for, [LiveFeed.watched] included. */
@@ -92,6 +105,7 @@ class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
             ?.let {
                 albums = it
                 albumsFor = genreId to watched
+                if (genreId == null) albumTotal = it.size
             }
     }
 
@@ -108,6 +122,7 @@ class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
             ?.let {
                 artists = it
                 artistsFor = genreId to watched
+                if (genreId == null) artistTotal = it.size
             }
     }
 
@@ -133,6 +148,7 @@ class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
             ?.let {
                 songs = it
                 songsFor = Triple(sort, genreId, watched)
+                if (genreId == null) songTotal = it.size
             }
     }
 
