@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -374,7 +375,7 @@ fun WideTile(
 /**
  * The page header: title and count, [trailing] at any width, then on a phone the page's own
  * actions, Search and the profile; with a rail, a search pill stands in and the profile sits on the
- * rail.
+ * rail. The count drops under the title when the actions leave it no room beside it.
  */
 @Composable
 fun Header(
@@ -391,13 +392,15 @@ fun Header(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        FlowRow(
             Modifier.weight(1f),
-            verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            itemVerticalAlignment = Alignment.Bottom,
         ) {
             Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
-            count?.let { Text(it, color = Palette.dim, modifier = Modifier.padding(bottom = 6.dp)) }
+            count?.let {
+                Text(it, Modifier.padding(bottom = 6.dp), color = Palette.dim, maxLines = 1)
+            }
         }
         trailing()
         if (compact) actions()
