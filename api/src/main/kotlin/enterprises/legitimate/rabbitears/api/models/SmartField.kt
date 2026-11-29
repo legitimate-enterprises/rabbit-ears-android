@@ -29,7 +29,7 @@ import kotlinx.serialization.Serializable
 
 
 /**
- * Values: title,year,runtime,contentRating,genre,cast,director,hdr,uhd,watched,playCount,favorite,show,season,episode,artist,album,duration,explicit,lossless
+ * Values: title,year,runtime,contentRating,genre,cast,director,hdr,uhd,watched,playCount,favorite,show,season,episode,artist,album,duration,explicit,lossless,added,released,lastPlayed,favorited
  */
 @Serializable
 enum class SmartField(val value: kotlin.String) {
@@ -92,7 +92,19 @@ enum class SmartField(val value: kotlin.String) {
     explicit("explicit"),
 
     @SerialName(value = "lossless")
-    lossless("lossless");
+    lossless("lossless"),
+
+    @SerialName(value = "added")
+    added("added"),
+
+    @SerialName(value = "released")
+    released("released"),
+
+    @SerialName(value = "lastPlayed")
+    lastPlayed("lastPlayed"),
+
+    @SerialName(value = "favorited")
+    favorited("favorited");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use

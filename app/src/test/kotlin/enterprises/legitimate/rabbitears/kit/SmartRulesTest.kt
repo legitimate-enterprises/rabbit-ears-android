@@ -198,6 +198,26 @@ class SmartRulesTest {
     }
 
     @Test
+    fun theServersDayCountingMusicRulesSaveBackAsNumbers() = runBlocking {
+        server.on(
+            "GET /profiles/1/playlists/5/rules",
+            body =
+                """{"match":"all","groups":[{"match":"all","conditions":[""" +
+                    """{"field":"added","operator":"le","number":30}]}],""" +
+                    """"order":{"field":"added","limit":100}}""",
+        )
+        val draft = playlists.draft("5", PlaylistKind.music, "New to the library")!!
+        assertEquals("Added", SmartCatalog.label(SmartField.added))
+        assertEquals("days", SmartCatalog.unit(SmartField.added))
+        assertTrue(draft.validate())
+        assertEquals(
+            SmartCondition(SmartField.added, SmartOperator.le, number = 30),
+            draft.rules().groups[0].conditions[0],
+        )
+        assertNull(draft.rules().order)
+    }
+
+    @Test
     fun rulesHoldAtMostTwentyGroupsAndFiftyConditions() {
         val draft = SmartDraft(PlaylistKind.movies)
         repeat(19) { draft.addGroup() }

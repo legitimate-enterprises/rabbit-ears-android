@@ -33,7 +33,6 @@ import enterprises.legitimate.rabbitears.api.models.Error
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.GenreInput
 import enterprises.legitimate.rabbitears.api.models.GenrePage
-import enterprises.legitimate.rabbitears.api.models.HolidayList
 import enterprises.legitimate.rabbitears.api.models.IdentityReview
 import enterprises.legitimate.rabbitears.api.models.IdentityReviewInput
 import enterprises.legitimate.rabbitears.api.models.IdentityReviewPage
@@ -1266,7 +1265,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     /**
      * GET /occasions/{occasionId}
      * 
-     * 
+     * One not active is not found except by an admin.
      * @param occasionId 
      * @return Occasion
      * @throws IllegalStateException If the request is not correctly configured
@@ -1298,7 +1297,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     /**
      * GET /occasions/{occasionId}
      * 
-     * 
+     * One not active is not found except by an admin.
      * @param occasionId 
      * @return ApiResponse<Occasion?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -1427,76 +1426,6 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     }
 
     /**
-     * GET /holidays
-     * The holidays built into the server that an occasion may be anchored to, in calendar order.
-     * 
-     * @return HolidayList
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     * @throws UnsupportedOperationException If the API returns an informational or redirection response
-     * @throws ClientException If the API returns a client error response
-     * @throws ServerException If the API returns a server error response
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listHolidays() : HolidayList {
-        val localVarResponse = listHolidaysWithHttpInfo()
-
-        return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as HolidayList
-            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
-            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
-            ResponseType.ClientError -> {
-                val localVarError = localVarResponse as ClientError<*>
-                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
-            }
-            ResponseType.ServerError -> {
-                val localVarError = localVarResponse as ServerError<*>
-                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
-            }
-        }
-    }
-
-    /**
-     * GET /holidays
-     * The holidays built into the server that an occasion may be anchored to, in calendar order.
-     * 
-     * @return ApiResponse<HolidayList?>
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class)
-    fun listHolidaysWithHttpInfo() : ApiResponse<HolidayList?> {
-        val localVariableConfig = listHolidaysRequestConfig()
-
-        return request<Unit, HolidayList>(
-            localVariableConfig
-        )
-    }
-
-    /**
-     * To obtain the request config of the operation listHolidays
-     *
-     * @return RequestConfig
-     */
-    fun listHolidaysRequestConfig() : RequestConfig<Unit> {
-        val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
-        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
-        localVariableHeaders["Accept"] = "application/json"
-
-        return RequestConfig(
-            method = RequestMethod.GET,
-            path = "/holidays",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-            body = localVariableBody
-        )
-    }
-
-    /**
      * GET /identity-reviews
      * The titles and files whose identity a scan would not decide alone.
      * A scan alone raises a review, with its evidence, and removes it once its reason is gone; matching or unmatching the item by hand through /items/{itemId}/metadata removes it too. So there is no create or delete, and an update only dismisses or reopens. 
@@ -1608,7 +1537,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @param q Case-insensitive substring of a movie&#39;s or show&#39;s parsed or provider title, or of an episode&#39;s provider title. Seasons never match. (optional)
      * @param genreId  (optional)
      * @param personId Items crediting this person in cast or crew. (optional)
-     * @param occasionId Members of this occasion (listOccasionMembers). (optional)
+     * @param occasionId Members of this occasion (listOccasionMembers); none while it is not active. (optional)
      * @param resolution uhd, the 4K chip: only movies and episodes with a file whose video is at least 3200 wide or 2000 tall, and shows and seasons with such an episode. (optional)
      * @param sort daily without occasionId is a 400. (optional)
      * @param kidsContent true lists only kids&#39; content (Item.kidsContent), and does so for an adult with hideKidsContent too. A kid&#39;s own ceilings and allow list still apply. Omit it otherwise; false is the same. (optional)
@@ -1651,7 +1580,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @param q Case-insensitive substring of a movie&#39;s or show&#39;s parsed or provider title, or of an episode&#39;s provider title. Seasons never match. (optional)
      * @param genreId  (optional)
      * @param personId Items crediting this person in cast or crew. (optional)
-     * @param occasionId Members of this occasion (listOccasionMembers). (optional)
+     * @param occasionId Members of this occasion (listOccasionMembers); none while it is not active. (optional)
      * @param resolution uhd, the 4K chip: only movies and episodes with a file whose video is at least 3200 wide or 2000 tall, and shows and seasons with such an episode. (optional)
      * @param sort daily without occasionId is a 400. (optional)
      * @param kidsContent true lists only kids&#39; content (Item.kidsContent), and does so for an adult with hideKidsContent too. A kid&#39;s own ceilings and allow list still apply. Omit it otherwise; false is the same. (optional)
@@ -1680,7 +1609,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @param q Case-insensitive substring of a movie&#39;s or show&#39;s parsed or provider title, or of an episode&#39;s provider title. Seasons never match. (optional)
      * @param genreId  (optional)
      * @param personId Items crediting this person in cast or crew. (optional)
-     * @param occasionId Members of this occasion (listOccasionMembers). (optional)
+     * @param occasionId Members of this occasion (listOccasionMembers); none while it is not active. (optional)
      * @param resolution uhd, the 4K chip: only movies and episodes with a file whose video is at least 3200 wide or 2000 tall, and shows and seasons with such an episode. (optional)
      * @param sort daily without occasionId is a 400. (optional)
      * @param kidsContent true lists only kids&#39; content (Item.kidsContent), and does so for an adult with hideKidsContent too. A kid&#39;s own ceilings and allow list still apply. Omit it otherwise; false is the same. (optional)
@@ -1831,7 +1760,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /occasions
-     * Occasions by name.
+     * Occasions by name; an admin&#39;s include those not active.
      * 
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -1864,7 +1793,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * GET /occasions
-     * Occasions by name.
+     * Occasions by name; an admin&#39;s include those not active.
      * 
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)

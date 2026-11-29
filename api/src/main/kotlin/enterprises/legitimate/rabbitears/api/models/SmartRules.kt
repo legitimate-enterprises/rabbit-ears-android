@@ -25,6 +25,7 @@ package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.SmartGroup
 import enterprises.legitimate.rabbitears.api.models.SmartMatch
+import enterprises.legitimate.rabbitears.api.models.SmartOrder
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -35,10 +36,11 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * What a smart playlist or collection holds: the titles that match `match` of its groups, each group matching `match` of its conditions. At most 50 conditions in all.
+ * What a smart playlist or collection holds: the titles that match `match` of its groups, each group matching `match` of its conditions, as `order` orders and cuts them. At most 50 conditions in all. The server always sends `order`; rules replaced without one keep the list's.
  *
  * @param match
  * @param groups
+ * @param order
  */
 @Serializable
 
@@ -48,7 +50,10 @@ data class SmartRules (
     val match: SmartMatch,
 
     @SerialName(value = "groups")
-    val groups: kotlin.collections.List<SmartGroup>
+    val groups: kotlin.collections.List<SmartGroup>,
+
+    @SerialName(value = "order")
+    val order: SmartOrder? = null
 
 ) {
 

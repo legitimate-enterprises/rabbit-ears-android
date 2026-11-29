@@ -30,20 +30,21 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * A seasonal label, anchored to a holiday or to a month and day, in season from daysBefore days before its anchor through daysAfter days after it.
+ * A seasonal label, anchored to a month and day each year or to its own date in each year of dates, in season from daysBefore days before its anchor through daysAfter days after it, and in no year dates lacks. Viewers see only an active one.
  *
  * @param id
  * @param name
  * @param daysBefore
  * @param daysAfter
+ * @param active False keeps it from every viewer: Home, its page, its wash and listActiveOccasions.
  * @param keywordIds TMDB keyword ids; movies and shows carrying any are members.
  * @param phrases Phrases to title the occasion's Home row in place of its name, in the order given; ActiveOccasion.headline is one of them.
  * @param wash
  * @param createdAt
  * @param modifiedAt
- * @param holiday A Holiday key; absent when anchored to month and day.
- * @param month
+ * @param month With day; absent when dates is given.
  * @param day
+ * @param dates Its date in each year it has one, oldest first; absent with month and day.
  * @param colors Three colors, as #RRGGBB, for the wash behind the occasion's screen; absent or empty keeps the plain background.
  * @param createdBy The profile that created it; absent when none did, as for what the server made, or when that profile is gone.
  * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone.
@@ -64,6 +65,10 @@ data class Occasion (
     @SerialName(value = "daysAfter")
     val daysAfter: kotlin.Int,
 
+    /* False keeps it from every viewer: Home, its page, its wash and listActiveOccasions. */
+    @SerialName(value = "active")
+    val active: kotlin.Boolean,
+
     /* TMDB keyword ids; movies and shows carrying any are members. */
     @SerialName(value = "keywordIds")
     val keywordIds: kotlin.collections.List<kotlin.Long>,
@@ -81,15 +86,16 @@ data class Occasion (
     @Contextual @SerialName(value = "modifiedAt")
     val modifiedAt: java.time.OffsetDateTime,
 
-    /* A Holiday key; absent when anchored to month and day. */
-    @SerialName(value = "holiday")
-    val holiday: kotlin.String? = null,
-
+    /* With day; absent when dates is given. */
     @SerialName(value = "month")
     val month: kotlin.Int? = null,
 
     @SerialName(value = "day")
     val day: kotlin.Int? = null,
+
+    /* Its date in each year it has one, oldest first; absent with month and day. */
+    @SerialName(value = "dates")
+    val dates: kotlin.collections.List<@Contextual java.time.LocalDate>? = null,
 
     /* Three colors, as #RRGGBB, for the wash behind the occasion's screen; absent or empty keeps the plain background. */
     @SerialName(value = "colors")

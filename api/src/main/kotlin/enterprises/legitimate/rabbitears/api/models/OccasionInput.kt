@@ -30,16 +30,17 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * Exactly one of holiday, or month with day. February 29 anchors only leap years. phrases are trimmed, and a phrase equal to an earlier one ignoring case is dropped; a phrase blank once trimmed is refused. colors are none or exactly three. On createOccasion, phrases or colors absent give an occasion anchored to a holiday that holiday's built-in phrases or colors, and any other occasion none; an empty array gives none. On replaceOccasion, phrases or colors absent are left as stored, and an empty array clears them. wash absent gives the server's defaults on createOccasion and is left as stored on replaceOccasion.
+ * Exactly one of dates, or month with day. February 29 anchors only leap years. dates holds at most one date a year. phrases are trimmed, and a phrase equal to an earlier one ignoring case is dropped; a phrase blank once trimmed is refused. colors are none or exactly three. On createOccasion, phrases or colors absent give none, and active absent gives true. On replaceOccasion, phrases, colors or active absent are left as stored, and an empty array clears phrases or colors. wash absent gives the server's defaults on createOccasion and is left as stored on replaceOccasion.
  *
  * @param name
  * @param daysBefore
  * @param daysAfter
  * @param keywordIds
  * @param id On createOccasion: the new occasion's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. On replaceOccasion, an id other than the path's answers 400.
- * @param holiday A key of listHolidays.
  * @param month
  * @param day
+ * @param dates
+ * @param active
  * @param phrases
  * @param colors Three colors, as #RRGGBB, for the wash behind the occasion's screen; absent or empty keeps the plain background.
  * @param wash
@@ -64,15 +65,17 @@ data class OccasionInput (
     @SerialName(value = "id")
     val id: kotlin.String? = null,
 
-    /* A key of listHolidays. */
-    @SerialName(value = "holiday")
-    val holiday: kotlin.String? = null,
-
     @SerialName(value = "month")
     val month: kotlin.Int? = null,
 
     @SerialName(value = "day")
     val day: kotlin.Int? = null,
+
+    @SerialName(value = "dates")
+    val dates: kotlin.collections.List<@Contextual java.time.LocalDate>? = null,
+
+    @SerialName(value = "active")
+    val active: kotlin.Boolean? = null,
 
     @SerialName(value = "phrases")
     val phrases: kotlin.collections.List<kotlin.String>? = null,

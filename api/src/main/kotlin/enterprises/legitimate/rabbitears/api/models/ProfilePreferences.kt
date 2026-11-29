@@ -23,10 +23,15 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * Each field absent keeps the profile's.
@@ -34,6 +39,8 @@ import kotlinx.serialization.Contextual
  * @param color One of the server's eight profile colors: #3C4170, #2E6B5B, #6B3A2E, #5B4A8A, #8A5A2B, #2E5B8A, #6B2E5A, #4A6B2E. Any other value is a bad_request.
  * @param hideKidsContent The active adult's own only; on any other profile it answers 403.
  * @param autoplay The active profile's own, or an adult's for a kid of the household.
+ * @param skipForwardSeconds The active profile's own, or an adult's for a kid of the household.
+ * @param skipBackSeconds The active profile's own, or an adult's for a kid of the household.
  */
 @Serializable
 
@@ -49,7 +56,15 @@ data class ProfilePreferences (
 
     /* The active profile's own, or an adult's for a kid of the household. */
     @SerialName(value = "autoplay")
-    val autoplay: kotlin.Boolean? = null
+    val autoplay: kotlin.Boolean? = null,
+
+    /* The active profile's own, or an adult's for a kid of the household. */
+    @Contextual @SerialName(value = "skipForwardSeconds")
+    val skipForwardSeconds: SkipSeconds? = null,
+
+    /* The active profile's own, or an adult's for a kid of the household. */
+    @Contextual @SerialName(value = "skipBackSeconds")
+    val skipBackSeconds: SkipSeconds? = null
 
 ) {
 

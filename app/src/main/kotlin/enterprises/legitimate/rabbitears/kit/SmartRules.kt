@@ -7,6 +7,7 @@ import enterprises.legitimate.rabbitears.api.models.MovieRating
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SmartCondition
 import enterprises.legitimate.rabbitears.api.models.SmartField
+import enterprises.legitimate.rabbitears.api.models.SmartField.added
 import enterprises.legitimate.rabbitears.api.models.SmartField.album
 import enterprises.legitimate.rabbitears.api.models.SmartField.artist
 import enterprises.legitimate.rabbitears.api.models.SmartField.cast
@@ -16,10 +17,13 @@ import enterprises.legitimate.rabbitears.api.models.SmartField.duration
 import enterprises.legitimate.rabbitears.api.models.SmartField.episode
 import enterprises.legitimate.rabbitears.api.models.SmartField.explicit
 import enterprises.legitimate.rabbitears.api.models.SmartField.favorite
+import enterprises.legitimate.rabbitears.api.models.SmartField.favorited
 import enterprises.legitimate.rabbitears.api.models.SmartField.genre
 import enterprises.legitimate.rabbitears.api.models.SmartField.hdr
+import enterprises.legitimate.rabbitears.api.models.SmartField.lastPlayed
 import enterprises.legitimate.rabbitears.api.models.SmartField.lossless
 import enterprises.legitimate.rabbitears.api.models.SmartField.playCount
+import enterprises.legitimate.rabbitears.api.models.SmartField.released
 import enterprises.legitimate.rabbitears.api.models.SmartField.runtime
 import enterprises.legitimate.rabbitears.api.models.SmartField.season
 import enterprises.legitimate.rabbitears.api.models.SmartField.show
@@ -96,7 +100,11 @@ object SmartCatalog {
             playCount,
             season,
             episode,
-            duration -> SmartType.Number
+            duration,
+            added,
+            released,
+            lastPlayed,
+            favorited -> SmartType.Number
             hdr,
             uhd,
             watched,
@@ -152,6 +160,10 @@ object SmartCatalog {
             duration -> "Duration"
             explicit -> "Explicit"
             lossless -> "Lossless"
+            added -> "Added"
+            released -> "Released"
+            lastPlayed -> "Last played"
+            favorited -> "Favorited"
         }
 
     /** What [operator] reads as on [field]: is and is not are = and ≠ between numbers. */
@@ -179,6 +191,10 @@ object SmartCatalog {
             duration -> "s"
             season -> "season"
             episode -> "episode"
+            added,
+            released,
+            lastPlayed,
+            favorited -> "days"
             else -> null
         }
 

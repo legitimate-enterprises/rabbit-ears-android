@@ -1587,8 +1587,8 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * GET /profiles/{profileId}/occasions
-     * The occasions in season on a day, nearest its anchor first.
-     * An occasion is listed when the day falls in its window for some year&#39;s anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each response picks each occasion&#39;s headline afresh, at random from its phrases.
+     * The active occasions in season on a day, nearest its anchor first.
+     * An active occasion is listed when the day falls in its window for some year&#39;s anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each response picks each occasion&#39;s headline afresh, at random from its phrases.
      * @param profileId 
      * @param date The calendar day where the client is.
      * @param itemId Only occasions with this movie or show among the members the profile can list. (optional)
@@ -1621,8 +1621,8 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * GET /profiles/{profileId}/occasions
-     * The occasions in season on a day, nearest its anchor first.
-     * An occasion is listed when the day falls in its window for some year&#39;s anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each response picks each occasion&#39;s headline afresh, at random from its phrases.
+     * The active occasions in season on a day, nearest its anchor first.
+     * An active occasion is listed when the day falls in its window for some year&#39;s anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each response picks each occasion&#39;s headline afresh, at random from its phrases.
      * @param profileId 
      * @param date The calendar day where the client is.
      * @param itemId Only occasions with this movie or show among the members the profile can list. (optional)
@@ -3561,8 +3561,8 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * PUT /profiles/{profileId}/preferences
-     * Sets a profile&#39;s color and autoplay, and the active adult&#39;s own hideKidsContent.
-     * The active adult sets their own color, autoplay and hideKidsContent, and the color and autoplay of any kid of the household. An active kid sets their own autoplay only. Another adult&#39;s profile, a kid&#39;s hideKidsContent, and anything else while a kid is active answer 403.
+     * Sets a profile&#39;s color, autoplay and skip amounts, and the active adult&#39;s own hideKidsContent.
+     * The active adult sets their own color, autoplay, skip amounts and hideKidsContent, and the color, autoplay and skip amounts of any kid of the household. An active kid sets their own autoplay and skip amounts only. Another adult&#39;s profile, a kid&#39;s hideKidsContent, and anything else while a kid is active answer 403.
      * @param profileId 
      * @param profilePreferences 
      * @return Account
@@ -3594,8 +3594,8 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * PUT /profiles/{profileId}/preferences
-     * Sets a profile&#39;s color and autoplay, and the active adult&#39;s own hideKidsContent.
-     * The active adult sets their own color, autoplay and hideKidsContent, and the color and autoplay of any kid of the household. An active kid sets their own autoplay only. Another adult&#39;s profile, a kid&#39;s hideKidsContent, and anything else while a kid is active answer 403.
+     * Sets a profile&#39;s color, autoplay and skip amounts, and the active adult&#39;s own hideKidsContent.
+     * The active adult sets their own color, autoplay, skip amounts and hideKidsContent, and the color, autoplay and skip amounts of any kid of the household. An active kid sets their own autoplay and skip amounts only. Another adult&#39;s profile, a kid&#39;s hideKidsContent, and anything else while a kid is active answer 403.
      * @param profileId 
      * @param profilePreferences 
      * @return ApiResponse<Account?>

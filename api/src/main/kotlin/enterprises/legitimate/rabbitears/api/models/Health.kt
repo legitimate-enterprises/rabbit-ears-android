@@ -37,6 +37,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param version Server SemVer.
  * @param setupRequired True until first run has created the admin.
  * @param serverName Set at first run.
+ * @param publicUrl The address the server is reached at from outside its network: a scheme and host, with a port unless it is the scheme's own, and no path. RABBIT_EARS_URL sets it at start-up; absent when that is unset.
  */
 @Serializable
 
@@ -55,7 +56,11 @@ data class Health (
 
     /* Set at first run. */
     @SerialName(value = "serverName")
-    val serverName: kotlin.String? = null
+    val serverName: kotlin.String? = null,
+
+    /* The address the server is reached at from outside its network: a scheme and host, with a port unless it is the scheme's own, and no path. RABBIT_EARS_URL sets it at start-up; absent when that is unset. */
+    @Contextual @SerialName(value = "publicUrl")
+    val publicUrl: java.net.URI? = null
 
 ) {
 

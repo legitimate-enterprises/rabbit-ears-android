@@ -26,6 +26,7 @@ package enterprises.legitimate.rabbitears.api.models
 import enterprises.legitimate.rabbitears.api.models.AccountKind
 import enterprises.legitimate.rabbitears.api.models.FilterMode
 import enterprises.legitimate.rabbitears.api.models.MovieRating
+import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.TvRating
 
 import kotlinx.serialization.Serializable
@@ -60,6 +61,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param avatarUrl Server-relative URL of the adult's Gravatar picture, served by getProfileAvatar with the device token like artwork. Present on getMe, listProfiles and getProfile only, for an adult whose email has a Gravatar while the gravatar setting is on; absent for kids. Clients never contact gravatar.com.
  * @param hideKidsContent Adults only: whether this adult's browsing leaves out kids' content (Item.kidsContent movies and shows with their seasons and episodes, and YouTubeChannel.forKids channels with their videos), in every list that browses titles: items, search, collections, genres, people, playlists, stations and YouTube. Opening one item, playing it and listItems with kidsContent=true are not affected. Set with setProfilePreferences.
  * @param autoplay Always present. Whether Up next plays the next item when a movie, episode or video ends, after a 10-second countdown; on for a new profile. Set with setProfilePreferences.
+ * @param skipForwardSeconds Always present. How far a player's skip forward control jumps; 10 for a new profile. Set with setProfilePreferences.
+ * @param skipBackSeconds Always present. How far a player's skip back control jumps; 10 for a new profile. Set with setProfilePreferences.
  * @param revokedAt
  * @param createdBy The profile that created it; absent when none did, as for what the server made, or when that profile is gone.
  * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone.
@@ -148,6 +151,14 @@ data class Account (
     /* Always present. Whether Up next plays the next item when a movie, episode or video ends, after a 10-second countdown; on for a new profile. Set with setProfilePreferences. */
     @SerialName(value = "autoplay")
     val autoplay: kotlin.Boolean? = null,
+
+    /* Always present. How far a player's skip forward control jumps; 10 for a new profile. Set with setProfilePreferences. */
+    @Contextual @SerialName(value = "skipForwardSeconds")
+    val skipForwardSeconds: SkipSeconds? = null,
+
+    /* Always present. How far a player's skip back control jumps; 10 for a new profile. Set with setProfilePreferences. */
+    @Contextual @SerialName(value = "skipBackSeconds")
+    val skipBackSeconds: SkipSeconds? = null,
 
     @Contextual @SerialName(value = "revokedAt")
     val revokedAt: java.time.OffsetDateTime? = null,

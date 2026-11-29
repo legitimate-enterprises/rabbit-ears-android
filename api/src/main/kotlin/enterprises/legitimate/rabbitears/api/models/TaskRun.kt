@@ -41,6 +41,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param startedAt
  * @param error
  * @param summary One line on what the run did, such as 3 movies added. Absent when the task reports none.
+ * @param secondsLeft Estimated seconds until a running run or conversion finishes, at the rate its progress rose over the last two minutes. Absent until it has reported for two minutes, while its progress does not rise (as for a task whose total is unknown, or a conversion paused for playback), beyond 30 days, and once it is finished.
  * @param finishedAt
  */
 @Serializable
@@ -68,6 +69,10 @@ data class TaskRun (
     /* One line on what the run did, such as 3 movies added. Absent when the task reports none. */
     @SerialName(value = "summary")
     val summary: kotlin.String? = null,
+
+    /* Estimated seconds until a running run or conversion finishes, at the rate its progress rose over the last two minutes. Absent until it has reported for two minutes, while its progress does not rise (as for a task whose total is unknown, or a conversion paused for playback), beyond 30 days, and once it is finished. */
+    @SerialName(value = "secondsLeft")
+    val secondsLeft: kotlin.Int? = null,
 
     @Contextual @SerialName(value = "finishedAt")
     val finishedAt: java.time.OffsetDateTime? = null

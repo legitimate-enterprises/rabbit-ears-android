@@ -825,7 +825,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * GET /device-links/{linkId}/qr
      * A QR code of the web &#x60;/link&#x60; URL carrying the code, for the device to show.
-     * 
+     * The URL is at the server&#39;s &#x60;publicUrl&#x60; when it has one, else at the address this request reached the server at.
      * @param linkId 
      * @param token The link&#39;s poll token. In the query so a TV can load the QR image by URL alone.
      * @return java.io.File
@@ -858,7 +858,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * GET /device-links/{linkId}/qr
      * A QR code of the web &#x60;/link&#x60; URL carrying the code, for the device to show.
-     * 
+     * The URL is at the server&#39;s &#x60;publicUrl&#x60; when it has one, else at the address this request reached the server at.
      * @param linkId 
      * @param token The link&#39;s poll token. In the query so a TV can load the QR image by URL alone.
      * @return ApiResponse<java.io.File?>
@@ -1412,7 +1412,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * GET /auth/sso/{providerId}/start
      * Sends the browser to the provider to sign in with the authorization code flow and PKCE.
-     * The redirect URI sent to the provider is this server&#39;s &#x60;/api/v2/auth/sso/callback&#x60; at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent &#x60;X-Forwarded-Proto: https&#x60;. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with &#x60;#sso_error&#x3D;provider_error&#x60;. When too many sign-ins are in flight, the one closest to expiring is dropped.
+     * The redirect URI sent to the provider is this server&#39;s &#x60;/api/v2/auth/sso/callback&#x60; at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent &#x60;X-Forwarded-Proto: https&#x60;. A request naming the host of the server&#39;s &#x60;publicUrl&#x60; has that address&#39;s scheme instead. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with &#x60;#sso_error&#x3D;provider_error&#x60;. When too many sign-ins are in flight, the one closest to expiring is dropped.
      * @param providerId 
      * @param returnTo  (optional, default to SsoReturnTo.viewer)
      * @return void
@@ -1444,7 +1444,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * GET /auth/sso/{providerId}/start
      * Sends the browser to the provider to sign in with the authorization code flow and PKCE.
-     * The redirect URI sent to the provider is this server&#39;s &#x60;/api/v2/auth/sso/callback&#x60; at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent &#x60;X-Forwarded-Proto: https&#x60;. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with &#x60;#sso_error&#x3D;provider_error&#x60;. When too many sign-ins are in flight, the one closest to expiring is dropped.
+     * The redirect URI sent to the provider is this server&#39;s &#x60;/api/v2/auth/sso/callback&#x60; at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent &#x60;X-Forwarded-Proto: https&#x60;. A request naming the host of the server&#39;s &#x60;publicUrl&#x60; has that address&#39;s scheme instead. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with &#x60;#sso_error&#x3D;provider_error&#x60;. When too many sign-ins are in flight, the one closest to expiring is dropped.
      * @param providerId 
      * @param returnTo  (optional, default to SsoReturnTo.viewer)
      * @return ApiResponse<Unit?>
