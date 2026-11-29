@@ -294,6 +294,31 @@ class SyncSessionTest {
     }
 
     @Test
+    fun aMoveWaitsForWhatIsQueuedToReachTheServerAndGoesOnceItHas() = runBlocking {
+        val households = """"households":[{"id":"1","name":"Jo"},{"id":"7","name":"Mark"}]"""
+        server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()},$households}""")
+        server.on("PUT /me/household", 204)
+        val sync = synced()
+        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        replay = { 503 to """{"code":"unavailable","message":"Down."}""" }
+
+        val refused = runCatching { app.chooseHousehold(app.households.last()) }.exceptionOrNull()
+
+        assertEquals(
+            "Changes made here haven't reached the server yet. Try again once it's back.",
+            refused?.message,
+        )
+        assertTrue("it stays put", server.called("PUT /me/household").isEmpty())
+        assertEquals(AppModel.Phase.ChoosingHousehold, app.phase)
+
+        replay = { ActionQueueCase.answer(it) }
+        app.chooseHousehold(app.households.last())
+
+        assertEquals(1, server.called("PUT /me/household").size)
+        assertTrue(sync.replica.read { db -> db.rows("SELECT 1 FROM queue.action") {} }.isEmpty())
+    }
+
+    @Test
     fun aServerThatNoLongerSyncsWithThisBuildIsToldOnce() = runBlocking {
         server.respond = {
             if (it.url.encodedPath.endsWith("/sync/changes")) 200 to SyncFixture.mode("unsupported")

@@ -368,8 +368,15 @@ class AppModel(
     /** Puts this device in [household], one of [households], then asks who's watching there. */
     suspend fun chooseHousehold(household: HouseholdChoice) {
         val api = signedIn()
+        val moving = household != households.firstOrNull()
+        // What is unsent belongs to the household the device is leaving.
+        val sync = sync?.takeIf { moving && !it.replica.isEmpty }
+        if (sync != null && sync.queue.flush() != ActionQueue.Flush.Done)
+            throw AppError(
+                "Changes made here haven't reached the server yet. Try again once it's back.",
+            )
         val me =
-            arrived.takeIf { household == households.firstOrNull() }
+            arrived.takeIf { !moving }
                 ?: try {
                     api.call { profiles.moveDevice(DeviceHouseholdInput(household.id)) }
                     api.call { auth.getMe() }.also { sync?.reset() }
