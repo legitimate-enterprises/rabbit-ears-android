@@ -258,7 +258,7 @@ class DownloadsEndToEndTest {
     }
 
     /** Toy Story once a Movies library over the fixtures has scanned it. */
-    private suspend fun scannedMovie(api: Api): String {
+    internal suspend fun scannedMovie(api: Api): String {
         val found = api.call { libraries.listLibraries() }.items
         if (found.none { it.kind == LibraryKind.movies }) {
             val library = api.call {
