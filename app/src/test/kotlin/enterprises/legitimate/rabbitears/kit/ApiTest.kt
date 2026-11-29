@@ -77,4 +77,32 @@ class ApiTest {
         assertEquals(500, broken?.status)
         assertEquals("internal", broken?.code)
     }
+
+    @Test
+    fun namesTheModelWithItsMakerOnce() {
+        assertEquals("Google Pixel 9", Api.deviceModel("Google", "Pixel 9"))
+        assertEquals("samsung SM-S918B", Api.deviceModel("samsung", "SM-S918B"))
+        assertEquals("OnePlus 12", Api.deviceModel("OnePlus", "OnePlus 12"))
+        assertEquals("Motorola edge 50", Api.deviceModel("motorola", "Motorola edge 50"))
+    }
+
+    @Test
+    fun everyRequestNamesTheAppVersionAndTheDeviceModel() {
+        Api.clientHeaders = Api.identity("1.0.42", "Google Pixel 9")
+        try {
+            val server = FakeServer(Api.shared)
+            server.on("GET /items", body = Json.page())
+            server.on("GET /artwork/abc.jpg", body = "")
+            server.api("secret").items.listItems()
+            server.api(null).system.getHealth()
+            server.api("secret").bytes("/api/v2/artwork/abc.jpg")
+            assertEquals(3, server.calls.size)
+            for (call in server.calls) {
+                assertEquals(call.route, "1.0.42", call.headers["X-Client-Version"])
+                assertEquals(call.route, "Google Pixel 9", call.headers["X-Device-Model"])
+            }
+        } finally {
+            Api.clientHeaders = emptyMap()
+        }
+    }
 }

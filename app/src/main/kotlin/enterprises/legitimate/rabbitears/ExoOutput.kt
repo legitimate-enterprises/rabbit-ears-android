@@ -18,14 +18,18 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.TrackGroupArray
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import enterprises.legitimate.rabbitears.kit.Api
 import enterprises.legitimate.rabbitears.kit.Telemetry
 import enterprises.legitimate.rabbitears.kit.VideoOutput
 import kotlin.math.abs
@@ -87,12 +91,23 @@ class BufferGoal(
     ) = base.shouldContinuePreloading(playerId, timeline, mediaPeriodId, bufferedDurationUs)
 }
 
+/** Plays downloads from their files and streams from the server, naming the app as [Api.shared]. */
+@OptIn(UnstableApi::class)
+fun serverMedia(context: Context) =
+    DefaultMediaSourceFactory(
+        DefaultDataSource.Factory(
+            context,
+            DefaultHttpDataSource.Factory().setDefaultRequestProperties(Api.clientHeaders),
+        ),
+    )
+
 @OptIn(UnstableApi::class)
 class ExoOutput(context: Context) : VideoOutput {
     private val buffer = BufferGoal()
 
     val player: ExoPlayer =
         ExoPlayer.Builder(context)
+            .setMediaSourceFactory(serverMedia(context))
             .setLoadControl(buffer)
             .setAudioAttributes(
                 AudioAttributes.Builder()

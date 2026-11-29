@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
+import okhttp3.Headers
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -11,10 +12,17 @@ import okio.Buffer
 
 /**
  * Answers the generated client without a network: routes are "METHOD /path" under /api/v2, query
- * ignored, and every request is recorded with its body and Authorization header.
+ * ignored, and every request is recorded with its body and headers. [base]'s interceptors run
+ * before the answer.
  */
-class FakeServer {
-    data class Call(val route: String, val query: String?, val body: String, val auth: String?)
+class FakeServer(base: OkHttpClient = OkHttpClient()) {
+    data class Call(
+        val route: String,
+        val query: String?,
+        val body: String,
+        val auth: String?,
+        val headers: Headers = Headers.headersOf(),
+    )
 
     /** A sign-in checks the address first, so a server's health answers unless a test says. */
     private val routes =
@@ -41,7 +49,8 @@ class FakeServer {
     fun called(route: String) = calls.filter { it.route == route }
 
     val http: OkHttpClient =
-        OkHttpClient.Builder()
+        base
+            .newBuilder()
             .addInterceptor(
                 Interceptor { chain ->
                     val request = chain.request()
@@ -50,7 +59,13 @@ class FakeServer {
                     val body = Buffer().also { request.body?.writeTo(it) }.readUtf8()
                     synchronized(calls) {
                         calls +=
-                            Call(route, request.url.query, body, request.header("Authorization"))
+                            Call(
+                                route,
+                                request.url.query,
+                                body,
+                                request.header("Authorization"),
+                                request.headers,
+                            )
                     }
                     before(route)
                     val (status, text) =

@@ -66,6 +66,8 @@ class RabbitEarsApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Api.clientHeaders =
+            Api.identity(BuildConfig.VERSION_NAME, Api.deviceModel(Build.MANUFACTURER, Build.MODEL))
         ClientErrors.shared =
             ClientErrors(
                     File(filesDir, "client-errors.json"),

@@ -14,6 +14,7 @@ import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import enterprises.legitimate.rabbitears.kit.Api
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -71,7 +72,11 @@ class PlaybackService : MediaSessionService() {
         val art = DataSource.Factory {
             DefaultHttpDataSource.Factory()
                 .setDefaultRequestProperties(
-                    app.app.api?.token?.let { mapOf("Authorization" to "Bearer $it") }.orEmpty(),
+                    Api.clientHeaders +
+                        app.app.api
+                            ?.token
+                            ?.let { mapOf("Authorization" to "Bearer $it") }
+                            .orEmpty(),
                 )
                 .createDataSource()
         }

@@ -123,10 +123,30 @@ class Api(
         .getOrDefault(Fetched(null, null))
 
     companion object {
+        /** What every request to the server carries, set once at launch from [identity]. */
+        @Volatile var clientHeaders: Map<String, String> = emptyMap()
+
+        fun identity(appVersion: String, deviceModel: String) =
+            mapOf("X-Client-Version" to appVersion, "X-Device-Model" to deviceModel)
+
+        /** `Google Pixel 9`, but `OnePlus 12` where the model already names its maker. */
+        fun deviceModel(manufacturer: String, model: String): String =
+            if (model.startsWith(manufacturer, ignoreCase = true)) model else "$manufacturer $model"
+
+        /** Every other client is built from this one, so each request it sends names the app. */
         val shared: OkHttpClient =
             OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
+                .addInterceptor { chain ->
+                    chain.proceed(
+                        chain
+                            .request()
+                            .newBuilder()
+                            .apply { clientHeaders.forEach { (k, v) -> header(k, v) } }
+                            .build(),
+                    )
+                }
                 .build()
 
         fun cached(dir: File, bytes: Long = CACHE_BYTES): OkHttpClient =

@@ -27,6 +27,7 @@ import enterprises.legitimate.rabbitears.kit.AudioOutput
 class ExoAudioOutput(context: Context, private val onPlay: () -> Unit) : AudioOutput {
     val player: ExoPlayer =
         ExoPlayer.Builder(context)
+            .setMediaSourceFactory(serverMedia(context))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
