@@ -1,7 +1,9 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -11,6 +13,9 @@ import org.junit.Test
 
 class SelectionTest {
     private val server = FakeServer()
+    private val fixture = ReplicaFixture()
+
+    @After fun tearDown() = runBlocking { fixture.remove() }
 
     @Test
     fun aTapTogglesInPickOrderAndDoneClears() {
@@ -54,53 +59,54 @@ class SelectionTest {
         assertFalse(SelectKind.Video.kidsContent)
     }
 
+    /** Dune (1) and Severance (10) with its one episode (101), browsed by adult uid(1). */
+    private suspend fun catalog(): CatalogModel {
+        val replica = fixture.v1 { db ->
+            db.account(1, "Avery")
+            db.item(1, "movie", "Dune")
+            db.item(10, "show", "Severance")
+            db.item(11, "season", "Season 1", parent = 10, season = 1)
+            db.item(101, "episode", "Good News", parent = 11, season = 1, episode = 1)
+        }
+        val queue = ActionQueue(replica, server.api(), debounce = { awaitCancellation() })
+        return CatalogModel(server.api(), replica, queue, uid(1)).also { it.load() }
+    }
+
     @Test
-    fun markingASelectionIsOneRequestAndMarksAShowsEpisodes() = runBlocking {
-        server.on(
-            "GET /items",
-            body =
-                Json.page(
-                    Json.item("1", "movie", "Dune"),
-                    Json.item("10", "show", "Severance"),
-                    Json.item("11", "season", "Season 1", parent = 10, season = 1),
-                    Json.item("101", "episode", "Good News", parent = 11, season = 1, episode = 1),
-                ),
-        )
-        server.on("GET /profiles/1/watch-state", body = Json.page())
-        server.on("PUT /profiles/1/watch-state/batch", 204)
+    fun markingASelectionIsOneActionAndMarksAShowsEpisodes() = runBlocking {
         server.on("PUT /items/kids-content/batch", 204)
-        val model = CatalogModel(server.api(), profileId = "1")
-        model.load()
-        val picked = listOf(model.catalog.item("10")!!, model.catalog.item("1")!!)
+        val model = catalog()
+        val picked = listOf(model.catalog.item(uid(10))!!, model.catalog.item(uid(1))!!)
         model.setWatched(true, picked)
-        val body = server.called("PUT /profiles/1/watch-state/batch").single().body
-        assertTrue(
-            body,
-            body.contains(""""itemIds":["10","1"]""") && body.contains(""""watched":true"""),
-        )
-        assertTrue(model.catalog.isWatched("101"))
-        assertTrue(model.catalog.isWatched("1"))
+        val queued =
+            model.replica.read { db ->
+                db.rows("SELECT operation_id FROM queue.action") { it.getText(0) }
+            }
+        assertEquals(listOf("putWatchStates"), queued)
+        assertTrue(model.catalog.isWatched(uid(101)))
+        assertTrue(model.catalog.isWatched(uid(1)))
 
         model.setKidsContent(picked, false)
         val kids = server.called("PUT /items/kids-content/batch").single().body
         assertTrue(
             kids,
-            kids.contains(""""itemIds":["10","1"]""") && kids.contains(""""kidsContent":false"""),
+            kids.contains(""""itemIds":["${uid(10)}","${uid(1)}"]""") &&
+                kids.contains(""""kidsContent":false"""),
         )
-        assertEquals(false, model.catalog.item("10")?.kidsContentOverride)
+        assertEquals(false, model.catalog.item(uid(10))?.kidsContentOverride)
         assertNull(model.error)
     }
 
     @Test
-    fun aRefusedMarkChangesNothing() = runBlocking {
-        server.on("GET /items", body = Json.page(Json.item("1", "movie", "Dune")))
-        server.on("GET /profiles/1/watch-state", body = Json.page())
-        server.error("PUT /profiles/1/watch-state/batch", 404, "not_found")
-        val model = CatalogModel(server.api(), profileId = "1")
-        model.load()
-        model.setWatched(true, listOf(model.catalog.item("1")!!))
+    fun aMarkOfATitleTheProfileCannotSeeChangesNothing() = runBlocking {
+        val model = catalog()
+        val gone = model.catalog.item(uid(1))!!.copy(id = uid(2))
+        model.setWatched(true, listOf(gone))
         assertNotNull(model.error)
-        assertFalse(model.catalog.isWatched("1"))
+        assertFalse(model.catalog.isWatched(uid(2)))
+        assertTrue(
+            model.replica.read { db -> db.rows("SELECT 1 FROM queue.action") {} }.isEmpty(),
+        )
     }
 
     @Test

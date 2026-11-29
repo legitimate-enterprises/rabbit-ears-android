@@ -6,7 +6,6 @@ import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle.Kind
 import enterprises.legitimate.rabbitears.api.models.Item
-import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
@@ -76,61 +75,11 @@ class OfflineTest {
     }
 
     @Test
-    fun theCatalogIsWhatIsDownloadedWithItsShowAbove() = runBlocking {
-        library()
-        val model = CatalogModel(server.api(), "1", offline)
-        model.load()
-        assertNull(model.error)
-        assertTrue(server.calls.isEmpty())
-        assertEquals(listOf("1"), model.catalog.grid(ItemKind.movie).map { it.id })
-        assertEquals(listOf("10"), model.catalog.grid(ItemKind.show).map { it.id })
-        assertEquals(listOf("101", "103"), model.catalog.episodes("10").map { it.id })
-    }
-
-    @Test
-    fun aServerThatDoesNotAnswerFallsBackToTheDevice() = runBlocking {
-        library()
-        unreachable = false
-        val down = FakeServer().apply { before = { throw java.io.IOException("down") } }
-        val model = CatalogModel(down.api(), "1", offline)
-        model.load()
-        assertEquals(listOf("1"), model.catalog.grid(ItemKind.movie).map { it.id })
-    }
-
-    @Test
-    fun aServerRefusalIsNotHiddenByTheDevice() = runBlocking {
-        library()
-        unreachable = false
-        server.error("GET /items", 500, "internal")
-        server.error("GET /profiles/1/watch-state", 500, "internal")
-        val model = CatalogModel(server.api(), "1", offline)
-        model.load()
-        assertTrue(model.error != null)
-        assertTrue(model.catalog.grid(ItemKind.movie).isEmpty())
-    }
-
-    @Test
-    fun markingWatchedOfflineIsKeptForTheNextSync() = runBlocking {
-        library()
-        val model = CatalogModel(server.api(), "1", offline)
-        model.load()
-        model.setWatched(true, model.catalog.item("1")!!)
-        assertTrue(model.catalog.isWatched("1"))
-        assertEquals(listOf("1"), store.unsynced("1").map { it.itemId })
-    }
-
-    @Test
-    fun aDismissOfflineIsKeptForTheNextSyncAsADismissal() = runBlocking {
+    fun aDismissOfflineIsKeptForTheNextSyncAsADismissal() {
         library()
         store.record("1", "1", 40_000, watched = true, atMs = 1_000)
         store.synced("1", store.watch("1", "1")!!.copy(synced = true))
-        val model = CatalogModel(server.api(), "1", offline)
-        model.load()
-        assertTrue(model.catalog.isInProgress("1"))
-        model.dismiss(model.catalog.item("1")!!)
-        assertNull(model.error)
-        assertFalse(model.catalog.isInProgress("1"))
-        assertTrue(model.catalog.isWatched("1"))
+        offline.dismiss("1")
         val mark = store.unsynced("1").single()
         assertTrue(mark.dismissed)
         assertTrue(mark.watched)
@@ -138,30 +87,14 @@ class OfflineTest {
     }
 
     @Test
-    fun aDismissOfflineOverAPlayNotYetSentForgetsThePositionAndKeepsThePlay() = runBlocking {
+    fun aDismissOfflineOverAPlayNotYetSentForgetsThePositionAndKeepsThePlay() {
         library()
         store.record("1", "1", 40_000, watched = false, atMs = 1_000)
-        val model = CatalogModel(server.api(), "1", offline)
-        model.load()
-        model.dismiss(model.catalog.item("1")!!)
+        offline.dismiss("1")
         val mark = store.unsynced("1").single()
         assertFalse(mark.dismissed)
         assertEquals(0L, mark.positionMs)
         assertEquals(1_000L, mark.atMs)
-    }
-
-    @Test
-    fun aDismissOfATitleNotOnTheDeviceNeedsTheServer() = runBlocking {
-        library()
-        val model = CatalogModel(server.api(), "1", offline)
-        model.dismiss(
-            Serializer.kotlinxSerializationJson.decodeFromString(
-                Item.serializer(),
-                Json.item("2", "movie"),
-            ),
-        )
-        assertNotNull(model.error)
-        assertTrue(store.unsynced("1").isEmpty())
     }
 
     @Test

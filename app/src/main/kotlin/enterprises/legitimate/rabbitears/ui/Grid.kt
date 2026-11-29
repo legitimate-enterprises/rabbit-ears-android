@@ -56,7 +56,6 @@ fun Grid(kind: ItemKind) {
     val list = "grid.${kind.name}"
     var sort by rememberStored("$list.sort", GridSort.RecentlyAdded)
     val filters = nav.filtersOf(list)
-    val kidsOn = ListFilter.Kids in filters.on
     val downloadedOnly = nav.downloadedFilter.on
     val playable = rememberPlayable(downloadedOnly)
     var view by rememberSaveable(kind) { mutableStateOf(GridView.Titles) }
@@ -79,11 +78,6 @@ fun Grid(kind: ItemKind) {
     }
     if (creating) NewPlaylist(type) { creating = false }
     if (creatingCollection) NewCollection { creatingCollection = false }
-    // A Hide that keeps kids' titles out of the catalog has the Kids filter ask the server for
-    // them.
-    LaunchedEffect(kind, kidsOn, model.hideKidsContent, nav.app.offline) {
-        if (kidsOn && !nav.app.offline) model.loadKids(kind)
-    }
     val views =
         listOfNotNull(
             GridView.Titles,

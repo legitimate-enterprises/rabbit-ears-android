@@ -4,7 +4,6 @@ import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -95,17 +94,17 @@ class LibrarySectionsTest {
     fun aPullAsksTheServerInsteadOfTheKeptAnswerAndReturnsOnceItIsApplied() = runBlocking {
         val cache = ResponseCache(Files.createTempDirectory("responses").toFile())
         server.on("GET /items", body = Json.page(Json.item("1", "movie", "Dune")))
-        server.on("GET /profiles/1/watch-state", body = Json.page())
         answer("movies")
         val app = signedIn(AppModel(store, "Pixel 9", server.http, cache = cache))
-        val catalog = CatalogModel(app.api!!, profileId = "1")
-        catalog.load()
+        suspend fun movies() = app.api!!.call { items.listItems() }.items.map { it.id }
+        movies()
         server.on("GET /items", body = Json.page(Json.item("2", "movie", "Flow")))
         answer("movies", "music")
 
-        app.refresh { catalog.reload() }
+        var read = emptyList<String>()
+        app.refresh { read = movies() }
 
-        assertNotNull(catalog.catalog.item("2"))
+        assertEquals(listOf("2"), read)
         assertEquals(setOf(LibrarySection.movies, LibrarySection.music), app.librarySections)
     }
 }

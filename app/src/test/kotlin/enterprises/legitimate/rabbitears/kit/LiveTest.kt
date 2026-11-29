@@ -138,14 +138,9 @@ class LiveTest {
     }
 
     @Test
-    fun aLibraryChangeIsAskedForAndHeard() = runBlocking {
+    fun aLibraryChangeIsAskedFor() = runBlocking {
         follow(page("c0"))
         assertTrue(server.called("GET /events").all { it.query!!.contains("kinds=library") })
-        val model = CatalogModel(server.api(), "2")
-        server.on("GET /items", body = Json.page(Json.item("20", "movie", "Dune")))
-        server.on("GET /profiles/2/watch-state", body = Json.page())
-        model.heard(listOf(event("""{"kind":"library","libraryId":"1"}""")))
-        assertEquals("20", model.catalog.item("20")?.id)
     }
 
     @Test
@@ -275,23 +270,5 @@ class LiveTest {
         host.poll()
         assertTrue(host.inSync)
         assertEquals(0, opened)
-    }
-
-    @Test
-    fun theCatalogTakesTheWatchStateAnEventNamesAndForgetsOneTheServerDropped() = runBlocking {
-        val model = CatalogModel(server.api(), "2")
-        server.on("GET /items", body = Json.page(Json.item("20", "movie", "Dune")))
-        server.on("GET /profiles/2/watch-state", body = Json.page())
-        model.load()
-        server.on(
-            "GET /profiles/2/watch-state/20",
-            body =
-                """{"itemId":"20","positionMs":61000,"watched":false,"playCount":0,"changedAt":"${Json.T}"}""",
-        )
-        model.heard(listOf(event("""{"kind":"watch_state","itemId":"20"}""")))
-        assertEquals(61_000L, model.catalog.watchState("20")?.positionMs)
-        server.error("GET /profiles/2/watch-state/20", 404, "not_found")
-        model.heard(listOf(event("""{"kind":"playback","change":"ended","itemId":"20"}""")))
-        assertNull(model.catalog.watchState("20"))
     }
 }

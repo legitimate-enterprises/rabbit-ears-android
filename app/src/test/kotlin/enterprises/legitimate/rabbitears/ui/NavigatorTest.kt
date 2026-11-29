@@ -1,10 +1,13 @@
 package enterprises.legitimate.rabbitears.ui
 
+import enterprises.legitimate.rabbitears.kit.ActionQueue
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.CatalogModel
 import enterprises.legitimate.rabbitears.kit.FakeServer
 import enterprises.legitimate.rabbitears.kit.Json
 import enterprises.legitimate.rabbitears.kit.MemoryCredentialStore
+import enterprises.legitimate.rabbitears.kit.Replica
+import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,9 +20,15 @@ class NavigatorTest {
     private val server = FakeServer()
     private val app = AppModel(MemoryCredentialStore(), "Pixel", server.http)
 
+    /** A catalog over a replica never opened, which reads as empty. */
+    private fun catalog(profileId: String): CatalogModel {
+        val replica = Replica(Files.createTempDirectory("navigator").toFile())
+        return CatalogModel(server.api(), replica, ActionQueue(replica, server.api()), profileId)
+    }
+
     @Test
     fun replacingTakesThePlaceOfTheTopScreenSoBackSkipsIt() {
-        val nav = Navigator(app, CatalogModel(server.api(), "1"))
+        val nav = Navigator(app, catalog("1"))
         nav.open(Route.Search)
         nav.open(Route.Details("2"))
         nav.replace(Route.Details("3"))
@@ -40,7 +49,7 @@ class NavigatorTest {
         server.on("POST /profiles/3/unlock", 204)
         app.signIn("192.168.1.20", "a@example.com", "pw")
         app.choose(app.profiles.last())
-        val nav = Navigator(app, CatalogModel(server.api(), "3"))
+        val nav = Navigator(app, catalog("3"))
 
         val together = nav.together("101")
         assertNotNull(together)
@@ -59,9 +68,9 @@ class NavigatorTest {
         )
         server.on("POST /profiles/3/unlock", 204)
         app.signIn("192.168.1.20", "a@example.com", "pw")
-        assertTrue(Navigator(app, CatalogModel(server.api(), "1")).friends.adult)
+        assertTrue(Navigator(app, catalog("1")).friends.adult)
         app.choose(app.profiles.last())
-        val friends = Navigator(app, CatalogModel(server.api(), "3")).friends
+        val friends = Navigator(app, catalog("3")).friends
         assertFalse(friends.adult)
         val asked = server.calls.size
         friends.load()

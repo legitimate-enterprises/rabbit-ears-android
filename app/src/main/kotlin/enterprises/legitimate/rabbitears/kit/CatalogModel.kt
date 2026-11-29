@@ -3,8 +3,7 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import enterprises.legitimate.rabbitears.api.models.Event
-import enterprises.legitimate.rabbitears.api.models.EventKind
+import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemCredits
 import enterprises.legitimate.rabbitears.api.models.ItemKind
@@ -15,12 +14,7 @@ import enterprises.legitimate.rabbitears.api.models.Person
 import enterprises.legitimate.rabbitears.api.models.SearchResult
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import enterprises.legitimate.rabbitears.api.models.WatchState
-import enterprises.legitimate.rabbitears.api.models.WatchStateBatchInput
-import enterprises.legitimate.rabbitears.api.models.WatchStateInput
-import java.io.IOException
-import java.time.OffsetDateTime
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -41,23 +35,19 @@ suspend fun <T> pages(fetch: suspend (offset: Int?) -> Pair<List<T>, Int?>): Lis
 /** Loads the active profile's movies and TV and writes its watch state. */
 class CatalogModel(
     val api: Api,
+    val replica: Replica,
+    val queue: ActionQueue,
     val profileId: String,
-    /** What is downloaded, shown in place of the server's catalog when it can't be reached. */
+    /** What is downloaded, which the screens play from while the server can't be reached. */
     val offline: OfflineLibrary? = null,
     hideKidsContent: Boolean = false,
 ) {
     var catalog by mutableStateOf(Catalog())
         private set
 
-    /**
-     * Whether the profile is an adult who hides kids' content, so the catalog lacks it and the Kids
-     * pill reads it apart. Follows the profile as the server has it; see [hideKids].
-     */
+    /** Whether the profile leaves kids' content out of its browsing; see [hideKids]. */
     var hideKidsContent by mutableStateOf(hideKidsContent)
         private set
-
-    /** The kinds whose kids' titles are held apart, which every load reads again. */
-    private var kidsKinds = emptySet<ItemKind>()
 
     var loaded by mutableStateOf(false)
         private set
@@ -69,113 +59,43 @@ class CatalogModel(
     val unavailable: Boolean
         get() = error != null && catalog.isEmpty
 
-    private var loading = false
-
     /** Counts loads, so only the latest one's answer lands. */
     private var loads = 0
 
     /**
-     * Fetches every movie, show, season and episode the profile may see. shortcut: the whole
-     * catalog is held in memory, its kinds asked for at once; move to server-side rows and badges
-     * once libraries reach tens of thousands of episodes. A call while one is under way supersedes
-     * it; the catalog shown stays until the latest one has arrived.
+     * Reads every movie, show, season and episode the profile browses, as the replica's views
+     * decide, and under Hide kids' content the kids' titles apart, for the Kids pill alone. Before
+     * the replica's first snapshot nothing is loaded. shortcut: the whole catalog is held in
+     * memory; read each screen's rows from the replica once libraries reach tens of thousands of
+     * episodes.
      */
     suspend fun load() {
         val mine = ++loads
-        loading = true
         try {
-            val fetch = suspend {
-                coroutineScope {
-                    val kinds =
-                        listOf(ItemKind.movie, ItemKind.show, ItemKind.season, ItemKind.episode)
-                            .map { async { listing(it) } }
-                    val kids =
-                        kidsKinds
-                            .takeIf { hideKidsContent }
-                            .orEmpty()
-                            .map { async { listing(it, kidsContent = true) } }
-                    val watch = async {
-                        pages { offset ->
-                            api.call {
-                                    profiles.listWatchStates(
-                                        profileId,
-                                        limit = PAGE,
-                                        offset = offset ?: 0,
-                                    )
-                                }
-                                .let { it.items to it.nextOffset }
-                        }
-                    }
-                    Catalog(kinds.awaitAll().flatten(), watch.await(), kids.awaitAll().flatten())
-                }
-            }
-            val next = offline?.or({ catalog() }, fetch) ?: fetch()
+            val next = replica.read { catalogIn(profileId, it) }
             if (mine != loads) return
             catalog = next
             error = null
+        } catch (e: Replica.Failure.Empty) {
+            return
         } catch (e: Exception) {
             if (mine != loads) return
-            error = AppError.from(e, AppError.SignedOut).message
-        } finally {
-            if (mine == loads) loading = false
+            error = AppError.from(e).message
         }
         loaded = true
     }
 
-    /**
-     * [load] for a pull to refresh, which a load under way may have answered from kept answers:
-     * waits for it, then reads again.
-     */
-    suspend fun reload() {
-        while (loading) delay(RELOAD_POLL_MS)
-        load()
-    }
-
-    private suspend fun listing(kind: ItemKind, kidsContent: Boolean? = null) = pages { offset ->
-        api.call {
-                items.listItems(
-                    kind = kind,
-                    kidsContent = kidsContent,
-                    limit = PAGE,
-                    offset = offset ?: 0,
-                )
-            }
-            .let { it.items to it.nextOffset }
-    }
+    /** [load], for a pull to refresh. */
+    suspend fun reload() = load()
 
     /**
-     * With Hide on, reads the kids' titles of [kind]'s grid for the Kids pill, a show with its
-     * seasons and episodes, and holds them apart from the catalog; every later load reads them
-     * again. The server lists them for the pill though it hides them elsewhere. Waits out a load
-     * under way, which may not have asked for them.
-     */
-    suspend fun loadKids(kind: ItemKind) {
-        if (!hideKidsContent) return
-        val kinds = if (kind == ItemKind.show) SHOW_KINDS else listOf(kind)
-        kidsKinds += kinds
-        while (loading) delay(RELOAD_POLL_MS)
-        try {
-            val found = coroutineScope {
-                kinds.map { async { listing(it, kidsContent = true) } }.awaitAll().flatten()
-            }
-            if (hideKidsContent) catalog = catalog.holding(kinds, found)
-            error = null
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-        }
-    }
-
-    /**
-     * Takes the profile's Hide setting as the server now has it. A change drops the kids' titles
-     * held apart and reads the catalog again, since the server's answers differ; the same setting
-     * does nothing.
+     * Takes the profile's Hide setting as the server now has it, as after a change on another
+     * device: a different one reads the catalog again.
      */
     suspend fun hideKids(on: Boolean) {
         if (on == hideKidsContent) return
         hideKidsContent = on
-        kidsKinds = emptySet()
-        catalog = catalog.withoutKids()
-        reload()
+        load()
     }
 
     /** Marks an item watched or unwatched; a show or season marks each episode. */
@@ -184,56 +104,38 @@ class CatalogModel(
             if (item.kind == ItemKind.show || item.kind == ItemKind.season)
                 catalog.episodes(item.id)
             else listOf(item)
-        for (target in targets) write(target.id, WatchStateInput(watched)) ?: return
+        try {
+            for (target in targets) queue.putWatchState(
+                watched,
+                item = target.id,
+                profileId = profileId,
+            )
+        } catch (e: Exception) {
+            error = AppError.from(e, AppError.SignedOut).message
+        }
+        heard(Replica.Group.Watched)
     }
 
-    /**
-     * Takes a movie or episode out of progress, so Play starts it from the top, keeping whether it
-     * was watched and when it last played. With no server, a downloaded title's dismissal is kept
-     * for the next sync.
-     */
+    /** Takes a movie or episode out of progress, keeping whether it was watched. */
     suspend fun dismiss(item: Item) {
         try {
-            val send = suspend { api.call { profiles.dismissWatchState(profileId, item.id) } }
-            offline?.or(
-                {
-                    if (!has(item.id)) throw IOException()
-                    dismiss(item.id)
-                },
-                send,
-            ) ?: send()
-            catalog.watchState(item.id)?.let { catalog = catalog.with(it.copy(positionMs = 0)) }
+            queue.dismissWatchState(item.id, profileId)
             error = null
         } catch (e: Exception) {
             error = AppError.from(e, AppError.SignedOut).message
         }
+        heard(Replica.Group.Watched)
     }
 
-    /** Marks a selection in one request; a show or season marks each episode. */
+    /** Marks a selection; a show or season marks each episode. */
     suspend fun setWatched(watched: Boolean, items: List<Item>) {
         try {
-            api.call {
-                profiles.putWatchStates(
-                    profileId,
-                    WatchStateBatchInput(items.map { it.id }, watched),
-                )
-            }
-            val now = OffsetDateTime.now()
-            val states =
-                items
-                    .flatMap {
-                        if (it.kind == ItemKind.movie || it.kind == ItemKind.episode) listOf(it)
-                        else catalog.episodes(it.id)
-                    }
-                    .map {
-                        val played = catalog.watchState(it.id)?.playCount ?: 0
-                        WatchState(it.id, 0, watched, played, now, lastPlayedAt = now)
-                    }
-            catalog = catalog.with(states)
+            queue.putWatchStates(watched, items.map { it.id }, profileId, replica)
             error = null
         } catch (e: Exception) {
             error = AppError.from(e, AppError.SignedOut).message
         }
+        heard(Replica.Group.Watched)
     }
 
     suspend fun setKidsContent(items: List<Item>, on: Boolean) {
@@ -250,33 +152,49 @@ class CatalogModel(
     }
 
     /**
-     * Takes the server's watch state after play, since the server decides when a position counts as
-     * watched.
+     * Takes the replica's watch state of a title after play, which holds the server's once caught
+     * up, since the server decides when a position counts as watched.
      */
     suspend fun refreshWatchState(id: String) {
-        val local = offline?.watchState(id)
-        runCatching {
-            offline?.or({ local ?: throw IOException() }) {
-                api.call { profiles.getWatchState(profileId, id) }
-            } ?: api.call { profiles.getWatchState(profileId, id) }
-        }
-            .onSuccess { catalog = catalog.with(it) }
-        // The server holds none, as after Mark as unwatched on another device.
-        .onFailure { if (ApiError.from(it)?.status == 404) catalog = catalog.without(id) }
+        val profile = ReplicaRows.id(profileId)
+        val state =
+            try {
+                replica.read { db ->
+                    db.rows(
+                            "SELECT * FROM watch_state WHERE account_id = ? AND item_id = ? " +
+                                "AND item_id $SEEN_BY",
+                            profile,
+                            ReplicaRows.id(id),
+                            profile,
+                        ) {
+                            ReplicaRows.watchState(it.row())
+                        }
+                        .firstOrNull()
+                }
+            } catch (e: Exception) {
+                return
+            }
+        // None, as after Mark as unwatched on another device.
+        catalog = if (state != null) catalog.with(state) else catalog.without(id)
     }
 
     /**
-     * Takes what a batch of live events changed: the watch state of each title named, or everything
-     * for an empty batch or a library that changed.
+     * Takes what a commit to the replica changed: the watch states, or everything when the library
+     * or the profiles changed.
      */
-    suspend fun heard(batch: List<Event>) {
-        if (batch.isEmpty() || batch.any { it.kind == EventKind.library }) return load()
-        batch
-            .filter { it.kind == EventKind.watch_state || it.kind == EventKind.playback }
-            .mapNotNull { it.itemId }
-            .distinct()
-            .filter { catalog.item(it) != null }
-            .forEach { refreshWatchState(it) }
+    suspend fun heard(group: Replica.Group) {
+        when (group) {
+            Replica.Group.Library,
+            Replica.Group.Household -> load()
+            Replica.Group.Watched -> {
+                val fresh =
+                    runCatching { replica.read { watch(profileId, it) } }.getOrNull() ?: return
+                catalog = catalog.watching(fresh)
+            }
+            Replica.Group.Playlists,
+            Replica.Group.Stations,
+            Replica.Group.Favorites -> {}
+        }
     }
 
     suspend fun credits(id: String): ItemCredits? = runCatching {
@@ -364,31 +282,36 @@ class CatalogModel(
         }
     }
 
-    /** With no server, a downloaded title's change is kept for the next sync. */
-    private suspend fun write(id: String, input: WatchStateInput): Unit? =
-        try {
-            val put = suspend { api.call { profiles.putWatchState(profileId, id, input) } }
-            catalog =
-                catalog.with(
-                    offline?.or(
-                        {
-                            if (!has(id)) throw IOException()
-                            record(id, input.positionMs ?: 0, input.watched)
-                            watchState(id)!!
-                        },
-                        put,
-                    ) ?: put(),
-                )
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-            null
-        }
-
     companion object {
         const val PAGE = 200
         const val SEARCH_LIMIT = 30
         private const val SEARCH_PAUSE_MS = 300L
-        private const val RELOAD_POLL_MS = 25L
-        private val SHOW_KINDS = listOf(ItemKind.show, ItemKind.season, ItemKind.episode)
+
+        private fun catalogIn(profile: String, db: SQLiteConnection): Catalog {
+            val browsed = "i.id $BROWSED_BY"
+            val me = ReplicaRows.id(profile)
+            return Catalog(
+                ReplicaRows.items(db, browsed, listOf(me), profile),
+                watch(profile, db),
+                ReplicaRows.items(
+                    db,
+                    "i.id IN (SELECT item_id FROM kids_item) AND NOT $browsed AND i.id $SEEN_BY",
+                    listOf(me, me),
+                    profile,
+                ),
+            )
+        }
+
+        /** The profile's watch states of what it browses, as listWatchStates answers them. */
+        private fun watch(profile: String, db: SQLiteConnection): List<WatchState> {
+            val me = ReplicaRows.id(profile)
+            return db.rows(
+                "SELECT * FROM watch_state WHERE account_id = ? AND item_id $BROWSED_BY",
+                me,
+                me,
+            ) {
+                ReplicaRows.watchState(it.row())
+            }
+        }
     }
 }

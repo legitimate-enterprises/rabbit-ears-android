@@ -15,7 +15,7 @@ import java.time.ZoneOffset
  * server.
  */
 
-sealed class WatchRefusal(message: String) : Exception(message) {
+sealed class WatchRefusal(message: String) : AppError(message) {
     /** An item the profile may not see, which the server answers as not found. */
     object NotFound : WatchRefusal("That title is no longer available.")
 

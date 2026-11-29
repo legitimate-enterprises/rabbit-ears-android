@@ -93,6 +93,9 @@ class Catalog(
     fun with(states: List<WatchState>): Catalog =
         copy(watch = (watch + states.associateBy { it.itemId }).values)
 
+    /** A copy whose watch state is [states] alone. */
+    fun watching(states: List<WatchState>): Catalog = copy(watch = states)
+
     fun with(item: Item): Catalog = copy(items = items.values.filter { it.id != item.id } + item)
 
     /** A copy whose kids' titles of [kinds] are [found], those of other kinds kept. */

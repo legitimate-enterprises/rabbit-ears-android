@@ -1,238 +1,331 @@
 package enterprises.legitimate.rabbitears.kit
 
+import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CatalogModelTest {
+    private val fixture = ReplicaFixture()
     private val server = FakeServer()
-    private val model = CatalogModel(server.api(), profileId = "1")
 
-    private fun library() {
-        server.on(
-            "GET /items",
-            body =
-                Json.page(
-                    Json.item("1", "movie", "Dune"),
-                    Json.item("10", "show", "Severance"),
-                    Json.item("11", "season", "Season 1", parent = 10, season = 1),
-                    Json.item("101", "episode", "Good News", parent = 11, season = 1, episode = 1),
-                    Json.item("102", "episode", "Half Loop", parent = 11, season = 1, episode = 2),
-                ),
+    @After fun tearDown() = runBlocking { fixture.remove() }
+
+    /**
+     * Avery an adult (1), Robin hiding kids' content (2), Kit a kid on ratings to PG and TV-Y (3),
+     * Ash a kid on an allow list of Dune and Bluey (4), over the same titles; Bluey's tree and a G
+     * movie are kids'.
+     */
+    private suspend fun household(rows: (SQLiteConnection) -> Unit = {}): Replica =
+        fixture.v1 { db ->
+            db.account(1, "Avery")
+            db.account(2, "Robin", hidingKids = true)
+            db.account(3, "Kit", kind = "kid", movies = "PG", tv = "TV-Y")
+            db.account(4, "Ash", kind = "kid", filter = "allow_list")
+            db.allow(20, profile = 4)
+            db.allow(30, profile = 4)
+            db.item(20, "movie", "Dune", rating = "PG-13")
+            db.item(1, "movie", "Tots", rating = "G")
+            db.item(2, "movie", "Paddington", rating = "PG")
+            db.item(10, "show", "Severance", rating = "TV-MA")
+            db.item(11, "season", "Season 1", parent = 10, season = 1)
+            db.item(12, "episode", "Good News", parent = 11, season = 1, episode = 1)
+            db.item(30, "show", "Bluey", rating = "TV-Y")
+            db.item(31, "season", "Season 1", parent = 30, season = 1)
+            db.item(32, "episode", "Hotel", parent = 31, season = 1, episode = 1)
+            rows(db)
+        }
+
+    private val titles = listOf(1, 2, 10, 11, 12, 20, 30, 31, 32).map(::uid)
+
+    /** The queue never sends here; what it holds is read from the replica. */
+    private fun model(replica: Replica, profile: Int, hiding: Boolean = false) =
+        CatalogModel(
+            server.api(),
+            replica,
+            ActionQueue(replica, server.api(), debounce = { awaitCancellation() }),
+            uid(profile),
+            hideKidsContent = hiding,
         )
-        server.on("GET /profiles/1/watch-state", body = Json.page(Json.watch(101, watched = true)))
+
+    private suspend fun loaded(replica: Replica, profile: Int, hiding: Boolean = false) =
+        model(replica, profile, hiding).also { it.load() }
+
+    private suspend fun queued(replica: Replica) = replica.read { db ->
+        db.rows(
+            "SELECT operation_id || ' ' || method || ' ' || path FROM queue.action ORDER BY seq",
+        ) {
+            it.getText(0)
+        }
+    }
+
+    private fun kids(vararg on: ListFilter) = Filters(setOf(ListFilter.Kids) + on)
+
+    @Test
+    fun eachProfileReadsWhatItsAudienceSeesAndOnlyItsOwnWatchState() = runBlocking {
+        val replica = household { db ->
+            db.watch(2, profile = 1, position = 60_000)
+            db.watch(2, profile = 3, watched = true)
+            db.watch(20, profile = 3, watched = true)
+        }
+        val avery = loaded(replica, 1)
+        assertNull(avery.error)
+        assertTrue(avery.loaded)
+        assertEquals(titles, titles.filter { avery.catalog.item(it) != null })
+        assertTrue(avery.catalog.isInProgress(uid(2)))
+        assertFalse("Kit's mark is Kit's", avery.catalog.isWatched(uid(20)))
+
+        val kit = loaded(replica, 3)
+        assertEquals(
+            listOf(1, 2, 30, 31, 32).map(::uid),
+            titles.filter { kit.catalog.item(it) != null },
+        )
+        assertTrue(kit.catalog.isWatched(uid(2)))
+        assertFalse("a mark on what Kit cannot see is not read", kit.catalog.isWatched(uid(20)))
+
+        val ash = loaded(replica, 4)
+        assertEquals(
+            listOf(20, 30, 31, 32).map(::uid),
+            titles.filter { ash.catalog.item(it) != null },
+        )
     }
 
     @Test
-    fun loadsEveryKindAndTheWatchState() = runBlocking {
-        library()
-        model.load()
-        assertTrue(model.loaded)
-        assertNull(model.error)
-        val kinds =
-            server.called("GET /items").map {
-                Regex("kind=(\\w+)").find(it.query!!)!!.groupValues[1]
-            }
-        assertEquals(listOf("episode", "movie", "season", "show"), kinds.sorted())
-        assertTrue(model.catalog.isWatched("101"))
-        assertEquals("102", model.catalog.resumeTarget("10")?.id)
+    fun aShowResumesAfterItsLastWatchedEpisode() = runBlocking {
+        val replica = household { db ->
+            db.item(13, "episode", "Half Loop", parent = 11, season = 1, episode = 2)
+            db.watch(12, profile = 1, watched = true, played = "2026-02-01T00:00:00Z")
+        }
+        val model = loaded(replica, 1)
+        assertTrue(model.catalog.isWatched(uid(12)))
+        assertEquals(uid(13), model.catalog.resumeTarget(uid(10))?.id)
     }
 
     @Test
     fun theSortTitleTheServerSendsIsWhatByTitleReads() = runBlocking {
-        server.on(
-            "GET /items",
-            body =
-                Json.page(
-                    Json.item("1", "movie", "The Matrix", sort = "Matrix"),
-                    Json.item("2", "movie", "Brazil"),
-                    Json.item("3", "movie", "Notorious"),
-                ),
-        )
-        server.on("GET /profiles/1/watch-state", body = Json.page())
-        model.load()
+        val replica = fixture.v1 { db ->
+            db.account(1, "Avery")
+            db.item(1, "movie", "The Matrix")
+            db.item(2, "movie", "Brazil")
+            db.item(3, "movie", "Notorious")
+            db.execute("UPDATE item SET sort_title = 'Matrix' WHERE id = ${sqlId(1)}")
+        }
+        val model = loaded(replica, 1)
         assertEquals(
-            listOf("2", "1", "3"),
+            listOf(2, 1, 3).map(::uid),
             model.catalog.grid(ItemKind.movie, sort = GridSort.Title).map { it.id },
         )
     }
 
     @Test
-    fun aLoadUnderWayGivesWayToALaterOneThatAnswersFirst() = runBlocking {
-        library()
-        val answer = CountDownLatch(1)
-        val held = AtomicInteger()
-        server.before = { if (it == "GET /items" && held.incrementAndGet() <= 4) answer.await() }
-        val first = launch { model.load() }
+    fun withHideOffTheKidsPillFiltersTheCatalog() = runBlocking {
+        val model = loaded(household(), 1)
+        assertEquals(listOf(uid(1)), model.catalog.grid(ItemKind.movie, kids()).map { it.id })
+        assertEquals(listOf(uid(30)), model.catalog.grid(ItemKind.show, kids()).map { it.id })
+    }
+
+    @Test
+    fun withHideOnTheKidsTitlesAreHeldApartForTheKidsPillAlone() = runBlocking {
+        val replica = household { db ->
+            db.watch(32, profile = 2, position = 60_000, played = "2026-02-01T00:00:00Z")
+        }
+        val robin = loaded(replica, 2, hiding = true)
+        val c = robin.catalog
+        assertEquals(listOf(2, 20).map(::uid), c.grid(ItemKind.movie).map { it.id }.sorted())
+        assertEquals(listOf(uid(10)), c.grid(ItemKind.show).map { it.id })
+        assertEquals(
+            "held apart for the Kids pill",
+            listOf(uid(1)),
+            c.grid(ItemKind.movie, kids()).map { it.id },
+        )
+        assertEquals(listOf(uid(30)), c.grid(ItemKind.show, kids()).map { it.id })
+        assertEquals(listOf(uid(32)), c.episodes(uid(30)).map { it.id })
+        assertTrue(c.recentlyAdded.none { it.id == uid(30) })
+        assertTrue(c.continueWatching.isEmpty())
+        assertTrue("no request is made", server.calls.isEmpty())
+    }
+
+    @Test
+    fun hideTurnedOffReadsTheKidsTitlesIntoTheCatalogOnceAndNotAgainForTheSameSetting() =
+        runBlocking {
+            val replica = household()
+            val robin = loaded(replica, 2, hiding = true)
+            robin.hideKids(true)
+            assertTrue(robin.hideKidsContent)
+            assertFalse(uid(1) in robin.catalog.grid(ItemKind.movie).map { it.id })
+
+            replica.write {
+                it.execute("UPDATE account SET hide_kids_content = 0 WHERE id = ${sqlId(2)}")
+            }
+            robin.hideKids(false)
+            assertFalse(robin.hideKidsContent)
+            assertTrue(uid(1) in robin.catalog.grid(ItemKind.movie).map { it.id })
+            assertEquals(listOf(uid(1)), robin.catalog.grid(ItemKind.movie, kids()).map { it.id })
+        }
+
+    @Test
+    fun beforeTheFirstSnapshotNothingIsLoadedAndNothingIsWrong() = runBlocking {
+        val model = model(fixture.open(), 1)
+        model.load()
+        assertFalse(model.loaded)
+        assertNull(model.error)
+        assertFalse(model.unavailable)
+    }
+
+    @Test
+    fun aReplicaThatFailsToReadShowsAPlainMessageNotItsSql() = runBlocking {
+        val model = loaded(household { it.execute("DROP TABLE watch_state") }, 1)
+        assertTrue(model.loaded)
+        assertEquals("Something went wrong.", model.error)
+        assertTrue(model.unavailable)
+        assertEquals(
+            "an error written for people keeps its words",
+            "That title is no longer available.",
+            AppError.from(WatchRefusal.NotFound).message,
+        )
+    }
+
+    @Test
+    fun aFailedReloadKeepsTheLibraryItHas() = runBlocking {
+        val replica = household()
+        val model = loaded(replica, 1)
+        replica.write { it.execute("DROP TABLE watch_state") }
+        model.load()
+        assertEquals("Something went wrong.", model.error)
+        assertFalse(model.unavailable)
+        assertNotNull(model.catalog.item(uid(20)))
+    }
+
+    @Test
+    fun aMarkShowsAtOnceAndIsQueuedForTheServerAndAShowMarksEachEpisode() = runBlocking {
+        val replica = household { db ->
+            db.item(13, "episode", "Half Loop", parent = 11, season = 1, episode = 2)
+        }
+        val model = loaded(replica, 1)
+        model.setWatched(true, model.catalog.item(uid(20))!!)
+        model.setWatched(true, model.catalog.item(uid(11))!!)
+        assertNull(model.error)
+        assertTrue(model.catalog.isWatched(uid(20)))
+        assertTrue(model.catalog.isWatched(uid(12)))
+        assertTrue(model.catalog.isWatched(uid(13)))
+        assertEquals(0, model.catalog.unwatchedCount(uid(10)))
+        assertEquals(
+            listOf(20, 12, 13).map {
+                "putWatchState PUT /profiles/${uid(1)}/watch-state/${uid(it)}"
+            },
+            queued(replica),
+        )
+
+        val empty = ReplicaFixture()
         try {
-            eventually { server.called("GET /items").size == 4 }
-            server.on("GET /items", body = Json.page(Json.item("2", "movie", "Flow")))
-            model.load()
-            assertEquals(8, server.called("GET /items").size)
-            assertEquals("2", model.catalog.item("2")?.id)
-            library()
+            val unread = model(empty.open(), 1)
+            unread.setWatched(true, model.catalog.item(uid(20))!!)
+            assertNotNull("nothing to mark before the first snapshot", unread.error)
         } finally {
-            answer.countDown()
-        }
-        first.join()
-        assertEquals("2", model.catalog.item("2")?.id)
-        assertNull(model.catalog.item("1"))
-    }
-
-    @Test
-    fun aRefreshWaitsOutALoadUnderWayThenReadsAgain() = runBlocking {
-        library()
-        val answer = CountDownLatch(1)
-        server.before = { if (it == "GET /items") answer.await() }
-        val first = launch { model.load() }
-        eventually { server.called("GET /items").size == 4 }
-        server.on("GET /items", body = Json.page(Json.item("2", "movie", "Flow")))
-        val refresh = launch { model.reload() }
-        delay(50)
-        assertEquals(4, server.called("GET /items").size)
-        answer.countDown()
-        first.join()
-        refresh.join()
-        assertEquals(8, server.called("GET /items").size)
-        assertEquals("2", model.catalog.item("2")?.id)
-    }
-
-    /** Answers kidsContent=true as the server does: only kids' titles, whatever Hide says. */
-    private fun kidsLibrary() {
-        library()
-        server.respond = { request ->
-            if (request.url.queryParameter("kidsContent") != "true") null
-            else
-                200 to
-                    when (request.url.queryParameter("kind")) {
-                        "movie" -> Json.page(Json.item("5", "movie", "Cars", kids = true))
-                        "show" -> Json.page(Json.item("30", "show", "Bing", kids = true))
-                        "season" ->
-                            Json.page(
-                                Json.item("31", "season", "Season 1", parent = 30, season = 1),
-                            )
-                        else ->
-                            Json.page(
-                                Json.item(
-                                    "501",
-                                    "episode",
-                                    "Shoes",
-                                    parent = 31,
-                                    season = 1,
-                                    episode = 1,
-                                ),
-                            )
-                    }
+            empty.remove()
         }
     }
 
-    private fun kidsCalls() =
-        server.called("GET /items").filter { "kidsContent=true" in it.query!! }
-
-    private fun hiding() = CatalogModel(server.api(), profileId = "1", hideKidsContent = true)
-
     @Test
-    fun withHideOffThePillFiltersWhatIsLoadedAndAsksForNothingMore() = runBlocking {
-        server.on(
-            "GET /items",
-            body =
-                Json.page(
-                    Json.item("1", "movie", "Dune"),
-                    Json.item("2", "movie", "Flow", kids = true),
-                ),
-        )
-        server.on("GET /profiles/1/watch-state", body = Json.page())
-        model.load()
-        model.loadKids(ItemKind.movie)
+    fun aSelectionIsMarkedAtOnceAndQueuedAsOneAction() = runBlocking {
+        val replica = household()
+        val model = loaded(replica, 1)
+        model.setWatched(true, listOf(model.catalog.item(uid(10))!!, model.catalog.item(uid(1))!!))
+        assertNull(model.error)
+        assertTrue(model.catalog.isWatched(uid(12)))
+        assertTrue(model.catalog.isWatched(uid(1)))
         assertEquals(
-            listOf("2"),
-            model.catalog.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+            listOf("putWatchStates PUT /profiles/${uid(1)}/watch-state/batch"),
+            queued(replica),
         )
-        assertTrue(kidsCalls().isEmpty())
     }
 
     @Test
-    fun withHideOnThePillReadsTheKidsTitlesApartFromTheCatalog() = runBlocking {
-        kidsLibrary()
-        val model = hiding()
-        model.load()
-        assertTrue(kidsCalls().isEmpty())
-        assertTrue(model.catalog.grid(ItemKind.show, Filters(setOf(ListFilter.Kids))).isEmpty())
-
-        model.loadKids(ItemKind.show)
-        assertEquals(
-            listOf("episode", "season", "show"),
-            kidsCalls().map { Regex("kind=(\\w+)").find(it.query!!)!!.groupValues[1] }.sorted(),
-        )
-        val c = model.catalog
-        assertEquals(
-            listOf("30"),
-            c.grid(ItemKind.show, Filters(setOf(ListFilter.Kids))).map { it.id },
-        )
-        assertEquals(listOf("501"), c.episodes("30").map { it.id })
-        assertEquals(listOf("10"), c.grid(ItemKind.show).map { it.id })
-        assertTrue(c.recentlyAdded.none { it.id == "30" })
-        assertTrue(c.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).isEmpty())
-    }
-
-    @Test
-    fun heldKidsTitlesSurviveAReloadAndAreDroppedWhenHideTurnsOff() = runBlocking {
-        kidsLibrary()
-        val model = hiding()
-        model.load()
-        model.loadKids(ItemKind.movie)
-        model.reload()
-        assertEquals(
-            listOf("5"),
-            model.catalog.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
-        )
-
-        model.hideKids(false)
-        assertFalse(model.hideKidsContent)
-        assertNull(model.catalog.item("5"))
-        assertTrue(model.catalog.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).isEmpty())
-    }
-
-    @Test
-    fun turningHideOnReloadsTheCatalogOnceAndNotAgainForTheSameAnswer() = runBlocking {
-        library()
-        model.load()
-        assertEquals(4, server.called("GET /items").size)
-        model.hideKids(true)
-        assertTrue(model.hideKidsContent)
-        assertEquals(8, server.called("GET /items").size)
-        model.hideKids(true)
-        assertEquals(8, server.called("GET /items").size)
-    }
-
-    @Test
-    fun asksForEveryKindAndTheWatchStateAtOnce() = runBlocking {
-        library()
-        val arrived = CountDownLatch(5)
-        val together = mutableListOf<Boolean>()
-        server.before = {
-            arrived.countDown()
-            val all = arrived.await(1, TimeUnit.SECONDS)
-            synchronized(together) { together += all }
+    fun aDismissedTitleLeavesInProgressAtOnceAndStaysWatched() = runBlocking {
+        val replica = household { db ->
+            db.watch(
+                20,
+                profile = 1,
+                position = 60_000,
+                watched = true,
+                played = "2026-02-01T00:00:00Z",
+            )
         }
-        model.load()
-        assertEquals(listOf(true, true, true, true, true), together)
+        val model = loaded(replica, 1)
+        assertEquals(listOf(uid(20)), model.catalog.continueWatching.map { it.id })
+        model.dismiss(model.catalog.item(uid(20))!!)
+        assertNull(model.error)
+        assertFalse(model.catalog.isInProgress(uid(20)))
+        assertTrue(model.catalog.isWatched(uid(20)))
+        assertTrue(model.catalog.continueWatching.isEmpty())
+        assertEquals(
+            "2026-02-01T00:00Z",
+            model.catalog.watchState(uid(20))!!.lastPlayedAt.toString(),
+        )
+        val queued = queued(replica)
+        assertEquals(1, queued.size)
+        assertTrue(
+            queued[0],
+            queued[0].startsWith(
+                "dismissWatchState DELETE /profiles/${uid(1)}/watch-state/${uid(20)}/position?at=",
+            ),
+        )
+    }
+
+    @Test
+    fun afterPlayTheReplicasWatchStateStandsAndOneGoneIsForgotten() = runBlocking {
+        val replica = household { db -> db.watch(20, profile = 1, position = 60_000) }
+        val model = loaded(replica, 1)
+        assertTrue(model.catalog.isInProgress(uid(20)))
+        replica.write {
+            it.execute(
+                "UPDATE watch_state SET position_ms = 0, watched = 1 WHERE account_id = ${sqlId(1)}",
+            )
+        }
+        model.refreshWatchState(uid(20))
+        assertTrue(model.catalog.isWatched(uid(20)))
+        assertFalse(model.catalog.isInProgress(uid(20)))
+        replica.write { it.execute("DELETE FROM watch_state") }
+        model.refreshWatchState(uid(20))
+        assertFalse(model.catalog.isWatched(uid(20)))
+    }
+
+    @Test
+    fun aChangeToTheWatchedGroupRereadsEveryWatchStateAndALibraryChangeEverything() = runBlocking {
+        val replica = household { db ->
+            db.watch(20, profile = 1, watched = true)
+            db.watch(2, profile = 1, position = 60_000)
+        }
+        val model = loaded(replica, 1)
+        replica.write { db ->
+            db.execute("DELETE FROM watch_state WHERE item_id = ${sqlId(20)}")
+            db.watch(1, profile = 1, watched = true)
+            db.watch(2, profile = 2, watched = true)
+        }
+        model.heard(Replica.Group.Watched)
+        assertFalse(model.catalog.isWatched(uid(20)))
+        assertTrue(model.catalog.isWatched(uid(1)))
+        assertTrue("Robin's mark is Robin's", model.catalog.isInProgress(uid(2)))
+
+        replica.write { it.item(40, "movie", "Flow", rating = "PG") }
+        model.heard(Replica.Group.Playlists)
+        assertNull(model.catalog.item(uid(40)))
+        model.heard(Replica.Group.Library)
+        assertNotNull(model.catalog.item(uid(40)))
     }
 
     @Test
     fun followsNextOffsetToTheEnd() = runBlocking {
-        server.on("GET /items", body = """{"items":[],"nextOffset":200}""")
-        server.on("GET /profiles/1/watch-state", body = Json.page())
         val calls = mutableListOf<Int?>()
         val all = pages { offset ->
             calls += offset
@@ -240,93 +333,6 @@ class CatalogModelTest {
         }
         assertEquals(listOf(1, 2), all)
         assertEquals(listOf(null, 200), calls)
-    }
-
-    @Test
-    fun aFailedLoadSaysWhy() = runBlocking {
-        server.on("GET /items", 500, "")
-        model.load()
-        assertTrue(model.loaded)
-        assertEquals("The server answered 500.", model.error)
-        assertTrue(model.unavailable)
-    }
-
-    @Test
-    fun aFailedReloadKeepsTheLibraryItHas() = runBlocking {
-        library()
-        model.load()
-        server.on("GET /items", 500, "")
-        model.load()
-        assertEquals("The server answered 500.", model.error)
-        assertFalse(model.unavailable)
-    }
-
-    @Test
-    fun markingASeasonWatchedMarksEachEpisode() = runBlocking {
-        library()
-        model.load()
-        server.on("PUT /profiles/1/watch-state/101", body = Json.watch(101, watched = true))
-        server.on("PUT /profiles/1/watch-state/102", body = Json.watch(102, watched = true))
-        model.setWatched(true, model.catalog.item("11")!!)
-        assertEquals(1, server.called("PUT /profiles/1/watch-state/102").size)
-        assertTrue(
-            server
-                .called("PUT /profiles/1/watch-state/102")
-                .single()
-                .body
-                .contains(""""watched":true"""),
-        )
-        assertTrue(model.catalog.isWatched("102"))
-        assertEquals(0, model.catalog.unwatchedCount("10"))
-    }
-
-    @Test
-    fun dismissForgetsWhereToResumeAndKeepsWhetherItWasWatched() = runBlocking {
-        library()
-        server.on(
-            "GET /profiles/1/watch-state",
-            body =
-                Json.page(
-                    Json.watch(
-                        1,
-                        position = 600_000,
-                        watched = true,
-                        played = "2026-02-01T00:00:00Z",
-                    ),
-                ),
-        )
-        model.load()
-        assertEquals(listOf("1"), model.catalog.continueWatching.map { it.id })
-        server.on("DELETE /profiles/1/watch-state/1/position", 204)
-        model.dismiss(model.catalog.item("1")!!)
-        assertEquals(1, server.called("DELETE /profiles/1/watch-state/1/position").size)
-        assertNull(model.error)
-        assertFalse(model.catalog.isInProgress("1"))
-        assertTrue(model.catalog.isWatched("1"))
-        assertTrue(model.catalog.continueWatching.isEmpty())
-        assertEquals(
-            "2026-02-01T00:00Z",
-            model.catalog.watchState("1")!!.lastPlayedAt.toString(),
-        )
-    }
-
-    @Test
-    fun aDismissTheServerRefusesLeavesTheTitleInProgress() = runBlocking {
-        library()
-        server.on(
-            "GET /profiles/1/watch-state",
-            body = Json.page(Json.watch(1, position = 600_000)),
-        )
-        model.load()
-        server.error(
-            "DELETE /profiles/1/watch-state/1/position",
-            500,
-            "internal",
-            "Database is locked.",
-        )
-        model.dismiss(model.catalog.item("1")!!)
-        assertTrue(model.catalog.isInProgress("1"))
-        assertEquals("Database is locked.", model.error)
     }
 
     @Test
@@ -338,6 +344,7 @@ class CatalogModelTest {
                     """"episodes":[${Json.item("3", "episode", "Dune Day")}],""" +
                     """"people":[],"artists":[],"albums":[],"songs":[],"channels":[],"videos":[]}""",
         )
+        val model = model(fixture.open(), 1)
         val found = model.search(" dune ")!!
         assertEquals(listOf("1"), found.movies.map { it.id })
         assertEquals(listOf("3", "2"), found.tv.map { it.id })
@@ -355,6 +362,7 @@ class CatalogModelTest {
                 """{"movies":[${Json.item("1", "movie", "Dune")}],"shows":[],"episodes":[],""" +
                     """"people":[],"artists":[],"albums":[],"songs":[],"channels":[],"videos":[]}""",
         )
+        val model = model(fixture.open(), 1)
         val answer = CountDownLatch(1)
         server.before = { if (it == "GET /search") answer.await() }
         val shown = mutableListOf<Any?>()
@@ -369,27 +377,28 @@ class CatalogModelTest {
         assertEquals(emptyList<Any?>(), shown)
     }
 
-    private fun flagged(id: String, on: Boolean, override: Boolean?) =
-        Json.item(id, "movie", "Dune").dropLast(1) +
+    private fun flagged(on: Boolean, override: Boolean?) =
+        Json.item("\"${uid(20)}\"", "movie", "Dune").dropLast(1) +
             ""","kidsContent":$on""" +
             (override?.let { ""","kidsContentOverride":$it""" } ?: "") +
             "}"
 
     @Test
     fun kidsContentIsOverriddenAndGivenBackToTheRating() = runBlocking {
-        library()
-        model.load()
-        server.on("PUT /items/1/kids-content", body = flagged("1", true, true))
-        model.setKidsContent(model.catalog.item("1")!!, true)
-        assertTrue(server.called("PUT /items/1/kids-content").single().body.contains("true"))
-        assertEquals(true, model.catalog.item("1")?.kidsContent)
-        assertEquals(true, model.catalog.item("1")?.kidsContentOverride)
+        val model = loaded(household(), 1)
+        server.on("PUT /items/${uid(20)}/kids-content", body = flagged(true, true))
+        model.setKidsContent(model.catalog.item(uid(20))!!, true)
+        assertTrue(
+            server.called("PUT /items/${uid(20)}/kids-content").single().body.contains("true"),
+        )
+        assertEquals(true, model.catalog.item(uid(20))?.kidsContent)
+        assertEquals(true, model.catalog.item(uid(20))?.kidsContentOverride)
 
-        server.on("DELETE /items/1/kids-content", 204)
-        server.on("GET /items/1", body = flagged("1", false, null))
-        model.useRating("1")
-        assertEquals(false, model.catalog.item("1")?.kidsContent)
-        assertNull(model.catalog.item("1")?.kidsContentOverride)
+        server.on("DELETE /items/${uid(20)}/kids-content", 204)
+        server.on("GET /items/${uid(20)}", body = flagged(false, null))
+        model.useRating(uid(20))
+        assertEquals(false, model.catalog.item(uid(20))?.kidsContent)
+        assertNull(model.catalog.item(uid(20))?.kidsContentOverride)
         assertNull(model.error)
     }
 
@@ -406,7 +415,7 @@ class CatalogModelTest {
                     """"similar":[${Json.item("5", "movie", "Willow")}],""" +
                     """"previous":${Json.item("1", "movie", "Fellowship")},"next":${Json.item("3", "movie", "Return")}}""",
         )
-        val related = model.related("2")!!
+        val related = model(fixture.open(), 1).related("2")!!
         assertEquals("1", related.previous?.id)
         assertEquals("3", related.next?.id)
         val rows = Catalog.related(related)
@@ -420,7 +429,7 @@ class CatalogModelTest {
     @Test
     fun anEmptyRelatedAnswerHasNoRowAndNoNeighbors() = runBlocking {
         server.on("GET /items/2/related", body = """{"collections":[],"similar":[]}""")
-        val related = model.related("2")!!
+        val related = model(fixture.open(), 1).related("2")!!
         assertNull(related.previous)
         assertNull(related.next)
         assertTrue(Catalog.related(related).isEmpty())
@@ -429,6 +438,7 @@ class CatalogModelTest {
     /** Loading and a failed read, offline included, both leave the answer null. */
     @Test
     fun aFailedRelatedReadHasNoRow() = runBlocking {
+        val model = model(fixture.open(), 1)
         server.on("GET /items/2/related", 500, "")
         assertNull(model.related("2"))
         server.error("GET /items/2/related", 404, "not_found")
@@ -438,6 +448,7 @@ class CatalogModelTest {
 
     @Test
     fun aPersonComesWithEveryTitleCreditingThem() = runBlocking {
+        val model = model(fixture.open(), 1)
         server.on("GET /people/7", body = """{"id":"7","name":"Rebecca Ferguson"}""")
         server.on(
             "GET /items",
@@ -454,6 +465,7 @@ class CatalogModelTest {
 
     @Test
     fun theVerdictIsAskedWithThisDevicesSnapshotAndNullWhenUnanswered() = runBlocking {
+        val model = model(fixture.open(), 1)
         server.on(
             "POST /items/1/playability",
             body =
@@ -474,6 +486,7 @@ class CatalogModelTest {
 
     @Test
     fun aNamedFileIsReadItselfAndNoneReadsTheItemsFirst() = runBlocking {
+        val model = model(fixture.open(), 1)
         server.on("GET /media-files/2", body = file("2", "Extended"))
         server.on("GET /media-files", body = Json.page(file("1", "Standard")))
         assertEquals("2", model.media("1", "2")?.file?.id)

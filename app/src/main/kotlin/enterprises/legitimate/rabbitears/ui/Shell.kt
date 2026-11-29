@@ -64,6 +64,7 @@ import enterprises.legitimate.rabbitears.kit.CatalogModel
 import enterprises.legitimate.rabbitears.kit.DownloadMeta
 import enterprises.legitimate.rabbitears.kit.LibrarySection
 import enterprises.legitimate.rabbitears.kit.OfflineLibrary
+import enterprises.legitimate.rabbitears.kit.Replica
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.delay
@@ -149,20 +150,33 @@ private fun Unreachable(server: String, retry: () -> Unit, signOut: () -> Unit) 
 private fun Browse(app: AppModel) {
     val api = app.api ?: return
     val profile = app.activeProfile ?: return
+    val session = app.sync ?: return
     val process = LocalContext.current.applicationContext as RabbitEarsApp
     val downloads = process.downloads
     val nav =
-        remember(api, profile.id) {
+        remember(api, profile.id, session) {
             val offline = OfflineLibrary(downloads.store, profile.id) { app.offline }
-            val catalog = CatalogModel(api, profile.id, offline, profile.hideKidsContent == true)
+            val catalog =
+                CatalogModel(
+                    api,
+                    session.replica,
+                    session.queue,
+                    profile.id,
+                    offline,
+                    profile.hideKidsContent == true,
+                )
             Navigator(app, catalog, process.music(api, profile.id), downloads)
         }
     val artwork = remember(api) { ArtworkStore(api, DownloadMeta(downloads.store)) { app.offline } }
     val scope = rememberCoroutineScope()
-    // Back online, the catalog loads again and what the profile downloaded is brought up to date.
-    LaunchedEffect(nav, app.offline) {
-        nav.catalog.load()
-        if (!app.offline) downloads.sync(api, profile.id)
+    // Back online, what the profile downloaded is brought up to date.
+    LaunchedEffect(nav, app.offline) { if (!app.offline) downloads.sync(api, profile.id) }
+    // The catalog reads the replica again on each commit to what it shows, the first snapshot's
+    // among them.
+    val live = app.live
+    LaunchedEffect(nav, live.library, live.household) { nav.catalog.load() }
+    LaunchedEffect(nav, live.watched) {
+        if (live.watched > 0) nav.catalog.heard(Replica.Group.Watched)
     }
     // Browsing downloads, the server is asked again now and then.
     LaunchedEffect(nav, app.offline) { nav.downloadedFilter.offline(app.offline) }
@@ -174,7 +188,6 @@ private fun Browse(app: AppModel) {
     }
     // In view, the server's live events and the replica's sync keep what is shown current; out of
     // view nothing is asked.
-    val live = app.live
     LifecycleStartEffect(nav) {
         val following = scope.launch { if (live.follow(api)) app.signOut() }
         val sync = app.sync?.also { it.follow() }
@@ -183,7 +196,6 @@ private fun Browse(app: AppModel) {
             sync?.unfollow()
         }
     }
-    LaunchedEffect(nav) { live.events.collect { nav.catalog.heard(it) } }
     // The stars on pages and in menus read what the server last listed.
     LaunchedEffect(nav, app.offline) { if (!app.offline) nav.favorites.load() }
     // Hide kids' content belongs to the profile, so a change made on another device reaches the

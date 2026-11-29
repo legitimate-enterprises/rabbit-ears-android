@@ -213,30 +213,28 @@ class AppModelTest {
         server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()}}""")
         server.on("POST /me/lock", 204)
         server.on("POST /profiles/1/unlock", 204)
-        server.on("GET /items", body = Json.page(Json.item("1", "movie", "Dune")))
-        server.on("GET /profiles/1/watch-state", body = Json.page())
         app.signIn("192.168.1.20", "a@example.com", "pw")
         app.choose(app.profiles.single())
+        val replica = Replica(Files.createTempDirectory("hide").toFile())
         val catalog =
             CatalogModel(
                 app.api!!,
+                replica,
+                ActionQueue(replica, app.api!!),
                 "1",
                 hideKidsContent = app.activeProfile?.hideKidsContent == true,
             )
-        catalog.load()
         assertFalse(catalog.hideKidsContent)
 
         server.on("GET /me", body = Json.me(1, Json.account("1", "Helga", hide = true)))
         app.reload()
         catalog.hideKids(app.activeProfile?.hideKidsContent == true)
         assertTrue(catalog.hideKidsContent)
-        assertEquals(8, server.called("GET /items").size)
 
         server.on("GET /me", body = Json.me(1, Json.account("1", "Helga", hide = false)))
         app.reload()
         catalog.hideKids(app.activeProfile?.hideKidsContent == true)
         assertFalse(catalog.hideKidsContent)
-        assertEquals(12, server.called("GET /items").size)
     }
 
     @Test

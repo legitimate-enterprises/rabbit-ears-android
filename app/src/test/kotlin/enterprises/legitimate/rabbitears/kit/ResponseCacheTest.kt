@@ -21,10 +21,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
 /** The server's answers kept on the device, read through by every model. */
@@ -284,35 +281,6 @@ class ResponseCacheTest {
     }
 
     @Test
-    fun aLaunchPaintsTheKeptLibraryBeforeTheServerAnswers() = runBlocking {
-        CatalogModel(api, "1").load()
-
-        val slow = FakeServer()
-        slow.on("GET /me", body = Json.me())
-        val gate = CountDownLatch(1)
-        slow.before = {
-            if (it != "GET /me") {
-                gate.await(5, TimeUnit.SECONDS)
-                throw IOException("timed out")
-            }
-        }
-        val relaunched = Api(endpoint, "tok", slow.http, cache = ResponseCache(directory))
-        relaunched.call { auth.getMe() }
-        val model = CatalogModel(relaunched, "1")
-        atOnce { model.load() }
-        assertTrue(model.loaded)
-        assertEquals("Dune", model.catalog.item("20")?.parsedTitle)
-        assertTrue(model.catalog.isInProgress("20"))
-        until { asked("/items", slow) > 0 }
-        assertTrue("then asks the server", asked("/items", slow) > 0)
-
-        gate.countDown()
-        delay(100)
-        assertNull("a refresh that fails behind a painted library says nothing", model.error)
-        assertEquals("Dune", model.catalog.item("20")?.parsedTitle)
-    }
-
-    @Test
     fun aProfileIsOnlyEverAnsweredWithItsOwnKeptAnswers() = runBlocking {
         server.on("POST /me/lock", 204)
         server.on("POST /profiles/2/unlock", 204)
@@ -368,17 +336,6 @@ class ResponseCacheTest {
         for (path in always) assertEquals("$path is asked each time", 2, asked(path))
     }
 
-    @Test
-    fun aWatchStateReadAfterPlayComesFromTheServer() = runBlocking {
-        server.on("GET /profiles/1/watch-state/20", body = Json.watch(20, 60_000))
-        val model = CatalogModel(api, "1")
-        model.refreshWatchState("20")
-        assertTrue(model.catalog.isInProgress("20"))
-        server.on("GET /profiles/1/watch-state/20", body = Json.watch(20, watched = true))
-        model.refreshWatchState("20")
-        assertTrue(model.catalog.isWatched("20"))
-    }
-
     /** Dune downloaded for profile 1, with what the downloads keep of it. */
     private fun downloaded(): DownloadStore {
         val store = DownloadStore(Files.createTempDirectory("downloads").toFile())
@@ -408,39 +365,6 @@ class ResponseCacheTest {
     }
 
     @Test
-    fun withTheServerKnownGoneTheLibraryLastAnsweredShowsNotOnlyWhatIsDownloaded() = runBlocking {
-        val store = downloaded()
-        val cache = ResponseCache(Files.createTempDirectory("responses").toFile(), store)
-        val api = Api(endpoint, "tok", server.http, cache = cache)
-        api.call { auth.getMe() }
-        server.on(
-            "GET /items",
-            body = Json.page(Json.item("20", "movie", "Dune"), Json.item("21", "movie", "Heat")),
-        )
-        server.on("GET /profiles/1/watch-state", body = Json.page(Json.watch(21, 5_000)))
-        var unreachable = false
-        val model = CatalogModel(api, "1", OfflineLibrary(store, "1") { unreachable })
-        model.load()
-
-        unreachable = true
-        server.before = { fail("nothing waits on a server known to be gone: $it") }
-        model.setWatched(true, model.catalog.item("20")!!)
-        model.load()
-        assertNotNull("the server's last answer, not only the download", model.catalog.item("21"))
-        assertTrue(
-            "the server's last answer for what is not downloaded",
-            model.catalog.isInProgress("21"),
-        )
-        assertTrue("this device's change, not yet on the server", model.catalog.isWatched("20"))
-
-        val bare = CatalogModel(api, "1", OfflineLibrary(store, "1") { true })
-        cache.clear()
-        bare.load()
-        assertNull("with nothing kept, only what is downloaded", bare.catalog.item("21"))
-        assertNotNull(bare.catalog.item("20"))
-    }
-
-    @Test
     fun signingOutKeepsNothingAndALaunchWithoutTheServerShowsTheLibraryLastSeen() = runBlocking {
         val store = downloaded()
         val credentials = MemoryCredentialStore()
@@ -456,17 +380,14 @@ class ResponseCacheTest {
             "GET /items",
             body = Json.page(Json.item("20", "movie", "Dune"), Json.item("21", "movie", "Heat")),
         )
-        CatalogModel(app.signedIn(), "1").load()
+        assertEquals(listOf("20", "21"), movies(app.signedIn()))
 
         server.before = { throw IOException("no route to host") }
         val after =
             AppModel(credentials, "Pixel", server.http, store, ResponseCache(directory, store))
         after.restore()
         assertTrue(after.offline)
-        val model =
-            CatalogModel(after.signedIn(), "1", OfflineLibrary(store, "1") { after.offline })
-        model.load()
-        assertNotNull("the library last seen", model.catalog.item("21"))
+        assertEquals("the library last seen", listOf("20", "21"), movies(after.signedIn()))
 
         server.before = {}
         server.on("POST /auth/sign-out", 204)
