@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +67,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -137,6 +140,7 @@ private val sessions = MainScope()
 private enum class Sheet {
     Quality,
     Subtitles,
+    Chapters,
 }
 
 /** A new route builds a new session. */
@@ -321,6 +325,12 @@ private fun PlayerScreen(route: Route.Player) {
         shown = true
         touches++
     }
+    val seek: (Long) -> Unit = { to ->
+        if (synced) scope.launch { together?.seek(to) } else output.seek(to)
+        now = to
+        scrubbing = null
+        poke()
+    }
     LaunchedEffect(Unit) {
         while (true) {
             now = output.positionMs
@@ -420,12 +430,7 @@ private fun PlayerScreen(route: Route.Player) {
                     together
                         ?.takeIf { synced }
                         ?.let { t -> { SyncChip(t.partnerName) { scope.launch { t.leave() } } } },
-                onCommit = {
-                    if (synced) scope.launch { together?.seek(it) } else output.seek(it)
-                    now = it
-                    scrubbing = null
-                    poke()
-                },
+                onCommit = seek,
                 onToggle = {
                     if (synced)
                         scope.launch { if (output.playing) together?.pause() else together?.play() }
@@ -475,6 +480,7 @@ private fun PlayerScreen(route: Route.Player) {
             when (sheet) {
                 Sheet.Quality -> QualitySheet(model, capabilities, scope) { sheet = null }
                 Sheet.Subtitles -> SubtitleSheet(model, scope) { sheet = null }
+                Sheet.Chapters -> ChapterSheet(model.chapters, now, seek) { sheet = null }
                 null -> Unit
             }
         model.error?.let { ErrorCard(it) { nav.back() } }
@@ -583,7 +589,8 @@ private fun Controls(
                 Modifier.padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (model.chapters.list.isNotEmpty()) ChapterLine(model.chapters, now, onCommit)
+                if (model.chapters.list.isNotEmpty())
+                    ChapterLine(model.chapters, now, onCommit) { onSheet(Sheet.Chapters) }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -623,7 +630,12 @@ private fun Controls(
 
 /** The chapter at [now], which follows a drag, between steps that [onSeek] as any seek. */
 @Composable
-private fun ChapterLine(chapters: Chapters, now: Long, onSeek: (Long) -> Unit) {
+private fun ChapterLine(
+    chapters: Chapters,
+    now: Long,
+    onSeek: (Long) -> Unit,
+    onList: () -> Unit,
+) {
     val index = chapters.at(now)
     val previous = chapters.previous(now)
     val next = chapters.next(now)
@@ -638,11 +650,13 @@ private fun ChapterLine(chapters: Chapters, now: Long, onSeek: (Long) -> Unit) {
             enabled = previous != null,
         )
         Row(
-            Modifier.weight(1f, fill = false).heightIn(min = 48.dp).semantics(
-                mergeDescendants = true,
-            ) {
-                contentDescription = if (index < 0) "Chapters" else chapters.spoken(index)
-            },
+            Modifier.weight(1f, fill = false)
+                .heightIn(min = 48.dp)
+                .clickable(onClickLabel = "Show chapters", onClick = onList)
+                .semantics {
+                    contentDescription = if (index < 0) "Chapters" else chapters.spoken(index)
+                }
+                .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -864,6 +878,8 @@ private fun SheetRow(
     trailing: String? = null,
     trailingColor: Color = Palette.secondary,
     enabled: Boolean = true,
+    number: String? = null,
+    description: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -872,6 +888,7 @@ private fun SheetRow(
             .clip(MaterialTheme.shapes.medium)
             .background(if (selected) Color.White.copy(alpha = 0.08f) else Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick)
+            .semantics { description?.let { contentDescription = it } }
             .alpha(if (enabled) 1f else 0.5f)
             .padding(start = 12.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -882,7 +899,10 @@ private fun SheetRow(
                 Icon(painterResource(R.drawable.ic_check), "Selected", tint = Palette.accent)
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                number?.let { Text(it, color = Palette.secondary, fontSize = 14.sp) }
+                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
             detail?.let {
                 Text(it, color = Palette.secondary, fontSize = 12.sp, lineHeight = 16.sp)
             }
@@ -939,6 +959,41 @@ private fun SubtitleSheet(model: PlayerModel, scope: CoroutineScope, onClose: ()
             SheetRow(option.name, option.detail, option.choice == model.subtitleChoice) {
                 onClose()
                 scope.launch { model.selectSubtitles(option.choice) }
+            }
+        }
+    }
+}
+
+/** Opens with the chapter in play in view; a pick seeks as any seek. */
+@Composable
+private fun ChapterSheet(
+    chapters: Chapters,
+    now: Long,
+    onSeek: (Long) -> Unit,
+    onClose: () -> Unit,
+) {
+    val current = chapters.at(now)
+    val inView = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) {
+        // A frame first, so the row has been placed in the sheet's scroll.
+        withFrameNanos {}
+        inView.bringIntoView()
+    }
+    SideSheet("Chapters", null, onClose) {
+        chapters.list.forEachIndexed { index, chapter ->
+            val start = Format.clock(chapter.startMs / 1000)
+            Box(if (index == current) Modifier.bringIntoViewRequester(inView) else Modifier) {
+                SheetRow(
+                    chapters.name(index),
+                    null,
+                    index == current,
+                    start,
+                    number = "${index + 1}",
+                    description = "${chapters.spoken(index)}, from $start",
+                ) {
+                    onClose()
+                    onSeek(chapter.startMs)
+                }
             }
         }
     }
@@ -1260,6 +1315,7 @@ private fun StationPlayerScreen(station: Station) {
             when (sheet) {
                 Sheet.Quality -> QualitySheet(model, capabilities, scope) { sheet = null }
                 Sheet.Subtitles -> SubtitleSheet(model, scope) { sheet = null }
+                Sheet.Chapters,
                 null -> Unit
             }
         model.error?.let { ErrorCard(it) { nav.back() } }
