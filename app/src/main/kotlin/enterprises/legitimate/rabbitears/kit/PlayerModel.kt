@@ -254,12 +254,10 @@ class PlayerModel(
         return previews.frameUrl.replace("{n}", index.toString())
     }
 
-    /** The chapter at [ms] by title, or by number when it has none. */
-    fun chapter(ms: Long): String? {
-        val chapters = media?.file?.chapters.orEmpty()
-        val index = chapters.indexOfFirst { it.startMs <= ms && ms < it.endMs }
-        return if (index < 0) null else chapters[index].title ?: "Chapter ${index + 1}"
-    }
+    val chapters: Chapters
+        get() = media?.chapters ?: NO_CHAPTERS
+
+    fun chapter(ms: Long): String? = chapters.at(ms).takeIf { it >= 0 }?.let(chapters::name)
 
     suspend fun start(startMs: Long, audioTrackId: String? = null) {
         this.audioTrackId = audioTrackId
@@ -622,6 +620,7 @@ class PlayerModel(
 
     companion object {
         const val REPORT_MS = 10_000L
+        private val NO_CHAPTERS = Chapters(emptyList())
     }
 }
 

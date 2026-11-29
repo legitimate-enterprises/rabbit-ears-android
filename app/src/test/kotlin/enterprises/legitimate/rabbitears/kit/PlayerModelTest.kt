@@ -381,6 +381,26 @@ class PlayerModelTest {
     }
 
     @Test
+    fun theChaptersAreTheFileInPlays() = runBlocking {
+        val chapter = { id: Int, start: Long, end: Long, title: String ->
+            """{"id":"$id","position":$id,"startMs":$start,"endMs":$end$title}"""
+        }
+        server.on(
+            "GET /media-files/2",
+            body =
+                """{"id":"2","itemId":"101","path":"/media/Film.mkv","sizeBytes":1000,""" +
+                    """"fileModifiedAt":"${Json.T}","createdAt":"${Json.T}","modifiedAt":"${Json.T}","tracks":[],""" +
+                    """"chapters":[${chapter(0, 0, 100_000, ""","title":"Low Tide"""")},""" +
+                    """${chapter(1, 120_000, 200_000, "")}]}""",
+        )
+        assertNull(model.chapter(0))
+        started(stream(file = 2))
+        assertEquals("Low Tide", model.chapter(110_000))
+        assertEquals("Chapter 2", model.chapter(500_000))
+        assertEquals(120_000L, model.chapters.next(0))
+    }
+
+    @Test
     fun stopEndsTheSessionWithThePosition() = runBlocking {
         started()
         output.positionMs = 1_234_000

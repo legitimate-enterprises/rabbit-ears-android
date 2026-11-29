@@ -11,6 +11,7 @@ class MediaSummary(val file: MediaFile) {
     val audio: List<Track> = file.tracks.filter { it.kind == TrackKind.audio }
     val subtitles: List<Track> = file.tracks.filter { it.kind == TrackKind.subtitle }
     val defaultAudio: Track? = audio.firstOrNull { it.isDefault } ?: audio.firstOrNull()
+    val chapters = Chapters(file.chapters)
 
     /** The `4K` and `HDR` tags beside the title. */
     val tags: List<String>
