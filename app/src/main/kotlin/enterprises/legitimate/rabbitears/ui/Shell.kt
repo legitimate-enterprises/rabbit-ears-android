@@ -64,6 +64,7 @@ import enterprises.legitimate.rabbitears.kit.CatalogModel
 import enterprises.legitimate.rabbitears.kit.DownloadMeta
 import enterprises.legitimate.rabbitears.kit.LibrarySection
 import enterprises.legitimate.rabbitears.kit.OfflineLibrary
+import enterprises.legitimate.rabbitears.kit.ServerEndpoint
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -135,7 +136,9 @@ private fun Unreachable(server: String, retry: () -> Unit, signOut: () -> Unit) 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Can't reach the server", style = MaterialTheme.typography.headlineMedium)
-        Text(server, color = Palette.secondary)
+        val endpoint = ServerEndpoint.parse(server)
+        Text(endpoint?.typed ?: server, color = Palette.secondary)
+        if (endpoint?.encrypted == false) NotEncryptedTag()
         Pill("Try again", retry, primary = true)
         Pill("Sign out", signOut)
     }
