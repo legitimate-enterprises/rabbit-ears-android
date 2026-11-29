@@ -358,7 +358,6 @@ private fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp,
             is Route.Details -> Details(route.id)
             Route.Search -> Search()
             Route.YouTubeSearch -> YouTubeSearch()
-            Route.Favorites -> Favorites()
             is Route.Person -> PersonScreen(route.id)
             is Route.Artist -> ArtistScreen(route.id)
             is Route.Album -> AlbumScreen(route.id)

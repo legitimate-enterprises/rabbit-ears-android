@@ -178,27 +178,10 @@ internal fun Round(
     name: String,
     downloaded: Boolean,
     kind: PlaceholderKind? = null,
-    held: Held? = null,
     onClick: () -> Unit,
 ) {
-    if (held != null)
-        return Hold(held, null, onClick) { gesture ->
-            RoundBody(art, id, name, downloaded, kind, gesture)
-        }
-    RoundBody(art, id, name, downloaded, kind, Modifier.clickable(onClick = onClick))
-}
-
-@Composable
-private fun RoundBody(
-    art: String,
-    id: String,
-    name: String,
-    downloaded: Boolean,
-    kind: PlaceholderKind?,
-    modifier: Modifier,
-) {
     Column(
-        Modifier.width(96.dp).then(modifier),
+        Modifier.width(96.dp).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

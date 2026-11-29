@@ -407,7 +407,6 @@ fun Header(
                 Text(it, Modifier.padding(bottom = 6.dp), color = Palette.dim, maxLines = 1)
             }
         }
-        IconAction(R.drawable.ic_star, "Favorites", { nav.open(Route.Favorites) })
         if (compact) {
             IconAction(R.drawable.ic_search, "Search", { nav.open(search) })
             ProfileButton()

@@ -30,8 +30,6 @@ sealed interface Route {
     /** Search over YouTube's video titles, which the YouTube tab's Search opens. */
     data object YouTubeSearch : Route
 
-    data object Favorites : Route
-
     /**
      * [audioTrackId] is the details screen's pick. [title] names a video, which the catalog does
      * not hold. [run] is the playlist or Shuffle being played, which goes on to its next row and

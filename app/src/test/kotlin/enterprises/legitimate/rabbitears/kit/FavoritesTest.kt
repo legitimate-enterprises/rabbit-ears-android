@@ -1,8 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
-import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
-import enterprises.legitimate.rabbitears.api.models.Item
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -19,13 +17,6 @@ class FavoritesTest {
 
     private fun favorite(id: String, kind: String, at: String) =
         """{"itemId":"$id","kind":"$kind","createdAt":"$at"}"""
-
-    private fun item(json: String) =
-        Serializer.kotlinxSerializationJson.decodeFromString(Item.serializer(), json)
-
-    private val video =
-        """{"id":"60","libraryId":"2","channelId":"30","channelTitle":"Workbench Weekly",""" +
-            """"title":"Video 60","watched":false,"positionMs":0,"addedAt":"${Json.T}"}"""
 
     @Test
     fun everyPageLoadsAndEachKindListsMostRecentlyStarredFirst() = runBlocking {
@@ -45,44 +36,6 @@ class FavoritesTest {
         assertEquals(listOf("40"), model.of(FavoriteKind.artist))
         assertTrue("2" in model)
         assertFalse("3" in model)
-    }
-
-    @Test
-    fun theScreenListsEachKindInSectionOrderFromTheCatalogAndTheServer() = runBlocking {
-        server.on(
-            "GET /profiles/1/favorites",
-            body =
-                """{"items":[${favorite("60", "video", "2026-06-01T00:00:00Z")},""" +
-                    """${favorite("2", "movie", "2026-05-01T00:00:00Z")},""" +
-                    """${favorite("50", "album", "2026-04-01T00:00:00Z")},""" +
-                    """${favorite("1", "movie", "2026-03-01T00:00:00Z")},""" +
-                    """${favorite("99", "song", "2026-02-01T00:00:00Z")},""" +
-                    """${favorite("7", "episode", "2026-01-01T00:00:00Z")}]}""",
-        )
-        server.on("GET /music/albums/50", body = MusicJson.album("50"))
-        server.on("GET /youtube/videos/60", body = video)
-        server.on("GET /items/7", body = Json.item("7", "episode", "Pilot"))
-        // A song gone since it was starred is left out, not shown broken.
-        server.error("GET /music/songs/99", 404, "not_found")
-        val catalog =
-            Catalog(
-                listOf(Json.item("1", "movie", "Dune"), Json.item("2", "movie", "Flow"))
-                    .map(::item),
-            )
-        model.load()
-        val shelves = model.shelves(catalog)
-        assertEquals(listOf("2", "1"), shelves.movies.map { it.id })
-        assertEquals(listOf("7"), shelves.episodes.map { it.id })
-        assertEquals(listOf("50"), shelves.albums.map { it.id })
-        assertEquals(listOf("60"), shelves.videos.map { it.id })
-        assertTrue(shelves.songs.isEmpty())
-        assertTrue(
-            shelves.shows.isEmpty() && shelves.seasons.isEmpty() && shelves.artists.isEmpty(),
-        )
-        assertFalse(shelves.isEmpty)
-        // Movies, shows, seasons and episodes the catalog holds are not asked for again.
-        assertTrue(server.called("GET /items/1").isEmpty())
-        assertTrue(FavoriteShelves().isEmpty)
     }
 
     @Test
