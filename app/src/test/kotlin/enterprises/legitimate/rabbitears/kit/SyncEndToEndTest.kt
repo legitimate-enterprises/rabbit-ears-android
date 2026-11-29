@@ -43,6 +43,7 @@ class SyncEndToEndTest {
             val session = app.sync!!
             // A device at Who's watching is locked, and the server syncs none.
             app.choose(app.profiles.first { it.id == app.me!!.account.id })
+            waitOutTheLockedPass(session)
             session.engine.catchUp()
 
             assertFalse("the snapshot is in", session.replica.isEmpty)
@@ -84,5 +85,13 @@ class SyncEndToEndTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    /**
+     * The pass a sign-in starts runs while the device is locked and is refused; a catch-up made
+     * while it runs joins it, so the next one is the first to run unlocked.
+     */
+    private suspend fun waitOutTheLockedPass(session: SyncSession) {
+        runCatching { session.engine.catchUp() }
     }
 }
