@@ -234,12 +234,13 @@ class AppModel(
     }
 
     /**
-     * With the server out of reach and something downloaded, browses the household as last kept:
-     * the remembered profile, unless [asksPin], else Who's watching. False leaves nothing to show.
+     * With the server out of reach and something downloaded or a replica's snapshot, browses the
+     * household as last kept: the remembered profile, unless [asksPin], else Who's watching. False
+     * leaves nothing to show.
      */
     private fun browseOffline(api: Api): Boolean {
         val stored = downloads ?: return false
-        if (!hasDownloads()) return false
+        if (!hasDownloads() && sync?.replica?.isEmpty != false) return false
         val me =
             stored.state.me?.let {
                 runCatching { DownloadStore.json.decodeFromString(Me.serializer(), it) }.getOrNull()
