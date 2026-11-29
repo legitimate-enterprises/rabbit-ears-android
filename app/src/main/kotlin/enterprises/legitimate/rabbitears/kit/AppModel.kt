@@ -21,6 +21,7 @@ import enterprises.legitimate.rabbitears.api.models.SignInRequest
 import enterprises.legitimate.rabbitears.api.models.SignInResult
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.UnlockRequest
+import java.io.File
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -34,6 +35,8 @@ class AppModel(
     private val downloads: DownloadStore? = null,
     /** The server's answers kept for the profile active, which go with the sign-in too. */
     private val cache: ResponseCache? = null,
+    /** Where the signed-in server's replica is kept; none syncs without it. */
+    private val replicaDirectory: File? = null,
 ) {
     /** [Phase.Unreachable] keeps the stored session: only the server's unauthorized signs out. */
     enum class Phase {
@@ -66,6 +69,10 @@ class AppModel(
         private set
 
     var api by mutableStateOf<Api?>(null)
+        private set
+
+    /** The signed-in server's replica and its sync engine. */
+    var sync: SyncSession? = null
         private set
 
     /**
@@ -206,6 +213,7 @@ class AppModel(
         }
         phase = Phase.Starting
         val api = Api(server, token, http, ::lockedOut, cache, ::unreachable)
+        connect(server, token, fresh = false)
         try {
             enter(api, api.call { auth.getMe() }, launching = true)
             refreshName(api)
@@ -220,6 +228,7 @@ class AppModel(
             downloads?.wipe()
             cache?.clear()
             ClientErrors.shared?.clear()
+            end(wipe = true)
             phase = Phase.SignedOut
         }
     }
@@ -344,6 +353,7 @@ class AppModel(
             runCatching { Api(endpoint, result.token, http).call { auth.signOut() } }
             throw AppError.TokenNotKept
         }
+        connect(endpoint, result.token, fresh = true)
         val api = Api(endpoint, result.token, http, ::lockedOut, cache, ::unreachable)
         val choices = result.households.orEmpty()
         if (choices.size > 1) {
@@ -362,7 +372,7 @@ class AppModel(
             arrived.takeIf { household == households.firstOrNull() }
                 ?: try {
                     api.call { profiles.moveDevice(DeviceHouseholdInput(household.id)) }
-                    api.call { auth.getMe() }
+                    api.call { auth.getMe() }.also { sync?.reset() }
                 } catch (e: Exception) {
                     throw AppError.from(e, AppError.SignedOut)
                 }
@@ -544,7 +554,26 @@ class AppModel(
         activeProfile = null
         api = null
         phase = Phase.SignedOut
+        end(wipe = true)
         runCatching { signedIn?.call { auth.signOut() } }
+    }
+
+    /**
+     * Opens the sync of a session. A [fresh] sign-in, as to another server or household, starts
+     * from no replica.
+     */
+    private suspend fun connect(endpoint: ServerEndpoint, token: String, fresh: Boolean) {
+        val directory = replicaDirectory ?: return
+        end(wipe = fresh)
+        if (fresh) Replica(directory).wipe()
+        sync = SyncSession.open(directory, endpoint, token, http, live, ::signOut)
+    }
+
+    /** Ends the open session, if any, as [SyncSession.end]. */
+    private suspend fun end(wipe: Boolean) {
+        val ending = sync ?: return
+        sync = null
+        ending.end(wipe)
     }
 
     fun rememberProfiles(memory: ProfileMemory) {

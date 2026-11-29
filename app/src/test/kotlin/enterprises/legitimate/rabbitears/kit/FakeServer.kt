@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
+import java.io.File
 import okhttp3.Headers
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -39,6 +40,9 @@ class FakeServer(base: OkHttpClient = OkHttpClient()) {
      */
     var respond: (Request) -> Pair<Int, String>? = { null }
 
+    /** A file served whole as an SQLite database by the whole request, ahead of [respond]. */
+    var file: (Request) -> File? = { null }
+
     fun on(route: String, status: Int = 200, body: String = "") {
         routes[route] = status to body
     }
@@ -46,7 +50,7 @@ class FakeServer(base: OkHttpClient = OkHttpClient()) {
     fun error(route: String, status: Int, code: String, message: String = code) =
         on(route, status, """{"code":"$code","message":"$message"}""")
 
-    fun called(route: String) = calls.filter { it.route == route }
+    fun called(route: String) = synchronized(calls) { calls.filter { it.route == route } }
 
     val http: OkHttpClient =
         base
@@ -68,6 +72,18 @@ class FakeServer(base: OkHttpClient = OkHttpClient()) {
                             )
                     }
                     before(route)
+                    file(request)?.let {
+                        return@Interceptor Response.Builder()
+                            .request(request)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("fake")
+                            .body(
+                                it.readBytes()
+                                    .toResponseBody("application/vnd.sqlite3".toMediaType()),
+                            )
+                            .build()
+                    }
                     val (status, text) =
                         respond(request) ?: routes[route] ?: error("no fake answer for $route")
                     Response.Builder()

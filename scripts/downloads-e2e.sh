@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the server at the version openapi.yaml states, runs it on a fresh
 # database over that server's fixtures, made when missing, and runs
-# DownloadsEndToEndTest against it.
+# DownloadsEndToEndTest and SyncEndToEndTest against it.
 # RABBIT_EARS_E2E_PORT picks the port; the server goes when this does.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,7 +31,7 @@ curl -fsS "http://localhost:$port/api/v2/health" >/dev/null || {
 }
 cd "$here"
 RABBIT_EARS_E2E="http://localhost:$port" RABBIT_EARS_FIXTURES="$server/fixtures" \
-	./gradlew --quiet :app:testDebugUnitTest --rerun --tests '*DownloadsEndToEndTest' || {
+	./gradlew --quiet :app:testDebugUnitTest --rerun --tests '*DownloadsEndToEndTest' --tests '*SyncEndToEndTest' || {
 	tail -50 "$data/server.log" >&2
 	exit 1
 }

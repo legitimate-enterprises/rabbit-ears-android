@@ -2,6 +2,8 @@ package enterprises.legitimate.rabbitears
 
 import android.app.Application
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.getValue
@@ -93,6 +95,17 @@ class RabbitEarsApp : Application() {
                 Api.cached(httpDir),
                 downloads = downloads.store,
                 cache = ResponseCache(responsesDir, downloads.store),
+                // In the app's own files that no backup takes.
+                replicaDirectory = File(noBackupFilesDir, "Replica"),
+            )
+        // Back on a network, a sync waiting out a failure tries again at once.
+        getSystemService(ConnectivityManager::class.java)
+            .registerDefaultNetworkCallback(
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        app.sync?.engine?.wake()
+                    }
+                },
             )
     }
 

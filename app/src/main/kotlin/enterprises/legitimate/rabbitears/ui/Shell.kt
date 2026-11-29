@@ -172,11 +172,16 @@ private fun Browse(app: AppModel) {
             app.reconnect()
         }
     }
-    // In view, the server's live events keep what is shown current; out of view nothing is asked.
+    // In view, the server's live events and the replica's sync keep what is shown current; out of
+    // view nothing is asked.
     val live = app.live
     LifecycleStartEffect(nav) {
         val following = scope.launch { if (live.follow(api)) app.signOut() }
-        onStopOrDispose { following.cancel() }
+        val sync = app.sync?.also { it.follow() }
+        onStopOrDispose {
+            following.cancel()
+            sync?.unfollow()
+        }
     }
     LaunchedEffect(nav) { live.events.collect { nav.catalog.heard(it) } }
     // The stars on pages and in menus read what the server last listed.

@@ -84,7 +84,7 @@ test-unit: ## JVM unit tests, no emulator; the release script against fakes of G
 	$(GRADLE) :app:testDebugUnitTest --rerun
 	scripts/release-test.sh
 
-test-e2e: server-deps ## A movie downloaded from a throwaway server at openapi.yaml's version, resumed and decoded
+test-e2e: server-deps ## A movie downloaded from a throwaway server at openapi.yaml's version, resumed and decoded; a replica synced from it
 	scripts/downloads-e2e.sh
 
 style: ## ktfmt in checking mode

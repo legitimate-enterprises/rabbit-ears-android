@@ -13,6 +13,7 @@ import enterprises.legitimate.rabbitears.api.apis.PlaybackApi
 import enterprises.legitimate.rabbitears.api.apis.PlaylistsApi
 import enterprises.legitimate.rabbitears.api.apis.ProfilesApi
 import enterprises.legitimate.rabbitears.api.apis.StationsApi
+import enterprises.legitimate.rabbitears.api.apis.SyncApi
 import enterprises.legitimate.rabbitears.api.apis.SystemApi
 import enterprises.legitimate.rabbitears.api.apis.TogetherApi
 import enterprises.legitimate.rabbitears.api.apis.YoutubeApi
@@ -92,6 +93,7 @@ class Api(
     val playlists by lazy { PlaylistsApi(endpoint.api, http) }
     val profiles by lazy { ProfilesApi(endpoint.api, http) }
     val stations by lazy { StationsApi(endpoint.api, http) }
+    val sync by lazy { SyncApi(endpoint.api, http) }
     val system by lazy { SystemApi(endpoint.api, http) }
     val together by lazy { TogetherApi(endpoint.api, http) }
     val youtube by lazy { YoutubeApi(endpoint.api, http) }

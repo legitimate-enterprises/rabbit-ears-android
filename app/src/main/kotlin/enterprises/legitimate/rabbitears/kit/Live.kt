@@ -41,6 +41,12 @@ class LiveFeed(cache: ResponseCache? = null) {
     var household by mutableIntStateOf(0)
         private set
 
+    var library by mutableIntStateOf(0)
+        private set
+
+    var favorites by mutableIntStateOf(0)
+        private set
+
     /** A line shown for a few seconds over whatever is up, as "Moved to Living Room". */
     var notice by mutableStateOf<String?>(null)
 
@@ -62,6 +68,18 @@ class LiveFeed(cache: ResponseCache? = null) {
         if (batch.isEmpty() || EventKind.watch_together in kinds) together++
         if (batch.isEmpty() || EventKind.household in kinds) household++
         batches.tryEmit(batch)
+    }
+
+    /** A commit to the replica, which moves the count of [group]. */
+    fun changed(group: Replica.Group) {
+        when (group) {
+            Replica.Group.Library -> library++
+            Replica.Group.Watched -> watched++
+            Replica.Group.Playlists -> playlists++
+            Replica.Group.Stations -> stations++
+            Replica.Group.Household -> household++
+            Replica.Group.Favorites -> favorites++
+        }
     }
 
     /**
