@@ -1,13 +1,18 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.Item
+import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.SetupRequest
+import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -22,21 +27,7 @@ class SyncEndToEndTest {
     @Test
     fun aFreshSignInFillsTheReplicaWithWhatThisBuildReads() = runBlocking {
         assumeTrue("needs scripts/downloads-e2e.sh", base != null)
-        val endpoint = ServerEndpoint.parse(base!!)!!
-        val open = Api(endpoint, null)
-        if (open.call { system.getHealth() }.setupRequired)
-            open.call {
-                auth.setup(
-                    SetupRequest(
-                        "Den",
-                        "Ada",
-                        DownloadsEndToEndTest.EMAIL,
-                        DownloadsEndToEndTest.PASSWORD,
-                        "e2e",
-                        Platform.android,
-                    ),
-                )
-            }
+        setUp()
         val directory = Files.createTempDirectory("e2e-replica").toFile()
         try {
             val app = AppModel(MemoryCredentialStore(), "e2e replica", replicaDirectory = directory)
@@ -96,6 +87,7 @@ class SyncEndToEndTest {
     @Test
     fun anActionQueuedOfflineReplaysOnReconnectAndTheReplicaTakesTheServersRow() = runBlocking {
         assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
         var offline = false
         val http =
             OkHttpClient.Builder()
@@ -170,6 +162,112 @@ class SyncEndToEndTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    /** The catalog read from the replica holds the titles the server lists to the same profile. */
+    @Test
+    fun theCatalogReadFromTheReplicaIsWhatTheServerLists() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-catalog").toFile()
+        try {
+            val app = AppModel(MemoryCredentialStore(), "e2e catalog", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.profiles.first { it.id == app.me!!.account.id }
+            app.choose(profile)
+            waitOutTheLockedPass(session)
+            session.engine.catchUp()
+            val api = app.api!!
+            DownloadsEndToEndTest().scannedMovie(api)
+            session.engine.catchUp()
+
+            val model =
+                CatalogModel(
+                    api,
+                    session.replica,
+                    session.queue,
+                    profile.id,
+                    hideKidsContent = profile.hideKidsContent == true,
+                )
+            model.load()
+
+            assertNull(model.error)
+            val c = model.catalog
+            val shows = c.grid(ItemKind.show)
+            val read =
+                mapOf(
+                    ItemKind.movie to c.grid(ItemKind.movie),
+                    ItemKind.show to shows,
+                    ItemKind.season to shows.flatMap { c.seasons(it.id) },
+                    ItemKind.episode to shows.flatMap { c.episodes(it.id) },
+                )
+            assertTrue(
+                "a catalog with nothing in it agrees with any server",
+                read.getValue(ItemKind.movie).isNotEmpty(),
+            )
+            for ((kind, held) in read) {
+                val listed = pages { offset ->
+                    api.call {
+                            items.listItems(
+                                kind = kind,
+                                limit = CatalogModel.PAGE,
+                                offset = offset ?: 0,
+                            )
+                        }
+                        .let { it.items to it.nextOffset }
+                }
+                assertEquals(
+                    "$kind",
+                    listed.map(::shown).sortedBy { it.id },
+                    held.sortedBy { it.id },
+                )
+            }
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    /**
+     * [item] as the replica holds it: no file path, no fetch instant, audit instants its addedAt,
+     * and art in the server's store by file name, as the server answers anyone but an admin.
+     */
+    private fun shown(item: Item): Item {
+        fun name(path: String?) = path?.takeIf { it.startsWith("/") }?.let(::File)?.name ?: path
+        return item.copy(
+            path = null,
+            createdAt = item.addedAt,
+            modifiedAt = item.addedAt,
+            metadata =
+                item.metadata?.let {
+                    it.copy(
+                        fetchedAt = null,
+                        posterPath = name(it.posterPath),
+                        backdropPath = name(it.backdropPath),
+                    )
+                },
+        )
+    }
+
+    /** The household the tests sign in to, made on a fresh server. */
+    private suspend fun setUp() {
+        val endpoint = ServerEndpoint.parse(base!!)!!
+        val open = Api(endpoint, null)
+        if (open.call { system.getHealth() }.setupRequired)
+            open.call {
+                auth.setup(
+                    SetupRequest(
+                        "Den",
+                        "Ada",
+                        DownloadsEndToEndTest.EMAIL,
+                        DownloadsEndToEndTest.PASSWORD,
+                        "e2e",
+                        Platform.android,
+                    ),
+                )
+            }
     }
 
     /**
