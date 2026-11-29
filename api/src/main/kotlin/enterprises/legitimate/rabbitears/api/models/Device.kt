@@ -42,6 +42,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param createdAt
  * @param modifiedAt
  * @param lastSeenAt
+ * @param model As the device last reported it in X-Device-Model; absent when never reported.
+ * @param appVersion As the device last reported it in X-Client-Version; absent when never reported.
  * @param revokedAt
  */
 @Serializable
@@ -71,6 +73,14 @@ data class Device (
 
     @Contextual @SerialName(value = "lastSeenAt")
     val lastSeenAt: java.time.OffsetDateTime? = null,
+
+    /* As the device last reported it in X-Device-Model; absent when never reported. */
+    @SerialName(value = "model")
+    val model: kotlin.String? = null,
+
+    /* As the device last reported it in X-Client-Version; absent when never reported. */
+    @SerialName(value = "appVersion")
+    val appVersion: kotlin.String? = null,
 
     @Contextual @SerialName(value = "revokedAt")
     val revokedAt: java.time.OffsetDateTime? = null
