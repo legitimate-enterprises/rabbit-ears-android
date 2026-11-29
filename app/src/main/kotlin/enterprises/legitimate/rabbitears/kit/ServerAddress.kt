@@ -33,7 +33,8 @@ data class ServerAddress(val host: String, val port: Int? = null) {
      * Finds the server here, sending nothing but requests for its health and following no redirect:
      * over TLS first, then, unless [tlsOnly] or the name does not exist, over plain http. Plain
      * http is an answer only on the local network, where it waits for the person's opt-in; on a
-     * public host it only tells no secure connection apart from no server.
+     * public host it only tells no secure connection apart from no server. A server found on the
+     * local network is found at its https public address instead once that answers its own check.
      *
      * @throws NoServer when there is no server to use, by the kind of failure TLS met.
      */
@@ -47,7 +48,8 @@ data class ServerAddress(val host: String, val port: Int? = null) {
                 .build()
         val why =
             try {
-                return ServerCheck(https, health(https, quick).name)
+                val secure = health(https, quick)
+                return public(https, secure, quick) ?: ServerCheck(https, secure.name)
             } catch (e: NoServer) {
                 e
             }
@@ -59,7 +61,24 @@ data class ServerAddress(val host: String, val port: Int? = null) {
                 throw why
             }
         if (!http.isLocalNetwork) throw NoServer(NoServer.Kind.NoSecureConnection, text)
-        return ServerCheck(http, plain.name, allowed = false)
+        return public(http, plain, quick) ?: ServerCheck(http, plain.name, allowed = false)
+    }
+
+    /** Null keeps [found]: it is not local, it reports no https public address, or that fails. */
+    private suspend fun public(
+        found: ServerEndpoint,
+        at: Health,
+        client: OkHttpClient,
+    ): ServerCheck? {
+        if (!found.isLocalNetwork || at.publicUrl?.scheme?.lowercase() != "https") return null
+        val public = parse(at.publicUrl.toString())?.https?.takeIf { it != found } ?: return null
+        val answer =
+            try {
+                health(public, client)
+            } catch (_: NoServer) {
+                return null
+            }
+        return ServerCheck(public, answer.name)
     }
 
     private suspend fun health(endpoint: ServerEndpoint, client: OkHttpClient): Health =

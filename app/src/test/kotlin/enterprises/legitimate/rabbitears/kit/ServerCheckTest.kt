@@ -22,9 +22,10 @@ class ServerCheckTest {
     private val app = AppModel(store, "Pixel 9", server.http)
     private val asked = mutableListOf<String>()
 
-    private fun health(name: String? = "Home Media") =
+    private fun health(name: String? = "Home Media", public: String? = null) =
         """{"status":"ok","version":"1.0.0","setupRequired":false""" +
             (name?.let { ""","serverName":"$it"""" } ?: "") +
+            (public?.let { ""","publicUrl":"$it"""" } ?: "") +
             "}"
 
     /**
@@ -258,6 +259,88 @@ class ServerCheckTest {
         app.signIn(found.endpoint.typed, "a@example.com", "pw")
         assertEquals("POST http://192.168.1.20:8477/api/v2/auth/sign-in", asked.first())
     }
+
+    @Test
+    fun aLocalServerWithAPublicHttpsAddressIsReachedThereOnceThatAnswersItself() = runBlocking {
+        stands(
+            "http://192.168.1.20:8477" to health(public = "https://media.example.com"),
+            "https://media.example.com" to health("Media"),
+        )
+        server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()}}""")
+        server.on("POST /me/lock", 204)
+        val found = app.check("192.168.1.20")
+        assertEquals(ServerEndpoint("https://media.example.com"), found.endpoint)
+        assertEquals("media.example.com", found.endpoint.typed)
+        assertEquals("Media", found.name)
+        assertTrue(found.allowed)
+        assertEquals(
+            listOf(
+                get("https://192.168.1.20"),
+                get("http://192.168.1.20:8477"),
+                get("https://media.example.com"),
+            ),
+            asked,
+        )
+        assertEquals("Media", app.placeName(found.endpoint.typed))
+        app.signIn(found.endpoint.typed, "a@example.com", "pw")
+        assertEquals("POST https://media.example.com/api/v2/auth/sign-in", asked[3])
+        assertEquals("https://media.example.com", store.server)
+    }
+
+    @Test
+    fun aPublicAddressThatFailsItsOwnCheckLeavesTheFoundOneAndItsOptIn() = runBlocking {
+        stands("http://192.168.1.20:8477" to health(public = "https://media.example.com"))
+        val found = app.check("192.168.1.20")
+        assertEquals(ServerEndpoint("http://192.168.1.20:8477"), found.endpoint)
+        assertFalse(found.allowed)
+        val refused = runCatching { app.signIn("192.168.1.20", "a@example.com", "pw") }
+        assertEquals(AppError.NotEncrypted, refused.exceptionOrNull())
+        assertTrue(asked.toString(), asked.all { it.startsWith("GET ") && it.endsWith("/health") })
+
+        asked.clear()
+        stands(
+            "http://192.168.1.20:8477" to health(public = "https://media.example.com"),
+            "https://media.example.com" to (200 to "<html>Router</html>"),
+        )
+        val fresh = AppModel(store, "Pixel 9", server.http).check("192.168.1.20")
+        assertEquals(ServerEndpoint("http://192.168.1.20:8477"), fresh.endpoint)
+        assertEquals(get("https://media.example.com"), asked.last())
+    }
+
+    @Test
+    fun onlyAnHttpsPublicAddressOfALocalServerIsMovedTo() = runBlocking {
+        stands(
+            "http://192.168.1.20:8477" to health(public = "http://media.example.com"),
+            "http://media.example.com" to health(),
+            "https://nas.local" to health(public = "https://media.example.com:8443"),
+            "https://media.example.com:8443" to health(),
+            "https://media.example.com" to health(public = "https://other.example.com"),
+            "https://other.example.com" to health(),
+        )
+        assertEquals(ServerEndpoint("http://192.168.1.20:8477"), app.check("192.168.1.20").endpoint)
+        assertEquals("media.example.com:8443", app.check("nas.local").endpoint.typed)
+        assertEquals(
+            ServerEndpoint("https://media.example.com"),
+            app.check("media.example.com").endpoint,
+        )
+        assertFalse(asked.toString(), asked.any { "//media.example.com/" in it && "http:" in it })
+        assertFalse(asked.toString(), asked.any { "other.example.com" in it })
+    }
+
+    @Test
+    fun aDeviceSignedInOverPlainHttpAtHomeStaysThereWhenTheServerGainsAPublicAddress() =
+        runBlocking {
+            store.server = "http://192.168.1.20:8477"
+            store.token = "t1"
+            stands(
+                "http://192.168.1.20:8477" to health(public = "https://media.example.com"),
+                "https://media.example.com" to health(),
+            )
+            server.on("GET /me", body = Json.me())
+            app.restore()
+            assertEquals("http://192.168.1.20:8477", store.server)
+            assertFalse(asked.toString(), asked.any { "media.example.com" in it })
+        }
 
     @Test
     fun overTheWireALocalPlainHttpServerIsFoundAndARedirectIsNotFollowed() = runBlocking {
