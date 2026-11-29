@@ -187,4 +187,25 @@ class ActionRecorderTest : ActionQueueCase() {
     fun theBatchLimitIsTheSpecs() {
         assertEquals(ActionQueue.BATCH_LIMIT, Spec.maxItems("SyncActionBatch", "actions"))
     }
+
+    /** The server replays only what the spec marks; the app names each operation it queues. */
+    @Test
+    fun everyOperationTheAppQueuesIsReplayable() {
+        val named =
+            Spec.root
+                .resolve("app/src/main/kotlin")
+                .walk()
+                .filter { it.extension == "kt" }
+                .flatMap { file ->
+                    Regex("""\bact\(\s*"(\w+)"""").findAll(file.readText()).map {
+                        it.groupValues[1]
+                    }
+                }
+                .toSet()
+        assertTrue("the app queues ${named.size} operations", named.size >= 5)
+        assertEquals(
+            emptySet<String>(),
+            named.filterNot { Spec.routes[it]?.replayable == true }.toSet(),
+        )
+    }
 }

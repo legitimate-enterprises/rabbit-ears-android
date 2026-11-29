@@ -28,7 +28,7 @@ object ReplicaSearch {
      * What an item sorts by: a movie or show its sort title, else, where the server sent none, the
      * title shown; anything else its parsed title.
      */
-    private const val TITLE_ORDER =
+    internal const val TITLE_ORDER =
         "CASE WHEN i.kind IN ('movie', 'show') THEN COALESCE(i.sort_title, " +
             "(SELECT st.title FROM item_shown st WHERE st.item_id = i.id), i.parsed_title) " +
             "ELSE i.parsed_title END COLLATE NOCASE, i.season_number, i.episode_number, i.id"
