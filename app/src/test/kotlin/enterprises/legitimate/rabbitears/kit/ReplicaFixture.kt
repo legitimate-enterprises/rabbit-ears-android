@@ -193,3 +193,150 @@ class ReplicaFixture {
             }
     }
 }
+
+/** Instants are ISO 8601 text, stored as Unix milliseconds. */
+fun ms(instant: String): Long = java.time.Instant.parse(instant).toEpochMilli()
+
+/*
+ * Rows of sync schema 1, written as [Json] writes the server's answers for them.
+ */
+
+/**
+ * A catalog item as [Json.item] describes it, its metadata in a matched TMDB row. [kids] is the
+ * item's own override; without it the rating decides, as on the server. [genres] are uid(n) to
+ * name.
+ */
+fun SQLiteConnection.item(
+    id: Int,
+    kind: String,
+    title: String,
+    parent: Int? = null,
+    season: Int? = null,
+    episode: Int? = null,
+    added: String = "2026-01-01T00:00:00Z",
+    runtime: Int? = null,
+    rating: String? = null,
+    year: Int? = null,
+    genres: List<Pair<Int, String>> = emptyList(),
+    kids: Boolean? = null,
+    library: Int = 1,
+) {
+    execute(
+        "INSERT INTO item(id, library_id, parent_id, kind, parsed_title, parsed_year, season_number, " +
+            "episode_number, added_at, kids_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        idBytes(id),
+        idBytes(library),
+        parent?.let(::idBytes),
+        kind,
+        title,
+        year,
+        season,
+        episode,
+        ms(added),
+        kids,
+    )
+    execute(
+        "INSERT INTO item_metadata(item_id, source, provider, status, runtime_minutes, " +
+            "content_rating) VALUES (?, 'remote', 'tmdb', 'matched', ?, ?)",
+        idBytes(id),
+        runtime,
+        rating,
+    )
+    for ((genre, name) in genres) {
+        execute("INSERT OR IGNORE INTO genre(id, name) VALUES (?, ?)", idBytes(genre), name)
+        execute(
+            "INSERT INTO item_genre(item_id, genre_id, source) VALUES (?, ?, 'remote')",
+            idBytes(id),
+            idBytes(genre),
+        )
+    }
+}
+
+/** A watch state as [Json.watch] describes it, for [profile]. */
+fun SQLiteConnection.watch(
+    item: Int,
+    profile: Int,
+    position: Long = 0,
+    watched: Boolean = false,
+    played: String? = null,
+    edition: Int? = null,
+) =
+    execute(
+        "INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, " +
+            "last_played_at, changed_at, edition_id) VALUES (?, ?, ?, ?, 0, ?, ?, ?)",
+        idBytes(profile),
+        idBytes(item),
+        position,
+        watched,
+        played?.let(::ms),
+        ms("2026-01-01T00:00:00Z"),
+        edition?.let(::idBytes),
+    )
+
+/** A profile of household uid(7); a kid's ceilings are the server's ratings, as PG or TV-Y7. */
+fun SQLiteConnection.account(
+    id: Int,
+    name: String,
+    kind: String = "adult",
+    hidingKids: Boolean = false,
+    filter: String = "ratings",
+    movies: String? = null,
+    tv: String? = null,
+) =
+    execute(
+        "INSERT INTO account(id, kind, name, is_admin, household_id, filter_mode, movie_ceiling, " +
+            "tv_ceiling, created_at, modified_at, hide_kids_content, no_autoplay, has_pin, pending) " +
+            "VALUES (?, ?, ?, 0, ${sqlId(7)}, ?, ?, ?, 0, 0, ?, 0, 0, 0)",
+        idBytes(id),
+        kind,
+        name,
+        filter,
+        movies,
+        tv,
+        hidingKids,
+    )
+
+/**
+ * TMDB's `/<poster>.jpg` and `/<backdrop>.jpg` as an item's art, which `profile_art` names as
+ * [address] of each, the backdrop in the w1280 store.
+ */
+fun SQLiteConnection.art(item: Int, poster: String?, backdrop: String? = null) =
+    execute(
+        "INSERT INTO item_metadata(item_id, source, provider, status, poster_path, backdrop_path) " +
+            "VALUES (?, 'remote', 'tmdb', 'matched', ?, ?) ON CONFLICT (item_id, source) DO UPDATE " +
+            "SET provider = 'tmdb', poster_path = excluded.poster_path, " +
+            "backdrop_path = excluded.backdrop_path",
+        idBytes(item),
+        poster?.let { "/$it.jpg" },
+        backdrop?.let { "/$it.jpg" },
+    )
+
+/** Where the server serves TMDB's image [name] from its [store]. */
+fun address(name: String, store: String = "w500") = "/api/v2/artwork/$store/$name.jpg"
+
+fun SQLiteConnection.allow(item: Int, profile: Int) =
+    execute(
+        "INSERT INTO account_allow(account_id, item_id) VALUES (?, ?)",
+        idBytes(profile),
+        idBytes(item),
+    )
+
+/** Local metadata first, then TMDB's. */
+fun SQLiteConnection.preferLocal() =
+    execute("UPDATE server_info SET metadata_source = 'local', metadata_mode = 'preferred'")
+
+fun SQLiteConnection.edition(id: Int, of: Int, tag: String? = null) =
+    execute("INSERT INTO edition(id, item_id, tag) VALUES (?, ?, ?)", idBytes(id), idBytes(of), tag)
+
+fun SQLiteConnection.file(id: Int, edition: Int, missing: Boolean = false) {
+    execute(
+        "INSERT INTO media_file(id, size_bytes, missing_at) VALUES (?, 1000, ?)",
+        idBytes(id),
+        if (missing) 1 else null,
+    )
+    execute(
+        "INSERT INTO edition_file(edition_id, media_file_id) VALUES (?, ?)",
+        idBytes(edition),
+        idBytes(id),
+    )
+}
