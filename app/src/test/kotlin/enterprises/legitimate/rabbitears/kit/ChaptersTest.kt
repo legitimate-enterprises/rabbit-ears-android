@@ -44,6 +44,12 @@ class ChaptersTest {
     }
 
     @Test
+    fun aScreenReaderHearsTheNumberOnce() {
+        assertEquals("Chapter 1 of 3, Low Tide", chapters.spoken(0))
+        assertEquals("Chapter 2 of 3", chapters.spoken(1))
+    }
+
+    @Test
     fun nextIsTheFirstStartAfterAndNoneOnTheLast() {
         assertEquals(300_000L, chapters.next(0))
         assertEquals(600_000L, chapters.next(300_000))

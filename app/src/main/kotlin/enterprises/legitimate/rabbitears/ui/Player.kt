@@ -109,6 +109,7 @@ import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationStatus
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import enterprises.legitimate.rabbitears.kit.Catalog
+import enterprises.legitimate.rabbitears.kit.Chapters
 import enterprises.legitimate.rabbitears.kit.Editions
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.Handoff
@@ -582,6 +583,7 @@ private fun Controls(
                 Modifier.padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (model.chapters.list.isNotEmpty()) ChapterLine(model.chapters, now, onCommit)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -616,6 +618,49 @@ private fun Controls(
                 }
             }
         }
+    }
+}
+
+/** The chapter at [now], which follows a drag, between steps that [onSeek] as any seek. */
+@Composable
+private fun ChapterLine(chapters: Chapters, now: Long, onSeek: (Long) -> Unit) {
+    val index = chapters.at(now)
+    val previous = chapters.previous(now)
+    val next = chapters.next(now)
+    Row(
+        Modifier.clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = 0.5f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconAction(
+            R.drawable.ic_chevron_left,
+            "Previous chapter",
+            { previous?.let(onSeek) },
+            enabled = previous != null,
+        )
+        Row(
+            Modifier.weight(1f, fill = false).heightIn(min = 48.dp).semantics(
+                mergeDescendants = true,
+            ) {
+                contentDescription = if (index < 0) "Chapters" else chapters.spoken(index)
+            },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (index >= 0) Text("${index + 1}", color = Palette.secondary, fontSize = 13.sp)
+            Text(
+                if (index < 0) "Chapters" else chapters.name(index),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconAction(
+            R.drawable.ic_chevron_right,
+            "Next chapter",
+            { next?.let(onSeek) },
+            enabled = next != null,
+        )
     }
 }
 

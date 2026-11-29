@@ -15,6 +15,13 @@ class Chapters(chapters: List<Chapter>) {
     fun name(index: Int): String =
         list[index].title?.takeIf { it.isNotBlank() } ?: "Chapter ${index + 1}"
 
+    /** `Chapter 3 of 8, Lighthouse Keeper`; an untitled chapter's number is said once. */
+    fun spoken(index: Int): String {
+        val number = "Chapter ${index + 1}"
+        val name = name(index)
+        return "$number of ${list.size}" + if (name == number) "" else ", $name"
+    }
+
     /** Null on the last chapter, whose Next chapter is disabled. */
     fun next(ms: Long): Long? = list.firstOrNull { it.startMs > ms }?.startMs
 

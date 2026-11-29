@@ -114,9 +114,16 @@ fun Pill(
 }
 
 @Composable
-fun IconAction(@DrawableRes icon: Int, label: String, onClick: () -> Unit, tonal: Boolean = false) {
+fun IconAction(
+    @DrawableRes icon: Int,
+    label: String,
+    onClick: () -> Unit,
+    tonal: Boolean = false,
+    enabled: Boolean = true,
+) {
     IconButton(
         onClick,
+        enabled = enabled,
         colors =
             if (tonal)
                 IconButtonDefaults.iconButtonColors(
