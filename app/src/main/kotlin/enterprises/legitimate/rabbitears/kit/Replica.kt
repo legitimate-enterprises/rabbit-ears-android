@@ -1,0 +1,569 @@
+package enterprises.legitimate.rabbitears.kit
+
+import androidx.sqlite.SQLITE_DATA_BLOB
+import androidx.sqlite.SQLITE_DATA_FLOAT
+import androidx.sqlite.SQLITE_DATA_INTEGER
+import androidx.sqlite.SQLITE_DATA_NULL
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteStatement
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedReceiveChannelException
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * This device's copy of what the server lets its household see: a SQLite file the server builds and
+ * sends whole, replaced whole by the next snapshot. The actions not yet sent live in a file apart,
+ * attached to every connection as `queue`, so they outlive each replacement.
+ *
+ * Every connection is used by one thread at a time: the engine is built without SQLite's own
+ * locking, so the writer is held under [writing] and each reader is lent out by its pool.
+ */
+class Replica(val directory: File) {
+    /** What a view reads again when its tables change. */
+    enum class Group {
+        Library,
+        Watched,
+        Playlists,
+        Stations,
+        Household,
+        Favorites,
+    }
+
+    sealed class Failure(message: String) : Exception(message) {
+        /** No replica yet; one comes with a snapshot. */
+        data object Empty : Failure("There is no replica yet.")
+
+        data object Damaged : Failure("The replica is damaged.")
+
+        /** A sync schema this build does not read. */
+        data class Unsupported(val schema: Long) : Failure("Sync schema $schema is not read here.")
+    }
+
+    /** The group of each change committed, and every group on each new replica. */
+    val changes: SharedFlow<Group>
+        get() = changed
+
+    private val changed = MutableSharedFlow<Group>(extraBufferCapacity = Channel.UNLIMITED)
+    private val writing = Mutex()
+    private val lock = Any()
+    private var store: Store? = null
+
+    /** The queue was damaged at open and replaced by an empty one. */
+    @Volatile
+    var lostActions = false
+        private set
+
+    /**
+     * Why the replica `current` named failed to open at the last open, when it did; it was deleted.
+     */
+    @Volatile
+    var unopened: String? = null
+        private set
+
+    private val pointer
+        get() = File(directory, POINTER)
+
+    private val queueFile
+        get() = File(directory, QUEUE)
+
+    val isEmpty: Boolean
+        get() = synchronized(lock) { store == null }
+
+    /** A file to download a snapshot into; one left behind is deleted at the next open. */
+    fun partFile() = File(directory, "${UUID.randomUUID()}.part")
+
+    /**
+     * Opens the replica `current` names. Every other file but the queue is deleted, and so is a
+     * replica that is missing, unreadable or fails its check, leaving the store empty until a
+     * snapshot.
+     */
+    suspend fun open() =
+        withContext(Dispatchers.IO) {
+            directory.mkdirs()
+            var lost = false
+            try {
+                openQueue()
+            } catch (e: Exception) {
+                if (!isCorrupt(e)) throw e
+                remove { it.startsWith(QUEUE) }
+                openQueue()
+                lost = true
+            }
+            val named = runCatching { pointer.readText() }.getOrNull()
+            var failure: Exception? = null
+            val opened = named?.let {
+                try {
+                    checkedStore(it)
+                } catch (e: Exception) {
+                    failure = e
+                    null
+                }
+            }
+            val name = opened?.name
+            val kept = listOfNotNull(QUEUE, name)
+            remove { file -> kept.none(file::startsWith) && (name == null || file != POINTER) }
+            install(opened)
+            lostActions = lost
+            unopened = failure?.toString()
+        }
+
+    /**
+     * Closes and deletes a replica that lacks a table or view of [shipped], or a column of one,
+     * keeping the queue, so the store is empty until a snapshot; a view that no longer prepares
+     * counts as lacking. True when it did. For between [open] and the first read.
+     */
+    suspend fun dropOutdated(): Boolean {
+        if (isEmpty) return false
+        val holds = runCatching {
+            read { db ->
+                shipped.all { (name, columns) ->
+                    val held =
+                        db.rows("SELECT name FROM pragma_table_info(?, 'main')", name) {
+                            it.getText(0)
+                        }
+                    held.containsAll(columns)
+                }
+            }
+        }
+            .getOrNull()
+        if (holds == true) return false
+        withContext(Dispatchers.IO) {
+            install(null)?.let { old -> remove { it.startsWith(old) } }
+            pointer.delete()
+        }
+        return true
+    }
+
+    /**
+     * Makes the snapshot at [file] current once it passes its check and [prepare] has run inside
+     * it; the file is taken either way. A snapshot that fails leaves the current replica as it was.
+     */
+    suspend fun adopt(file: File, prepare: (SQLiteConnection) -> Unit = {}) =
+        // Begun, it runs to its end: a cancel between the rename and the install would leave a
+        // file no store reads, and connections no one closes.
+        withContext(Dispatchers.IO + NonCancellable) {
+            try {
+                val version = driver.open(file.path, SQLITE_OPEN_READONLY).use(::check)
+                driver.open(file.path).use { db ->
+                    db.transaction {
+                        db.execute(
+                            "CREATE TABLE sync_state (version INTEGER NOT NULL, cursor TEXT)",
+                        )
+                        db.execute("INSERT INTO sync_state VALUES (?, NULL)", version)
+                        prepare(db)
+                    }
+                }
+                directory.mkdirs()
+                openQueue()
+                // Unique, so a snapshot at the current version never lands on the open file.
+                val name = "replica-$version-${UUID.randomUUID()}.sqlite"
+                Files.move(file.toPath(), File(directory, name).toPath())
+                var made: Store? = null
+                try {
+                    made = store(name)
+                    // The rename and this write are the commit: a crash before it keeps the old
+                    // replica.
+                    val written = File(directory, "$POINTER.${UUID.randomUUID()}")
+                    written.writeText(name)
+                    Files.move(
+                        written.toPath(),
+                        pointer.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING,
+                    )
+                } catch (e: Exception) {
+                    made?.let { close(it) }
+                    remove { it.startsWith(name) }
+                    throw e
+                }
+                install(made)?.let { old -> remove { it.startsWith(old) } }
+                Group.entries.forEach(changed::tryEmit)
+            } finally {
+                file.delete()
+            }
+        }
+
+    /** Off the caller's thread. A read that meets a swap runs again on the new replica. */
+    suspend fun <T> read(body: (SQLiteConnection) -> T): T =
+        withContext(Dispatchers.IO) {
+            val (current, db) = lend()
+            try {
+                db.transaction("BEGIN") { body(db) }
+            } finally {
+                current.readers.trySend(db)
+            }
+        }
+
+    /**
+     * A reader of the current replica; a pool closed by a swap lends none, so the next is asked.
+     */
+    private suspend fun lend(): Pair<Store, SQLiteConnection> {
+        while (true) {
+            val current = current()
+            try {
+                return current to current.readers.receive()
+            } catch (e: ClosedReceiveChannelException) {
+                continue
+            }
+        }
+    }
+
+    /**
+     * The one writer, for applying the server's changes and this device's actions alike; [body]
+     * runs in one `BEGIN IMMEDIATE` transaction, rolled back when it throws.
+     */
+    suspend fun <T> write(body: (SQLiteConnection) -> T): T = writing.withLock {
+        withContext(Dispatchers.IO) {
+            val db = current().writer
+            var touched = emptyList<String>()
+            val result = db.transaction {
+                body(db).also {
+                    touched = db.rows("SELECT name FROM temp.touched") { it.getText(0) }
+                    db.execute("DELETE FROM temp.touched")
+                }
+            }
+            GROUPS.filter { (_, tables) -> tables.any(touched::contains) }
+                .keys
+                .forEach(changed::tryEmit)
+            result
+        }
+    }
+
+    /** Signed out, or on another server: the replica and the unsent actions go. */
+    suspend fun wipe() {
+        close()
+        withContext(Dispatchers.IO) { directory.deleteRecursively() }
+    }
+
+    /**
+     * Lets go of the files, keeping them, for another [Replica] to open; this one reads as empty.
+     */
+    suspend fun close() {
+        install(null)
+    }
+
+    private fun current(): Store = synchronized(lock) { store } ?: throw Failure.Empty
+
+    /**
+     * Makes [new] current and closes the one it replaces once the reads and the write in flight on
+     * it end. Returns the replaced file's name.
+     */
+    private suspend fun install(new: Store?): String? {
+        val old = synchronized(lock) { store.also { store = new } } ?: return null
+        close(old)
+        return old.name
+    }
+
+    private suspend fun close(old: Store) {
+        writing.withLock { old.writer.close() }
+        repeat(READERS) { old.readers.receive().close() }
+        old.readers.close()
+    }
+
+    private fun checkedStore(name: String): Store {
+        if (!File(directory, name).exists()) throw Failure.Empty
+        val opened = store(name)
+        try {
+            check(opened.writer)
+        } catch (e: Exception) {
+            runCatching { opened.writer.close() }
+            repeat(READERS) { opened.readers.tryReceive().getOrNull()?.close() }
+            throw e
+        }
+        return opened
+    }
+
+    /** The writer and the readers of the replica file [name], each with the queue attached. */
+    private fun store(name: String): Store {
+        val path = File(directory, name).path
+        val writer = connect(path)
+        try {
+            writer.rows("PRAGMA journal_mode = WAL") {}
+            writer.execute("CREATE TEMP TABLE touched (name TEXT PRIMARY KEY)")
+            val tables =
+                writer.rows("SELECT name FROM main.sqlite_schema WHERE type = 'table'") {
+                    it.getText(0)
+                }
+            // Each table a group names, as the commit it changes; temp triggers see the writer's
+            // changes alone, which are all of them.
+            for (table in GROUPS.values.flatten().toSet().filter(tables::contains)) {
+                for (event in listOf("INSERT", "UPDATE", "DELETE")) {
+                    writer.execute(
+                        "CREATE TEMP TRIGGER \"touched_${table}_$event\" AFTER $event ON main.\"$table\" " +
+                            "BEGIN INSERT OR IGNORE INTO touched VALUES ('$table'); END",
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            writer.close()
+            throw e
+        }
+        val readers = Channel<SQLiteConnection>(READERS)
+        repeat(READERS) {
+            readers.trySend(connect(path).also { it.execute("PRAGMA query_only = ON") })
+        }
+        return Store(name, writer, readers)
+    }
+
+    private fun connect(path: String): SQLiteConnection =
+        driver.open(path).also { db ->
+            try {
+                // The projection leaves out rows that the rows it carries point at.
+                db.execute("PRAGMA foreign_keys = OFF")
+                // Every connection to the queue waits out another's write.
+                db.execute("PRAGMA busy_timeout = $BUSY_MS")
+                db.execute("ATTACH DATABASE ? AS queue", queueFile.path)
+            } catch (e: Exception) {
+                db.close()
+                throw e
+            }
+        }
+
+    /** Creates the queue's tables where missing; throws when the file is damaged. */
+    private fun openQueue() {
+        driver.open(queueFile.path).use { db ->
+            db.execute("PRAGMA busy_timeout = $BUSY_MS")
+            db.rows("PRAGMA journal_mode = WAL") {}
+            db.transaction {
+                if (db.rows("PRAGMA quick_check") { it.getText(0) }.firstOrNull() != "ok")
+                    throw Failure.Damaged
+                db.execute(QUEUE_SCHEMA)
+            }
+        }
+    }
+
+    private fun remove(doomed: (String) -> Boolean) {
+        directory.listFiles().orEmpty().filter { doomed(it.name) }.forEach { it.delete() }
+    }
+
+    private class Store(
+        val name: String,
+        val writer: SQLiteConnection,
+        val readers: Channel<SQLiteConnection>,
+    )
+
+    companion object {
+        /** The sync schemas this build reads. */
+        val SCHEMAS = 1L..1L
+
+        /**
+         * The replica's tables by the group a change to them names; a table the replica lacks is
+         * passed over.
+         */
+        val GROUPS: Map<Group, List<String>> =
+            mapOf(
+                Group.Library to
+                    listOf(
+                        "library",
+                        "item",
+                        "item_metadata",
+                        "item_genre",
+                        "genre",
+                        "person",
+                        "credit",
+                        "item_keyword",
+                        "edition",
+                        "edition_file",
+                        "media_file",
+                        "track",
+                        "chapter",
+                        "occasion",
+                        "occasion_keyword",
+                        "occasion_item",
+                        "occasion_exclusion",
+                        "occasion_phrase",
+                        "server_info",
+                        "collection",
+                        "collection_movie",
+                        "account_allow",
+                        "holiday",
+                        "holiday_date",
+                        "holiday_color",
+                        "smart_list",
+                    ),
+                Group.Watched to listOf("watch_state"),
+                Group.Playlists to
+                    listOf(
+                        "playlist",
+                        "playlist_entry",
+                        "playlist_share",
+                        "playlist_household_share",
+                        "cover",
+                        "smart_list",
+                    ),
+                Group.Stations to
+                    listOf(
+                        "station",
+                        "station_day",
+                        "station_time",
+                        "station_program",
+                        "station_loop",
+                        "cover",
+                    ),
+                Group.Household to
+                    listOf(
+                        "household",
+                        "account",
+                        "account_card",
+                        "household_member",
+                        "adult_link",
+                        "profile_offer",
+                        "friendship",
+                        "friend_request",
+                        "friend_request_in",
+                        "friend_request_decline",
+                    ),
+                Group.Favorites to listOf("favorite"),
+            )
+
+        /** The tables and views of [SHIPPED_SCHEMA] by name, each with its columns. */
+        val shipped: Map<String, Set<String>> =
+            SHIPPED_SCHEMA.lines()
+                .filter { it.isNotBlank() }
+                .associate { line ->
+                    val words = line.trim().split(" ")
+                    words.first() to words.drop(1).toSet()
+                }
+
+        /** The action queue's own values by key, which outlive every snapshot. */
+        private const val QUEUE_SCHEMA =
+            "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value)"
+
+        private const val POINTER = "current"
+        private const val QUEUE = "queue.sqlite"
+        private const val READERS = 4
+        private const val BUSY_MS = 2_000
+
+        /** SQLITE_CORRUPT and SQLITE_NOTADB, as the driver's message names them. */
+        private val CORRUPT = setOf(11, 26)
+
+        private val driver = BundledSQLiteDriver()
+
+        /** The replica's version, when it is sound and in a schema this build reads. */
+        private fun check(db: SQLiteConnection): Long {
+            val sound = db.rows("PRAGMA main.quick_check") { it.getText(0) }.firstOrNull() == "ok"
+            val meta =
+                db.rows(
+                        "SELECT schema, version FROM replica_meta WHERE typeof(schema) = 'integer' " +
+                            "AND typeof(version) = 'integer' AND typeof(household_id) = 'blob'",
+                    ) {
+                        it.getLong(0) to it.getLong(1)
+                    }
+                    .firstOrNull()
+            if (!sound || meta == null) throw Failure.Damaged
+            if (meta.first !in SCHEMAS) throw Failure.Unsupported(meta.first)
+            return meta.second
+        }
+
+        private fun isCorrupt(e: Exception): Boolean =
+            e is Failure.Damaged ||
+                Regex("Error code: (\\d+)")
+                    .find(e.message.orEmpty())
+                    ?.groupValues
+                    ?.get(1)
+                    ?.toInt()
+                    ?.let { it and 0xff in CORRUPT } == true
+    }
+}
+
+/** Ids are stored as their 16 bytes and sent as their canonical strings. */
+internal object Uid {
+    /**
+     * Only the spec's pattern: lowercase hex, dashes at 8, 13, 18 and 23, version 7, variant 10xx.
+     */
+    fun bytes(text: String): ByteArray? {
+        if (text.length != 36) return null
+        for ((i, c) in text.withIndex()) {
+            val ok =
+                when (i) {
+                    8,
+                    13,
+                    18,
+                    23 -> c == '-'
+                    14 -> c == '7'
+                    19 -> c in "89ab"
+                    else -> c in "0123456789abcdef"
+                }
+            if (!ok) return null
+        }
+        return text.replace("-", "").chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+    }
+
+    fun text(bytes: ByteArray): String {
+        val hex = bytes.joinToString("") { "%02x".format(it) }
+        return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-" +
+            "${hex.substring(16, 20)}-${hex.substring(20)}"
+    }
+}
+
+/** Binds [args] in order: null, a ByteArray, a Long or Int, a Double, a String or a Boolean. */
+internal fun SQLiteStatement.bindAll(args: List<Any?>) {
+    args.forEachIndexed { i, value ->
+        when (value) {
+            null -> bindNull(i + 1)
+            is ByteArray -> bindBlob(i + 1, value)
+            is Long -> bindLong(i + 1, value)
+            is Int -> bindLong(i + 1, value.toLong())
+            is Double -> bindDouble(i + 1, value)
+            is String -> bindText(i + 1, value)
+            is Boolean -> bindLong(i + 1, if (value) 1 else 0)
+            else -> throw IllegalArgumentException("Cannot bind ${value::class}")
+        }
+    }
+}
+
+/** Runs one statement to its end. */
+internal fun SQLiteConnection.execute(sql: String, vararg args: Any?) =
+    prepare(sql).use { s ->
+        s.bindAll(args.toList())
+        while (s.step()) {}
+    }
+
+internal fun <T> SQLiteConnection.rows(
+    sql: String,
+    vararg args: Any?,
+    row: (SQLiteStatement) -> T,
+): List<T> =
+    prepare(sql).use { s ->
+        s.bindAll(args.toList())
+        buildList { while (s.step()) add(row(s)) }
+    }
+
+/** The value of column [i] in the class SQLite stores it in. */
+internal fun SQLiteStatement.value(i: Int): Any? =
+    when (getColumnType(i)) {
+        SQLITE_DATA_NULL -> null
+        SQLITE_DATA_INTEGER -> getLong(i)
+        SQLITE_DATA_FLOAT -> getDouble(i)
+        SQLITE_DATA_BLOB -> getBlob(i)
+        else -> getText(i)
+    }
+
+/**
+ * [body] in one transaction begun by [begin], committed when it returns and rolled back when it
+ * throws.
+ */
+internal fun <T> SQLiteConnection.transaction(begin: String = "BEGIN IMMEDIATE", body: () -> T): T {
+    execute(begin)
+    val result =
+        try {
+            body()
+        } catch (e: Throwable) {
+            if (inTransaction()) execute("ROLLBACK")
+            throw e
+        }
+    execute("COMMIT")
+    return result
+}
