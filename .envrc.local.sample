@@ -1,0 +1,8 @@
+# Copy to .envrc.local.
+#
+# The JDK and Android SDK that make uses by default, for gradlew, adb and
+# emulator run by hand.
+export JAVA_HOME="$(brew --prefix)/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"
+export ANDROID_HOME="$(brew --prefix)/share/android-commandlinetools"
+PATH_add "$ANDROID_HOME/platform-tools"
+PATH_add "$ANDROID_HOME/emulator"
