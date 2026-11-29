@@ -12,6 +12,9 @@ Ears server or is invited to one, on a phone or a tablet.
   against. `make spec VERSION=<server version>` replaces it with another
   release's and regenerates `api`; `make lint` fails when the two disagree.
 - Unit tests run on the JVM, with no emulator.
+- `make emulator` starts a phone emulator, creating it on first use.
+  `make run` installs the debug build on it, or on an attached device,
+  and opens it.
 - The app reports errors worth the server admin's attention to the server's
   Logs: an answer it cannot read, a refusal it has no flow for, an internal
   error put in front of the person, a crash, and a playback failure the

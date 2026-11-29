@@ -1,8 +1,12 @@
 BREW         := $(shell brew --prefix 2>/dev/null)
 export JAVA_HOME    ?= $(BREW)/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 export ANDROID_HOME ?= $(BREW)/share/android-commandlinetools
-SDKMANAGER   := $(ANDROID_HOME)/cmdline-tools/latest/bin/sdkmanager
-SDK_PACKAGES := "platforms;android-37.2" "build-tools;37.0.0"
+# Without --no-metrics the CLI reports each command it runs to Google.
+ANDROID      := $(BREW)/bin/android --no-metrics --sdk=$(ANDROID_HOME)
+BUILD_TOOLS  := 37.0.0
+SDK_PACKAGES := platforms/android-37.2 build-tools/$(BUILD_TOOLS)
+AVD          := medium_phone
+DEBUG_KEY    := $(HOME)/.android/debug.keystore
 GRADLE       := ./gradlew --quiet
 GENERATED    := api/src/main/kotlin
 
@@ -13,23 +17,29 @@ export GRADLE_OPTS := -Dorg.gradle.daemon=false $(GRADLE_OPTS)
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help deps server-deps generate spec build test test-unit test-e2e style lint drift format release deploy clean
+.PHONY: help deps server-deps emulator generate spec build run screenshot test test-unit test-e2e style lint drift format release deploy clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
-# sdkmanager skips packages already installed; yes answers every license.
+# Packages already installed are skipped.
 deps: ## Install a JDK and the Android SDK, generate the API client
 	brew list --formula openjdk@21 >/dev/null 2>&1 || brew install openjdk@21
 	brew list --cask android-commandlinetools >/dev/null 2>&1 || brew install --cask android-commandlinetools
-	yes | $(SDKMANAGER) --sdk_root=$(ANDROID_HOME) --licenses >/dev/null
-	$(SDKMANAGER) --sdk_root=$(ANDROID_HOME) $(SDK_PACKAGES)
+	$(ANDROID) sdk install $(SDK_PACKAGES)
 	$(MAKE) --no-print-directory generate
 
 # Only test-e2e builds and runs a server, so only it installs these.
 server-deps: ## Install Go and ffmpeg, which build and run the server for test-e2e
 	command -v go >/dev/null || brew install go
 	command -v ffmpeg >/dev/null || brew install ffmpeg
+
+# Not part of deps: no CI job needs an emulator. Creating the device
+# downloads the system image the CLI chooses for the profile.
+emulator: ## Start a phone emulator, created on first use; returns once it has booted (make emulator AVD=<device>)
+	$(ANDROID) sdk install emulator
+	$(ANDROID) emulator list | grep -qx '$(AVD)' || $(ANDROID) emulator create $(AVD)
+	$(ANDROID) emulator start $(AVD)
 
 # The file's info.version is the server release this app is built against.
 spec: ## Replace openapi.yaml with the one from server release VERSION, and regenerate (make spec VERSION=0.20.0)
@@ -51,6 +61,22 @@ drift: ## Fail if the generated API client is stale against the spec
 
 build: ## Unsigned debug APK in app/build/outputs/apk/debug
 	$(GRADLE) :app:assembleDebug
+
+# A device refuses the unsigned APK, so a copy is signed with the debug key
+# Android Studio would use.
+run: build $(DEBUG_KEY) ## Install the debug build on the running emulator or attached device, and open it
+	$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)/apksigner sign --ks $(DEBUG_KEY) --ks-pass pass:android \
+		--out build/app-debug.apk app/build/outputs/apk/debug/app-debug-unsigned.apk
+	$(ANDROID) run --apks=build/app-debug.apk
+
+$(DEBUG_KEY):
+	mkdir -p $(@D)
+	$(JAVA_HOME)/bin/keytool -genkeypair -keystore $@ -storepass android -keypass android \
+		-alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+screenshot: ## Save the screen of the running emulator or attached device under screenshots/, and print the path
+	@mkdir -p screenshots
+	@f=screenshots/$$(date +%Y%m%d-%H%M%S).png && $(ANDROID) screen capture --output=$$f >/dev/null && echo $$f
 
 test: style lint build test-unit test-e2e ## Every gate CI enforces
 

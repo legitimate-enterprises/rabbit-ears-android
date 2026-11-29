@@ -2,6 +2,7 @@ build/
 .gradle/
 .kotlin/
 local.properties
+screenshots/
 .DS_Store
 
 # Working notes, never committed.
