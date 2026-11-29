@@ -17,8 +17,10 @@ openApiGenerate {
     library = "jvm-okhttp4"
     configOptions = mapOf("serializationLibrary" to "kotlinx_serialization", "dateLibrary" to "java8")
     // Ids are opaque to the app: kept as the server's canonical text, so routes, saved state and
-    // ledgers hold them as they are.
-    typeMappings = mapOf("UUID" to "kotlin.String")
+    // ledgers hold them as they are. An untyped schema, such as a queued write's request body, is
+    // any JSON the server takes.
+    typeMappings = mapOf("UUID" to "kotlin.String", "AnyType" to "JsonElement")
+    importMappings = mapOf("JsonElement" to "kotlinx.serialization.json.JsonElement")
     // Untyped in the spec: an SQLite value, which only a JSON element carries as it is.
     schemaMappings = mapOf("SyncScalar" to "kotlinx.serialization.json.JsonElement")
     generateApiDocumentation = false

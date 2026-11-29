@@ -81,7 +81,7 @@ data class SyncAction (
 
     /* The request body; absent for none. */
     @Contextual @SerialName(value = "body")
-    val body: kotlin.Any? = null
+    val body: kotlinx.serialization.json.JsonElement? = null
 
 ) {
 
