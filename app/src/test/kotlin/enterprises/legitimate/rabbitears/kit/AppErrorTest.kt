@@ -1,6 +1,14 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.kit.AppError.NoServer.Kind
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,7 +28,8 @@ class AppErrorTest {
     fun onlyAnErrorAboutTheServerTypedShowsUnderItsField() {
         assertTrue(AppError.BadServer.aboutServer)
         assertTrue(AppError.Unreachable.aboutServer)
-        assertTrue(AppError.InsecureServer.aboutServer)
+        assertTrue(AppError.NotEncrypted.aboutServer)
+        assertTrue(AppError.NoServer(Kind.NotFound, "media.example.com").aboutServer)
         assertFalse(AppError.WrongCredentials.aboutServer)
         assertFalse(AppError.TokenNotKept.aboutServer)
         assertFalse(AppError("The server answered 500.").aboutServer)
@@ -33,5 +42,43 @@ class AppErrorTest {
             AppError.BadServer.message,
         )
         assertEquals("The current password is wrong.", AppError.WrongPassword.message)
+    }
+
+    @Test
+    fun aFailedCheckIsSortedByWhatWentWrong() {
+        assertEquals(Kind.NotFound, Kind.of(UnknownHostException("media.example.com")))
+        assertEquals(Kind.NotAnswering, Kind.of(ConnectException("Connection refused")))
+        assertEquals(Kind.NotAnswering, Kind.of(SocketTimeoutException("timeout")))
+        assertEquals(Kind.NotAnswering, Kind.of(InterruptedIOException("timeout")))
+        assertEquals(Kind.Certificate, Kind.of(SSLHandshakeException("Chain validation failed")))
+        assertEquals(Kind.Certificate, Kind.of(SSLPeerUnverifiedException("Hostname not verified")))
+        assertEquals(Kind.NotRabbitEars, Kind.of(SSLException("Unrecognized SSL message")))
+        assertEquals(Kind.NotRabbitEars, Kind.of(SerializationException("Expected '{'")))
+        assertEquals(Kind.NotRabbitEars, Kind.of(UnsupportedOperationException("redirect")))
+    }
+
+    @Test
+    fun eachFailedCheckNamesTheHostInItsOwnWords() {
+        fun words(kind: Kind) = AppError.NoServer(kind, "media.example.com").message
+        assertEquals("Can't find media.example.com. Check the spelling.", words(Kind.NotFound))
+        assertEquals(
+            "media.example.com isn't answering. Check that the server is running and that this " +
+                "device is online.",
+            words(Kind.NotAnswering),
+        )
+        assertEquals(
+            "The security certificate for media.example.com isn't valid, so this connection " +
+                "can't be trusted. Nothing was sent.",
+            words(Kind.Certificate),
+        )
+        assertEquals(
+            "Something answered at media.example.com, but it isn't a Rabbit Ears server.",
+            words(Kind.NotRabbitEars),
+        )
+        assertEquals(
+            "media.example.com has no secure connection. Rabbit Ears won't send a password " +
+                "across the internet unencrypted. Ask whoever runs the server to turn on HTTPS.",
+            words(Kind.NoSecureConnection),
+        )
     }
 }

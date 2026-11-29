@@ -284,7 +284,7 @@ class HouseholdTest {
         server.on("POST /profiles/3/join-code", 201, invite)
         server.on("POST /profiles/2/make-adult", 201, invite)
         val resent = model.resendCode(invited)
-        assertEquals("http://192.168.1.20:8477/join/7KQ4-MNP2", resent.url)
+        assertEquals("https://192.168.1.20/join/7KQ4-MNP2", resent.url)
         val made = model.makeAdult(kid, "joan@example.com")
         assertEquals("7KQ4-MNP2", made.code)
         assertTrue(

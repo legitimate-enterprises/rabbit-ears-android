@@ -30,9 +30,9 @@ class AppModelTest {
         server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()}}""")
         app.signIn("192.168.1.20", " helga@example.com ", "pw")
         assertEquals(Phase.ChoosingProfile, app.phase)
-        assertEquals("http://192.168.1.20:8477", store.server)
+        assertEquals("https://192.168.1.20", store.server)
         assertEquals("t1", store.token)
-        val body = server.calls.first().body
+        val body = server.called("POST /auth/sign-in").single().body
         assertTrue(body, body.contains(""""email":"helga@example.com""""))
         assertTrue(body, body.contains(""""platform":"android""""))
         assertTrue(body, body.contains(""""deviceName":"Pixel 9""""))
@@ -79,22 +79,6 @@ class AppModelTest {
             .exceptionOrNull()
         assertEquals(AppError.BadServer.message, error?.message)
         assertTrue(server.calls.isEmpty())
-    }
-
-    @Test
-    fun plainHttpCarriesThePasswordOnlyOnTheLocalNetwork() = runBlocking {
-        val error = runCatching {
-            app.signIn("media.example.com", "a@example.com", "x")
-        }
-            .exceptionOrNull()
-        assertEquals(AppError.InsecureServer.message, error?.message)
-        assertTrue(server.calls.isEmpty())
-
-        server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()}}""")
-        app.signIn("https://media.example.com", "a@example.com", "pw")
-        assertEquals("https://media.example.com", store.server)
-        app.signIn("192.168.1.20", "a@example.com", "pw")
-        assertEquals("http://192.168.1.20:8477", store.server)
     }
 
     @Test
@@ -296,7 +280,7 @@ class AppModelTest {
         server.on("POST /me/lock", 204)
         app.signIn("192.168.1.20", "a@example.com", "pw")
         assertEquals(
-            listOf("POST /auth/sign-in", "POST /me/lock", "GET /health"),
+            listOf("GET /health", "POST /auth/sign-in", "POST /me/lock", "GET /health"),
             server.calls.map { it.route },
         )
         assertTrue(app.locked)
@@ -405,7 +389,7 @@ class AppModelTest {
         assertEquals(Phase.SignedOut, app.phase)
         assertNull(store.token)
         assertNull(app.api)
-        assertEquals("http://192.168.1.20:8477", app.lastServer)
+        assertEquals("https://192.168.1.20", app.lastServer)
         assertFalse(app.canAddKid)
     }
 
@@ -514,9 +498,9 @@ class AppModelTest {
         assertEquals(ProfileMemory(skipPin = false), app.profileMemory)
         assertEquals(
             ProfileMemory(skipPin = false),
-            store.profileMemory("http://192.168.1.20:8477/1"),
+            store.profileMemory("https://192.168.1.20/1"),
         )
-        assertEquals(ProfileMemory(), store.profileMemory("http://192.168.1.20:8477/2"))
+        assertEquals(ProfileMemory(), store.profileMemory("https://192.168.1.20/2"))
     }
 
     private fun health(name: String?) =
@@ -573,7 +557,6 @@ class AppModelTest {
         store.serverName = "Home Media"
         server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()}}""")
         server.on("POST /me/lock", 204)
-        server.on("GET /health", 503)
         app.signIn("192.168.1.30", "a@example.com", "pw")
         assertNull(store.serverName)
         assertEquals("Rabbit Ears", app.placeName("192.168.1.30"))

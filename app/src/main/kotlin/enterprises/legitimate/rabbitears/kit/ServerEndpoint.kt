@@ -43,11 +43,20 @@ data class ServerEndpoint(val base: String) {
         home.refresh(api, path, nowMs)
     }
 
-    /** What the Server field shows: the bare host when [parse] reads it back as this address. */
+    /**
+     * What the Server field shows: the host, and the port only when it is not the one a check tries
+     * unasked, 443 over TLS and [DEFAULT_PORT] over plain http.
+     */
     val typed: String
-        get() =
-            base.removePrefix("http://").removeSuffix(":$DEFAULT_PORT").takeIf { parse(it) == this }
-                ?: base
+        get() {
+            val uri = URI(base)
+            val port = uri.port.takeIf { it != -1 } ?: if (encrypted) 443 else 80
+            return if (port == (if (encrypted) 443 else DEFAULT_PORT)) uri.host
+            else "${uri.host}:$port"
+        }
+
+    val encrypted: Boolean
+        get() = base.startsWith("https://")
 
     /**
      * Whether only a local network reaches the address: localhost, mDNS `.local`, RFC 1918,
@@ -77,27 +86,20 @@ data class ServerEndpoint(val base: String) {
      * network; anywhere else it would cross the internet in the clear.
      */
     val isSecure: Boolean
-        get() = base.startsWith("https://") || isLocalNetwork
+        get() = encrypted || isLocalNetwork
 
     companion object {
         const val DEFAULT_PORT = 8477
 
-        /**
-         * Reads what a person types in the Server field: a host, host and port, or any URL on the
-         * server. A bare host gets http and the default port; a URL keeps its scheme and port.
-         */
-        fun parse(input: String): ServerEndpoint? {
-            val text = input.trim()
-            if (text.isEmpty() || text.any { it.isWhitespace() }) return null
-            val hasScheme = "://" in text
-            val uri =
-                runCatching { URI(if (hasScheme) text else "http://$text") }.getOrNull()
-                    ?: return null
+        /** Reads an address stored or given by a server: any http or https URL on it. */
+        fun parse(url: String): ServerEndpoint? {
+            val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return null
             val scheme = uri.scheme?.lowercase()
             val host = uri.host?.lowercase()
             if (scheme !in setOf("http", "https") || host.isNullOrEmpty()) return null
-            val port = if (uri.port == -1 && !hasScheme) DEFAULT_PORT else uri.port
-            return ServerEndpoint(if (port == -1) "$scheme://$host" else "$scheme://$host:$port")
+            return ServerEndpoint(
+                if (uri.port == -1) "$scheme://$host" else "$scheme://$host:${uri.port}",
+            )
         }
 
         /** A server NSD resolved, which reports a bare host and port. */

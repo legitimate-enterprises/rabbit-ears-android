@@ -24,6 +24,11 @@ interface CredentialStore {
     fun libraryKinds(server: String): Set<LibraryKind>?
 
     fun setLibraryKinds(server: String, kinds: Set<LibraryKind>)
+
+    /** Whether the person opted in to plain http for [server], a base address. */
+    fun plainHttp(server: String): Boolean
+
+    fun allowPlainHttp(server: String)
 }
 
 /**

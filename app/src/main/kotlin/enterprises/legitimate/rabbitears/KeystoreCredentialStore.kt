@@ -61,6 +61,12 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
         putStringSet("kinds:$server", kinds.map { it.value }.toSet())
     }
 
+    override fun plainHttp(server: String) = prefs.getBoolean("plainHttp:$server", false)
+
+    override fun allowPlainHttp(server: String) = prefs.edit {
+        putBoolean("plainHttp:$server", true)
+    }
+
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (store.getKey(ALIAS, null) as? SecretKey)?.let {

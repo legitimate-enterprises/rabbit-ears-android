@@ -1,18 +1,67 @@
 package enterprises.legitimate.rabbitears.kit
 
 import java.io.IOException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 /** What went wrong, in the words the account boards use. */
 open class AppError(override val message: String) : Exception(message) {
     /** An error about the server typed, which shows under its field. */
     val aboutServer: Boolean
-        get() = this === BadServer || this === Unreachable || this === InsecureServer
+        get() =
+            this === BadServer || this === Unreachable || this === NotEncrypted || this is NoServer
 
     object BadServer : AppError("Enter a server address, such as media.example.com.")
 
     object Unreachable : AppError("Can't reach that server.")
 
-    object InsecureServer : AppError("Use https:// for a server outside your home network.")
+    /** The server answers only over plain http and the person has not opted in to that. */
+    object NotEncrypted : AppError("This connection isn't encrypted.")
+
+    /** A check of the address typed found no server to use; the words name [host] as typed. */
+    class NoServer(val kind: Kind, host: String) : AppError(kind.words(host)) {
+        enum class Kind(val words: (host: String) -> String) {
+            NotFound({ "Can't find $it. Check the spelling." }),
+            NotAnswering(
+                {
+                    "$it isn't answering. Check that the server is running and that this device is " +
+                        "online."
+                },
+            ),
+            Certificate(
+                {
+                    "The security certificate for $it isn't valid, so this connection can't be " +
+                        "trusted. Nothing was sent."
+                },
+            ),
+            NotRabbitEars({ "Something answered at $it, but it isn't a Rabbit Ears server." }),
+            NoSecureConnection(
+                {
+                    "$it has no secure connection. Rabbit Ears won't send a password across the " +
+                        "internet unencrypted. Ask whoever runs the server to turn on HTTPS."
+                },
+            );
+
+            companion object {
+                /**
+                 * Sorts what a request for a server's health threw. Anything but a transport
+                 * failure is an answer that is not a Rabbit Ears server's, as is TLS met with
+                 * something other than TLS.
+                 */
+                fun of(error: Throwable): Kind =
+                    when (error) {
+                        is UnknownHostException -> NotFound
+                        is SSLHandshakeException,
+                        is SSLPeerUnverifiedException -> Certificate
+                        is SSLException -> NotRabbitEars
+                        is IOException -> NotAnswering
+                        else -> NotRabbitEars
+                    }
+            }
+        }
+    }
 
     object WrongCredentials : AppError("Email or password is wrong.")
 

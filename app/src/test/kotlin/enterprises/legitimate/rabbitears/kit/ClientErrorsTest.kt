@@ -247,7 +247,7 @@ class ClientErrorsTest {
                     }
                 }
                 .build()
-        errors.flush(Api(ServerEndpoint.parse("media.example.com")!!, "tok", retrying))
+        errors.flush(Api(ServerEndpoint("http://media.example.com:8477"), "tok", retrying))
         assertEquals(1, errors.entries.size)
         assertFalse(errors.due)
         clock += 119_000

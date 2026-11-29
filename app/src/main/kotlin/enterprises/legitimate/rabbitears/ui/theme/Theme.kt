@@ -24,6 +24,8 @@ object Palette {
     val dim = Color(0xFF98989D)
     // Green marks direct play and anything free.
     val ok = Color(0xFF5BD47A)
+    // Red marks a failure and a connection that is not encrypted.
+    val bad = Color(0xFFFF6B6B)
     val outline = Color.White.copy(alpha = 0.38f)
     val divider = Color.White.copy(alpha = 0.08f)
     val tonal = Color.White.copy(alpha = 0.12f)

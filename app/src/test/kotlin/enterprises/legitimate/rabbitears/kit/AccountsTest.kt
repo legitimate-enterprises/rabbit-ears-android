@@ -27,7 +27,7 @@ class AccountsTest {
         server.on("POST /household/adults", 201, """{"account":$bea,"joinCode":$code}""")
         server.on("GET /me", body = Json.me(1, Json.account("1", "Helga"), bea))
         val invite = app.addAdult("Bea", "bea@example.com")
-        assertEquals(Invite("7KQ4-MNP2", "http://192.168.1.20:8477/join/7KQ4-MNP2"), invite)
+        assertEquals(Invite("7KQ4-MNP2", "https://192.168.1.20/join/7KQ4-MNP2"), invite)
         val sent = server.called("POST /household/adults").single().body
         assertTrue(sent, sent.contains(""""name":"Bea"""") && sent.contains("bea@example.com"))
         assertEquals("Bea", app.me?.profiles?.last()?.name)
@@ -70,8 +70,6 @@ class AccountsTest {
             runCatching { app.joinPreview("192.168.1.20", code) }.exceptionOrNull(),
         )
         assertEquals(1, server.called("GET /join/7KQ4-MNP2").size)
-        val away = runCatching { app.joinPreview("media.example.com", "7KQ4-MNP2") }
-        assertEquals(AppError.InsecureServer, away.exceptionOrNull())
     }
 
     @Test
@@ -81,7 +79,7 @@ class AccountsTest {
         app.acceptJoin("192.168.1.20", "7kq4mnp2", "Bea", "a long password")
         assertEquals(AppModel.Phase.ChoosingProfile, app.phase)
         assertEquals("t2", store.token)
-        assertEquals("http://192.168.1.20:8477", store.server)
+        assertEquals("https://192.168.1.20", store.server)
         val body = server.called("POST /join/7KQ4-MNP2").single().body
         assertTrue(
             body,

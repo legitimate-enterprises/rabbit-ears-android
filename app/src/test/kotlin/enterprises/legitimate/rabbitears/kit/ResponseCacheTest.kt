@@ -33,7 +33,7 @@ class ResponseCacheTest {
     private val directory: File = Files.createTempDirectory("responses").toFile()
     private val cache = ResponseCache(directory)
     private val live = LiveFeed(cache)
-    private val endpoint = ServerEndpoint.parse("media.example.com")!!
+    private val endpoint = ServerEndpoint("http://media.example.com:8477")
     private val api = Api(endpoint, "tok", server.http, cache = cache)
 
     init {

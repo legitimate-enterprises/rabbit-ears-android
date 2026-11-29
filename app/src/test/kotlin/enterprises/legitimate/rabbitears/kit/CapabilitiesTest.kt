@@ -149,8 +149,8 @@ class CapabilitiesTest {
 
     @Test
     fun networkAlwaysSaysAutoAndCapsOnlyARung() {
-        val home = ServerEndpoint.parse("192.168.1.20")!!
-        val away = ServerEndpoint.parse("media.example.com")!!
+        val home = ServerEndpoint("http://192.168.1.20:8477")
+        val away = ServerEndpoint("http://media.example.com:8477")
         val path = PathFacts(metered = true, lowData = true, vpn = true)
         val auto = Snapshot.network(path, home, QualityChoice.Auto)
         assertTrue(auto.discoveredLocally)

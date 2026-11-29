@@ -198,7 +198,7 @@ class HomeLinkTest {
 
     @Test
     fun aLocalEndpointAsksNothing() = runBlocking {
-        val local = ServerEndpoint.parse("192.168.1.9")!!
+        val local = ServerEndpoint("http://192.168.1.9:8477")
         local.confirmHome(Api(local, "tok", server.http), PathFacts(), force = true)
         assertTrue(server.calls.isEmpty())
         assertTrue(local.atHome)
@@ -207,7 +207,7 @@ class HomeLinkTest {
 
     @Test
     fun endpointsAreEqualByAddressWhateverTheirHome() = runBlocking {
-        val other = ServerEndpoint.parse("media.example.com")!!
+        val other = ServerEndpoint("http://media.example.com:8477")
         check()
         assertTrue(endpoint.atHome)
         assertFalse(other.atHome)

@@ -22,4 +22,12 @@ class MemoryCredentialStore : CredentialStore {
     override fun setLibraryKinds(server: String, kinds: Set<LibraryKind>) {
         this.kinds[server] = kinds
     }
+
+    private val plain = mutableSetOf<String>()
+
+    override fun plainHttp(server: String) = server in plain
+
+    override fun allowPlainHttp(server: String) {
+        plain += server
+    }
 }

@@ -16,7 +16,11 @@ import okio.Buffer
 class FakeServer {
     data class Call(val route: String, val query: String?, val body: String, val auth: String?)
 
-    private val routes = mutableMapOf<String, Pair<Int, String>>()
+    /** A sign-in checks the address first, so a server's health answers unless a test says. */
+    private val routes =
+        mutableMapOf(
+            "GET /health" to (200 to """{"status":"ok","version":"1.0.0","setupRequired":false}"""),
+        )
     val calls = mutableListOf<Call>()
 
     /** Runs on the caller's thread once a request is recorded, so a test can hold its answer. */
@@ -62,7 +66,8 @@ class FakeServer {
             )
             .build()
 
-    fun api(token: String? = "tok") = Api(ServerEndpoint.parse("media.example.com")!!, token, http)
+    fun api(token: String? = "tok") =
+        Api(ServerEndpoint("http://media.example.com:8477"), token, http)
 }
 
 /** JSON builders for the shapes the tests need, with every required field. */

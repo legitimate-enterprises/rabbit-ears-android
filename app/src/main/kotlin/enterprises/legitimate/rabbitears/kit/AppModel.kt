@@ -1,7 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.AcceptRequest
@@ -138,18 +137,52 @@ class AppModel(
     /** What the server last called itself, stored so it shows before the network answers. */
     private var serverName by mutableStateOf(store.serverName)
 
-    /** What servers an invite reached called themselves, by base address. */
-    private val serverNames = mutableStateMapOf<String, String>()
+    /** What the last [check] found, which the sign-in or join that follows uses unasked. */
+    private var checked by mutableStateOf<ServerCheck?>(null)
 
     /**
-     * Names the place [typed] reaches, for headings: the server's own name once it has given one,
-     * else the product's.
+     * Names the place [typed] reaches, for headings: the server's own name once a check that allows
+     * it or the last sign-in has heard it, else the product's.
      */
     fun placeName(typed: String): String {
-        val base = ServerEndpoint.parse(typed)?.base
-        return base?.let(serverNames::get)
-            ?: serverName?.takeIf { base == store.server }
+        val address = ServerAddress.parse(typed)
+        fun reached(endpoint: ServerEndpoint?) =
+            endpoint != null && address?.reaches(endpoint) == true
+        return checked?.takeIf { it.allowed && reached(it.endpoint) }?.name
+            ?: serverName?.takeIf { reached(store.server?.let(ServerEndpoint::parse)) }
             ?: "Rabbit Ears"
+    }
+
+    /**
+     * Finds the server at the address [typed], sending it nothing but requests for its health. A
+     * server found over plain http is allowed once the person has opted in to it, or when the
+     * sign-in this device keeps is to it; one last reached over TLS is never asked over plain http.
+     *
+     * @throws AppError.BadServer for what is no address, before anything is sent.
+     * @throws AppError.NoServer when no server there can be used.
+     */
+    suspend fun check(typed: String): ServerCheck {
+        val address = ServerAddress.parse(typed) ?: throw AppError.BadServer
+        checked
+            ?.takeIf { address.reaches(it.endpoint) }
+            ?.let {
+                return it
+            }
+        val found = address.find(http, tlsOnly = store.server == address.https.base)
+        val base = found.endpoint.base
+        return found
+            .copy(allowed = found.allowed || store.plainHttp(base) || store.server == base)
+            .also { checked = it }
+    }
+
+    /**
+     * The person's opt-in to the server [check] found over plain http, kept so each server asks
+     * once. Only the last check can be opted in to.
+     */
+    fun connectUnencrypted(check: ServerCheck): ServerCheck {
+        if (check != checked) return check
+        store.allowPlainHttp(check.endpoint.base)
+        return check.copy(allowed = true).also { checked = it }
     }
 
     private fun nameServer(name: String?) {
@@ -268,15 +301,8 @@ class AppModel(
     suspend fun joinPreview(server: String, code: String): JoinPreview {
         val endpoint = secure(server)
         val canonical = JoinCode.normalize(code) ?: throw AppError.InviteInvalid
-        val api = Api(endpoint, null, http)
-        // Best effort: an invite names the server before anyone signs in to it.
-        runCatching { api.call { system.getHealth() } }
-            .getOrNull()
-            ?.serverName
-            ?.takeIf { it.isNotBlank() }
-            ?.let { serverNames[endpoint.base] = it }
         return try {
-            api.call { auth.getJoin(canonical) }
+            Api(endpoint, null, http).call { auth.getJoin(canonical) }
         } catch (e: Exception) {
             throw if (ApiError.from(e)?.status == 404) AppError.InviteInvalid else AppError.from(e)
         }
@@ -296,13 +322,11 @@ class AppModel(
         adopt(endpoint, result)
     }
 
-    /**
-     * The server typed, refused before anything is sent where a password would cross in the clear.
-     */
-    private fun secure(server: String): ServerEndpoint {
-        val endpoint = ServerEndpoint.parse(server) ?: throw AppError.BadServer
-        if (!endpoint.isSecure) throw AppError.InsecureServer
-        return endpoint
+    /** The server a [check] of the address typed allows, the only place a credential is sent. */
+    private suspend fun secure(server: String): ServerEndpoint {
+        val found = check(server)
+        if (!found.allowed) throw AppError.NotEncrypted
+        return found.endpoint
     }
 
     /**

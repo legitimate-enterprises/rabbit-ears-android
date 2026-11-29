@@ -26,6 +26,7 @@ import enterprises.legitimate.rabbitears.api.models.JoinPreview
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.JoinCode
+import enterprises.legitimate.rabbitears.kit.ServerCheck
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -44,6 +45,8 @@ fun Join(app: AppModel, back: () -> Unit) {
     var confirmation by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<AppError?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf<ServerCheck?>(null) }
+    var asking by remember { mutableStateOf<ServerCheck?>(null) }
     val scope = rememberCoroutineScope()
     BackHandler(onBack = back)
     val passwordError =
@@ -67,7 +70,13 @@ fun Join(app: AppModel, back: () -> Unit) {
         }
     }
 
-    AccountPage(app.placeName(server)) {
+    asking?.let { at ->
+        NotEncryptedDialog(at, { asking = null }) {
+            checked = app.connectUnencrypted(at)
+            asking = null
+        }
+    }
+    AccountPage(app.placeName(server), checked?.endpoint?.encrypted == false) {
         val found = preview
         when {
             error == AppError.InviteInvalid -> {
@@ -80,15 +89,15 @@ fun Join(app: AppModel, back: () -> Unit) {
             }
             found == null -> {
                 Text("Join with an invite", style = MaterialTheme.typography.headlineMedium)
-                OutlinedTextField(
+                ServerField(
                     server,
-                    { server = it },
-                    Modifier.fillMaxWidth(),
-                    label = { Text("Server") },
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it.message) } },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    {
+                        server = it
+                        checked = null
+                    },
+                    checked,
+                    checking = false,
+                    error,
                 )
                 OutlinedTextField(
                     code,
@@ -96,6 +105,7 @@ fun Join(app: AppModel, back: () -> Unit) {
                         val link = JoinCode.parseLink(text)
                         if (link != null) {
                             server = link.first.typed
+                            checked = null
                             code = link.second
                         } else code = text
                     },
@@ -113,9 +123,14 @@ fun Join(app: AppModel, back: () -> Unit) {
                     "Continue",
                     {
                         attempt {
-                            val looked = app.joinPreview(server, code)
-                            name = looked.name
-                            preview = looked
+                            val at = app.check(server)
+                            server = at.endpoint.typed
+                            if (at.allowed) {
+                                checked = at
+                                val looked = app.joinPreview(server, code)
+                                name = looked.name
+                                preview = looked
+                            } else asking = at
                         }
                     },
                     Modifier.fillMaxWidth().height(48.dp),
@@ -134,14 +149,7 @@ fun Join(app: AppModel, back: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text("Create your account to join.", color = Palette.secondary)
-                OutlinedTextField(
-                    server,
-                    {},
-                    Modifier.fillMaxWidth(),
-                    enabled = false,
-                    label = { Text("Server") },
-                    singleLine = true,
-                )
+                ServerField(server, {}, checked, checking = false, error = null, enabled = false)
                 OutlinedTextField(
                     name,
                     { name = it },
