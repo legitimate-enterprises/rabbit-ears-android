@@ -8,7 +8,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -37,7 +37,11 @@ private constructor(
         }
     }
 
-    /** Starts the one sync loop for the first view following; [unfollow] ends it with the last. */
+    /**
+     * Starts the one sync loop for the first view following; [unfollow] ends it with the last. Both
+     * hold this session's lock, which the loop takes to clear itself from a thread of its own.
+     */
+    @Synchronized
     fun follow() {
         followers++
         if (following != null) return
@@ -45,10 +49,13 @@ private constructor(
             engine.follow()
             check()
             // Refused or unsupported: the next view to follow tries again.
-            if (isActive) following = null
+            synchronized(this@SyncSession) {
+                if (following === coroutineContext.job) following = null
+            }
         }
     }
 
+    @Synchronized
     fun unfollow() {
         followers--
         if (followers != 0) return

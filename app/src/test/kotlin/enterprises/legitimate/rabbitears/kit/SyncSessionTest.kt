@@ -1,6 +1,9 @@
 package enterprises.legitimate.rabbitears.kit
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -229,6 +232,46 @@ class SyncSessionTest {
         assertEquals(listOf("after=1"), server.called("GET /sync/version").map { it.query })
         sync.unfollow()
         sync.unfollow()
+    }
+
+    /**
+     * Views come and go on threads of their own while each loop they start is refused and ends on
+     * its own thread; then one view follows a loop that keeps going, and stops it.
+     */
+    @Test
+    fun loopsEndingAsViewsComeAndGoLeaveOneLoopTheLastViewStops() = runBlocking {
+        val sync = synced()
+        server.respond = { null }
+        server.error("GET /sync/changes", 403, "forbidden")
+        (1..8)
+            .map {
+                launch(Dispatchers.Default) {
+                    repeat(500) {
+                        sync.follow()
+                        sync.unfollow()
+                    }
+                }
+            }
+            .joinAll()
+        // A pass outlives the loops that joined it; this waits out the last of them.
+        runCatching { sync.engine.catchUp() }
+        server.on("GET /sync/changes", body = SyncFixture.diff(1))
+        server.before = { if (it == "GET /sync/version") Thread.sleep(20) }
+        server.on(
+            "GET /sync/version",
+            body = """{"changed":false,"ranges":${SyncFixture.ranges()}}""",
+        )
+        fun rings() = server.called("GET /sync/version").size
+
+        sync.follow()
+        until { rings() > 0 }
+        sync.unfollow()
+        delay(200)
+        val after = rings()
+        delay(300)
+
+        assertTrue("a loop follows the view", after > 0)
+        assertEquals("no loop outlives the last view", after, rings())
     }
 
     @Test
