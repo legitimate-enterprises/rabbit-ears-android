@@ -61,9 +61,10 @@ class ChaptersTest {
         assertEquals(300_000L, chapters.previous(303_001))
         assertEquals(0L, chapters.previous(303_000))
         assertEquals(0L, chapters.previous(300_000))
-        // The first chapter has none before it: its own start, never disabled.
-        assertEquals(0L, chapters.previous(1_000))
-        assertEquals(0L, chapters.previous(0))
+        // The first chapter restarts too, but within its first 3 s there is nothing previous.
+        assertEquals(0L, chapters.previous(3_001))
+        assertNull(chapters.previous(3_000))
+        assertNull(chapters.previous(0))
     }
 
     @Test

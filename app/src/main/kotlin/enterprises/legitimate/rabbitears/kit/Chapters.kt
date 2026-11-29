@@ -26,14 +26,14 @@ class Chapters(chapters: List<Chapter>) {
     fun next(ms: Long): Long? = list.firstOrNull { it.startMs > ms }?.startMs
 
     /**
-     * This chapter's start once more than 3 s into it, else the one before's; the first chapter's
-     * own start. Null only before the first start.
+     * This chapter's start once more than 3 s into it, else the one before's. Null, which disables
+     * Previous chapter, before the first start and within the first chapter's first 3 s.
      */
     fun previous(ms: Long): Long? {
         val index = at(ms)
         if (index < 0) return null
         val start = list[index].startMs
-        return if (index == 0 || ms - start > RESTART_MS) start else list[index - 1].startMs
+        return if (ms - start > RESTART_MS) start else list.getOrNull(index - 1)?.startMs
     }
 
     private companion object {
