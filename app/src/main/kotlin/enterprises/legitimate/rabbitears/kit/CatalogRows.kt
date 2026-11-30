@@ -35,6 +35,42 @@ internal const val SHOW_EPISODES =
 internal const val EPISODE_ORDER =
     "COALESCE(se.season_number, 0) = 0, se.season_number, se.id, item.episode_number, item.id"
 
+/** A channel's videos, as item.channelVideos. */
+internal const val CHANNEL_VIDEOS =
+    "FROM item LEFT JOIN item_metadata m ON m.item_id = item.id AND m.source = 'local' " +
+        "WHERE +item.kind = 'video' AND item.parent_id = (SELECT pv.parent_id FROM item pv WHERE pv.id = ?1)"
+
+/** Videos by publish date, the unpublished last. */
+internal const val VIDEO_ORDER = "m.published_at IS NULL, m.published_at, item.added_at, item.id"
+
+/** Whether [id]'s files are all gone, as the server's unavailable; one with none is not. */
+internal fun ReplicaRows.unavailable(id: String) =
+    "(SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(uf.missing_at) FROM item_file ux " +
+        "JOIN media_file uf ON uf.id = ux.media_file_id WHERE ux.item_id = $id)"
+
+/**
+ * item.Repo.Next: the first item after [after] among [from], as [neighbors] takes it, that
+ * [profile] may see with a file on disk; null for none.
+ */
+internal fun ReplicaRows.next(
+    db: SQLiteConnection,
+    from: String,
+    order: String,
+    after: String,
+    profile: String,
+): String? =
+    db.rows(
+            "WITH o AS (SELECT item.id, ROW_NUMBER() OVER (ORDER BY $order) AS pos $from " +
+                "AND (item.id = ?1 OR item.id IN (SELECT item_id FROM profile_item_open WHERE account_id = ?2) " +
+                "AND NOT ${unavailable("item.id")})) " +
+                "SELECT id FROM o WHERE pos > (SELECT pos FROM o WHERE id = ?1) ORDER BY pos LIMIT 1",
+            id(after),
+            id(profile),
+        ) {
+            Uid.text(it.getBlob(0))
+        }
+        .firstOrNull()
+
 /**
  * item.Repo.Neighbors: the nearest item on each side of [of] among [from], a FROM clause aliasing
  * the candidates `item` and ending in its WHERE, that [profile] browses; null for none.

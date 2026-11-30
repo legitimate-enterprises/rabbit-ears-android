@@ -122,10 +122,9 @@ import enterprises.legitimate.rabbitears.kit.StationTuner
 import enterprises.legitimate.rabbitears.kit.Stations
 import enterprises.legitimate.rabbitears.kit.UP_NEXT_SECONDS
 import enterprises.legitimate.rabbitears.kit.UpNextPlay
-import enterprises.legitimate.rabbitears.kit.answer
 import enterprises.legitimate.rabbitears.kit.local
 import enterprises.legitimate.rabbitears.kit.nextEpisode
-import enterprises.legitimate.rabbitears.kit.upNext as askUpNext
+import enterprises.legitimate.rabbitears.kit.upNext
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -282,12 +281,8 @@ private fun PlayerScreen(route: Route.Player) {
         if (together?.current != null) close()
         else
             scope.launch {
-                val next = runCatching {
-                    nav.catalog.offline.answer({ upNext(route.itemId, route.run) }) {
-                        nav.catalog.api.askUpNext(nav.catalog.profileId, route.itemId, route.run)
-                    }
-                }
-                    .getOrNull()
+                val next =
+                    upNext(nav.catalog.replica, nav.catalog.profileId, route.itemId, route.run)
                 if (next == null) nav.back() else upNext = next
             }
     }

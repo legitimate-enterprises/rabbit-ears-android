@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.infrastructure.Success
 import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
 import enterprises.legitimate.rabbitears.api.models.CollectionInput
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
@@ -14,6 +15,7 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SetupRequest
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationProgram
+import enterprises.legitimate.rabbitears.api.models.UpNext
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -725,6 +727,47 @@ class SyncEndToEndTest {
             delay(1_000)
         }
         error("the film's art was never named")
+    }
+
+    /** Up next read from the replica is what the server answers the same profile for each title. */
+    @Test
+    fun theUpNextReadFromTheReplicaIsWhatTheServerAnswers() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-up-next").toFile()
+        try {
+            val app = AppModel(MemoryCredentialStore(), "e2e up next", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            val api = app.api!!
+            val movie = DownloadsEndToEndTest().scannedMovie(api)
+            scannedChannels(api)
+            session.engine.catchUp()
+
+            val videos = pages { offset ->
+                api.call { youtube.listYouTubeVideos(limit = 200, offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            val titles = videos.map { it.id } + movie
+            var followed = 0
+            for (id in titles) {
+                val answer = api.call { profiles.getUpNextWithHttpInfo(profile, id, null, null) }
+                val served =
+                    ((answer as? Success<*>)?.data as? UpNext)?.let {
+                        UpNextPlay(it.title, it.itemId, null, it.editionId)
+                    }
+                if (served != null) followed++
+                assertEquals(id, served, upNext(session.replica, profile, id, null))
+            }
+            assertTrue("some video has one after it", followed > 0)
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 
     /** A YouTube library over the fixtures, once it has scanned both channels' videos. */

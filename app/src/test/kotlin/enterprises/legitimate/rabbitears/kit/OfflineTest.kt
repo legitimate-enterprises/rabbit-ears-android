@@ -6,7 +6,6 @@ import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle.Kind
 import enterprises.legitimate.rabbitears.api.models.Item
-import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -98,13 +97,6 @@ class OfflineTest {
     }
 
     @Test
-    fun upNextIsTheNextDownloadedEpisode() {
-        library()
-        assertEquals("103", offline.upNext("101", null)?.itemId)
-        assertNull(offline.upNext("103", null))
-    }
-
-    @Test
     fun outOfReachShuffleTakesOnlyWhatIsOnTheDevice() {
         library()
         val kept =
@@ -118,21 +110,6 @@ class OfflineTest {
         unreachable = false
         assertEquals(listOf("101", "102", "103"), offline.playable(kept).map { it.id })
     }
-
-    @Test
-    fun aShuffleOnTheDeviceSkipsWhatIsNotDownloaded() {
-        library()
-        val rows = listOf("103", "102", "101").map { row(it) }
-        val next = offline.upNext("103", PlaylistRun(null, rows))
-        assertEquals("101", next?.itemId)
-        assertEquals(2, next?.run?.index)
-        assertNull(offline.upNext("101", next?.run))
-    }
-
-    private fun row(id: String) =
-        Serializer.kotlinxSerializationJson.decodeFromString<PlaylistPlayOrderItem>(
-            """{"entryId":$id,"itemId":$id,"kind":"episode"}""",
-        )
 
     @Test
     fun playableIdsAreTheTitlesAndTheContainersAboveThem() {
@@ -216,11 +193,6 @@ class OfflineTest {
             store.watch("1", "101")!!.watched,
         )
         assertNotNull("the file under the player stays", store.local("1", "101"))
-        assertEquals(
-            "Up next at the end is still offered",
-            "103",
-            offline.upNext("101", null)?.itemId,
-        )
         model.stop()
         assertNull("once stopped, the keep policy removes it", store.local("1", "101"))
     }

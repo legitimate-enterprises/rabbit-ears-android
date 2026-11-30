@@ -12,23 +12,15 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import enterprises.legitimate.rabbitears.api.models.WatchState
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannel
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
-import java.io.IOException
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.asContextElement
-import kotlinx.coroutines.withContext
 
 /** A change made on this device, as the server would answer it. */
 fun LocalWatch.asWatchState(): WatchState {
     val at = OffsetDateTime.ofInstant(Instant.ofEpochMilli(atMs), ZoneOffset.UTC)
     return WatchState(itemId, positionMs, watched, 0, at, editionId, at)
 }
-
-/** [OfflineLibrary.or] with downloads, else [remote]. */
-suspend fun <T> OfflineLibrary?.answer(local: OfflineLibrary.() -> T, remote: suspend () -> T): T =
-    if (this == null) remote() else or(local, remote)
 
 /**
  * What Shuffle may play of [titles]: those with a file, and only those on the device while the
@@ -82,22 +74,6 @@ class OfflineLibrary(
                     }
             }
             .toSet()
-
-    /**
-     * The server's answer from [remote], or the device's from [local] when the server is out of
-     * reach and its last answer was not kept; a refusal from the server stands.
-     */
-    suspend fun <T> or(local: OfflineLibrary.() -> T, remote: suspend () -> T): T {
-        return try {
-            if (unreachable())
-                withContext(ResponseCache.keptOnly.asContextElement(true)) { remote() }
-            else remote()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            local()
-        }
-    }
 
     /** Downloaded movies and episodes, with the seasons and shows above them. */
     fun catalog(): Catalog {
@@ -215,30 +191,6 @@ class OfflineLibrary(
     fun collection(id: String): Collection? = meta.collection(id)
 
     fun collectionMovies(id: String): List<Item>? = meta.collectionMovies(id)?.filter { has(it.id) }
-
-    /** What follows [itemId] on the device: the next downloaded episode or channel video. */
-    fun upNext(itemId: String, run: PlaylistRun?): UpNextPlay? {
-        if (run != null) {
-            val rest = run.rows.drop(run.index + 1)
-            val i = rest.indexOfFirst { has(it.itemId) }
-            if (i < 0) return null
-            return run.copy(index = run.index + 1 + i).upNext
-        }
-        catalog().let { c ->
-            val item = c.item(itemId) ?: return@let
-            val show = c.show(item) ?: return null
-            val episodes = c.episodes(show.id)
-            val next = episodes.dropWhile { it.id != itemId }.drop(1).firstOrNull() ?: return null
-            return UpNextPlay(Catalog.title(next), next.id, null, null)
-        }
-        val video = meta.video(itemId) ?: return null
-        val channel =
-            videos()
-                .filter { it.channelId == video.channelId }
-                .sortedBy { it.publishedOn ?: it.addedAt.toLocalDate() }
-        val next = channel.dropWhile { it.id != itemId }.drop(1).firstOrNull() ?: return null
-        return UpNextPlay(next.title, next.id, null, null)
-    }
 
     companion object {
         const val POPULAR = 5

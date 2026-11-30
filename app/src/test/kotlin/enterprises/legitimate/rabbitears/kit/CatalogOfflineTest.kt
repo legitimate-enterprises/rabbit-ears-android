@@ -173,6 +173,26 @@ class CatalogOfflineTest {
         assertEquals("t1", store.token)
     }
 
+    @Test
+    fun aColdStartWithNoServerOffersTheNextEpisodeWithAFile() = runBlocking {
+        val app = coldStart { db ->
+            db.account(1, "Avery")
+            db.item(10, "show", "Severance", rating = "TV-MA")
+            db.item(11, "season", "Season 1", parent = 10, season = 1)
+            db.item(12, "episode", "Good News", parent = 11, season = 1, episode = 1)
+            db.item(13, "episode", "Half Loop", parent = 11, season = 1, episode = 2)
+            db.item(14, "episode", "In Perpetuity", parent = 11, season = 1, episode = 3)
+            for ((n, missing) in listOf(12 to false, 13 to true, 14 to false)) {
+                db.edition(100 + n, of = n)
+                db.file(100 + n, 100 + n, missing)
+            }
+        }
+        assertEquals(
+            UpNextPlay("Severance · S1 E3 · In Perpetuity", uid(14), null, null),
+            upNext(app.sync!!.replica, app.activeProfile!!.id, uid(12), null),
+        )
+    }
+
     /**
      * A launch over a replica of [rows] with the server refusing every connection, browsing as the
      * profile it kept.
