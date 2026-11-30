@@ -9,6 +9,7 @@ import enterprises.legitimate.rabbitears.kit.AppModel.Phase
 import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,6 +20,9 @@ class AppModelTest {
     private val server = FakeServer()
     private val store = MemoryCredentialStore()
     private val app = AppModel(store, "Pixel 9", server.http)
+    private val replica = ReplicaFixture()
+
+    @After fun tearDown() = runBlocking { replica.remove() }
 
     @Test
     fun withoutAStoredSessionAsksToSignIn() = runBlocking {
@@ -128,8 +132,15 @@ class AppModelTest {
                 listOf(dune),
             )
             downloads.setTitle("1") { it.copy(state = TitleState.OnDevice, file = "1.mp4") }
-            downloads.setMe(Json.me())
-            val app = AppModel(store, "Pixel 9", server.http, downloads)
+            replica.keepMe(Json.me(), "http://192.168.1.20:8477")
+            val app =
+                AppModel(
+                    store,
+                    "Pixel 9",
+                    server.http,
+                    downloads,
+                    replicaDirectory = replica.directory,
+                )
             store.server = "http://192.168.1.20:8477"
             store.token = "t1"
             server.before = { throw IOException("no route to host") }
@@ -161,9 +172,16 @@ class AppModelTest {
         runBlocking {
             val downloads = downloaded()
             stored(Json.me())
-            downloads.setMe(Json.me())
+            replica.keepMe(Json.me(), "http://192.168.1.20:8477")
             server.on("GET /me", 401, "<html>401 Authorization Required</html>")
-            val app = AppModel(store, "Pixel 9", server.http, downloads)
+            val app =
+                AppModel(
+                    store,
+                    "Pixel 9",
+                    server.http,
+                    downloads,
+                    replicaDirectory = replica.directory,
+                )
             app.restore()
             assertTrue(app.offline)
             assertEquals("t1", store.token)
@@ -617,7 +635,14 @@ class AppModelTest {
     /** A fresh launch, as after the process dies, with the server out of reach. */
     private suspend fun relaunchOffline(downloads: DownloadStore): AppModel {
         server.before = { throw IOException("no route to host") }
-        return AppModel(store, "Pixel 9", server.http, downloads).also { it.restore() }
+        return AppModel(
+                store,
+                "Pixel 9",
+                server.http,
+                downloads,
+                replicaDirectory = replica.directory,
+            )
+            .also { it.restore() }
     }
 
     private fun snapshot(downloads: DownloadStore) =
@@ -719,7 +744,8 @@ class AppModelTest {
         val downloads = downloaded()
         stored(Json.me(1, mom, joan))
         server.on("POST /profiles/3/unlock", 204)
-        val app = AppModel(store, "Pixel 9", server.http, downloads)
+        val app =
+            AppModel(store, "Pixel 9", server.http, downloads, replicaDirectory = replica.directory)
         app.restore()
         assertEquals("Helga", app.activeProfile?.name)
         app.switchProfile()
@@ -735,7 +761,8 @@ class AppModelTest {
     fun aDeviceLeftAtWhoIsWatchingAsksAgainOffline() = runBlocking {
         val downloads = downloaded()
         stored(Json.me(1, mom, joan))
-        val app = AppModel(store, "Pixel 9", server.http, downloads)
+        val app =
+            AppModel(store, "Pixel 9", server.http, downloads, replicaDirectory = replica.directory)
         app.restore()
         app.switchProfile()
 
@@ -749,10 +776,10 @@ class AppModelTest {
     fun aPinProfileOpensOfflineOnlyOnAnUnlockedDeviceWithSkipPin() = runBlocking {
         val downloads = downloaded()
         stored(Json.me(1, mom, joan))
-        downloads.setMe(locked(Json.me(1, mom, joan)))
+        replica.keepMe(locked(Json.me(1, mom, joan)), "http://192.168.1.20:8477")
         assertEquals(Phase.ChoosingProfile, relaunchOffline(downloads).phase)
 
-        downloads.setMe(Json.me(1, mom, joan))
+        replica.keepMe(Json.me(1, mom, joan), "http://192.168.1.20:8477")
         store.setProfileMemory("http://192.168.1.20:8477/1", ProfileMemory(skipPin = false))
         assertEquals(Phase.ChoosingProfile, relaunchOffline(downloads).phase)
 
@@ -766,7 +793,7 @@ class AppModelTest {
     fun aProfileWithoutAPinOpensOfflineOnALockedDevice() = runBlocking {
         val downloads = downloaded()
         stored(Json.me(3, mom, joan))
-        downloads.setMe(locked(Json.me(3, mom, joan)))
+        replica.keepMe(locked(Json.me(3, mom, joan)), "http://192.168.1.20:8477")
         val app = relaunchOffline(downloads)
         assertEquals(Phase.Browsing, app.phase)
         assertEquals("Joan", app.activeProfile?.name)
@@ -776,7 +803,7 @@ class AppModelTest {
     fun switchingProfileOfflineKeepsTheDeviceAtWhoIsWatchingForTheNextLaunch() = runBlocking {
         val downloads = downloaded()
         stored(Json.me(1, mom, joan))
-        downloads.setMe(Json.me(1, mom, joan))
+        replica.keepMe(Json.me(1, mom, joan), "http://192.168.1.20:8477")
         val app = relaunchOffline(downloads)
         assertEquals("Helga", app.activeProfile?.name)
         app.switchProfile()

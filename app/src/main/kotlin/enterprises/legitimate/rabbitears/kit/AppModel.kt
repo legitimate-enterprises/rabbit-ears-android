@@ -235,16 +235,21 @@ class AppModel(
 
     /**
      * With the server out of reach and something downloaded or a replica's snapshot, browses the
-     * household as last kept: the remembered profile, unless [asksPin], else Who's watching. False
-     * leaves nothing to show.
+     * household as the replica's queue last kept it: the remembered profile, unless [asksPin], else
+     * Who's watching. False leaves nothing to show.
      */
     private fun browseOffline(api: Api): Boolean {
-        val stored = downloads ?: return false
-        if (!hasDownloads() && sync?.replica?.isEmpty != false) return false
+        val replica = sync?.replica ?: return false
+        if (!hasDownloads() && replica.isEmpty) return false
         val me =
-            stored.state.me?.let {
-                runCatching { DownloadStore.json.decodeFromString(Me.serializer(), it) }.getOrNull()
-            } ?: return false
+            store.server
+                ?.let { replica.kept(keptMe(it)) }
+                ?.let {
+                    runCatching {
+                        DownloadStore.json.decodeFromString(Me.serializer(), it.decodeToString())
+                    }
+                        .getOrNull()
+                } ?: return false
         this.api = api
         this.me = me
         offline = true
@@ -266,11 +271,16 @@ class AppModel(
         downloads?.state?.titles?.values?.any { it.state == TitleState.OnDevice } == true
 
     /**
-     * A call or a refresh found no server while browsing with something downloaded: browse what is
-     * downloaded, and [reconnect] asks again.
+     * A call or a refresh found no server while browsing with something downloaded or a replica's
+     * snapshot: browse those, and [reconnect] asks again.
      */
     private fun unreachable() {
-        if (phase == Phase.Browsing && api != null && hasDownloads()) offline = true
+        if (
+            phase == Phase.Browsing &&
+                api != null &&
+                (hasDownloads() || sync?.replica?.isEmpty == false)
+        )
+            offline = true
     }
 
     /**
@@ -593,9 +603,15 @@ class AppModel(
 
     fun signedIn(): Api = api ?: throw AppError.SignedOut
 
-    /** Keeps [me] for [browseOffline], so a launch without a server opens as this device stands. */
-    private fun keep(me: Me) =
-        downloads?.setMe(DownloadStore.json.encodeToString(Me.serializer(), me))
+    /**
+     * Keeps [me] in the replica's queue for [browseOffline], so a launch without a server opens as
+     * this device stands, and for the downloads, which read it while no screen is up.
+     */
+    private fun keep(me: Me) {
+        val json = DownloadStore.json.encodeToString(Me.serializer(), me)
+        downloads?.setMe(json)
+        store.server?.let { sync?.replica?.keep(json.toByteArray(), keptMe(it)) }
+    }
 
     /** Keeps the server's answer [me], whose household drops the downloads of profiles it lost. */
     private fun heard(me: Me) {
@@ -646,5 +662,10 @@ class AppModel(
         activeProfile = null
         pinFor = null
         phase = Phase.ChoosingProfile
+    }
+
+    companion object {
+        /** The key the replica's queue keeps the server at [base]'s last Me under. */
+        fun keptMe(base: String) = "me $base"
     }
 }

@@ -373,8 +373,16 @@ class ResponseCacheTest {
         server.on("POST /me/lock", 204)
         server.on("POST /profiles/1/unlock", 204)
         val directory = Files.createTempDirectory("responses").toFile()
+        val replica = ReplicaFixture()
         val app =
-            AppModel(credentials, "Pixel", server.http, store, ResponseCache(directory, store))
+            AppModel(
+                credentials,
+                "Pixel",
+                server.http,
+                store,
+                ResponseCache(directory, store),
+                replicaDirectory = replica.directory,
+            )
         app.restore()
         server.on(
             "GET /items",
@@ -384,7 +392,14 @@ class ResponseCacheTest {
 
         server.before = { throw IOException("no route to host") }
         val after =
-            AppModel(credentials, "Pixel", server.http, store, ResponseCache(directory, store))
+            AppModel(
+                credentials,
+                "Pixel",
+                server.http,
+                store,
+                ResponseCache(directory, store),
+                replicaDirectory = replica.directory,
+            )
         after.restore()
         assertTrue(after.offline)
         assertEquals("the library last seen", listOf("20", "21"), movies(after.signedIn()))
@@ -393,5 +408,6 @@ class ResponseCacheTest {
         server.on("POST /auth/sign-out", 204)
         after.signOut()
         assertFalse("nothing kept stays", directory.exists())
+        replica.remove()
     }
 }

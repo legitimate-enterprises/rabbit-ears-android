@@ -46,7 +46,7 @@ class CatalogOfflineTest {
                 db.item(12, "episode", "Good News", parent = 11, season = 1, episode = 1)
             }
             .close()
-        downloads.setMe(me)
+        fixture.keepMe(me)
         store.server = "https://192.168.1.20"
         store.token = "t1"
         server.before = { throw IOException("connection refused") }
@@ -156,13 +156,30 @@ class CatalogOfflineTest {
         )
     }
 
+    @Test
+    fun aColdStartWithAReplicaAndNothingDownloadedOpensTheShell() = runBlocking {
+        fixture.v1 { it.account(1, "Avery") }.close()
+        fixture.keepMe(me)
+        store.server = "https://192.168.1.20"
+        store.token = "t1"
+        server.before = { throw IOException("connection refused") }
+        val app = AppModel(store, "Pixel 9", server.http, replicaDirectory = fixture.directory)
+
+        app.restore()
+
+        assertEquals(AppModel.Phase.Browsing, app.phase)
+        assertTrue(app.offline)
+        assertEquals(uid(1), app.activeProfile?.id)
+        assertEquals("t1", store.token)
+    }
+
     /**
      * A launch over a replica of [rows] with the server refusing every connection, browsing as the
      * profile it kept.
      */
     private suspend fun coldStart(rows: (SQLiteConnection) -> Unit): AppModel {
         fixture.v1(rows = rows).close()
-        downloads.setMe(me)
+        fixture.keepMe(me)
         store.server = "https://192.168.1.20"
         store.token = "t1"
         server.before = { throw IOException("connection refused") }

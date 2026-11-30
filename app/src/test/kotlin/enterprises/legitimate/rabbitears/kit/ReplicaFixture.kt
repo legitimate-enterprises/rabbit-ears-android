@@ -101,6 +101,13 @@ class ReplicaFixture {
         }
     }
 
+    /** [me] as the app keeps it for the server at [base], which a launch out of reach opens on. */
+    suspend fun keepMe(me: String, base: String = "https://192.168.1.20") {
+        val replica = open()
+        replica.keep(me.toByteArray(), AppModel.keptMe(base))
+        replica.close()
+    }
+
     /** The name `current` holds. */
     fun current(): String = pointer.readText()
 

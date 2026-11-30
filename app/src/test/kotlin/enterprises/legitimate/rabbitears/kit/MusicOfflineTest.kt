@@ -33,7 +33,7 @@ class MusicOfflineTest {
             .replace("\"activeProfileId\":1", "\"activeProfileId\":\"${uid(1)}\"")
 
     private suspend fun launch(): AppModel {
-        downloads.setMe(me)
+        fixture.keepMe(me)
         store.server = "https://192.168.1.20"
         store.token = "t1"
         server.before = { throw IOException("connection refused") }

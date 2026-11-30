@@ -46,7 +46,7 @@ class OfflineWritesTest {
                 rows(db)
             }
             .close()
-        downloads.setMe(me)
+        fixture.keepMe(me)
         store.server = "https://192.168.1.20"
         store.token = "t1"
         server.before = { throw IOException("connection refused") }
