@@ -368,6 +368,35 @@ class ReplicaTest {
         listening.cancel()
     }
 
+    /** An upsert's own conflict clause rules the triggers it fires, so theirs cannot be IGNORE. */
+    @Test
+    fun aWriteOfTwoUpsertsThatEachUpdateNamesItsGroupOnce() = runBlocking {
+        val replica = fixture.v1 { db ->
+            db.account(1, "Avery")
+            db.item(10, "movie", "Dune")
+            db.item(11, "movie", "Arrival")
+            db.watch(10, 1)
+            db.watch(11, 1)
+        }
+        val changes = Channel<Replica.Group>(Channel.UNLIMITED)
+        val listening =
+            launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+                replica.changes.collect { changes.send(it) }
+            }
+        replica.write { db ->
+            for (item in listOf(10, 11)) db.execute(
+                "INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, " +
+                    "changed_at) VALUES (?, ?, 0, 1, 1, 1) ON CONFLICT (account_id, item_id) " +
+                    "DO UPDATE SET watched = 1",
+                idBytes(1),
+                idBytes(item),
+            )
+        }
+        assertEquals(Replica.Group.Watched, withTimeout(5_000) { changes.receive() })
+        assertTrue(changes.isEmpty)
+        listening.cancel()
+    }
+
     @Test
     fun wipingDeletesTheReplicaAndTheQueue() = runBlocking {
         val replica = fixture.open()

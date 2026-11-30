@@ -333,12 +333,14 @@ class Replica(val directory: File) {
                     it.getText(0)
                 }
             // Each table a group names, as the commit it changes; temp triggers see the writer's
-            // changes alone, which are all of them.
+            // changes alone, which are all of them. An upsert's conflict clause overrides a
+            // trigger's, so the insert avoids the conflict rather than ignoring it.
             for (table in GROUPS.values.flatten().toSet().filter(tables::contains)) {
                 for (event in listOf("INSERT", "UPDATE", "DELETE")) {
                     writer.execute(
                         "CREATE TEMP TRIGGER \"touched_${table}_$event\" AFTER $event ON main.\"$table\" " +
-                            "BEGIN INSERT OR IGNORE INTO touched VALUES ('$table'); END",
+                            "BEGIN INSERT INTO touched SELECT '$table' " +
+                            "WHERE NOT EXISTS (SELECT 1 FROM touched WHERE name = '$table'); END",
                     )
                 }
             }
