@@ -22,6 +22,7 @@ import enterprises.legitimate.rabbitears.api.models.SignInResult
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.UnlockRequest
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -203,7 +204,10 @@ class AppModel(
         runCatching { api.call { system.getHealth() } }.onSuccess { nameServer(it.serverName) }
     }
 
-    /** Resumes the stored session, or asks to sign in when there is none or it was revoked. */
+    /**
+     * Resumes the stored session, or asks to sign in when there is none or it was revoked. With the
+     * last Me kept, it opens on that at once and takes the server's when it comes.
+     */
     suspend fun restore() {
         val server = store.server?.let(ServerEndpoint::parse)
         val token = store.token
@@ -214,6 +218,13 @@ class AppModel(
         phase = Phase.Starting
         val api = Api(server, token, http, ::lockedOut, cache, ::unreachable)
         connect(server, token, fresh = false)
+        val kept = kept()
+        if (kept != null) {
+            enter(api, kept, launching = true)
+            refresh(api)
+            refreshName(api)
+            return
+        }
         try {
             enter(api, api.call { auth.getMe() }, launching = true)
             refreshName(api)
@@ -224,29 +235,89 @@ class AppModel(
                 if (!browseOffline(api)) phase = Phase.Unreachable
                 return
             }
-            store.token = null
-            downloads?.wipe()
-            cache?.clear()
-            ClientErrors.shared?.clear()
-            end(wipe = true)
+            forget()
             phase = Phase.SignedOut
         }
     }
 
+    /** The Me the replica's queue keeps, while there is a library or a download to show with it. */
+    private fun kept(): Me? {
+        val replica = sync?.replica ?: return null
+        if (!hasDownloads() && replica.isEmpty) return null
+        val kept = store.server?.let { replica.kept(keptMe(it)) } ?: return null
+        return runCatching {
+            DownloadStore.json.decodeFromString(Me.serializer(), kept.decodeToString())
+        }
+            .getOrNull()
+    }
+
     /**
-     * With the server out of reach and something downloaded or a replica's snapshot, browses the
-     * household as the replica's queue last kept it: the remembered profile, unless [asksPin], else
-     * Who's watching. False leaves nothing to show.
+     * The server's Me after a launch opened on the kept one. The profile shown still active takes
+     * it in place; a server answering otherwise takes the launch as it would have gone. A server
+     * that does not answer leaves the kept one, browsed offline, and a pick or switch made
+     * meanwhile stands.
+     */
+    private suspend fun refresh(api: Api) {
+        val shown = phase to activeProfile?.id
+        val fresh =
+            try {
+                api.call { auth.getMe() }
+            } catch (e: Exception) {
+                if (this.api !== api) return
+                if (ApiError.from(e)?.code != "unauthorized") {
+                    offline = true
+                    cache?.profile = activeProfile?.id
+                    return
+                }
+                forget()
+                me = null
+                activeProfile = null
+                this.api = null
+                phase = Phase.SignedOut
+                return
+            }
+        if (
+            this.api !== api ||
+                store.token == null ||
+                phase != shown.first ||
+                activeProfile?.id != shown.second
+        )
+            return
+        val active =
+            fresh.profiles.firstOrNull {
+                it.id == shown.second && !it.pending && it.revokedAt == null
+            }
+        if (
+            phase == Phase.Browsing &&
+                (fresh.locked == true || fresh.activeProfileId != shown.second || active == null)
+        ) {
+            phase = Phase.Starting
+            return enter(api, fresh, launching = true)
+        }
+        me = fresh.also(::heard)
+        if (active != null) activeProfile = active
+    }
+
+    /** Drops the session and what it kept on this device. */
+    private suspend fun forget() {
+        store.token = null
+        downloads?.wipe()
+        cache?.clear()
+        ClientErrors.shared?.clear()
+        end(wipe = true)
+    }
+
+    /**
+     * With the server out of reach, no Me kept in the replica and something downloaded or a
+     * replica's snapshot, browses the household as the downloads last kept it: the remembered
+     * profile, unless [asksPin], else Who's watching. False leaves nothing to show.
      */
     private fun browseOffline(api: Api): Boolean {
         val replica = sync?.replica ?: return false
         if (!hasDownloads() && replica.isEmpty) return false
-        val kept =
-            store.server?.let { replica.kept(keptMe(it))?.decodeToString() }
-                // Only for installs not online since the replica arrived, which kept no Me in it.
-                ?: downloads?.state?.me
         val me =
-            kept?.let {
+            // Only for installs not online since the replica arrived, which kept no Me in it.
+            downloads?.state?.me?.let {
                 runCatching { DownloadStore.json.decodeFromString(Me.serializer(), it) }.getOrNull()
             } ?: return false
         this.api = api
@@ -434,11 +505,16 @@ class AppModel(
      */
     suspend fun unlock(profile: Account, pin: String? = null) {
         val api = signedIn()
+        // Who's watching shows before its lock is answered; a lock the server took after this
+        // unlock would undo it.
+        locking?.await()
         try {
             api.call { profiles.unlockProfile(profile.id, UnlockRequest(pin)) }
         } catch (e: Exception) {
             if (ApiError.from(e)?.code == "forbidden") throw AppError.WrongPin
-            throw AppError.from(e, AppError.SignedOut)
+            // Out of reach, a profile without a PIN is switched to on this device alone.
+            val failure = AppError.from(e, AppError.SignedOut)
+            if (failure != AppError.Unreachable || profile.hasPin) throw failure
         }
         me = me?.copy(activeProfileId = profile.id, locked = false)?.also(::keep)
     }
@@ -461,9 +537,19 @@ class AppModel(
             cache?.profile = null
             return
         }
-        runCatching { signedIn().call { profiles.lockDevice() } }
-            .onSuccess { me = me?.copy(locked = true) }
+        val api = api ?: return
+        val sent = CompletableDeferred<Unit>()
+        locking = sent
+        try {
+            runCatching { api.call { profiles.lockDevice() } }
+                .onSuccess { me = me?.copy(locked = true) }
+        } finally {
+            sent.complete(Unit)
+        }
     }
+
+    /** The lock last sent, which an unlock waits on. */
+    private var locking: CompletableDeferred<Unit>? = null
 
     suspend fun suggestCeilings(form: AddKidForm): CeilingSuggestion? = runCatching {
         signedIn().call { profiles.suggestCeilings(form.birthday) }
@@ -628,8 +714,8 @@ class AppModel(
         pinFor = null
         profileMemory = store.profileMemory(memoryKey(me))
         if (launching && profileMemory.remember && resume()) return
-        if (me.locked != true) lock()
         phase = Phase.ChoosingProfile
+        if (me.locked != true) lock()
     }
 
     /**

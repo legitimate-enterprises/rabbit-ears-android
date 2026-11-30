@@ -796,6 +796,9 @@ class AppModelTest {
         assertEquals(Phase.ChoosingProfile, relaunchOffline(downloads).phase)
 
         store.setProfileMemory("http://192.168.1.20:8477/1", ProfileMemory())
+        // Left at Who's watching, the last launch kept the device locked.
+        assertEquals(Phase.ChoosingProfile, relaunchOffline(downloads).phase)
+        replica.keepMe(Json.me(1, mom, joan), "http://192.168.1.20:8477")
         val opened = relaunchOffline(downloads)
         assertEquals(Phase.Browsing, opened.phase)
         assertEquals("Helga", opened.activeProfile?.name)
