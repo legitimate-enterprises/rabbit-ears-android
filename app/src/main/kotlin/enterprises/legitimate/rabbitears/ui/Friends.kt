@@ -256,7 +256,10 @@ private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
                 fontWeight = FontWeight.Bold,
             )
         }
-        Text(friend.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.weight(1f)) {
+            Text(friend.name, style = MaterialTheme.typography.titleMedium)
+            friend.household?.let { Text(it, color = Palette.secondary) }
+        }
         Box {
             IconButton({ open = true }) {
                 Icon(painterResource(R.drawable.ic_more), "More for ${friend.name}")

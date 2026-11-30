@@ -14,9 +14,16 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
- * A friend: their name and color only, one with no color of its own wearing the one its id picks.
+ * A friend, or a request's sender: their name and color, one with no color of its own wearing the
+ * one its id picks.
  */
-data class FriendCard(val id: String, val name: String, val color: String)
+data class FriendCard(
+    val id: String,
+    val name: String,
+    val color: String,
+    /** The name of the friend's household, as share lists label them. */
+    val household: String? = null,
+)
 
 /**
  * The active adult's friends and friend requests as the replica holds them, which are what
@@ -110,8 +117,9 @@ class FriendsModel(
                         )
                     },
                     db.rows(
-                        "SELECT c.id, c.name, c.color FROM friendship f " +
+                        "SELECT c.id, c.name, c.color, h.name FROM friendship f " +
                             "JOIN account_card c ON c.id = CASE WHEN f.a_id = ?1 THEN f.b_id ELSE f.a_id END " +
+                            "LEFT JOIN household h ON h.id = c.household_id " +
                             "WHERE (f.a_id = ?1 OR f.b_id = ?1) AND c.revoked_at IS NULL " +
                             "AND NOT COALESCE(c.pending, 0) ORDER BY c.name COLLATE NOCASE, c.id",
                         me,
@@ -121,6 +129,7 @@ class FriendsModel(
                             Uid.text(id),
                             it.getText(1),
                             color(id, if (it.isNull(2)) null else it.getText(2)),
+                            if (it.isNull(3)) null else it.getText(3),
                         )
                     },
                 )

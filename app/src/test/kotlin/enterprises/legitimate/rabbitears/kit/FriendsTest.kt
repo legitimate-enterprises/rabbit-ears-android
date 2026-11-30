@@ -91,6 +91,12 @@ class FriendsTest {
             db.account(1, "Avery")
             db.account(2, "Robin", kind = "kid")
             db.account(3, "Cy")
+            db.execute(
+                "INSERT INTO household(id, name, adult_id, created_at, modified_at) " +
+                    "VALUES (?, 'The Zeds', ?, 0, 0)",
+                idBytes(8),
+                idBytes(10),
+            )
             db.friend(10, "zed", color = "#2E6B5B")
             db.friend(11, "Bea")
             db.friend(12, "Gone", revoked = true)
@@ -189,6 +195,11 @@ class FriendsTest {
         assertEquals(listOf("Bea", "zed"), model.friends.map { it.name })
         assertEquals("#2E6B5B", model.friends.last().color)
         assertEquals(ProfileColors.PALETTE[11 % 8], model.friends.first().color)
+    }
+
+    @Test
+    fun aFriendCarriesTheirHouseholdsName() {
+        assertEquals(listOf("The Zeds", "The Zeds"), model.friends.map { it.household })
     }
 
     @Test
