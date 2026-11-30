@@ -235,7 +235,6 @@ class SyncSessionTest {
         until { app.live.notice != null }
         assertEquals("Couldn't save watch progress.", app.live.notice)
         assertEquals("Couldn't save a playlist share.", SyncSession.rejected("createPlaylistShare"))
-        assertEquals("Couldn't save an allow list.", SyncSession.rejected("disallowItem"))
         assertEquals("Couldn't save a favorite.", SyncSession.rejected("putFavorite"))
         assertEquals("Couldn't save a favorite.", SyncSession.rejected("deleteFavorite"))
         assertEquals("Couldn't save a change.", SyncSession.rejected("lockDevice"))

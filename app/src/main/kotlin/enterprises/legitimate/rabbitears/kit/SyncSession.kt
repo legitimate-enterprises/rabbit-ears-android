@@ -110,7 +110,6 @@ private constructor(
                     "Kids" to "a kids' content setting",
                     "recordPlay" to "a play",
                     "Preferences" to "profile settings",
-                    "llowItem" to "an allow list",
                     "Favorite" to "a favorite",
                 )
             return "Couldn't save ${named.firstOrNull { it.first in operation }?.second ?: "a change"}."
