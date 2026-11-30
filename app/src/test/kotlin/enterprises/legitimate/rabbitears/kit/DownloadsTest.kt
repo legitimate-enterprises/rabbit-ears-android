@@ -104,20 +104,9 @@ class DownloadsTest {
     private fun asked(call: FakeServer.Call) =
         Regex(""""itemId":"?(\w+)""").findAll(call.body).map { it.groupValues[1] }.toList()
 
-    /** Answers every metadata call a save makes, so a plan can be filed. */
-    private fun quietMeta() {
-        server.on("GET /items/1", body = Json.item("1", "movie", "Dune"))
-        server.on("GET /items/2", body = Json.item("2", "movie", "Flow"))
-        server.on("GET /items/1/artwork/poster", 404)
-        server.on("GET /items/1/artwork/backdrop", 404)
-        server.on("GET /items/2/artwork/poster", 404)
-        server.on("GET /items/2/artwork/backdrop", 404)
-    }
-
     private suspend fun filed(target: DownloadTarget = DownloadTarget(itemId = "1")) {
-        quietMeta()
         val plan = downloads.plan(api, "1", target, "Dune", DownloadQuality.original)
-        downloads.add(api, plan)
+        downloads.add(plan)
     }
 
     @Test
@@ -126,7 +115,6 @@ class DownloadsTest {
         filed()
         assertEquals(1, scheduled)
         assertEquals(TitleState.Pending, store.title("1")?.state)
-        assertTrue("its metadata is kept", store.meta("item-1").exists())
 
         server.on("POST /profiles/1/downloads/batch", body = batch(claimed("1", "5", "converting")))
         server.on(
@@ -166,84 +154,6 @@ class DownloadsTest {
         )
         assertNull("its claim is let go of", store.title("1")?.claim)
         assertTrue(store.local("1", "1") != null)
-    }
-
-    @Test
-    fun aRequestIsScheduledBeforeItsMetadataIsFetched() = runBlocking {
-        server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1")))
-        var kept: Boolean? = null
-        whenScheduled = { kept = store.meta("item-1").exists() }
-        filed()
-        assertEquals(false, kept)
-        assertTrue(store.meta("item-1").exists())
-    }
-
-    @Test
-    fun aSeasonAndItsShowAreFetchedOnceForAllTheirEpisodes() = runBlocking {
-        val episodes = (11..13).map { "$it" }
-        val titles = episodes.map { title(it, "episode") }.toTypedArray()
-        server.on("POST /profiles/1/downloads/resolve", body = resolution(*titles))
-        server.on("GET /items/9", body = Json.item("9", "show"))
-        server.on("GET /items/10", body = Json.item("10", "season", parent = 9))
-        for (id in episodes) server.on(
-            "GET /items/$id",
-            body = Json.item(id, "episode", parent = 10),
-        )
-        for (id in 9L..13L) {
-            server.on("GET /items/$id/artwork/poster", 404)
-            server.on("GET /items/$id/artwork/backdrop", 404)
-        }
-        val plan =
-            downloads.plan(api, "1", DownloadTarget(itemId = "9"), "Show", DownloadQuality.original)
-        downloads.add(api, plan)
-
-        assertEquals(1, server.called("GET /items/9").size)
-        assertEquals(1, server.called("GET /items/10").size)
-        assertEquals(1, server.called("GET /items/10/artwork/poster").size)
-        for (id in episodes) assertTrue(store.meta("item-$id").exists())
-        assertTrue(store.meta("item-9").exists())
-    }
-
-    @Test
-    fun aTitlesArtworkIsKeptAtTheAddressItsDataCarriesElseAtItsIdAddress() = runBlocking {
-        server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1")))
-        server.on(
-            "GET /items/1",
-            body =
-                Json.item("1", "movie", "Dune").removeSuffix("}") +
-                    ""","posterUrl":"/api/v2/artwork/w500/p.jpg"}""",
-        )
-        server.on("GET /artwork/w500/p.jpg", body = "jpg")
-        server.on("GET /items/1/artwork/backdrop", 404)
-        downloads.add(
-            api,
-            downloads.plan(
-                api,
-                "1",
-                DownloadTarget(itemId = "1"),
-                "Dune",
-                DownloadQuality.original,
-            ),
-        )
-        assertEquals("jpg", DownloadMeta(store).art("/api/v2/artwork/w500/p.jpg")?.let(::String))
-        assertTrue(server.called("GET /items/1/artwork/poster").isEmpty())
-        assertEquals(1, server.called("GET /items/1/artwork/backdrop").size)
-        assertTrue(server.calls.none { it.query?.contains("v=") == true })
-    }
-
-    @Test
-    fun syncFetchesMetadataThatFailedToArriveBefore() = runBlocking {
-        server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1")))
-        server.on("GET /collections/9", 404)
-        server.on("GET /items/1", 404)
-        val target = DownloadTarget(collectionId = "9")
-        downloads.add(api, downloads.plan(api, "1", target, "Pack", DownloadQuality.original))
-        assertFalse(store.meta("item-1").exists())
-
-        quietMeta()
-        server.on("POST /profiles/1/downloads/sync", body = """{"keep":[1],"remove":[]}""")
-        downloads.sync(api, "1")
-        assertTrue(store.meta("item-1").exists())
     }
 
     @Test
@@ -629,10 +539,6 @@ class DownloadsTest {
         assertFalse(downloads.run(api, { "1" }, emptySet(), unmetered = true))
         assertEquals(TitleState.Pending, store.title("2")?.state)
 
-        store.record("1", "1", 300, watched = false, atMs = 1_000)
-        server.on("PUT /profiles/1/watch-state/1", 401, proxied)
-        downloads.sync(api, "1")
-        server.on("PUT /profiles/1/watch-state/1", body = Json.watch(1, position = 300))
         server.on("POST /profiles/1/downloads/sync", 401, proxied)
         downloads.sync(api, "1")
         assertEquals(TitleState.OnDevice, store.title("1")?.state)
@@ -642,18 +548,11 @@ class DownloadsTest {
 
     /** A proxy in front of the server may answer 404 with a body of its own. */
     @Test
-    fun a404TheServerDidNotSendKeepsTheProfilesRequestsDownloadsAndChanges() = runBlocking {
+    fun a404TheServerDidNotSendKeepsTheProfilesRequestsAndDownloads() = runBlocking {
         val proxied = "<html>404 Not Found</html>"
         server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1")))
         filed(DownloadTarget(collectionId = "9"))
         store.setTitle("1") { it.copy(state = TitleState.OnDevice, file = "1.mp4") }
-        store.record("1", "1", 300, watched = false, atMs = 1_000)
-
-        server.on("PUT /profiles/1/watch-state/1", 404, proxied)
-        downloads.sync(api, "1")
-        assertEquals(listOf("1"), store.unsynced("1").map { it.itemId })
-
-        server.on("PUT /profiles/1/watch-state/1", body = Json.watch(1, position = 300))
         server.on("POST /profiles/1/downloads/sync", 404, proxied)
         downloads.sync(api, "1")
         assertEquals(TitleState.OnDevice, store.title("1")?.state)
@@ -680,9 +579,7 @@ class DownloadsTest {
         assertEquals(51, plan.count)
         assertEquals(51L, plan.bytes)
         assertTrue(plan.big)
-        server.on("GET /profiles/1/playlists/3", 404)
-        for (id in 1L..51L) server.on("GET /items/$id", 404)
-        downloads.add(api, plan, dontAskAgain = true)
+        downloads.add(plan, dontAskAgain = true)
         assertFalse(
             downloads
                 .plan(api, "1", DownloadTarget(playlistId = "4"), "Mix", DownloadQuality.original)
@@ -691,43 +588,16 @@ class DownloadsTest {
     }
 
     @Test
-    fun syncSendsOfflineChangesOldestFirstWithWhenTheyHappened() = runBlocking {
+    fun syncDropsWhatTheProfileMayNoLongerSee() = runBlocking {
         server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1"), title("2")))
         filed(DownloadTarget(collectionId = "9"))
-        store.record("1", "2", 500, watched = false, atMs = 2_000)
-        store.record("1", "1", 300, watched = false, atMs = 1_000)
-        server.on("PUT /profiles/1/watch-state/1", body = Json.watch(1, position = 300))
-        server.on("PUT /profiles/1/watch-state/2", body = Json.watch(2, watched = true))
         server.on("POST /profiles/1/downloads/sync", body = """{"keep":[1],"remove":[2]}""")
         server.on("GET /collections/9", 404)
         // A refresh that fails leaves what sync dropped.
         server.on("POST /profiles/1/downloads/resolve", 500, "{}")
         downloads.sync(api, "1")
-
-        val puts = server.calls.filter { it.route.startsWith("PUT /profiles/1/watch-state/") }
-        assertEquals(
-            listOf("PUT /profiles/1/watch-state/1", "PUT /profiles/1/watch-state/2"),
-            puts.map { it.route },
-        )
-        assertTrue(puts[0].body.contains("\"at\":\"1970-01-01T00:00:01Z\""))
-        assertTrue(store.unsynced("1").isEmpty())
         assertNull("the server no longer lets it be seen", store.title("2"))
         assertEquals(listOf("1"), store.requests("1").single().titles)
-    }
-
-    @Test
-    fun syncSendsAnOfflineDismissalAsOneWithWhenItHappened() = runBlocking {
-        server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1")))
-        filed()
-        store.dismiss("1", "1", atMs = 1_000)
-        server.on("DELETE /profiles/1/watch-state/1/position", 204)
-        server.on("POST /profiles/1/downloads/sync", body = """{"keep":[1],"remove":[]}""")
-        downloads.sync(api, "1")
-
-        val sent = server.called("DELETE /profiles/1/watch-state/1/position").single()
-        assertEquals("at=1970-01-01T00:00:01Z", sent.query)
-        assertTrue(server.calls.none { it.route.startsWith("PUT /profiles/1/watch-state/") })
-        assertTrue(store.unsynced("1").isEmpty())
     }
 
     @Test
@@ -738,7 +608,6 @@ class DownloadsTest {
         server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1"), title("2")))
         downloads.sync(api, "1")
         assertEquals(listOf("1", "2"), store.requests("1").single().titles)
-        assertTrue(store.meta("item-2").exists())
     }
 
     @Test
@@ -765,14 +634,8 @@ class DownloadsTest {
         server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1")))
         filed()
         val before = scheduled
-        store.record("1", "1", 300, watched = false, atMs = 1_000)
-        server.on("PUT /profiles/1/watch-state/1", 503, "{}")
-        downloads.sync(api, "1")
-        assertEquals(before + 1, scheduled)
-
-        server.on("PUT /profiles/1/watch-state/1", body = Json.watch(1, position = 300))
         server.on("POST /profiles/1/downloads/sync", 500, "{}")
         downloads.sync(api, "1")
-        assertEquals(before + 2, scheduled)
+        assertEquals(before + 1, scheduled)
     }
 }

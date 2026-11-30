@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import enterprises.legitimate.rabbitears.R
-import enterprises.legitimate.rabbitears.RabbitEarsApp
 import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.Library
@@ -144,12 +143,9 @@ fun DownloadDialog(ask: DownloadAsk, onDone: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var dontAsk by remember { mutableStateOf(false) }
     val notify = notificationAsker()
-    val process = LocalContext.current.applicationContext as RabbitEarsApp
     val add = { p: DownloadPlan ->
         notify()
-        val dontAskAgain = dontAsk
-        // Outlives the dialog, which closes at once rather than wait on a big request's metadata.
-        process.scope.launch { downloads.add(api, p, dontAskAgain) }
+        downloads.add(p, dontAsk)
         onDone()
     }
     val big = plan

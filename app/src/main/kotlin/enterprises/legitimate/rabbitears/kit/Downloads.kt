@@ -11,11 +11,7 @@ import enterprises.legitimate.rabbitears.api.models.DownloadSyncInput
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 import enterprises.legitimate.rabbitears.api.models.Error.Code as ErrorCode
-import enterprises.legitimate.rabbitears.api.models.WatchStateInput
 import java.io.IOException
-import java.time.Instant
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -50,8 +46,6 @@ class Downloads(
     private val snapshot: (Api) -> CapabilitySnapshot,
     private val pollMs: Long = POLL_MS,
 ) {
-    private val meta = DownloadMeta(store)
-
     fun request(profileId: String, target: DownloadTarget) = store.request(profileId, target)
 
     suspend fun plan(
@@ -77,19 +71,15 @@ class Downloads(
         )
     }
 
-    /**
-     * Files the plan and starts fetching, then keeps its metadata, which a big request takes long
-     * to fetch; [dontAskAgain] stops big requests asking first.
-     */
-    suspend fun add(api: Api, plan: DownloadPlan, dontAskAgain: Boolean = false) {
+    /** Files the plan and starts fetching; [dontAskAgain] stops big requests asking first. */
+    fun add(plan: DownloadPlan, dontAskAgain: Boolean = false) {
         if (dontAskAgain)
             store.setSettings(
                 plan.profileId,
                 store.settings(plan.profileId).copy(dontAskBig = true),
             )
-        val request = store.put(plan.profileId, plan.target, plan.name, plan.quality, plan.resolved)
+        store.put(plan.profileId, plan.target, plan.name, plan.quality, plan.resolved)
         schedule()
-        meta.save(api, plan.profileId, request, plan.resolved)
     }
 
     fun remove(profileId: String, target: DownloadTarget) {
@@ -409,15 +399,14 @@ class Downloads(
     }
 
     /**
-     * While online as the profile: sends its offline watch changes oldest first, removes what it
-     * may no longer see, and brings each request up to what it stands for now. The server's
-     * not_found for the profile deletes what it keeps, its unauthorized everything; a proxy's 401
-     * or 404 deletes nothing. What already waits is fetched whether or not the rest went through.
+     * While online as the profile: removes what it may no longer see, and brings each request up to
+     * what it stands for now. The server's not_found for the profile deletes what it keeps, its
+     * unauthorized everything; a proxy's 401 or 404 deletes nothing. What already waits is fetched
+     * whether or not the rest went through.
      */
     suspend fun sync(api: Api, profileId: String) {
         try {
             try {
-                pushWatch(api, profileId)
                 val ids = store.titles(profileId).map { it.itemId }
                 if (ids.isNotEmpty()) {
                     val answer =
@@ -443,42 +432,7 @@ class Downloads(
         }
     }
 
-    /** Each change carries when it was made, so the server keeps whichever is later. */
-    suspend fun pushWatch(api: Api, profileId: String) {
-        for (mark in store.unsynced(profileId)) {
-            val at = OffsetDateTime.ofInstant(Instant.ofEpochMilli(mark.atMs), ZoneOffset.UTC)
-            val input = WatchStateInput(mark.watched, mark.positionMs, mark.editionId, at)
-            val state =
-                try {
-                    if (mark.dismissed) {
-                        api.call { profiles.dismissWatchState(profileId, mark.itemId, at) }
-                        store.synced(profileId, mark.copy(synced = true), mark.atMs)
-                        continue
-                    }
-                    api.call { profiles.putWatchState(profileId, mark.itemId, input) }
-                } catch (e: Exception) {
-                    // A title gone from the server takes its change with it.
-                    if (ApiError.from(e)?.code != "not_found") throw e
-                    store.synced(profileId, mark.copy(synced = true), mark.atMs)
-                    continue
-                }
-            val answered =
-                LocalWatch(
-                    state.itemId,
-                    state.positionMs,
-                    state.watched,
-                    state.changedAt.toInstant().toEpochMilli(),
-                    synced = true,
-                    mark.editionId,
-                )
-            store.synced(profileId, answered, mark.atMs)
-        }
-    }
-
-    /**
-     * Re-resolves each of the profile's requests; one whose target is gone goes. A title the
-     * request covers is kept again when its metadata never arrived.
-     */
+    /** Re-resolves each of the profile's requests; one whose target is gone goes. */
     private suspend fun refresh(api: Api, profileId: String) {
         for (request in store.requests(profileId)) {
             val resolved =
@@ -489,14 +443,7 @@ class Downloads(
                     if (ApiError.from(e)?.code == "not_found") store.remove(request.id)
                     continue
                 }
-            val now = store.put(profileId, request.target, request.name, request.quality, resolved)
-            val covered = now.titles.toSet()
-            meta.save(
-                api,
-                profileId,
-                now,
-                resolved.filter { it.itemId in covered && !meta.has(it) },
-            )
+            store.put(profileId, request.target, request.name, request.quality, resolved)
         }
     }
 

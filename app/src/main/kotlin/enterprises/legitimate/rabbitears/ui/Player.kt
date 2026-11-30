@@ -174,6 +174,7 @@ private fun PlayerScreen(route: Route.Player) {
             local = local,
             preferLocal = store?.settings(nav.catalog.profileId)?.preferLocal == true,
             offline = nav.catalog.offline,
+            queue = nav.catalog.queue,
         )
     }
     val catalog = nav.catalog.catalog
@@ -223,9 +224,7 @@ private fun PlayerScreen(route: Route.Player) {
         onDispose {
             capabilities.close()
             sessions.launch {
-                // Played from the device while the server answers: it hears of it now.
-                if (model.stop() && !nav.app.offline)
-                    runCatching { nav.downloads?.pushWatch(nav.catalog.api, nav.catalog.profileId) }
+                model.stop()
                 nav.catalog.refreshWatchState(route.itemId)
             }
         }

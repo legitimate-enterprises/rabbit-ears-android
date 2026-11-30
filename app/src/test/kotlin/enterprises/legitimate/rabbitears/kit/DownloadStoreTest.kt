@@ -151,12 +151,12 @@ class DownloadStoreTest {
         assertEquals(listOf("201"), kept.titles)
 
         fetched("102")
-        store.record("1", "102", 0, watched = true, atMs = 5)
+        store.finished("1", "102")
         assertNull("watched, it is removed", store.title("102"))
         store.flush()
         assertFalse(store.media("102.m4a").exists())
 
-        store.record("1", "201", 0, watched = true, atMs = 5)
+        store.finished("1", "201")
         assertTrue(store.title("201") != null)
     }
 
@@ -175,7 +175,7 @@ class DownloadStoreTest {
         val episode =
             store.put("1", item("101"), "E1", q, listOf(title("101", Kind.episode, watched = true)))
         assertEquals(listOf("101"), episode.titles)
-        store.record("1", "101", 0, watched = true, atMs = 5)
+        store.finished("1", "101")
         assertTrue(store.title("101") != null)
     }
 
@@ -251,13 +251,11 @@ class DownloadStoreTest {
         store.put("1", item("1"), "A", q, listOf(title("1")))
         store.put("2", item("2"), "B", q, listOf(title("2")))
         fetched("1")
-        store.meta("item-1").apply { parentFile!!.mkdirs() }.writeText("{}")
         store.wipe()
         assertTrue(store.state.requests.isEmpty())
         assertTrue(store.state.titles.isEmpty())
         store.flush()
         assertFalse(store.media("1.m4a").exists())
-        assertFalse(store.meta("item-1").exists())
         assertTrue(DownloadStore(dir).state.requests.isEmpty())
     }
 
@@ -377,37 +375,5 @@ class DownloadStoreTest {
         assertEquals("\"e1\"", resumed.etag)
         assertEquals(40L, resumed.receivedBytes)
         assertEquals("1", again.next()?.itemId)
-    }
-
-    @Test
-    fun localChangesWaitOldestFirstAndALaterOneOutlivesTheSync() {
-        store.put(
-            "1",
-            DownloadTarget(playlistId = "1"),
-            "P",
-            q,
-            listOf(title("1", Kind.movie), title("2", Kind.movie)),
-        )
-        store.record("1", "2", 500, watched = false, atMs = 20)
-        store.record("1", "1", 300, watched = false, atMs = 10)
-        assertEquals(listOf("1", "2"), store.unsynced("1").map { it.itemId })
-
-        val sent = store.unsynced("1").first()
-        store.record("1", "1", 900, watched = false, atMs = 30)
-        store.synced("1", sent.copy(synced = true), sentAtMs = sent.atMs)
-        assertEquals("the later change still waits", 900L, store.watch("1", "1")?.positionMs)
-        assertFalse(store.watch("1", "1")!!.synced)
-
-        val server = LocalWatch("2", 0, watched = true, atMs = 40, synced = true)
-        store.synced("1", server, sentAtMs = 20)
-        assertEquals(true, store.watch("1", "2")?.watched)
-    }
-
-    @Test
-    fun aResolveSeedsWatchStateButNotOverAnUnsentChange() {
-        store.put("1", item("1"), "A", q, listOf(title("1", Kind.movie)))
-        store.record("1", "1", 700, watched = false, atMs = 10)
-        store.put("1", item("1"), "A", q, listOf(title("1", Kind.movie, watched = true)))
-        assertEquals(700L, store.watch("1", "1")?.positionMs)
     }
 }

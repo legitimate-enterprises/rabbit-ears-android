@@ -1,26 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
-import enterprises.legitimate.rabbitears.api.models.Collection
-import enterprises.legitimate.rabbitears.api.models.DownloadTitle.Kind
 import enterprises.legitimate.rabbitears.api.models.Item
-import enterprises.legitimate.rabbitears.api.models.MusicAlbum
-import enterprises.legitimate.rabbitears.api.models.MusicArtist
-import enterprises.legitimate.rabbitears.api.models.MusicSong
-import enterprises.legitimate.rabbitears.api.models.Playlist
-import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
-import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
-import enterprises.legitimate.rabbitears.api.models.WatchState
-import enterprises.legitimate.rabbitears.api.models.YouTubeChannel
-import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
-import java.time.Instant
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
-
-/** A change made on this device, as the server would answer it. */
-fun LocalWatch.asWatchState(): WatchState {
-    val at = OffsetDateTime.ofInstant(Instant.ofEpochMilli(atMs), ZoneOffset.UTC)
-    return WatchState(itemId, positionMs, watched, 0, at, editionId, at)
-}
 
 /** What Shuffle may play of [titles]: those with a file that [plays]. */
 fun OfflineLibrary?.playable(titles: List<Item>): List<Item> = titles.filter {
@@ -31,168 +11,56 @@ fun OfflineLibrary?.playable(titles: List<Item>): List<Item> = titles.filter {
 fun OfflineLibrary?.plays(itemId: String) = this == null || !isUnreachable || has(itemId)
 
 /**
- * What one profile has on this device, in the shapes the server answers with, so the usual models
- * and screens show it when the server can't be reached. [unreachable] is whether the app already
- * knows the server is out of reach, so nothing waits on it.
+ * What one profile can play from this device. [unreachable] is whether the app already knows the
+ * server is out of reach, so nothing waits on it.
  */
 class OfflineLibrary(
     private val store: DownloadStore,
+    private val replica: Replica,
     val profileId: String,
     private val unreachable: () -> Boolean = { false },
 ) {
-    private val meta = DownloadMeta(store)
-
     val isUnreachable: Boolean
         get() = unreachable()
 
-    private fun onDevice(kind: Kind) =
-        store.titles(profileId).filter { it.kind == kind && it.state == TitleState.OnDevice }
-
     fun has(itemId: String) = store.onDevice(profileId, itemId) != null
 
+    /** A title finished from the device leaves the containers whose library drops watched ones. */
+    fun finished(itemId: String) = store.finished(profileId, itemId)
+
+    /** Whether the profile has the title watched, as the replica holds it. */
+    suspend fun watched(itemId: String): Boolean = replica.read { db ->
+        db.rows(
+                "SELECT watched FROM watch_state WHERE account_id = ? AND item_id = ?",
+                Uid.bytes(profileId),
+                Uid.bytes(itemId),
+            ) {
+                it.getLong(0) == 1L
+            }
+            .firstOrNull() == true
+    }
+
     /**
-     * Every id playable from this device: each downloaded title and the containers above it, so a
-     * show, season, album, artist or channel counts once any one of its titles is.
+     * Every id playable from this device: each downloaded title and what holds it in the replica,
+     * so a show, season, album, artist or channel counts once any one of its titles is.
      */
-    fun playableIds(): Set<String> =
-        store
-            .titles(profileId)
-            .filter { it.state == TitleState.OnDevice }
-            .flatMap { t ->
-                listOf(t.itemId) +
-                    when (t.kind) {
-                        Kind.movie,
-                        Kind.episode ->
-                            generateSequence(meta.item(t.itemId)) { it.parentId?.let(meta::item) }
-                                .map { it.id }
-                        Kind.song ->
-                            meta
-                                .song(t.itemId)
-                                ?.let { sequenceOf(it.albumId, it.artistId, it.albumArtistId) }
-                                .orEmpty()
-                        Kind.video -> listOfNotNull(meta.video(t.itemId)?.channelId).asSequence()
-                    }
-            }
-            .toSet()
-
-    /** Downloaded movies and episodes, with the seasons and shows above them. */
-    fun catalog(): Catalog {
+    suspend fun playableIds(): Set<String> {
         val titles =
-            (onDevice(Kind.movie) + onDevice(Kind.episode)).mapNotNull { meta.item(it.itemId) }
-        val items = titles.flatMap { generateSequence(it) { i -> i.parentId?.let(meta::item) } }
-        return Catalog(items.distinctBy { it.id }, watchStates())
-    }
-
-    fun watchStates(): List<WatchState> = store.watches(profileId).map { it.asWatchState() }
-
-    fun watchState(itemId: String): WatchState? = store.watch(profileId, itemId)?.asWatchState()
-
-    /** Keeps a change made with no server, as of now, for the next sync. */
-    fun record(
-        itemId: String,
-        positionMs: Long,
-        watched: Boolean,
-        editionId: String? = null,
-        ended: Boolean = true,
-    ) =
-        store.record(
-            profileId,
-            itemId,
-            if (watched) 0 else positionMs,
-            watched,
-            System.currentTimeMillis(),
-            editionId,
-            ended,
-        )
-
-    /** Keeps a dismissal made with no server, as of now, for the next sync. */
-    fun dismiss(itemId: String) = store.dismiss(profileId, itemId, System.currentTimeMillis())
-
-    fun songs(): List<MusicSong> =
-        onDevice(Kind.song)
-            .mapNotNull { meta.song(it.itemId) }
-            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-
-    fun albums(): List<MusicAlbum> = songs().map { it.albumId }.distinct().mapNotNull(meta::album)
-
-    fun artists(): List<MusicArtist> =
-        songs()
-            .flatMap { listOf(it.artistId, it.albumArtistId) }
-            .distinct()
-            .mapNotNull(meta::artist)
-            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-
-    fun album(id: String): AlbumDetail? {
-        val album = meta.album(id) ?: return null
-        val songs =
-            songs()
-                .filter { it.albumId == id }
-                .sortedWith(compareBy({ it.discNumber ?: 0 }, { it.trackNumber ?: 0 }))
-        return AlbumDetail(album, songs)
-    }
-
-    fun songsBy(artistId: String): List<MusicSong> =
-        songs()
-            .filter { it.artistId == artistId || it.albumArtistId == artistId }
-            .sortedWith(
-                compareBy({ it.albumTitle }, { it.discNumber ?: 0 }, { it.trackNumber ?: 0 }),
-            )
-
-    fun artist(id: String): ArtistDetail? {
-        val artist = meta.artist(id) ?: return null
-        val albums =
-            songsBy(id)
-                .map { it.albumId }
-                .distinct()
-                .mapNotNull(meta::album)
-                .sortedByDescending { it.year ?: 0 }
-        return ArtistDetail(artist, songsBy(id).take(POPULAR), albums)
-    }
-
-    /** Downloaded videos with this device's watch state, newest first. */
-    fun videos(): List<YouTubeVideo> =
-        onDevice(Kind.video)
-            .mapNotNull { meta.video(it.itemId) }
-            .map { v ->
-                store.watch(profileId, v.id)?.let {
-                    v.copy(watched = it.watched, positionMs = it.positionMs)
-                } ?: v
+            store.titles(profileId).filter { it.state == TitleState.OnDevice }.map { it.itemId }
+        if (titles.isEmpty()) return emptySet()
+        val ids = "SELECT unhex(value, '-') FROM json_each(?1)"
+        val above = replica.read { db ->
+            db.rows(
+                "WITH RECURSIVE up(id) AS ($ids UNION " +
+                    "SELECT i.parent_id FROM item i JOIN up ON i.id = up.id " +
+                    "WHERE i.parent_id IS NOT NULL) " +
+                    "SELECT id FROM up UNION " +
+                    "SELECT artist_id FROM item WHERE artist_id IS NOT NULL AND id IN ($ids)",
+                ReplicaRows.json(titles),
+            ) {
+                Uid.text(it.getBlob(0))
             }
-            .sortedByDescending { it.publishedOn ?: it.addedAt.toLocalDate() }
-
-    fun inProgress(): List<YouTubeVideo> = videos().filter { it.positionMs > 0 && !it.watched }
-
-    fun channels(): List<YouTubeChannel> =
-        videos()
-            .map { it.channelId }
-            .distinct()
-            .mapNotNull(meta::channel)
-            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-
-    fun channel(id: String): ChannelDetail? =
-        meta.channel(id)?.let { ChannelDetail(it, videos().filter { v -> v.channelId == id }) }
-
-    fun video(id: String): YouTubeVideo? = videos().firstOrNull { it.id == id }
-
-    fun playlists(): List<Playlist> =
-        store.requests(profileId).mapNotNull { r ->
-            r.target.playlistId?.let { meta.playlist(profileId, it) }
         }
-
-    fun entries(playlistId: String): List<PlaylistEntry>? = meta.entries(profileId, playlistId)
-
-    /** The playlist's rows that are on the device, in play order. */
-    fun playOrder(playlistId: String): List<PlaylistPlayOrderItem>? =
-        meta.playOrder(profileId, playlistId)?.filter { has(it.itemId) }
-
-    fun collections(): List<Collection> =
-        store.requests(profileId).mapNotNull { r -> r.target.collectionId?.let(meta::collection) }
-
-    fun collection(id: String): Collection? = meta.collection(id)
-
-    fun collectionMovies(id: String): List<Item>? = meta.collectionMovies(id)?.filter { has(it.id) }
-
-    companion object {
-        const val POPULAR = 5
+        return titles.toSet() + above
     }
 }

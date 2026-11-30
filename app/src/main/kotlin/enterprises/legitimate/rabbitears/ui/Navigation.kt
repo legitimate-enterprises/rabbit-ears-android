@@ -1,12 +1,14 @@
 package enterprises.legitimate.rabbitears.ui
 
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.CatalogModel
 import enterprises.legitimate.rabbitears.kit.CollectionsModel
-import enterprises.legitimate.rabbitears.kit.DownloadState
 import enterprises.legitimate.rabbitears.kit.DownloadedFilter
 import enterprises.legitimate.rabbitears.kit.Downloads
 import enterprises.legitimate.rabbitears.kit.FavoritesModel
@@ -94,20 +96,14 @@ class Navigator(
 
     /** Each list's filters by its name, kept while the app runs and gone on the next launch. */
     val listFilters = mutableStateMapOf<String, Filters>()
-    private var playableOf: DownloadState? = null
-    private var playableIds = emptySet<String>()
+    private var playableIds by mutableStateOf(emptySet<String>())
 
-    /**
-     * What this device can play, read again as downloads change, and so for a composable to follow.
-     */
-    fun playable(): Set<String>? {
-        val library = offline ?: return null
-        val state = downloads?.store?.state
-        if (state !== playableOf) {
-            playableOf = state
-            playableIds = library.playableIds()
-        }
-        return playableIds
+    /** What this device can play, as [readPlayable] last read it, for a composable to follow. */
+    fun playable(): Set<String>? = playableIds.takeIf { offline != null }
+
+    /** Reads again what this device can play, as on each change to the downloads. */
+    suspend fun readPlayable() {
+        playableIds = offline?.playableIds().orEmpty()
     }
 
     /** Whether [itemId] plays now: from the server, or from this device while the server is out. */

@@ -79,21 +79,6 @@ data class StoredTitle(
         get() = if (sizeBytes <= 0) 0.0 else minOf(1.0, receivedBytes.toDouble() / sizeBytes)
 }
 
-/**
- * A profile's watch state as this device last knew it, [synced] once the server has it. A
- * [dismissed] change only took the title out of progress, so it is sent as a dismissal.
- */
-@Serializable
-data class LocalWatch(
-    val itemId: String,
-    val positionMs: Long,
-    val watched: Boolean,
-    val atMs: Long,
-    val synced: Boolean,
-    val editionId: String? = null,
-    val dismissed: Boolean = false,
-)
-
 /** One profile's downloads settings on this device; [keep] is keep-after-watched by library. */
 @Serializable
 data class ProfileDownloadSettings(
@@ -113,7 +98,6 @@ data class DeviceDownloadSettings(
 data class DownloadState(
     val requests: List<DownloadRequest> = emptyList(),
     val titles: Map<String, StoredTitle> = emptyMap(),
-    val watch: Map<String, Map<String, LocalWatch>> = emptyMap(),
     val profiles: Map<String, ProfileDownloadSettings> = emptyMap(),
     val device: DeviceDownloadSettings = DeviceDownloadSettings(),
     /** The signed-in household as last read, for browsing with no server; JSON of a Me. */
@@ -254,10 +238,7 @@ class DownloadStore(
     /** What of [resolved] a request keeps: a container leaves out what its policy removes. */
     fun kept(profileId: String, container: Boolean, resolved: List<DownloadTitle>) =
         resolved.filter {
-            it.available &&
-                !(container &&
-                    watchedNow(profileId, it) &&
-                    !keeps(profileId, it.libraryId, it.kind))
+            it.available && !(container && it.watched && !keeps(profileId, it.libraryId, it.kind))
         }
 
     fun newBytes(titles: List<DownloadTitle>) =
@@ -296,13 +277,11 @@ class DownloadStore(
                 keep
                     .filter { it.itemId !in s.titles }
                     .associate { it.itemId to stored(it, request.quality) }
-            val seeded = keep.fold(s.watch) { w, t -> seed(w, profileId, t) }
             s.copy(
                 requests =
                     if (existing == null) s.requests + request
                     else s.requests.map { if (it.id == existing.id) request else it },
                 titles = s.titles + added,
-                watch = seeded,
                 nextId = if (existing == null) s.nextId + 1 else s.nextId,
             )
         }
@@ -339,7 +318,6 @@ class DownloadStore(
     fun wipe(profileId: String) = update { s ->
         s.copy(
             requests = s.requests.filter { it.profileId != profileId },
-            watch = s.watch - profileId,
             profiles = s.profiles - profileId,
         )
     }
@@ -394,7 +372,7 @@ class DownloadStore(
      */
     fun prune(me: Me) {
         if (me.household?.adultId != me.activeProfileId) return
-        val known = state.requests.map { it.profileId } + state.profiles.keys + state.watch.keys
+        val known = state.requests.map { it.profileId } + state.profiles.keys
         (known.toSet() - me.profiles.map { it.id }.toSet()).forEach(::wipe)
     }
 
@@ -479,66 +457,12 @@ class DownloadStore(
     fun retry(itemId: String) =
         setTitle(itemId) { it.copy(state = TitleState.Pending, error = null) }
 
-    fun watch(profileId: String, itemId: String) = state.watch[profileId]?.get(itemId)
-
-    fun watches(profileId: String) = state.watch[profileId].orEmpty().values
-
     /**
-     * Once watched and [ended], a title a container covers in a library that does not keep watched
-     * titles leaves that container. Until then it stays, whose playback may still be under way; the
-     * next sync applies it should playback never get to end.
+     * A title the profile finished playing from the device leaves each container of a library that
+     * does not keep watched titles.
      */
-    fun record(
-        profileId: String,
-        itemId: String,
-        positionMs: Long,
-        watched: Boolean,
-        atMs: Long,
-        editionId: String? = null,
-        ended: Boolean = true,
-    ) = update { s ->
-        val mark = LocalWatch(itemId, positionMs, watched, atMs, synced = false, editionId)
-        val watch = s.watch + (profileId to (s.watch[profileId].orEmpty() + (itemId to mark)))
-        s.copy(
-            watch = watch,
-            requests = if (ended) policed(s, profileId, itemId, watched) else s.requests,
-        )
-    }
-
-    /**
-     * Takes the title out of progress as of [atMs], keeping whether it was watched. A change not
-     * yet sent keeps its own time with the position forgotten, so the play it records still counts.
-     */
-    fun dismiss(profileId: String, itemId: String, atMs: Long) = update { s ->
-        val local = s.watch[profileId]?.get(itemId)
-        val mark =
-            if (local != null && !local.synced && !local.dismissed) local.copy(positionMs = 0)
-            else
-                LocalWatch(
-                    itemId,
-                    0,
-                    local?.watched == true,
-                    atMs,
-                    synced = false,
-                    local?.editionId,
-                    dismissed = true,
-                )
-        s.copy(watch = s.watch + (profileId to (s.watch[profileId].orEmpty() + (itemId to mark))))
-    }
-
-    /** The changes still to send, oldest first, as the server must apply them. */
-    fun unsynced(profileId: String) = watches(profileId).filter { !it.synced }.sortedBy { it.atMs }
-
-    /**
-     * Takes the server's state for a title, unless this device changed it since [sentAtMs]: what
-     * was sent then is synced, a later local change still waits.
-     */
-    fun synced(profileId: String, mark: LocalWatch, sentAtMs: Long? = null) = update { s ->
-        val local = s.watch[profileId]?.get(mark.itemId)
-        if (local != null && !local.synced && sentAtMs != null && local.atMs > sentAtMs)
-            return@update s
-        val watch = s.watch + (profileId to (s.watch[profileId].orEmpty() + (mark.itemId to mark)))
-        s.copy(watch = watch, requests = policed(s, profileId, mark.itemId, mark.watched))
+    fun finished(profileId: String, itemId: String) = update { s ->
+        s.copy(requests = policed(s, profileId, itemId, true))
     }
 
     private fun policed(s: DownloadState, profileId: String, itemId: String, watched: Boolean) =
@@ -554,31 +478,6 @@ class DownloadStore(
                 }
         }
 
-    private fun watchedNow(profileId: String, title: DownloadTitle): Boolean {
-        val local = watch(profileId, title.itemId)
-        return if (local != null && !local.synced) local.watched else title.watched
-    }
-
-    /** The server's watch state for a title, unless this device has a change yet to send. */
-    private fun seed(
-        watch: Map<String, Map<String, LocalWatch>>,
-        profileId: String,
-        title: DownloadTitle,
-    ): Map<String, Map<String, LocalWatch>> {
-        val mine = watch[profileId].orEmpty()
-        if (mine[title.itemId]?.synced == false) return watch
-        val mark =
-            LocalWatch(
-                title.itemId,
-                title.positionMs,
-                title.watched,
-                mine[title.itemId]?.atMs ?: 0,
-                synced = true,
-                title.editionId,
-            )
-        return watch + (profileId to (mine + (title.itemId to mark)))
-    }
-
     private fun stored(title: DownloadTitle, quality: DownloadQuality) =
         StoredTitle(
             title.itemId,
@@ -591,9 +490,6 @@ class DownloadStore(
         )
 
     fun media(name: String) = File(dir, "media/$name")
-
-    /** Where the title's metadata, as the server answered it, is kept. */
-    fun meta(key: String) = File(dir, "meta/$key.json")
 
     private fun deleteFiles(title: StoredTitle) {
         title.file?.let {

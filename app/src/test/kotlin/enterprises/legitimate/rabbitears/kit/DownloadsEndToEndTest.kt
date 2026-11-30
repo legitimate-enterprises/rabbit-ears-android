@@ -79,9 +79,8 @@ class DownloadsEndToEndTest {
                 DownloadQuality.original,
             )
         assertEquals(1, plan.count)
-        downloader.add(api, plan)
+        downloader.add(plan)
         assertTrue(scheduled > 0)
-        assertTrue("its metadata is kept", store.meta("item-$movie").exists())
 
         downloader.run(api, { profile }, emptySet(), unmetered = true)
         val title = store.title(movie)!!
@@ -179,7 +178,7 @@ class DownloadsEndToEndTest {
                 DownloadQuality.aac256,
             )
         assertEquals(SONGS, plan.count)
-        downloader.add(api, plan)
+        downloader.add(plan)
 
         downloader.run(api, { profile }, emptySet(), unmetered = false)
         val songs = store.state.titles.values

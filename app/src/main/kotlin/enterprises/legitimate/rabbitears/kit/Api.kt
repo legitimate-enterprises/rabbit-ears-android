@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Cache
+import okhttp3.CacheControl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -103,9 +104,17 @@ class Api(
             throw e
         }
 
-    /** The bytes at a server path, such as `/api/v2/artwork/w500/abc.jpg`, with the status. */
-    fun bytes(path: String): Fetched = runCatching {
-        http.newCall(Request.Builder().url(endpoint.resolve(path)).build()).execute().use {
+    /**
+     * The bytes at a server path, such as `/api/v2/artwork/w500/abc.jpg`, with the status; when
+     * [kept], only what the disk cache holds, which answers 504 without it.
+     */
+    fun bytes(path: String, kept: Boolean = false): Fetched = runCatching {
+        val request =
+            Request.Builder()
+                .url(endpoint.resolve(path))
+                .apply { if (kept) cacheControl(CacheControl.FORCE_CACHE) }
+                .build()
+        http.newCall(request).execute().use {
             Fetched(it.code, if (it.isSuccessful) it.body.bytes() else null)
         }
     }

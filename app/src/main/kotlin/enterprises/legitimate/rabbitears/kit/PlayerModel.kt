@@ -18,6 +18,7 @@ import enterprises.legitimate.rabbitears.api.models.ThroughputTelemetry
 import enterprises.legitimate.rabbitears.api.models.TrackSelection
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import java.io.IOException
+import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToLong
 import kotlinx.coroutines.CoroutineScope
@@ -127,6 +128,8 @@ class PlayerModel(
     private val local: LocalCopy? = null,
     private val preferLocal: Boolean = false,
     private val offline: OfflineLibrary? = null,
+    /** Where a local copy's watch state goes, sent on once the server answers. */
+    private val queue: ActionQueue? = null,
 ) {
     var stream by mutableStateOf<PlaybackStream?>(null)
         private set
@@ -155,6 +158,8 @@ class PlayerModel(
     private var sent: CapabilitySnapshot? = null
     private var reporter: Job? = null
     private var stopped = false
+    private var savedMs: Long? = null
+    private var finished = false
     /** Rises with every start, so an answer to an older one is dropped. */
     private var attempt = 0
 
@@ -583,7 +588,7 @@ class PlayerModel(
     val isLocal: Boolean
         get() = LocalPlayback.isLocal(stream)
 
-    /** Plays the device's copy; its progress is kept on the device with when it happened. */
+    /** Plays the device's copy; its progress is queued with when it happened. */
     private suspend fun playLocal(startMs: Long) {
         val copy = local ?: return
         error = null
@@ -602,14 +607,30 @@ class PlayerModel(
     }
 
     /**
-     * Keeps the position, and whether it counts as watched, on the device. Only once playback has
-     * [ended] may that remove the title's file, which must not happen under the player or before Up
-     * next is resolved.
+     * Queues each new position, watched as it was, until past the watched share, which is one
+     * finished play, queued once, after which nothing more is. Only once playback has [ended] may
+     * the finished play remove the title's file, which must not happen under the player or before
+     * Up next is resolved.
      */
-    private fun recordLocal(positionMs: Long, ended: Boolean = false) {
+    private suspend fun recordLocal(positionMs: Long, ended: Boolean = false) {
         val copy = local ?: return
-        val watched = LocalPlayback.watched(positionMs, copy.runtimeMs)
-        offline?.record(itemId, positionMs, watched, copy.editionId, ended)
+        val queue = queue
+        if (!finished && savedMs != positionMs && queue != null) {
+            savedMs = positionMs
+            finished = LocalPlayback.watched(positionMs, copy.runtimeMs)
+            runCatching {
+                if (finished) queue.recordPlay(itemId, copy.editionId, profileId, Instant.now())
+                else
+                    queue.putWatchState(
+                        offline?.watched(itemId) == true,
+                        positionMs,
+                        copy.editionId,
+                        itemId,
+                        profileId,
+                    )
+            }
+        }
+        if (ended && finished) offline?.finished(itemId)
     }
 
     private fun fail(e: Exception) {
