@@ -18,9 +18,9 @@ Ears server or is invited to one, on a phone or a tablet.
 - The app reports errors worth the server admin's attention to the server's
   Logs: an answer it cannot read, a refusal it has no flow for, an internal
   error put in front of the person, a crash, and a playback failure the
-  server is not otherwise told of. They wait on the device, scrubbed of
-  credentials and addresses, until the server answers, and go with the
-  sign-in.
+  server is not otherwise told of. They wait on the device until a request
+  to the server succeeds, are sent once as written for the server to scrub
+  and cut, and go with the sign-in.
 - `make test-e2e` downloads a movie from a real server, resumes it from half
   and decodes it, and reads an error the app reports back from the server's
   logs, and fills a replica from a fresh sign-in whose tables, views and

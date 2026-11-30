@@ -18,9 +18,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 /**
- * Errors worth the server admin's attention, queued in [file] for the signed-in device and sent to
- * the server's Logs once it answers. Writes are synchronous, so an entry taken just before the
- * process dies is on disk. [shared] is the one the app reports to, set at launch.
+ * Errors worth the server admin's attention, queued in [file] for the signed-in device and sent as
+ * written, once, to the server's Logs, which scrubs, cuts and names them. Writes are synchronous,
+ * so an entry taken just before the process dies is on disk. [shared] is the one the app reports
+ * to, set at launch.
  */
 class ClientErrors(
     private val file: File,
@@ -31,62 +32,35 @@ class ClientErrors(
     private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    enum class Outcome {
-        Sent,
-        Dropped,
-        Kept,
-        Delayed,
-    }
-
-    /** [taken] is when each entry of the last hour was taken, so the cap outlasts a relaunch. */
-    @Serializable
-    private data class Queue(
-        val entries: List<ClientError> = emptyList(),
-        val taken: List<Long> = emptyList(),
-    )
+    @Serializable private data class Queue(val entries: List<ClientError> = emptyList())
 
     @Volatile private var queue = read()
 
-    /** Each context and message taken this launch. */
-    private val seen = mutableSetOf<String>()
-
     private var sending = false
-
-    @Volatile private var notBefore = 0L
 
     val entries: List<ClientError>
         get() = queue.entries
 
-    /** Whether a send may go now, past any wait a refusal or a failure set. */
-    val due: Boolean
-        get() = now() >= notBefore
-
-    /** Takes one error, bounded and scrubbed, unless taken already this launch or past the cap. */
+    /** Takes one error as written, the server's minimum length aside. */
     @Synchronized
     fun report(context: String, message: String, detail: String? = null) {
-        val at = now()
+        if (!signedIn()) return
         val entry =
             ClientError(
-                id = uuid7(at),
-                at = OffsetDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneOffset.UTC),
-                message = bounded(scrub(message), MESSAGE).ifEmpty { "Unknown error" },
-                context = bounded(scrub(context), CONTEXT).ifEmpty { "app" },
-                detail = detail?.let { bounded(scrub(it), DETAIL) }?.ifEmpty { null },
+                at = OffsetDateTime.ofInstant(Instant.ofEpochMilli(now()), ZoneOffset.UTC),
+                message = message.ifEmpty { "Unknown error" },
+                context = context.ifEmpty { "app" },
+                detail = detail?.ifEmpty { null },
             )
-        val key = entry.context + "\n" + entry.message
-        if (key in seen || !signedIn()) return
-        val taken = queue.taken.filter { at - it < HOUR_MS }
-        if (taken.size >= PER_HOUR) return
-        seen += key
-        write(Queue((queue.entries + entry).takeLast(KEPT), taken + at))
+        write(Queue(queue.entries + entry))
     }
 
     fun report(error: Throwable, context: String = where(error)) =
         report(context, describe(error), error.stackTraceToString())
 
-    /** Sends what is queued on [scope] when due, so the caller never waits on it. */
+    /** Sends what is queued on [scope], so the caller never waits on it. */
     fun send(api: Api) {
-        if (api.token == null || queue.entries.isEmpty() || !due) return
+        if (api.token == null || queue.entries.isEmpty()) return
         synchronized(this) {
             if (sending) return
             sending = true
@@ -101,50 +75,27 @@ class ClientErrors(
     }
 
     /**
-     * Sends the queue oldest first, [BATCH] at a time, until it is empty or the server declines.
+     * Sends the queue oldest first, [BATCH] at a time. Each batch leaves the queue before it goes,
+     * so none is sent twice, whatever the server answers or if the process dies meanwhile.
      */
     suspend fun flush(api: Api) {
         while (true) {
             val batch =
-                queue.entries.take(BATCH).ifEmpty {
+                take().ifEmpty {
                     return
                 }
-            var retryAfter: Int? = null
-            val status =
-                try {
-                    withContext(Dispatchers.IO) {
-                        api.system.reportClientErrors(
-                            ClientErrorBatch(appVersion, osVersion, batch),
-                        )
-                    }
-                    204
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    ApiError.from(e)?.also { retryAfter = it.retryAfter }?.status
+            try {
+                withContext(Dispatchers.IO) {
+                    api.system.reportClientErrors(ClientErrorBatch(appVersion, osVersion, batch))
                 }
-            when (outcome(status)) {
-                Outcome.Sent,
-                Outcome.Dropped -> remove(batch.mapNotNull { it.id }.toSet())
-                Outcome.Kept -> {
-                    notBefore = now() + RETRY_MS
-                    return
-                }
-                Outcome.Delayed -> {
-                    notBefore = now() + (retryAfter ?: 60) * 1000L
-                    return
-                }
-            }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {}
         }
     }
 
     /** Forgets everything, as the signed-in device goes. */
-    @Synchronized
-    fun clear() {
-        seen.clear()
-        notBefore = 0
-        write(Queue())
-    }
+    @Synchronized fun clear() = write(Queue())
 
     /**
      * Queues what nothing caught, then hands it to the handler already set, so the crash proceeds;
@@ -159,8 +110,8 @@ class ClientErrors(
     }
 
     @Synchronized
-    private fun remove(ids: Set<String>) =
-        write(queue.copy(entries = queue.entries.filter { it.id !in ids }))
+    private fun take(): List<ClientError> =
+        queue.entries.take(BATCH).also { write(Queue(queue.entries.drop(it.size))) }
 
     private fun read(): Queue = runCatching {
         json.decodeFromString(Queue.serializer(), file.readText())
@@ -181,15 +132,8 @@ class ClientErrors(
     companion object {
         @Volatile var shared: ClientErrors? = null
 
+        /** The most entries the server takes in one batch. */
         const val BATCH = 25
-        /** Well under the server's 100 an hour from one device, which counts resends. */
-        const val PER_HOUR = 50
-        const val KEPT = 100
-        const val MESSAGE = 1000
-        const val CONTEXT = 100
-        const val DETAIL = 4000
-        const val HOUR_MS = 60 * 60 * 1000L
-        const val RETRY_MS = 30_000L
 
         private val json = Serializer.kotlinxSerializationJson
 
@@ -218,35 +162,6 @@ class ClientErrors(
         fun bounded(text: String, max: Int): String =
             if (text.codePointCount(0, text.length) <= max) text
             else text.substring(0, text.offsetByCodePoints(0, max))
-
-        private val url =
-            Regex("""\b([a-zA-Z][a-zA-Z0-9+.-]*://)(?:[^\s/?#@"'<>]*@)?([^\s?#"'<>]*)[^\s"'<>]*""")
-        /** Sentence punctuation after a URL, which belongs to the sentence. */
-        private val TRAILING = charArrayOf('.', ',', ';', ':', ')', '!')
-        private val bearer = Regex("""(?i)\bbearer\s+\S+""")
-        private val email =
-            Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}""")
-        private val opaque = Regex("""[A-Za-z0-9_-]{32,}""")
-        private val uuid =
-            Regex("""[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}""")
-
-        /**
-         * [text] with each URL's user info, query and fragment gone, and bearer tokens, email
-         * addresses and token-like runs (32 or more URL-safe characters with a digit, other than a
-         * UUID) redacted. A URL ends at whitespace or a quote.
-         */
-        fun scrub(text: String): String =
-            text
-                .replace(url) {
-                    val tail = it.value.takeLastWhile { c -> c in TRAILING }
-                    (it.groupValues[1] + it.groupValues[2]).trimEnd(*TRAILING) + tail
-                }
-                .replace(bearer, "Bearer [redacted]")
-                .replace(email, "[email]")
-                .replace(opaque) {
-                    val run = it.value
-                    if (run.none(Char::isDigit) || uuid.matches(run)) run else "[redacted]"
-                }
 
         /**
          * Whether the shown [error] is worth reporting: an internal error, or a 4xx the app has no
@@ -292,15 +207,5 @@ class ClientErrors(
         fun describe(error: Throwable): String =
             ApiError.from(error)?.let { "${it.status} ${it.code}: ${it.message}" }
                 ?: listOfNotNull(error.javaClass.simpleName, error.message).joinToString(": ")
-
-        /** What an answer to a batch does with it; null is no answer, as with no network. */
-        fun outcome(status: Int?): Outcome =
-            when {
-                status == null || status >= 500 -> Outcome.Kept
-                status in 200..299 -> Outcome.Sent
-                status == 429 -> Outcome.Delayed
-                // Any other refusal, 400 and 413 among them, would be refused again.
-                else -> Outcome.Dropped
-            }
     }
 }
