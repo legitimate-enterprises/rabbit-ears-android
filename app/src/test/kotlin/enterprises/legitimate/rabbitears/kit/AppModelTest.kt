@@ -740,6 +740,18 @@ class AppModelTest {
     }
 
     @Test
+    fun anInstallNotOnlineSinceTheReplicaArrivedOpensOfflineOnTheDownloadsMe() = runBlocking {
+        val downloads = downloaded()
+        stored(Json.me(3, mom, joan))
+        downloads.setMe(Json.me(3, mom, joan))
+        val app = relaunchOffline(downloads)
+        assertEquals(Phase.Browsing, app.phase)
+        assertTrue(app.offline)
+        assertEquals("Joan", app.activeProfile?.name)
+        assertEquals("nothing is copied into the replica", emptyList<String>(), replica.kept())
+    }
+
+    @Test
     fun aKidWhoSwitchedFromAPinAdultNeverReopensAsTheAdultOffline() = runBlocking {
         val downloads = downloaded()
         stored(Json.me(1, mom, joan))

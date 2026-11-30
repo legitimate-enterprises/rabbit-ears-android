@@ -241,15 +241,14 @@ class AppModel(
     private fun browseOffline(api: Api): Boolean {
         val replica = sync?.replica ?: return false
         if (!hasDownloads() && replica.isEmpty) return false
+        val kept =
+            store.server?.let { replica.kept(keptMe(it))?.decodeToString() }
+                // Only for installs not online since the replica arrived, which kept no Me in it.
+                ?: downloads?.state?.me
         val me =
-            store.server
-                ?.let { replica.kept(keptMe(it)) }
-                ?.let {
-                    runCatching {
-                        DownloadStore.json.decodeFromString(Me.serializer(), it.decodeToString())
-                    }
-                        .getOrNull()
-                } ?: return false
+            kept?.let {
+                runCatching { DownloadStore.json.decodeFromString(Me.serializer(), it) }.getOrNull()
+            } ?: return false
         this.api = api
         this.me = me
         offline = true
