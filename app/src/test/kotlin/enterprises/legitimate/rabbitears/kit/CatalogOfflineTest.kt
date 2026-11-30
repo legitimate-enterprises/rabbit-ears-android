@@ -142,7 +142,7 @@ class CatalogOfflineTest {
         }
         val session = app.sync!!
         val profile = app.activeProfile!!.id
-        val collections = CollectionsModel(app.api!!, session.replica, profile)
+        val collections = CollectionsModel(session.replica, profile)
         collections.load()
         assertEquals("by name", listOf(uid(7), uid(6)), collections.collections.map { it.id })
         assertEquals(listOf(uid(30), uid(31)), collections.movies(uid(6))?.map { it.id })

@@ -47,16 +47,12 @@ class CollectionsTest {
 
     @After fun tearDown() = runBlocking { synced.remove() }
 
-    private fun json(n: Int, name: String, movies: Int = 2, customOrder: Boolean = false) =
-        Json.collection("\"${uid(n)}\"", name, movies = movies, customOrder = customOrder)
-
     private fun ids(vararg n: Int) = n.map(::uid)
 
     @Test
     fun loadsWhatTheHouseholdAndProfileMaySeeByName() = runBlocking {
         assertTrue(model.loaded)
         assertEquals(ids(6, 7, 8), model.collections.map { it.id })
-        assertEquals(listOf("Movie night", "Rainy days"), model.custom.map { it.name })
         assertEquals(
             listOf("3 movies", "0 movies", "1 movie"),
             model.collections.map { it.caption },
@@ -81,7 +77,7 @@ class CollectionsTest {
     fun beforeTheFirstSnapshotNothingIsLoaded() = runBlocking {
         val empty = ReplicaFixture()
         try {
-            val unread = CollectionsModel(server.api(), empty.open(), uid(1))
+            val unread = CollectionsModel(empty.open(), uid(1))
             unread.load()
             assertFalse(unread.loaded)
             assertNull(unread.error)
@@ -139,84 +135,6 @@ class CollectionsTest {
         model.load()
         assertEquals(true, model.collections.first { it.id == uid(7) }.customOrder)
         assertEquals(ids(11, 10, 12), model.movies(uid(7))!!.map { it.id })
-    }
-
-    @Test
-    fun createTrimsTheNameAndSkipsABlankOne() = runBlocking {
-        server.on("POST /collections", 201, json(1, "Rainy day picks"))
-        assertNull(model.create("  "))
-        assertEquals(uid(1), model.create("  Rainy day picks ")?.id)
-        assertTrue(server.calls.single().body.contains(""""name":"Rainy day picks""""))
-        assertEquals(ids(6, 7, 1, 8), model.collections.map { it.id })
-    }
-
-    @Test
-    fun renameReplacesTheCollectionInPlace() = runBlocking {
-        server.on("PUT /collections/${uid(7)}", body = json(7, "Cozy picks"))
-        assertTrue(model.rename(model.collections[1], "Cozy picks"))
-        assertEquals(
-            listOf("Comet saga", "Cozy picks", "Rainy days"),
-            model.collections.map { it.name },
-        )
-    }
-
-    @Test
-    fun deleteDropsItFromTheList() = runBlocking {
-        server.on("DELETE /collections/${uid(7)}", 204)
-        assertTrue(model.delete(model.collections[1]))
-        assertEquals(ids(6, 8), model.collections.map { it.id })
-    }
-
-    @Test
-    fun addingAndRemovingAMovieRefreshesItsCount() = runBlocking {
-        val path = "/collections/${uid(7)}/movies/${uid(13)}"
-        server.on("PUT $path", 204)
-        server.on("DELETE $path", 204)
-        server.on("GET /collections/${uid(7)}", body = json(7, "Movie night", movies = 3))
-        assertTrue(model.add(uid(7), uid(13)))
-        assertEquals(3, model.collections[1].movieCount)
-        assertTrue(model.remove(uid(7), uid(13)))
-        assertEquals(1, server.called("PUT $path").size)
-        assertEquals(1, server.called("DELETE $path").size)
-    }
-
-    @Test
-    fun movingSendsTheIndexAndTheListShowsTheFlagTheServerSet() = runBlocking {
-        val path = "/collections/${uid(8)}/movies/${uid(13)}/position"
-        server.on("PUT $path", body = json(8, "Rainy days", customOrder = true))
-        assertTrue(model.move(uid(8), uid(13), 2))
-        assertEquals("""{"position":2}""", server.called("PUT $path").single().body)
-        assertEquals(true, model.collections[2].customOrder)
-    }
-
-    @Test
-    fun aRefusedMoveIsNamedAndLeavesTheFlagAlone() = runBlocking {
-        server.error(
-            "PUT /collections/${uid(6)}/movies/${uid(10)}/position",
-            403,
-            "forbidden",
-            "Not yours to edit.",
-        )
-        assertFalse(model.move(uid(6), uid(10), 0))
-        assertEquals("Not yours to edit.", model.error)
-        assertEquals(false, model.collections[0].customOrder)
-    }
-
-    @Test
-    fun resettingClearsTheFlag() = runBlocking {
-        synced.replica.write { db -> db.collect(13, 7, position = 0) }
-        model.load()
-        assertEquals(true, model.collections[1].customOrder)
-        server.on("DELETE /collections/${uid(7)}/order", body = json(7, "Movie night"))
-        assertTrue(model.resetOrder(uid(7)))
-        assertEquals(false, model.collections[1].customOrder)
-    }
-
-    @Test
-    fun aRefusalIsNamedAndReportedAsFailure() = runBlocking {
-        server.error("PUT /collections/2/movies/5", 403, "forbidden", "Not yours to edit.")
-        assertFalse(model.add("2", "5"))
-        assertEquals("Not yours to edit.", model.error)
     }
 
     @Test

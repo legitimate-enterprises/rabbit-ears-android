@@ -46,7 +46,7 @@ enum class SmartType {
 
 /** The fields each kind's rules may test, as the server's catalog has them. */
 object SmartCatalog {
-    /** Read from the list owner's own data; a collection takes none of them. */
+    /** Read from the list owner's own data. */
     val PERSONAL = setOf(watched, playCount, favorite)
 
     private val MOVIES =
@@ -84,13 +84,12 @@ object SmartCatalog {
     private val MUSIC =
         listOf(title, artist, album, year, genre, duration, explicit, lossless, playCount, favorite)
 
-    /** The fields of a playlist of [kind]; null is a collection's. */
-    fun fields(kind: PlaylistKind?): List<SmartField> =
+    /** The fields of a playlist of [kind]. */
+    fun fields(kind: PlaylistKind): List<SmartField> =
         when (kind) {
             PlaylistKind.movies -> MOVIES
             PlaylistKind.tv -> TV
             PlaylistKind.music -> MUSIC
-            null -> MOVIES - PERSONAL
         }
 
     fun type(field: SmartField): SmartType =
@@ -199,7 +198,7 @@ object SmartCatalog {
         }
 
     /** Values to offer for [field] on a list of [kind]: the rating scale of its titles. */
-    fun suggestions(field: SmartField, kind: PlaylistKind?): List<String> =
+    fun suggestions(field: SmartField, kind: PlaylistKind): List<String> =
         when {
             field != contentRating -> emptyList()
             kind == PlaylistKind.tv -> TvRating.entries.map { it.value }
@@ -220,10 +219,10 @@ data class GroupDraft(
 )
 
 /**
- * A smart list being written: a playlist of [kind], or a collection when [kind] is null. Rows are
- * addressed by group and condition index, which is also how the server's 400 names them.
+ * A smart playlist of [kind] being written. Rows are addressed by group and condition index, which
+ * is also how the server's 400 names them.
  */
-class SmartDraft(kind: PlaylistKind?, name: String = "", rules: SmartRules? = null) {
+class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = null) {
     var kind by mutableStateOf(kind)
         private set
 
@@ -412,10 +411,10 @@ class SmartDraft(kind: PlaylistKind?, name: String = "", rules: SmartRules? = nu
         const val CONDITION_LIMIT = 50
 
         /**
-         * Create in a New playlist or New collection dialog: a draft named [name] to continue into
-         * the rule editor while [smart] and online, which rules need; null makes the plain list.
+         * Create in a New playlist dialog: a draft named [name] to continue into the rule editor
+         * while [smart] and online, which rules need; null makes the plain list.
          */
-        fun next(name: String, kind: PlaylistKind?, smart: Boolean, offline: Boolean) =
+        fun next(name: String, kind: PlaylistKind, smart: Boolean, offline: Boolean) =
             if (smart && !offline) SmartDraft(kind, name) else null
     }
 }

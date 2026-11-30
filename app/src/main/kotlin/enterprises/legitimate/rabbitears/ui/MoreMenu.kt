@@ -23,9 +23,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The ⋮ menu of a page an adult can file: for a movie, show, season or episode [item], what
- * [titleActions] lists, then Add to playlist and Add to station, and for a movie Add to collection,
- * after which [onCollected] runs. A page's own entries come first as [extras]. A kid has no menu
- * unless the page has [extras].
+ * [titleActions] lists, then Add to playlist and Add to station. A page's own entries come first as
+ * [extras]. A kid has no menu unless the page has [extras].
  */
 @Composable
 fun MoreMenu(
@@ -34,7 +33,6 @@ fun MoreMenu(
     item: Item? = null,
     collection: Boolean = false,
     editionId: String? = null,
-    onCollected: () -> Unit = {},
     /** What Download names it in Preferences; a title [item] names itself. */
     name: String? = null,
     extras: (@Composable (close: () -> Unit) -> Unit)? = null,
@@ -52,7 +50,6 @@ fun MoreMenu(
             item,
             collection,
             editionId,
-            onCollected,
             name,
             extras,
         )
@@ -74,7 +71,6 @@ fun ActionMenu(
     item: Item? = null,
     collection: Boolean = false,
     editionId: String? = null,
-    onCollected: () -> Unit = {},
     name: String? = null,
     extras: (@Composable (close: () -> Unit) -> Unit)? = null,
     after: (@Composable (close: () -> Unit) -> Unit)? = null,
@@ -82,7 +78,6 @@ fun ActionMenu(
 ) {
     val nav = LocalNav.current
     var adding by remember { mutableStateOf<AddTarget?>(null) }
-    var collecting by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf<DownloadAsk?>(null) }
     DropdownMenu(open, close) {
         val actions =
@@ -116,20 +111,10 @@ fun ActionMenu(
                     close()
                     adding = AddTarget.Station
                 }
-            if (TitleAction.Collection in actions)
-                MenuAction("Add to collection") {
-                    close()
-                    collecting = true
-                }
         }
         after?.invoke(close)
     }
     adding?.let { AddTo(it, kind, id, collection, editionId) { adding = null } }
-    if (collecting)
-        AddToCollection(id) {
-            collecting = false
-            onCollected()
-        }
     downloading?.let { DownloadDialog(it) { downloading = null } }
 }
 

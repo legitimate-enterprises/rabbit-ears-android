@@ -477,9 +477,8 @@ private fun Movie(item: Item, editions: List<Edition>) {
     val position = watch?.positionMs ?: 0
     val progress = c.progress(item.id).takeIf { resuming }
     val scope = rememberCoroutineScope()
-    var collected by remember { mutableStateOf(0) }
     val inCollections by
-        produceState(emptyList(), item.id, collected) { value = nav.collections.ofMovie(item.id) }
+        produceState(emptyList(), item.id) { value = nav.collections.ofMovie(item.id) }
     val meta =
         @Composable {
             Meta(
@@ -555,7 +554,6 @@ private fun Movie(item: Item, editions: List<Edition>) {
                 item.id,
                 item,
                 editionId = editionId,
-                onCollected = { collected++ },
             )
         },
     ) {

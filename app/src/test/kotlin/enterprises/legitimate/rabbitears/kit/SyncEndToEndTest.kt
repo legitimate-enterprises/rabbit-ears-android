@@ -674,7 +674,7 @@ class SyncEndToEndTest {
             api.call { collections.addCollectionMovie(made.id, movie) }
             session.engine.catchUp()
 
-            val model = CollectionsModel(api, session.replica, profile)
+            val model = CollectionsModel(session.replica, profile)
             model.load()
             assertNull(model.error)
             val listed = pages { offset ->

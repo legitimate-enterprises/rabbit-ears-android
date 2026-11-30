@@ -148,7 +148,7 @@ fun SmartRulesDialog(
                         supportingText = draft.nameError?.let { { Text(it) } },
                     )
                 val kind = draft.kind
-                if (kind != null && !kindLocked)
+                if (!kindLocked)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PlaylistKind.entries.forEach {
                             Chip(kindLabel(it), it == kind) { if (enabled) draft.choose(it) }

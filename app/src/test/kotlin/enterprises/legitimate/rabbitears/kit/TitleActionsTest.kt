@@ -3,7 +3,6 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
-import enterprises.legitimate.rabbitears.kit.TitleAction.Collection
 import enterprises.legitimate.rabbitears.kit.TitleAction.Dismiss
 import enterprises.legitimate.rabbitears.kit.TitleAction.Favorite
 import enterprises.legitimate.rabbitears.kit.TitleAction.KidsContent
@@ -19,7 +18,7 @@ class TitleActionsTest {
     @Test
     fun anAdultFilesAMovieEverywhereAndASeasonOrEpisodeOnlyAsWatchedAndListed() {
         assertEquals(
-            listOf(Watched, Favorite, KidsContent, Playlist, Station, Collection),
+            listOf(Watched, Favorite, KidsContent, Playlist, Station),
             titleActions(TitleKind.Movie, adult = true),
         )
         assertEquals(
@@ -42,7 +41,7 @@ class TitleActionsTest {
     @Test
     fun dismissFollowsWatchedOnlyWhileAMovieEpisodeOrVideoIsInProgress() {
         assertEquals(
-            listOf(Watched, Dismiss, Favorite, KidsContent, Playlist, Station, Collection),
+            listOf(Watched, Dismiss, Favorite, KidsContent, Playlist, Station),
             titleActions(TitleKind.Movie, adult = true, inProgress = true),
         )
         assertEquals(

@@ -16,14 +16,7 @@ class StatusMarksTest {
                     StatusMark.Shared.takeIf { sh },
                     StatusMark.Smart.takeIf { sm },
                 )
-            assertEquals(expected, statusMarks(d, sh, sm, ordered = false))
+            assertEquals(expected, statusMarks(d, sh, sm))
         }
     }
-
-    @Test
-    fun inYourOrderStaysOutermost() =
-        assertEquals(
-            listOf(StatusMark.Shared, StatusMark.Smart, StatusMark.Ordered),
-            statusMarks(downloaded = false, shared = true, smart = true, ordered = true),
-        )
 }

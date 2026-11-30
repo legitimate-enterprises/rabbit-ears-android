@@ -12,7 +12,6 @@ enum class TitleAction {
     KidsContent,
     Playlist,
     Station,
-    Collection,
 }
 
 /** The titles a menu names; a video is YouTube's. */
@@ -61,7 +60,6 @@ private fun filing(kind: TitleKind?, adult: Boolean): List<TitleAction> {
                 TitleAction.KidsContent,
                 TitleAction.Playlist,
                 TitleAction.Station,
-                TitleAction.Collection,
             )
         TitleKind.Show ->
             listOf(

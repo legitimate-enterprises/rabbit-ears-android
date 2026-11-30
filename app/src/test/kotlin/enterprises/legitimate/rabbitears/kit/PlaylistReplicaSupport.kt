@@ -13,7 +13,7 @@ class SyncedReplica private constructor(val fixture: ReplicaFixture, val replica
     fun playlists(profile: Int = 1, adult: Boolean = true) =
         PlaylistsModel(server.api(), replica, queue, uid(profile), adult)
 
-    fun collections(profile: Int = 1) = CollectionsModel(server.api(), replica, uid(profile))
+    fun collections(profile: Int = 1) = CollectionsModel(replica, uid(profile))
 
     /** Each queued action as `operationId METHOD path`, oldest first. */
     suspend fun queued(): List<String> = replica.read { db ->

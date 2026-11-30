@@ -60,7 +60,6 @@ fun Grid(kind: ItemKind) {
     val playable = rememberPlayable(downloadedOnly)
     var view by rememberSaveable(kind) { mutableStateOf(GridView.Titles) }
     var creating by remember { mutableStateOf(false) }
-    var creatingCollection by remember { mutableStateOf(false) }
     val selection = remember(kind) { Selection() }
     val selectKind =
         (if (tv) SelectKind.Show else SelectKind.Movie).takeIf { view == GridView.Titles }
@@ -77,7 +76,6 @@ fun Grid(kind: ItemKind) {
         }
     }
     if (creating) NewPlaylist(type) { creating = false }
-    if (creatingCollection) NewCollection { creatingCollection = false }
     val views =
         listOfNotNull(
             GridView.Titles,
@@ -165,7 +163,7 @@ fun Grid(kind: ItemKind) {
                 return@LazyVerticalGrid
             }
             if (view == GridView.Collections) {
-                collectionCells(nav) { creatingCollection = true }
+                collectionCells(nav)
                 item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.height(8.dp)) }
                 return@LazyVerticalGrid
             }

@@ -286,7 +286,6 @@ fun BoxScope.StatusBadges(
     downloaded: Boolean,
     shared: Boolean = false,
     overBar: Boolean = false,
-    ordered: Boolean = false,
     smart: Boolean = false,
 ) {
     Row(
@@ -294,12 +293,11 @@ fun BoxScope.StatusBadges(
             .padding(end = 6.dp, bottom = if (overBar) 10.dp else 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        statusMarks(downloaded, shared, smart, ordered).asReversed().forEach {
+        statusMarks(downloaded, shared, smart).asReversed().forEach {
             when (it) {
                 StatusMark.Downloaded -> StatusBadge(R.drawable.ic_download, "Downloaded")
                 StatusMark.Shared -> StatusBadge(R.drawable.ic_people, "Shared")
                 StatusMark.Smart -> StatusBadge(R.drawable.ic_sparkle, "Smart", Palette.dim)
-                StatusMark.Ordered -> StatusBadge(R.drawable.ic_swap_vert, "In your order")
             }
         }
     }

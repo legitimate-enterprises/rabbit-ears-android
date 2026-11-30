@@ -206,7 +206,7 @@ class PlaylistsModel(
      */
     suspend fun create(draft: SmartDraft): Playlist? {
         val kind = draft.kind
-        if (!adult || kind == null || !draft.validate()) return null
+        if (!adult || !draft.validate()) return null
         val id = newId()
         return draft.submit {
             queue.createPlaylist(profileId, id, name(draft.name)!!, kind)

@@ -1,7 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
-import enterprises.legitimate.rabbitears.api.models.Collection
 import enterprises.legitimate.rabbitears.api.models.Playlist
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SmartCondition
@@ -28,7 +27,6 @@ class SmartRulesTest {
         get() = synced.server
 
     private lateinit var playlists: PlaylistsModel
-    private val collections by lazy { synced.collections() }
 
     /** How the server answers a playlist's rules put, whatever its id. */
     private var rules = 200 to RULES
@@ -62,11 +60,8 @@ class SmartRulesTest {
     private fun playlist(json: String) =
         Serializer.kotlinxSerializationJson.decodeFromString(Playlist.serializer(), json)
 
-    private fun collection(json: String) =
-        Serializer.kotlinxSerializationJson.decodeFromString(Collection.serializer(), json)
-
     /** "Rainy" titles from before 1990, or any unwatched one. */
-    private fun rainy(kind: PlaylistKind? = PlaylistKind.movies) =
+    private fun rainy(kind: PlaylistKind = PlaylistKind.movies) =
         SmartDraft(kind).apply {
             name = " Rainy "
             match = SmartMatch.any
@@ -80,7 +75,7 @@ class SmartRulesTest {
         }
 
     @Test
-    fun eachKindOffersItsOwnFieldsAndACollectionNoPersonalOnes() {
+    fun eachKindOffersItsOwnFields() {
         val movies = SmartCatalog.fields(PlaylistKind.movies)
         assertTrue(SmartField.director in movies && SmartField.watched in movies)
         assertFalse(SmartField.show in movies || SmartField.artist in movies)
@@ -90,9 +85,6 @@ class SmartRulesTest {
         val music = SmartCatalog.fields(PlaylistKind.music)
         assertTrue(SmartField.album in music && SmartField.lossless in music)
         assertFalse(SmartField.watched in music || SmartField.contentRating in music)
-        val collection = SmartCatalog.fields(null)
-        assertEquals(movies - SmartCatalog.PERSONAL, collection)
-        assertFalse(SmartDraft(null).fields.any { it in SmartCatalog.PERSONAL })
     }
 
     @Test
@@ -271,7 +263,6 @@ class SmartRulesTest {
     fun theNewListDialogsSmartSwitchCarriesTheNameIntoTheRulesOnlineOnly() = runBlocking {
         assertNull(SmartDraft.next("Rainy", PlaylistKind.tv, smart = false, offline = false))
         assertNull(SmartDraft.next("Rainy", PlaylistKind.tv, smart = true, offline = true))
-        assertNull(SmartDraft.next("Rainy", null, smart = true, offline = false)?.kind)
         val draft = SmartDraft.next("Rainy", PlaylistKind.tv, smart = true, offline = false)!!
         assertEquals("Rainy", draft.name)
         assertEquals(PlaylistKind.tv, draft.kind)
@@ -343,7 +334,6 @@ class SmartRulesTest {
         val draft = rainy()
         draft.setValue(0, 1, "soon")
         assertNull(playlists.create(draft))
-        assertNull(collections.create(SmartDraft(null)))
         assertTrue(server.calls.isEmpty())
     }
 
@@ -406,65 +396,6 @@ class SmartRulesTest {
         val kid = synced.playlists(adult = false)
         assertNull(kid.create(rainy()))
         assertTrue(server.calls.isEmpty())
-    }
-
-    @Test
-    fun aSmartCollectionIsManagedButItsMoviesAreNotAndNoPickerOffersIt() = runBlocking {
-        synced.replica.write { db ->
-            db.collection(1, "Picks")
-            db.collection(2, "Rainy")
-            db.collection(3, "Saga", "tmdb")
-            db.item(10, "movie", "Comet")
-            db.item(11, "movie", "Comet II")
-            db.collect(10, 3)
-            db.collect(11, 3)
-            db.execute(
-                "INSERT INTO smart_list(id, collection_id, created_at) VALUES (?, ?, 0)",
-                idBytes(70),
-                idBytes(2),
-            )
-        }
-        collections.load()
-        assertEquals(listOf(uid(1)), collections.custom.map { it.id })
-        val (picks, smart, saga) = collections.collections
-        assertTrue(smart.manageable(adult = true) && !smart.moviesEditable(adult = true))
-        assertTrue(picks.moviesEditable(adult = true))
-        assertFalse(picks.manageable(adult = false) || smart.manageable(adult = false))
-        assertFalse(saga.manageable(adult = true))
-    }
-
-    @Test
-    fun aSmartCollectionIsMadeThenGivenRulesAndRolledBackWhenRefused() = runBlocking {
-        server.on("POST /collections", 201, Json.collection("4", "Rainy"))
-        server.on("PUT /collections/4/rules", body = RULES)
-        server.on("GET /collections/4", body = Json.collection("4", "Rainy", smart = true))
-        assertEquals(true, collections.create(rainy(null))?.smart)
-        assertEquals(listOf("4"), collections.collections.map { it.id })
-
-        server.on("POST /collections", 201, Json.collection("6", "Rainy"))
-        server.on(
-            "PUT /collections/6/rules",
-            400,
-            Json.refusal("groups.0.conditions.0.field" to "No."),
-        )
-        server.on("DELETE /collections/6", 204)
-        val draft = rainy(null)
-        assertNull(collections.create(draft))
-        assertEquals(1, server.called("DELETE /collections/6").size)
-        assertEquals(listOf("4"), collections.collections.map { it.id })
-        assertEquals(mapOf((0 to 0) to "No."), draft.errors)
-    }
-
-    @Test
-    fun aCollectionsRulesAreReadAndReplaced() = runBlocking {
-        server.on("GET /collections/4/rules", body = RULES)
-        server.on("PUT /collections/4/rules", body = RULES)
-        server.on("GET /collections/4", body = Json.collection("4", "Rainy", smart = true))
-        val draft = collections.draft(collection(Json.collection("4", "Rainy", smart = true)))!!
-        assertNull(draft.kind)
-        assertEquals("Rain", draft.groups[0].conditions[0].value)
-        assertTrue(collections.saveRules("4", draft))
-        assertEquals(1, server.called("PUT /collections/4/rules").size)
     }
 
     private companion object {
