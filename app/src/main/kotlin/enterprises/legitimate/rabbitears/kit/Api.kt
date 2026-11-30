@@ -44,12 +44,11 @@ class Api(
     /** Without the device token, for what must never carry it. */
     val base: OkHttpClient = shared,
     private val onLocked: () -> Unit = {},
-    /** What every read goes through, kept answers standing in for the server's. */
-    cache: ResponseCache? = null,
     /** Told when a call finds no server: an IOException, never an answer of any status. */
     private val onUnreachable: () -> Unit = {},
 ) {
-    private val signed: OkHttpClient =
+    /** Carries the device token, for requests outside the generated client such as artwork. */
+    val http: OkHttpClient =
         base
             .newBuilder()
             .apply {
@@ -57,9 +56,6 @@ class Api(
                     .add(
                         0,
                         Interceptor { chain ->
-                            // Reached only without a cache, which answers a kept-only read itself.
-                            if (ResponseCache.keptOnly.get() == true)
-                                throw IOException("The server is out of reach.")
                             val request = chain.request()
                             chain.proceed(
                                 if (token == null) request
@@ -73,12 +69,6 @@ class Api(
                     )
             }
             .build()
-
-    /** Carries the device token, for requests outside the generated client such as artwork. */
-    val http: OkHttpClient =
-        cache?.let {
-            signed.newBuilder().apply { interceptors().add(0, it.interceptor(signed)) }.build()
-        } ?: signed
 
     val auth by lazy { AuthApi(endpoint.api, http) }
     val collections by lazy { CollectionsApi(endpoint.api, http) }
@@ -99,16 +89,13 @@ class Api(
     val youtube by lazy { YoutubeApi(endpoint.api, http) }
 
     /**
-     * Sends the queued client errors after a signed-in call succeeds, unless a kept answer stood in
-     * for the server; reports a signed-in answer the app could not read.
+     * Sends the queued client errors after a signed-in call succeeds; reports a signed-in answer
+     * the app could not read.
      */
     suspend fun <T> call(block: Api.() -> T): T =
         try {
             withContext(Dispatchers.IO) { block() }
-                .also {
-                    if (token != null && ResponseCache.keptOnly.get() != true)
-                        ClientErrors.shared?.send(this)
-                }
+                .also { if (token != null) ClientErrors.shared?.send(this) }
         } catch (e: Exception) {
             if (e is IOException) onUnreachable()
             if (ApiError.from(e)?.code == "device_locked") onLocked()

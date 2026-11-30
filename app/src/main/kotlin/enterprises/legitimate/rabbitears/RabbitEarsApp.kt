@@ -19,7 +19,6 @@ import enterprises.legitimate.rabbitears.kit.HttpTransfer
 import enterprises.legitimate.rabbitears.kit.LocalData
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
 import enterprises.legitimate.rabbitears.kit.QualityChoice
-import enterprises.legitimate.rabbitears.kit.ResponseCache
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
 import enterprises.legitimate.rabbitears.kit.Snapshot
 import enterprises.legitimate.rabbitears.kit.local
@@ -44,7 +43,6 @@ class RabbitEarsApp : Application() {
     private val credentials by lazy { KeystoreCredentialStore(this) }
 
     private val downloadsDir by lazy { File(filesDir, "downloads") }
-    private val responsesDir by lazy { File(cacheDir, "responses") }
     private val httpDir by lazy { File(cacheDir, "http") }
 
     /** This device's downloads, in the app's own files, which no backup takes. */
@@ -81,20 +79,18 @@ class RabbitEarsApp : Application() {
                 .also { it.install() }
         LocalData.migrate(
             credentials,
-            listOf(downloadsDir, responsesDir, httpDir),
+            listOf(downloadsDir, httpDir),
         )
         // The name the owner gave the phone, as the server's device list shows it.
         val name =
             Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
-        // Artwork is kept on disk as the server's cache headers allow, and the server's other
-        // answers as long as they last; the system may clear either.
+        // Artwork is kept on disk as the server's cache headers allow; the system may clear it.
         app =
             AppModel(
                 credentials,
                 name,
                 Api.cached(httpDir),
                 downloads = downloads.store,
-                cache = ResponseCache(responsesDir, downloads.store),
                 // In the app's own files that no backup takes.
                 replicaDirectory = File(noBackupFilesDir, "Replica"),
             )

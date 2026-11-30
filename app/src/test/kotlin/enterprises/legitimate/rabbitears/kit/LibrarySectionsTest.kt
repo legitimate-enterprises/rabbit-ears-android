@@ -1,10 +1,10 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.LibraryKind
-import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibrarySectionsTest {
@@ -91,20 +91,13 @@ class LibrarySectionsTest {
     }
 
     @Test
-    fun aPullAsksTheServerInsteadOfTheKeptAnswerAndReturnsOnceItIsApplied() = runBlocking {
-        val cache = ResponseCache(Files.createTempDirectory("responses").toFile())
-        server.on("GET /items", body = Json.page(Json.item("1", "movie", "Dune")))
+    fun aPullReadsTheSectionsAndReturnsOnceTheyAreApplied() = runBlocking {
         answer("movies")
-        val app = signedIn(AppModel(store, "Pixel 9", server.http, cache = cache))
-        suspend fun movies() = app.api!!.call { items.listItems() }.items.map { it.id }
-        movies()
-        server.on("GET /items", body = Json.page(Json.item("2", "movie", "Flow")))
+        val app = signedIn()
         answer("movies", "music")
-
-        var read = emptyList<String>()
-        app.refresh { read = movies() }
-
-        assertEquals(listOf("2"), read)
+        var read = false
+        app.refresh { read = true }
+        assertTrue(read)
         assertEquals(setOf(LibrarySection.movies, LibrarySection.music), app.librarySections)
     }
 }

@@ -31,8 +31,6 @@ class AppModel(
     private val http: OkHttpClient = Api.shared,
     /** This device's downloads, which outlast a server out of reach and go with the sign-in. */
     private val downloads: DownloadStore? = null,
-    /** The server's answers kept for the profile active, which go with the sign-in too. */
-    private val cache: ResponseCache? = null,
     /** Where the signed-in server's replica is kept; none syncs without it. */
     private val replicaDirectory: File? = null,
 ) {
@@ -47,11 +45,7 @@ class AppModel(
     }
 
     /** What the server says has changed, for what is on screen to load again. */
-    val live = LiveFeed(cache)
-
-    init {
-        cache?.onUnreachable(::unreachable)
-    }
+    val live = LiveFeed()
 
     var phase by mutableStateOf(Phase.Starting)
         private set
@@ -195,7 +189,7 @@ class AppModel(
             return
         }
         phase = Phase.Starting
-        val api = Api(server, token, http, ::lockedOut, cache, ::unreachable)
+        val api = Api(server, token, http, ::lockedOut, ::unreachable)
         connect(server, token, fresh = false)
         val kept = kept()
         if (kept != null) {
@@ -245,7 +239,6 @@ class AppModel(
                 if (this.api !== api) return
                 if (ApiError.from(e)?.code != "unauthorized") {
                     offline = true
-                    cache?.profile = activeProfile?.id
                     return
                 }
                 forget()
@@ -281,7 +274,6 @@ class AppModel(
     private suspend fun forget() {
         store.token = null
         downloads?.wipe()
-        cache?.clear()
         ClientErrors.shared?.clear()
         end(wipe = true)
     }
@@ -311,8 +303,7 @@ class AppModel(
             activeProfile = last
             phase = Phase.Browsing
         } else phase = Phase.ChoosingProfile
-        // With no server to say so, the profile browsing is the one whose kept answers show.
-        cache?.profile = activeProfile?.id
+        // With no server to say so, the profile last active browses.
         return true
     }
 
@@ -414,7 +405,7 @@ class AppModel(
             throw AppError.TokenNotKept
         }
         connect(endpoint, result.token, fresh = true)
-        val api = Api(endpoint, result.token, http, ::lockedOut, cache, ::unreachable)
+        val api = Api(endpoint, result.token, http, ::lockedOut, ::unreachable)
         val choices = result.households.orEmpty()
         if (choices.size > 1) {
             this.api = api
@@ -470,7 +461,6 @@ class AppModel(
             // With no server to check it, a PIN is never taken on trust.
             if (profile.hasPin) throw AppError.PinNeedsServer
             activeProfile = profile
-            cache?.profile = profile.id
             phase = Phase.Browsing
             return
         }
@@ -513,7 +503,6 @@ class AppModel(
     suspend fun lock() {
         me?.let { keep(it.copy(locked = true)) }
         if (offline) {
-            cache?.profile = null
             return
         }
         val api = api ?: return
@@ -583,12 +572,8 @@ class AppModel(
         if (batch.isEmpty() || batch.any { it.kind == EventKind.library }) loadLibrarySections()
     }
 
-    /**
-     * What a pull to refresh runs: the kept answers are set aside so every read asks the server,
-     * then the sections and [reload] are read, and it returns once both are applied.
-     */
+    /** What a pull to refresh runs: the sections and [reload], returning once both are applied. */
     suspend fun refresh(reload: suspend () -> Unit) {
-        cache?.expire()
         coroutineScope {
             launch { loadLibrarySections() }
             reload()
@@ -610,7 +595,6 @@ class AppModel(
         val signedIn = api
         store.token = null
         downloads?.wipe()
-        cache?.clear()
         ClientErrors.shared?.clear()
         offline = false
         me = null

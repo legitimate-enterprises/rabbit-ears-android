@@ -18,12 +18,7 @@ import kotlinx.coroutines.flow.SharedFlow
  * What the server says has changed while this device is signed in and in view. An event names a
  * kind and ids; what changed is read again through the ordinary operations.
  */
-class LiveFeed(cache: ResponseCache? = null) {
-    init {
-        // Answers of the cache's that the server changed are told as an empty batch.
-        cache?.onChange { tell(emptyList()) }
-    }
-
+class LiveFeed {
     /** Each counts the changes to what it names; a screen showing it loads again when it moves. */
     var watched by mutableIntStateOf(0)
         private set
