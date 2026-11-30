@@ -95,12 +95,6 @@ class CustomImageModel(private val api: Api) {
     var busy by mutableStateOf(false)
         private set
 
-    /**
-     * What "Pick a title's artwork" offers from the playlist's entries; empty when none or unread.
-     */
-    suspend fun choices(profileId: String, playlistId: String): List<ArtChoice> =
-        CustomImage.choices(PlaylistsModel(api, profileId).entries(playlistId).orEmpty())
-
     /** True once the server keeps it. */
     suspend fun set(source: ImageSource, target: ImageTarget): Boolean {
         val body: RequestBody =

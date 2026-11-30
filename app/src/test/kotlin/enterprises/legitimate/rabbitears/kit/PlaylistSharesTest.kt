@@ -2,95 +2,118 @@ package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.PlaylistShareAccess
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
+/** Who has a playlist is read from the server; each change is queued and shows at once. */
 class PlaylistSharesTest {
-    private val server = FakeServer()
-    private val model = PlaylistSharesModel(server.api(), "1", "1")
+    private lateinit var synced: SyncedReplica
+    private lateinit var model: PlaylistSharesModel
 
-    private fun household(id: String, name: String, profiles: Int = 2) =
-        """{"id":$id,"name":"$name","profiles":$profiles}"""
+    private val me = uid(1)
+    private val mix = uid(3)
 
-    private fun householdShare(id: String, name: String, access: String = "read") =
-        """{"playlistId":"1","householdId":$id,"name":"$name","access":"$access",""" +
-            """"createdAt":"${Json.T}","modifiedAt":"${Json.T}"}"""
+    @Before
+    fun setUp() = runBlocking {
+        synced = SyncedReplica.open { db ->
+            db.account(1, "Avery")
+            db.playlist(3, "Mix")
+        }
+        model = synced.playlists().shares(mix)
+    }
+
+    @After fun tearDown() = runBlocking { synced.remove() }
+
+    private fun household(id: Int, name: String, profiles: Int = 2) =
+        """{"id":"${uid(id)}","name":"$name","profiles":$profiles}"""
+
+    private fun householdShare(id: Int, name: String, access: String = "read") =
+        """{"playlistId":"$mix","householdId":"${uid(id)}","name":"$name","access":"$access",""" +
+            """"createdAt":"${Json.T}"}"""
 
     /** The optional fields, left out when null as a server before them would. */
-    private fun extra(householdId: String?, color: String?) =
+    private fun extra(householdId: Int?, color: String?) =
         listOfNotNull(
-                householdId?.let { ""","householdId":$it""" },
+                householdId?.let { ""","householdId":"${uid(it)}"""" },
                 color?.let { ""","color":"$it"""" },
             )
             .joinToString("")
 
     private fun share(
-        id: String,
+        id: Int,
         name: String,
         kind: String = "adult",
         access: String = "read",
-        householdId: String? = null,
+        householdId: Int? = null,
         color: String? = null,
     ) =
-        """{"playlistId":"1","profileId":$id,"name":"$name","kind":"$kind","access":"$access",""" +
-            """"createdAt":"${Json.T}","modifiedAt":"${Json.T}"${extra(householdId, color)}}"""
+        """{"playlistId":"$mix","profileId":"${uid(id)}","name":"$name","kind":"$kind",""" +
+            """"access":"$access","createdAt":"${Json.T}"${extra(householdId, color)}}"""
 
     private fun candidate(
-        id: String,
+        id: Int,
         name: String,
         household: String,
         kind: String = "adult",
-        householdId: String? = "1",
+        householdId: Int? = 1,
         color: String? = null,
     ) =
-        """{"profileId":$id,"name":"$name","kind":"$kind","householdName":"$household"""" +
+        """{"profileId":"${uid(id)}","name":"$name","kind":"$kind","householdName":"$household"""" +
             """${extra(householdId, color)}}"""
 
     private fun answer(
-        households: List<String> = listOf(household("1", "Home")),
+        households: List<String> = listOf(household(1, "Home")),
         householdShares: List<String> = emptyList(),
         candidates: List<String> = emptyList(),
         shares: List<String> = emptyList(),
     ) {
+        val server = synced.server
         server.on(
-            "GET /profiles/1/share-households",
+            "GET /profiles/$me/share-households",
             body = """{"items":[${households.joinToString(",")}]}""",
         )
         server.on(
-            "GET /profiles/1/playlists/1/household-shares",
+            "GET /profiles/$me/playlists/$mix/household-shares",
             body = Json.page(*householdShares.toTypedArray()),
         )
-        server.on("GET /profiles/1/share-candidates", body = Json.page(*candidates.toTypedArray()))
-        server.on("GET /profiles/1/playlists/1/shares", body = Json.page(*shares.toTypedArray()))
+        server.on(
+            "GET /profiles/$me/share-candidates",
+            body = Json.page(*candidates.toTypedArray()),
+        )
+        server.on(
+            "GET /profiles/$me/playlists/$mix/shares",
+            body = Json.page(*shares.toTypedArray()),
+        )
     }
 
-    private fun profile(id: String) = model.profiles.single { it.profileId == id }
+    private fun profile(id: Int) = model.profiles.single { it.profileId == uid(id) }
 
     @Test
     fun namesTheHouseholdByIdOnlyWhenTheOwnerIsInSeveral() = runBlocking {
         answer(
-            households = listOf(household("1", "Home", 4), household("2", "Cabin", 1)),
-            householdShares = listOf(householdShare("2", "Cabin", "write")),
+            households = listOf(household(1, "Home", 4), household(2, "Cabin", 1)),
+            householdShares = listOf(householdShare(2, "Cabin", "write")),
             candidates =
                 listOf(
-                    candidate("4", "Ana", "Home", color = "#6B3A2E"),
-                    candidate("5", "Max", "Cabin", "kid", householdId = "2"),
-                    candidate("6", "Zed", "Home", householdId = "7"),
+                    candidate(4, "Ana", "Home", color = "#6B3A2E"),
+                    candidate(5, "Max", "Cabin", "kid", householdId = 2),
+                    candidate(6, "Zed", "Home", householdId = 7),
                 ),
             shares =
                 listOf(
-                    share("4", "Ana", access = "write"),
-                    share("9", "Ola", "kid", householdId = "2", color = "#2E6B5B"),
+                    share(4, "Ana", access = "write"),
+                    share(9, "Ola", "kid", householdId = 2, color = "#2E6B5B"),
                 ),
         )
         assertTrue(model.load())
         assertEquals(listOf("Home", "Cabin"), model.households.map { it.name })
         assertEquals(listOf(null, PlaylistShareAccess.write), model.households.map(model::access))
-        assertEquals(listOf("4", "5", "6", "9"), model.profiles.map { it.profileId })
+        assertEquals(listOf(4, 5, 6, 9).map(::uid), model.profiles.map { it.profileId })
         assertEquals(
             listOf("Home", "Cabin · Kid", "", "Cabin · Kid"),
             model.profiles.map { it.subtitle },
@@ -100,115 +123,104 @@ class PlaylistSharesTest {
             model.profiles.map { it.access },
         )
         assertEquals(listOf("#6B3A2E", null, null, "#2E6B5B"), model.profiles.map { it.color })
-        assertEquals(listOf(null, PlaylistShareAccess.read), profile("5").choices)
+        assertEquals(listOf(null, PlaylistShareAccess.read), profile(5).choices)
         assertEquals(
             listOf(null, PlaylistShareAccess.read, PlaylistShareAccess.write),
-            profile("4").choices,
+            profile(4).choices,
         )
     }
 
     @Test
     fun oneHouseholdGoesUnnamed() = runBlocking {
-        answer(
-            candidates =
-                listOf(candidate("4", "Ana", "Home"), candidate("5", "Max", "Home", "kid")),
-        )
+        answer(candidates = listOf(candidate(4, "Ana", "Home"), candidate(5, "Max", "Home", "kid")))
         model.load()
         assertEquals(listOf("", "Kid"), model.profiles.map { it.subtitle })
     }
 
+    private suspend fun local(table: String, column: String, whom: Int) =
+        synced.read(
+            "SELECT access FROM $table WHERE playlist_id = ${sqlId(3)} AND $column = ${sqlId(whom)}",
+        ) {
+            it.getText(0)
+        }
+
     @Test
-    fun aHouseholdIsSharedChangedAndUnshared() = runBlocking {
+    fun aHouseholdIsSharedChangedAndUnsharedEachQueuedAndShownAtOnce() = runBlocking {
         answer()
         model.load()
         val home = model.households.single()
+        val loaded = synced.server.calls.size
 
-        server.on("POST /profiles/1/playlists/1/household-shares", 201, householdShare("1", "Home"))
-        answer(householdShares = listOf(householdShare("1", "Home")))
         assertTrue(model.set(home, PlaylistShareAccess.read))
-        val body = server.called("POST /profiles/1/playlists/1/household-shares").single().body
-        assertTrue(
-            body,
-            body.contains(""""householdId":"1"""") && body.contains(""""access":"read""""),
-        )
         assertEquals(PlaylistShareAccess.read, model.access(home))
-
-        server.on(
-            "PUT /profiles/1/playlists/1/household-shares/1",
-            body = householdShare("1", "Home", "write"),
-        )
-        answer(householdShares = listOf(householdShare("1", "Home", "write")))
+        assertEquals(uid(1), synced.lastBody()?.get("householdId")?.jsonPrimitive?.content)
+        assertEquals("read", synced.lastBody()?.get("access")?.jsonPrimitive?.content)
+        assertEquals(listOf("playlist_household_share $mix ${uid(1)}"), synced.lastTouched())
+        assertEquals(listOf("read"), local("playlist_household_share", "household_id", 1))
         assertTrue(model.set(home, PlaylistShareAccess.write))
-        assertTrue(
-            server
-                .called("PUT /profiles/1/playlists/1/household-shares/1")
-                .single()
-                .body
-                .contains(""""access":"write""""),
-        )
         assertEquals(PlaylistShareAccess.write, model.access(home))
-
-        server.on("DELETE /profiles/1/playlists/1/household-shares/1", 204)
-        answer()
+        assertEquals("write", synced.lastBody()?.get("access")?.jsonPrimitive?.content)
         assertTrue(model.set(home, null))
-        assertEquals(1, server.called("DELETE /profiles/1/playlists/1/household-shares/1").size)
         assertNull(model.access(home))
+        assertEquals(emptyList<String>(), local("playlist_household_share", "household_id", 1))
+
+        val path = "/profiles/$me/playlists/$mix/household-shares"
+        assertEquals(
+            listOf(
+                "createPlaylistHouseholdShare POST $path",
+                "replacePlaylistHouseholdShare PUT $path/${uid(1)}",
+                "deletePlaylistHouseholdShare DELETE $path/${uid(1)}",
+            ),
+            synced.queued(),
+        )
+        assertEquals("nothing goes until the queue flushes", loaded, synced.server.calls.size)
         assertNull(model.error)
     }
 
     @Test
     fun aProfileIsSharedChangedAndUnsharedAndAKidOnlyViews() = runBlocking {
-        val people = listOf(candidate("4", "Ana", "Home"), candidate("5", "Max", "Home", "kid"))
-        answer(candidates = people)
-        model.load()
-
-        server.on("POST /profiles/1/playlists/1/shares", 201, share("5", "Max", "kid"))
-        answer(candidates = people, shares = listOf(share("5", "Max", "kid")))
-        assertTrue(model.set(profile("5"), PlaylistShareAccess.write))
-        val body = server.called("POST /profiles/1/playlists/1/shares").single().body
-        assertTrue(
-            body,
-            body.contains(""""profileId":"5"""") && body.contains(""""access":"read""""),
-        )
-        assertEquals(PlaylistShareAccess.read, profile("5").access)
-
-        server.on("POST /profiles/1/playlists/1/shares", 201, share("4", "Ana"))
-        answer(candidates = people, shares = listOf(share("4", "Ana"), share("5", "Max", "kid")))
-        model.set(profile("4"), PlaylistShareAccess.read)
-
-        server.on(
-            "PUT /profiles/1/playlists/1/shares/4",
-            body = share("4", "Ana", access = "write"),
-        )
         answer(
-            candidates = people,
-            shares = listOf(share("4", "Ana", access = "write"), share("5", "Max", "kid")),
+            candidates =
+                listOf(
+                    candidate(4, "Ana", "Home", color = "#6B3A2E"),
+                    candidate(5, "Max", "Home", "kid"),
+                ),
         )
-        assertTrue(model.set(profile("4"), PlaylistShareAccess.write))
-        assertTrue(
-            server
-                .called("PUT /profiles/1/playlists/1/shares/4")
-                .single()
-                .body
-                .contains(""""access":"write""""),
-        )
-        assertEquals(PlaylistShareAccess.write, profile("4").access)
-
-        server.on("DELETE /profiles/1/playlists/1/shares/5", 204)
-        answer(candidates = people, shares = listOf(share("4", "Ana", access = "write")))
-        assertTrue(model.set(profile("5"), null))
-        assertEquals(1, server.called("DELETE /profiles/1/playlists/1/shares/5").size)
-        assertNull(profile("5").access)
-        assertNull(model.error)
-    }
-
-    @Test
-    fun aRefusedChangeLeavesTheAccessAsItWasAndSaysWhy() = runBlocking {
-        answer(candidates = listOf(candidate("4", "Ana", "Home")))
         model.load()
-        server.error("POST /profiles/1/playlists/1/shares", 409, "conflict", "Already shared.")
-        assertFalse(model.set(profile("4"), PlaylistShareAccess.read))
-        assertNull(profile("4").access)
-        assertNotNull(model.error)
+        val loaded = synced.server.calls.size
+
+        assertTrue(model.set(profile(5), PlaylistShareAccess.write))
+        assertEquals(uid(5), synced.lastBody()?.get("profileId")?.jsonPrimitive?.content)
+        assertEquals("read", synced.lastBody()?.get("access")?.jsonPrimitive?.content)
+        assertEquals(PlaylistShareAccess.read, profile(5).access)
+
+        assertTrue(model.set(profile(4), PlaylistShareAccess.read))
+        assertEquals(listOf("playlist_share $mix ${uid(4)}"), synced.lastTouched())
+        assertEquals(listOf("read"), local("playlist_share", "account_id", 4))
+        assertEquals("#6B3A2E", profile(4).color)
+        assertTrue(model.set(profile(4), PlaylistShareAccess.write))
+        assertEquals(PlaylistShareAccess.write, profile(4).access)
+        assertEquals("write", synced.lastBody()?.get("access")?.jsonPrimitive?.content)
+
+        assertTrue(model.set(profile(5), null))
+        assertNull(profile(5).access)
+        assertEquals(
+            "still a candidate",
+            listOf(4, 5).map(::uid),
+            model.profiles.map { it.profileId },
+        )
+
+        val path = "/profiles/$me/playlists/$mix/shares"
+        assertEquals(
+            listOf(
+                "createPlaylistShare POST $path",
+                "createPlaylistShare POST $path",
+                "replacePlaylistShare PUT $path/${uid(4)}",
+                "deletePlaylistShare DELETE $path/${uid(5)}",
+            ),
+            synced.queued(),
+        )
+        assertEquals("nothing goes until the queue flushes", loaded, synced.server.calls.size)
+        assertNull(model.error)
     }
 }

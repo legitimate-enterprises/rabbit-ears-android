@@ -154,18 +154,4 @@ class CollectionsTest {
         assertEquals("3 movies", entry.caption)
         assertNull(entry.artId)
     }
-
-    @Test
-    fun addingACollectionToAPlaylistSendsOnlyItsId() = runBlocking {
-        val playlists = PlaylistsModel(server.api(), "1")
-        val playlist =
-            """{"id":"1","profileId":"1","name":"Movie night","kind":"movies","access":"owner","itemCount":3,""" +
-                """"durationMs":0,"createdAt":"${Json.T}","modifiedAt":"${Json.T}"}"""
-        server.on("POST /profiles/1/playlists/1/entries", 201, collectionEntry)
-        server.on("GET /profiles/1/playlists/1", body = playlist)
-        assertTrue(playlists.addCollection("2", "1"))
-        val body = server.called("POST /profiles/1/playlists/1/entries").single().body
-        assertTrue(body.contains(""""collectionId":"2""""))
-        assertFalse(Regex(""""itemId":\d""").containsMatchIn(body))
-    }
 }

@@ -118,7 +118,13 @@ class Navigator(
     val musicLibrary by lazy { MusicModel(catalog.api, offline) }
     val youtube by lazy { YouTubeModel(catalog.api, catalog.profileId, offline) }
     val playlists by lazy {
-        PlaylistsModel(catalog.api, catalog.profileId, adult = !app.isKid, offline)
+        PlaylistsModel(
+            catalog.api,
+            catalog.replica,
+            catalog.queue,
+            catalog.profileId,
+            adult = !app.isKid,
+        )
     }
     val collections by lazy { CollectionsModel(catalog.api, offline) }
     val stations by lazy { StationsModel(catalog.api) }

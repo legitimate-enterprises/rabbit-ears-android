@@ -11,16 +11,53 @@ import enterprises.legitimate.rabbitears.api.models.SmartMatch
 import enterprises.legitimate.rabbitears.api.models.SmartOperator
 import enterprises.legitimate.rabbitears.api.models.SmartRules
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okio.Buffer
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class SmartRulesTest {
-    private val server = FakeServer()
-    private val playlists = PlaylistsModel(server.api(), "1")
-    private val collections = CollectionsModel(server.api())
+    private lateinit var synced: SyncedReplica
+    private val server
+        get() = synced.server
+
+    private lateinit var playlists: PlaylistsModel
+    private val collections by lazy { CollectionsModel(server.api()) }
+
+    /** How the server answers a playlist's rules put, whatever its id. */
+    private var rules = 200 to RULES
+
+    /** The profile is uid(1); the server accepts each replayed action. */
+    @Before
+    fun setUp() = runBlocking {
+        synced = SyncedReplica.open { db -> db.account(1, "Avery") }
+        playlists = synced.playlists()
+        server.respond = { request ->
+            val path = request.url.encodedPath
+            when {
+                path.endsWith("/sync/actions") ->
+                    ActionQueueCase.answer(
+                        ActionQueueCase.decode(
+                            Buffer().also { request.body!!.writeTo(it) }.readUtf8(),
+                        ),
+                    )
+                request.method == "PUT" && path.endsWith("/rules") && "/playlists/" in path -> rules
+                else -> null
+            }
+        }
+    }
+
+    @After fun tearDown() = runBlocking { synced.remove() }
+
+    /** The actions replayed, in order, as `operationId path` and their bodies. */
+    private fun replayed() =
+        server.called("POST /sync/actions").flatMap { ActionQueueCase.decode(it.body).actions }
 
     private fun playlist(json: String) =
         Serializer.kotlinxSerializationJson.decodeFromString(Playlist.serializer(), json)
@@ -183,7 +220,7 @@ class SmartRulesTest {
     @Test
     fun savedRulesReadBackIntoTheDraft() = runBlocking {
         server.on(
-            "GET /profiles/1/playlists/5/rules",
+            "GET /profiles/${uid(1)}/playlists/5/rules",
             body =
                 """{"match":"all","groups":[{"match":"any","conditions":[""" +
                     """{"field":"runtime","operator":"le","number":95},""" +
@@ -200,7 +237,7 @@ class SmartRulesTest {
     @Test
     fun theServersDayCountingMusicRulesSaveBackAsNumbers() = runBlocking {
         server.on(
-            "GET /profiles/1/playlists/5/rules",
+            "GET /profiles/${uid(1)}/playlists/5/rules",
             body =
                 """{"match":"all","groups":[{"match":"all","conditions":[""" +
                     """{"field":"added","operator":"le","number":30}]}],""" +
@@ -239,46 +276,64 @@ class SmartRulesTest {
         assertEquals("Rainy", draft.name)
         assertEquals(PlaylistKind.tv, draft.kind)
         draft.setValue(0, 0, "Rain")
-        server.on("POST /profiles/1/playlists", 201, Json.playlist("5", "Rainy"))
-        server.on("PUT /profiles/1/playlists/5/rules", body = RULES)
-        server.on("GET /profiles/1/playlists/5", body = Json.playlist("5", "Rainy", smart = true))
-        assertEquals("5", playlists.create(draft)?.id)
-        val body = server.called("POST /profiles/1/playlists").single().body
-        assertTrue(body, body.startsWith("""{"name":"Rainy","kind":"tv""""))
+        val made = playlists.create(draft)!!
+        val sent = replayed().single()
+        assertEquals("createPlaylist", sent.operationId)
+        val body = sent.body as JsonObject
+        assertEquals(made.id, body["id"]?.jsonPrimitive?.content)
+        assertEquals("Rainy", body["name"]?.jsonPrimitive?.content)
+        assertEquals("tv", body["kind"]?.jsonPrimitive?.content)
     }
 
     @Test
-    fun creatingMakesTheListThenPutsItsRules() = runBlocking {
-        server.on("POST /profiles/1/playlists", 201, Json.playlist("5", "Rainy"))
-        server.on("PUT /profiles/1/playlists/5/rules", body = RULES)
-        server.on("GET /profiles/1/playlists/5", body = Json.playlist("5", "Rainy", smart = true))
-        val made = playlists.create(rainy())
-        assertEquals("5", made?.id)
-        assertTrue(made!!.isSmart)
-        assertEquals(listOf("5"), playlists.playlists.map { it.id })
-        val body = server.called("POST /profiles/1/playlists").single().body
-        assertTrue(body, body.startsWith("""{"name":"Rainy","kind":"movies""""))
-        assertTrue(
-            server.called("PUT /profiles/1/playlists/5/rules").single().body.contains("\"Rain\""),
+    fun creatingSendsTheQueuedListThenPutsItsRules() = runBlocking {
+        val made = playlists.create(rainy())!!
+        assertEquals("Rainy", made.name)
+        assertEquals(listOf(made.id), playlists.playlists.map { it.id })
+        assertEquals(
+            "the list is sent first, so the rules have one to land on",
+            listOf("POST /sync/actions", "PUT /profiles/${uid(1)}/playlists/${made.id}/rules"),
+            server.calls.map { it.route },
         )
+        assertEquals(
+            "movies",
+            (replayed().single().body as JsonObject)["kind"]?.jsonPrimitive?.content,
+        )
+        assertTrue(server.calls.last().body.contains("\"Rain\""))
+        assertEquals(emptyList<String>(), synced.queued())
+    }
+
+    @Test
+    fun aListTheServerCannotTakeNowIsNotMadeAndPutsNoRules() = runBlocking {
+        server.respond = { request ->
+            if (request.url.encodedPath.endsWith("/sync/actions")) 503 to "" else null
+        }
+        val draft = rainy()
+        assertNull(playlists.create(draft))
+        assertTrue(playlists.playlists.isEmpty())
+        assertTrue(server.calls.none { it.route.endsWith("/rules") })
+        assertTrue(draft.error != null)
     }
 
     @Test
     fun refusedRulesDeleteTheListJustMadeAndLandOnTheirRows() = runBlocking {
-        server.on("POST /profiles/1/playlists", 201, Json.playlist("5", "Rainy"))
-        server.on(
-            "PUT /profiles/1/playlists/5/rules",
-            400,
-            Json.refusal(
-                "groups.0.conditions.1.number" to "Too far back.",
-                "match" to "Pick all or any.",
-            ),
-        )
-        server.on("DELETE /profiles/1/playlists/5", 204)
+        rules =
+            400 to
+                Json.refusal(
+                    "groups.0.conditions.1.number" to "Too far back.",
+                    "match" to "Pick all or any.",
+                )
         val draft = rainy()
         assertNull(playlists.create(draft))
-        assertEquals(1, server.called("DELETE /profiles/1/playlists/5").size)
+        val (made, deleted) = replayed()
+        assertEquals(
+            listOf("createPlaylist", "deletePlaylist"),
+            listOf(made, deleted).map { it.operationId },
+        )
+        val id = (made.body as JsonObject)["id"]?.jsonPrimitive?.content
+        assertEquals("the list just made", "${made.path}/$id", deleted.path)
         assertTrue(playlists.playlists.isEmpty())
+        assertEquals(emptyList<String>(), synced.queued())
         assertEquals(mapOf((0 to 1) to "Too far back."), draft.errors)
         assertEquals("Pick all or any.", draft.error)
     }
@@ -293,42 +348,62 @@ class SmartRulesTest {
     }
 
     @Test
-    fun editingPutsTheRulesAndRenames() = runBlocking {
-        server.on("GET /profiles/1/playlists", body = Json.page(Json.playlist("5", smart = true)))
+    fun editingPutsTheRulesAndQueuesTheRename() = runBlocking {
+        synced.replica.write { db ->
+            db.playlist(5, "Rain")
+            db.execute(
+                "INSERT INTO smart_list(id, playlist_id, created_at) VALUES (?, ?, 0)",
+                idBytes(90),
+                idBytes(5),
+            )
+        }
         playlists.load()
-        server.on("PUT /profiles/1/playlists/5/rules", body = RULES)
-        server.on("PUT /profiles/1/playlists/5", body = Json.playlist("5", "Rainy", smart = true))
-        server.on("GET /profiles/1/playlists/5", body = Json.playlist("5", "Rainy", smart = true))
-        assertTrue(playlists.saveRules("5", rainy()))
-        assertTrue(server.called("PUT /profiles/1/playlists/5").single().body.contains("Rainy"))
+        assertTrue(playlists.saveRules(uid(5), rainy()))
+        assertEquals(
+            listOf("PUT /profiles/${uid(1)}/playlists/${uid(5)}/rules"),
+            server.calls.map { it.route },
+        )
+        assertEquals(
+            listOf("replacePlaylist PUT /profiles/${uid(1)}/playlists/${uid(5)}"),
+            synced.queued(),
+        )
+        assertEquals("Rainy", synced.lastBody()?.get("name")?.jsonPrimitive?.content)
         assertEquals("Rainy", playlists.playlists.single().name)
     }
 
     @Test
     fun aStationsUnlistedPlaylistTakesRulesAlone() = runBlocking {
-        server.on("PUT /profiles/1/playlists/12/rules", body = RULES)
         assertTrue(playlists.saveRules("12", rainy()))
-        assertEquals(listOf("PUT /profiles/1/playlists/12/rules"), server.calls.map { it.route })
+        assertEquals(
+            listOf("PUT /profiles/${uid(1)}/playlists/12/rules"),
+            server.calls.map { it.route },
+        )
+        assertEquals(emptyList<String>(), synced.queued())
     }
 
     @Test
     fun aSmartPlaylistIsNotEditableAndNoPickerOffersIt() = runBlocking {
-        server.on(
-            "GET /profiles/1/playlists",
-            body = Json.page(Json.playlist("1"), Json.playlist("2", smart = true)),
-        )
+        synced.replica.write { db ->
+            db.playlist(1, "A")
+            db.playlist(2, "B")
+            db.execute(
+                "INSERT INTO smart_list(id, playlist_id, created_at) VALUES (?, ?, 0)",
+                idBytes(90),
+                idBytes(2),
+            )
+        }
         playlists.load()
         assertFalse(playlists.playlists[1].isEditable)
         assertTrue(playlists.playlists[1].editsRules)
         assertFalse(playlists.playlists[0].editsRules)
-        assertEquals(listOf("1"), playlists.editable(PlaylistKind.movies).map { it.id })
+        assertEquals(listOf(uid(1)), playlists.editable(PlaylistKind.movies).map { it.id })
         val shared = playlist(Json.playlist("3", access = "write", smart = true))
         assertFalse(shared.isEditable || shared.editsRules)
     }
 
     @Test
     fun aKidMakesNoSmartPlaylist() = runBlocking {
-        val kid = PlaylistsModel(server.api(), "1", adult = false)
+        val kid = synced.playlists(adult = false)
         assertNull(kid.create(rainy()))
         assertTrue(server.calls.isEmpty())
     }

@@ -64,7 +64,6 @@ import enterprises.legitimate.rabbitears.kit.ImageRequest
 import enterprises.legitimate.rabbitears.kit.ImageTarget
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.PlaylistRun
-import enterprises.legitimate.rabbitears.kit.PlaylistSharesModel
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.SmartDraft
 import enterprises.legitimate.rabbitears.kit.artId
@@ -202,7 +201,6 @@ fun PlaylistMenu(
                     close()
                     it()
                 },
-                enabled = !nav.app.offline,
             )
         }
         if (playlist.isOwned) {
@@ -704,10 +702,7 @@ private fun EntryRow(
 @Composable
 private fun ShareDialog(playlist: Playlist, onDone: () -> Unit) {
     val nav = LocalNav.current
-    val model =
-        remember(playlist.id) {
-            PlaylistSharesModel(nav.catalog.api, nav.catalog.profileId, playlist.id)
-        }
+    val model = remember(playlist.id) { nav.playlists.shares(playlist.id) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.load() }
     AlertDialog(

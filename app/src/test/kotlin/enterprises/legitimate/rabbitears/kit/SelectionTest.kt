@@ -110,25 +110,6 @@ class SelectionTest {
     }
 
     @Test
-    fun addingASelectionToAPlaylistIsOneRequest() = runBlocking {
-        server.on("POST /profiles/1/playlists/9/entries/batch", 204)
-        server.on(
-            "GET /profiles/1/playlists/9",
-            body =
-                """{"id":"9","profileId":"1","name":"Mix","kind":"music","access":"owner",""" +
-                    """"itemCount":2,"durationMs":0,""" +
-                    """"createdAt":"2026-01-01T00:00:00Z","modifiedAt":"2026-01-01T00:00:00Z"}""",
-        )
-        val model = PlaylistsModel(server.api(), profileId = "1")
-        assertTrue(model.add(listOf("101", "100"), "9"))
-        val body = server.called("POST /profiles/1/playlists/9/entries/batch").single().body
-        assertTrue(
-            body,
-            body.contains(""""itemId":"101"""") && body.indexOf("101") < body.indexOf("100"),
-        )
-    }
-
-    @Test
     fun youTubeSelectionsMarkAndSetForKidsInOneRequestEach() = runBlocking {
         server.on("PUT /profiles/1/watch-state/batch", 204)
         server.on("PUT /items/kids-content/batch", 204)

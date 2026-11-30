@@ -3,16 +3,15 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.Edition
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.Playlist
 import enterprises.legitimate.rabbitears.api.models.PlaylistAccess
-import enterprises.legitimate.rabbitears.api.models.PlaylistEntriesInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import kotlin.random.Random
@@ -141,15 +140,16 @@ val Playlist.sharedBy: String?
     get() = ownerName?.takeUnless { isOwned }?.let { "Shared by $it" }
 
 /**
- * The active profile's playlists and those shared with it. Each holds one type, movies, tv or
- * music, and its entries take that type's items; kids own none and only read, and the server
- * answers writes beyond a playlist's access with 403.
+ * The active profile's playlists and those shared with it, read from the replica. Each holds one
+ * type, movies, tv or music, and its entries take that type's items; kids own none and only read.
+ * Each write is queued, so it shows at once and reaches the server when the queue flushes.
  */
 class PlaylistsModel(
     val api: Api,
+    val replica: Replica,
+    val queue: ActionQueue,
     val profileId: String,
     val adult: Boolean = true,
-    private val offline: OfflineLibrary? = null,
 ) {
     var playlists by mutableStateOf<List<Playlist>>(emptyList())
         private set
@@ -160,6 +160,14 @@ class PlaylistsModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** The editions to ask between after an add that named none of a title's several. */
+    var editions by mutableStateOf<List<Edition>>(emptyList())
+        private set
+
+    private val me = ReplicaRows.id(profileId)
+
+    fun shares(playlistId: String) = PlaylistSharesModel(api, queue, profileId, playlistId)
+
     fun of(kind: PlaylistKind) = playlists.filter { it.kind == kind }
 
     /** Whether the profile gets a Playlists view of [kind]: an adult always, a kid once shared. */
@@ -168,51 +176,51 @@ class PlaylistsModel(
     /** The playlists of [kind] an adult may add to: their own and those shared for write. */
     fun editable(kind: PlaylistKind) = if (adult) of(kind).filter { it.isEditable } else emptyList()
 
+    /** Before the replica's first snapshot nothing is loaded. */
     suspend fun load() {
         write {
-            playlists =
-                offline.answer({ playlists() }) {
-                    pages { o ->
-                        api.call {
-                                playlists.listPlaylists(profileId, limit = PAGE, offset = o ?: 0)
-                            }
-                            .let { it.items to it.nextOffset }
-                    }
-                }
+            try {
+                reload()
+                loaded = true
+            } catch (e: Replica.Failure.Empty) {}
         }
-        loaded = true
     }
 
+    /** Queued, so it shows at once under the id made here, which the server keeps. */
     suspend fun create(name: String, kind: PlaylistKind): Playlist? {
         val trimmed = name(name) ?: return null
+        val id = newId()
         var created: Playlist? = null
         write {
-            created =
-                api.call { playlists.createPlaylist(profileId, PlaylistInput(trimmed, kind)) }
-                    .also { playlists = playlists + it }
+            queue.createPlaylist(profileId, id, trimmed, kind)
+            reload()
+            created = playlists.firstOrNull { it.id == id }
         }
         return created
     }
 
     /**
-     * Makes a smart playlist: the playlist, then its rules. A refusal of the rules deletes the
-     * playlist again, so none is left without them, and [draft] carries why.
+     * Makes a smart playlist: the queued create is sent first, so the rules have a playlist to land
+     * on, then its rules. A playlist the server never took or whose rules it refused is deleted
+     * again, so none is left without them, and [draft] carries why.
      */
     suspend fun create(draft: SmartDraft): Playlist? {
         val kind = draft.kind
         if (!adult || kind == null || !draft.validate()) return null
+        val id = newId()
         return draft.submit {
-            val made = api.call {
-                playlists.createPlaylist(profileId, PlaylistInput(name(draft.name)!!, kind))
-            }
+            queue.createPlaylist(profileId, id, name(draft.name)!!, kind)
             try {
-                api.call { playlists.replacePlaylistRules(profileId, made.id, draft.rules()) }
+                if (queue.flush() != ActionQueue.Flush.Done) throw AppError.Unreachable
+                api.call { playlists.replacePlaylistRules(profileId, id, draft.rules()) }
             } catch (e: Exception) {
-                runCatching { api.call { playlists.deletePlaylist(profileId, made.id) } }
+                runCatching { queue.deletePlaylist(profileId, id) }
+                queue.flush()
+                reload()
                 throw e
             }
-            api.call { playlists.getPlaylist(profileId, made.id) }
-                .also { playlists = playlists + it }
+            reload()
+            playlists.firstOrNull { it.id == id }
         }
     }
 
@@ -239,102 +247,99 @@ class PlaylistsModel(
             val listed = playlists.firstOrNull { it.id == playlistId } ?: return@submit
             val trimmed = name(draft.name)
             if (trimmed != null && trimmed != listed.name)
-                api.call {
-                    playlists.replacePlaylist(
-                        profileId,
-                        playlistId,
-                        PlaylistInput(trimmed, listed.kind),
-                    )
-                }
-            refresh(playlistId)
+                queue.renamePlaylist(profileId, playlistId, trimmed, listed.kind)
+            reload()
         } != null
     }
 
     suspend fun rename(playlist: Playlist, name: String): Boolean {
         val trimmed = name(name) ?: return false
         return write {
-            val renamed = api.call {
-                playlists.replacePlaylist(
-                    profileId,
-                    playlist.id,
-                    PlaylistInput(trimmed, playlist.kind),
-                )
-            }
-            playlists = playlists.map { if (it.id == renamed.id) renamed else it }
+            queue.renamePlaylist(profileId, playlist.id, trimmed, playlist.kind)
+            reload()
         }
     }
 
-    /** A playlist a station plays is refused with 409 until the station lets it go. */
-    suspend fun delete(playlist: Playlist): Boolean =
-        try {
-            api.call { playlists.deletePlaylist(profileId, playlist.id) }
-            playlists = playlists.filter { it.id != playlist.id }
-            error = null
-            true
-        } catch (e: Exception) {
-            error =
-                if (ApiError.from(e)?.status == 409)
-                    "A station plays this playlist. Delete the station or give it another playlist first."
-                else AppError.from(e, AppError.SignedOut).message
-            false
-        }
+    /** False when it was refused, as while one of the owner's stations plays the playlist. */
+    suspend fun delete(playlist: Playlist): Boolean = write {
+        queue.deletePlaylist(profileId, playlist.id)
+        reload()
+    }
 
     /** The entries top to bottom; null when they could not be read. */
     suspend fun entries(playlistId: String): List<PlaylistEntry>? {
         var entries: List<PlaylistEntry>? = null
-        write {
-            entries =
-                offline.answer({ entries(playlistId) }) {
-                    pages { o ->
-                        api.call {
-                                playlists.listPlaylistEntries(
-                                    profileId,
-                                    playlistId,
-                                    limit = PAGE,
-                                    offset = o ?: 0,
-                                )
-                            }
-                            .let { it.items to it.nextOffset }
-                    }
-                }
-        }
+        write { entries = readPlaylist(playlistId) { db, id -> PlaylistRows.entries(db, me, id) } }
         return entries
     }
 
-    /** What playing the playlist plays, first to last; null when it could not be read. */
+    /**
+     * What "Pick a title's artwork" offers from the playlist's entries; empty when none or unread.
+     */
+    suspend fun artChoices(playlistId: String): List<ArtChoice> =
+        CustomImage.choices(
+            runCatching { readPlaylist(playlistId) { db, id -> PlaylistRows.entries(db, me, id) } }
+                .getOrNull()
+                .orEmpty(),
+        )
+
+    /**
+     * What playing the playlist plays, first to last; null when it could not be read. Containers
+     * are expanded as the server expands them, so this is the only source of what plays.
+     */
     suspend fun playOrder(playlistId: String): List<PlaylistPlayOrderItem>? {
         var rows: List<PlaylistPlayOrderItem>? = null
-        write {
-            rows =
-                offline.answer({ playOrder(playlistId) }) {
-                    pages { o ->
-                        api.call {
-                                playlists.listPlaylistPlayOrder(
-                                    profileId,
-                                    playlistId,
-                                    limit = PAGE,
-                                    offset = o ?: 0,
-                                )
-                            }
-                            .let { it.items to it.nextOffset }
-                    }
-                }
-        }
+        write { rows = readPlaylist(playlistId) { db, id -> PlaylistRows.playOrder(db, me, id) } }
         return rows
     }
 
-    /** The editions to ask between after an add that named none was refused for it. */
-    var editions by mutableStateOf<List<Edition>>(emptyList())
-        private set
-
     /**
-     * Adds an item last; false when the server refused, as for a song in a movies playlist, or when
-     * the title has several editions and [editionId] named none, which then fills [editions].
+     * Adds an item last; false when refused, as the server refuses a song in a movies playlist. A
+     * title of several editions added without one is not refused: it fills [editions] and answers
+     * false, and adding it again with one of them adds it.
      */
     suspend fun add(itemId: String, playlistId: String, editionId: String? = null): Boolean {
-        editions = emptyList()
-        return addEntry(PlaylistEntryInput(itemId = itemId, editionId = editionId), playlistId) &&
-            editions.isEmpty()
+        var asked = emptyList<Edition>()
+        val added = write {
+            val (entry, several) =
+                replica.read<Pair<PlaylistEntryInput?, List<Edition>>> { db ->
+                    val target = ReplicaRows.id(playlistId)
+                    val item = ReplicaRows.id(itemId)
+                    val kind = kind(db, item, playlist(db, me, target))
+                    var edition = editionId
+                    if (edition == null && kind in TITLES) {
+                        // The server takes a title's only edition, and refuses one of several
+                        // unnamed.
+                        val all = Editions.of(item, db)
+                        if (all.size > 1) return@read null to all
+                        edition = all.firstOrNull()?.id
+                    }
+                    val rank = PlaylistRows.rank(db, target, null, Int.MAX_VALUE)
+                    PlaylistEntryInput(
+                        id = newId(),
+                        itemId = itemId,
+                        rank = rank,
+                        editionId = edition,
+                    ) to emptyList()
+                }
+            if (entry != null) insert(entry, playlistId) else asked = several
+        }
+        editions = asked
+        return added && asked.isEmpty()
+    }
+
+    /** Adds a collection as one entry, last; only a movies playlist takes one. */
+    suspend fun addCollection(collectionId: String, playlistId: String): Boolean = write {
+        val entry = replica.read { db ->
+            val target = ReplicaRows.id(playlistId)
+            if (playlist(db, me, target).kind != PlaylistKind.movies) throw AppError(WRONG_KIND)
+            PlaylistEntryInput(
+                id = newId(),
+                collectionId = collectionId,
+                rank = PlaylistRows.rank(db, target, null, Int.MAX_VALUE),
+            )
+        }
+        insert(entry, playlistId)
     }
 
     /**
@@ -342,62 +347,70 @@ class PlaylistsModel(
      * editions takes its default one.
      */
     suspend fun add(itemIds: List<String>, playlistId: String): Boolean = write {
-        api.call {
-            playlists.addPlaylistEntries(
-                profileId,
-                playlistId,
-                PlaylistEntriesInput(itemIds.map { PlaylistEntryInput(itemId = it) }),
-            )
+        if (itemIds.isEmpty()) return@write
+        val entries = replica.read { db ->
+            val playlist = playlist(db, me, ReplicaRows.id(playlistId))
+            val last =
+                db.rows(
+                        "SELECT rank FROM playlist_entry WHERE playlist_id = ? " +
+                            "ORDER BY rank DESC, id DESC LIMIT 1",
+                        ReplicaRows.id(playlistId),
+                    ) {
+                        it.getText(0)
+                    }
+                    .firstOrNull()
+            val ranks = FractionalIndex.keys(last, null, itemIds.size)
+            itemIds.zip(ranks).map { (itemId, rank) ->
+                val item = ReplicaRows.id(itemId)
+                val kind = kind(db, item, playlist)
+                val edition =
+                    if (kind in TITLES) Editions.of(item, db).firstOrNull { it.isDefault }?.id
+                    else null
+                PlaylistEntryInput(id = newId(), itemId = itemId, rank = rank, editionId = edition)
+            }
         }
-        refresh(playlistId)
+        queue.addEntries(profileId, playlistId, entries)
+        reload()
     }
 
-    /** Adds a collection last, as one entry that the play order expands. */
-    suspend fun addCollection(collectionId: String, playlistId: String): Boolean =
-        addEntry(PlaylistEntryInput(collectionId = collectionId), playlistId)
-
-    private suspend fun addEntry(input: PlaylistEntryInput, playlistId: String): Boolean = write {
-        try {
-            api.call { playlists.addPlaylistEntry(profileId, playlistId, input) }
-        } catch (e: Exception) {
-            val itemId = input.itemId
-            if (itemId == null || input.editionId != null) throw e
-            if (ApiError.from(e)?.fields?.contains("editionId") != true) throw e
-            // The title has several editions and takes one by name; the adult picks from these.
-            editions =
-                api.call { items.getItem(itemId) }.editions?.takeIf { it.isNotEmpty() } ?: throw e
-            return@write
-        }
-        refresh(playlistId)
+    private suspend fun insert(entry: PlaylistEntryInput, playlistId: String) {
+        queue.addEntry(profileId, playlistId, entry)
+        reload()
     }
 
     suspend fun remove(entry: PlaylistEntry) = write {
-        api.call { playlists.removePlaylistEntry(profileId, entry.playlistId, entry.id) }
-        refresh(entry.playlistId)
+        queue.removeEntry(profileId, entry)
+        reload()
     }
 
     /** Moves an entry to [position], counted from 0 at the top. */
     suspend fun move(entry: PlaylistEntry, position: Int) = write {
-        api.call {
-            playlists.replacePlaylistEntry(
-                profileId,
-                entry.playlistId,
-                entry.id,
-                PlaylistEntryInput(
-                    itemId = entry.itemId,
-                    collectionId = entry.collectionId,
-                    position = maxOf(0, position),
-                ),
+        val rank = replica.read { db ->
+            PlaylistRows.rank(
+                db,
+                ReplicaRows.id(entry.playlistId),
+                ReplicaRows.id(entry.id),
+                position,
             )
         }
-        refresh(entry.playlistId)
+        queue.rankEntry(profileId, entry, rank)
+        reload()
     }
 
-    /** Item counts, length and artwork change with every entry write. */
-    private suspend fun refresh(id: String) {
-        val fresh = api.call { playlists.getPlaylist(profileId, id) }
-        playlists = playlists.map { if (it.id == id) fresh else it }
+    private suspend fun reload() {
+        playlists = replica.read { PlaylistRows.playlists(it, me) }
     }
+
+    /**
+     * Reads what [body] reads of a playlist the profile owns or that reaches it; one it cannot see
+     * is not found.
+     */
+    private suspend fun <T> readPlaylist(id: String, body: (SQLiteConnection, ByteArray) -> T): T =
+        replica.read { db ->
+            val target = ReplicaRows.id(id)
+            PlaylistRows.playlist(db, me, target) ?: throw AppError("not found")
+            body(db, target)
+        }
 
     private suspend fun write(block: suspend () -> Unit): Boolean =
         try {
@@ -410,8 +423,40 @@ class PlaylistsModel(
         }
 
     companion object {
-        const val PAGE = 200
+        /** The kinds of item whose entry plays one edition. */
+        private val TITLES = setOf("movie", "episode", "song")
+        private const val WRONG_KIND = "The item does not belong in this kind of playlist."
 
-        private fun name(name: String): String? = name.trim().take(100).ifEmpty { null }
+        private val HOLDS =
+            mapOf(
+                PlaylistKind.movies to setOf("movie"),
+                PlaylistKind.tv to setOf("show", "season", "episode"),
+                PlaylistKind.music to setOf("artist", "album", "song"),
+            )
+
+        private fun name(name: String): String? =
+            name.trim().ifEmpty { null }?.let { ClientErrors.bounded(it, 100) }
+
+        private fun newId() = ClientErrors.uuid7(System.currentTimeMillis())
+
+        /**
+         * The playlist the profile may add to, as the server refuses one it may only read; one it
+         * cannot see is not found.
+         */
+        private fun playlist(db: SQLiteConnection, profile: ByteArray, id: ByteArray): Playlist {
+            val playlist = PlaylistRows.playlist(db, profile, id) ?: throw AppError("not found")
+            if (!playlist.isEditable)
+                throw AppError("Your access to this playlist does not allow that.")
+            return playlist
+        }
+
+        /** The kind of an item the playlist holds, as service.Holds decides. */
+        private fun kind(db: SQLiteConnection, item: ByteArray, playlist: Playlist): String {
+            val kind =
+                db.rows("SELECT kind FROM item WHERE id = ?", item) { it.getText(0) }.firstOrNull()
+                    ?: throw AppError("not found")
+            if (HOLDS[playlist.kind]?.contains(kind) != true) throw AppError(WRONG_KIND)
+            return kind
+        }
     }
 }

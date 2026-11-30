@@ -3,6 +3,7 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.Platform
+import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SetupRequest
 import java.io.File
 import java.io.IOException
@@ -224,6 +225,67 @@ class SyncEndToEndTest {
                     held.sortedBy { it.id },
                 )
             }
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    /**
+     * A playlist made and filled through the queue reads from the replica as the server lists it to
+     * the same profile, with its entries and play order.
+     */
+    @Test
+    fun playlistsReadFromTheReplicaAreWhatTheServerLists() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-playlists").toFile()
+        try {
+            val app =
+                AppModel(MemoryCredentialStore(), "e2e playlists", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            val api = app.api!!
+            val movie = DownloadsEndToEndTest().scannedMovie(api)
+            session.engine.catchUp()
+
+            val model = PlaylistsModel(api, session.replica, session.queue, profile)
+            model.load()
+            val made = model.create("e2e ${System.nanoTime()}", PlaylistKind.movies)!!
+            if (!model.add(movie, made.id)) model.add(movie, made.id, model.editions.first().id)
+            assertNull(model.error)
+            assertEquals(ActionQueue.Flush.Done, session.queue.flush())
+            session.engine.catchUp()
+            model.load()
+
+            val listed = pages { offset ->
+                api.call { playlists.listPlaylists(profile, offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertEquals(listed.sortedBy { it.id }, model.playlists.sortedBy { it.id })
+            val entries = pages { offset ->
+                api.call { playlists.listPlaylistEntries(profile, made.id, offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertEquals(
+                entries.map { it.copy(item = it.item?.let(::shown), show = it.show?.let(::shown)) },
+                model.entries(made.id),
+            )
+            val order = pages { offset ->
+                api.call { playlists.listPlaylistPlayOrder(profile, made.id, offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertEquals(
+                order.map { it.copy(item = it.item?.let(::shown), show = it.show?.let(::shown)) },
+                model.playOrder(made.id),
+            )
+
+            assertTrue(model.delete(model.playlists.first { it.id == made.id }))
+            assertEquals(ActionQueue.Flush.Done, session.queue.flush())
             app.signOut()
         } finally {
             directory.deleteRecursively()

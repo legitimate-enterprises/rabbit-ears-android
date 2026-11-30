@@ -96,7 +96,7 @@ fun ImageDialog(request: ImageRequest, onDone: (Boolean) -> Unit) {
     var link by remember { mutableStateOf("") }
     val choices by
         produceState<List<ArtChoice>?>(null, request) {
-            value = model.choices(request.profileId, request.playlistId)
+            value = nav.playlists.artChoices(request.playlistId)
         }
     val run = { source: suspend () -> ImageSource ->
         scope.launch { if (model.set(source(), request.target)) onDone(true) }

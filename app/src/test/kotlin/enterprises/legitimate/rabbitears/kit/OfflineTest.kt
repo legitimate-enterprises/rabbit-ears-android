@@ -194,33 +194,6 @@ class OfflineTest {
     }
 
     @Test
-    fun aPlaylistPlaysOnlyItsDownloadedRows() = runBlocking {
-        library()
-        meta(
-            "order-1-5",
-            """[{"entryId":"1","itemId":"101","kind":"episode"},{"entryId":"1","itemId":"102","kind":"episode"},""" +
-                """{"entryId":"1","itemId":"103","kind":"episode"}]""",
-        )
-        val playlists = PlaylistsModel(server.api(), "1", offline = offline)
-        assertEquals(listOf("101", "103"), playlists.playOrder("5")?.map { it.itemId })
-    }
-
-    @Test
-    fun aPlaylistStoredBeforeTheSharedFlagStillListsUnbadged() = runBlocking {
-        library()
-        meta(
-            "playlist-1-5",
-            """{"id":"5","profileId":"1","name":"Road trip","kind":"tv","access":"owner",""" +
-                """"itemCount":2,"durationMs":0,"createdAt":"${Json.T}","modifiedAt":"${Json.T}"}""",
-        )
-        onDevice(DownloadTarget(playlistId = "5"), "101" to Kind.episode)
-        val playlists = PlaylistsModel(server.api(), "1", offline = offline)
-        playlists.load()
-        assertEquals(listOf("5"), playlists.playlists.map { it.id })
-        assertFalse(playlists.playlists.single().isShared)
-    }
-
-    @Test
     fun aLocalCopyPlaysWithNoSessionAndKeepsItsProgressWithItsInstant() = runBlocking {
         library()
         val output = PlayerModelTest.Output()

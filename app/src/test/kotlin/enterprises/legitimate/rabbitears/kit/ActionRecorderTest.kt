@@ -203,6 +203,24 @@ class ActionRecorderTest : ActionQueueCase() {
                 }
                 .toSet()
         assertTrue("the app queues ${named.size} operations", named.size >= 5)
+        // Each that a playlist, share, favorite or friend write queues, so none drops out unseen.
+        val lists =
+            setOf(
+                "createPlaylist",
+                "replacePlaylist",
+                "deletePlaylist",
+                "addPlaylistEntry",
+                "addPlaylistEntries",
+                "replacePlaylistEntry",
+                "removePlaylistEntry",
+                "createPlaylistShare",
+                "replacePlaylistShare",
+                "deletePlaylistShare",
+                "createPlaylistHouseholdShare",
+                "replacePlaylistHouseholdShare",
+                "deletePlaylistHouseholdShare",
+            )
+        assertEquals(emptySet<String>(), lists - named)
         assertEquals(
             emptySet<String>(),
             named.filterNot { Spec.routes[it]?.replayable == true }.toSet(),

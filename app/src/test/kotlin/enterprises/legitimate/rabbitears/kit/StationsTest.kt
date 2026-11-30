@@ -281,22 +281,6 @@ class StationsModelTest {
         model.load()
         assertEquals(listOf("4"), model.mine(PlaylistKind.movies, "1").map { it.id })
     }
-
-    @Test
-    fun deletingAPlaylistAStationPlaysSaysWhatToDoFirst() = runBlocking {
-        val playlists = PlaylistsModel(server.api(), "1")
-        server.error("DELETE /profiles/1/playlists/12", 409, "conflict", "in use")
-        val playlist =
-            StationJson.decode<enterprises.legitimate.rabbitears.api.models.Playlist>(
-                """{"id":"12","profileId":"1","name":"Movie night picks","kind":"movies","access":"owner",""" +
-                    """"itemCount":11,"durationMs":0,"createdAt":"${Json.T}","modifiedAt":"${Json.T}"}""",
-            )
-        assertFalse(playlists.delete(playlist))
-        assertEquals(
-            "A station plays this playlist. Delete the station or give it another playlist first.",
-            playlists.error,
-        )
-    }
 }
 
 class StationFormTest {

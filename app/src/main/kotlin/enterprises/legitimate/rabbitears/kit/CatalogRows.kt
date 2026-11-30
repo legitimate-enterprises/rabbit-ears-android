@@ -28,3 +28,12 @@ fun ReplicaRows.items(db: SQLiteConnection, ids: List<String>, profile: String):
             .associateBy { it.id }
     return ids.distinct().mapNotNull { found[it] }
 }
+
+/**
+ * What [alias] sorts by: a movie or show its sort title, else, where the server sent none, the
+ * title shown; anything else its parsed title.
+ */
+internal fun ReplicaRows.sortTitle(alias: String) =
+    "CASE WHEN $alias.kind IN ('movie', 'show') THEN COALESCE($alias.sort_title, " +
+        "(SELECT st.title FROM item_shown st WHERE st.item_id = $alias.id), $alias.parsed_title) " +
+        "ELSE $alias.parsed_title END"

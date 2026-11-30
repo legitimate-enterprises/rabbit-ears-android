@@ -5,13 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.AccountKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistHouseholdShare
-import enterprises.legitimate.rabbitears.api.models.PlaylistHouseholdShareInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistShare
 import enterprises.legitimate.rabbitears.api.models.PlaylistShareAccess
-import enterprises.legitimate.rabbitears.api.models.PlaylistShareChange
-import enterprises.legitimate.rabbitears.api.models.PlaylistShareInput
 import enterprises.legitimate.rabbitears.api.models.ShareCandidate
 import enterprises.legitimate.rabbitears.api.models.ShareHousehold
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 
 val PlaylistShareAccess.label: String
     get() = if (this == PlaylistShareAccess.read) "Can view" else "Can edit"
@@ -38,9 +37,15 @@ class ShareProfile(
 
 /**
  * The owner's view of who has one playlist: the [households] they are in and the [profiles] they
- * can share with, each with its access. Each write reads the shares again.
+ * can share with, each with its access, as the server lists them. Each change is queued, so what
+ * shows is the change made here until the next load.
  */
-class PlaylistSharesModel(val api: Api, val profileId: String, val playlistId: String) {
+class PlaylistSharesModel(
+    val api: Api,
+    val queue: ActionQueue,
+    val profileId: String,
+    val playlistId: String,
+) {
     var households by mutableStateOf<List<ShareHousehold>>(emptyList())
         private set
 
@@ -102,53 +107,49 @@ class PlaylistSharesModel(val api: Api, val profileId: String, val playlistId: S
 
     /** Shares, replaces or, with a null [access], stops sharing, as [household] has it now. */
     suspend fun set(household: ShareHousehold, access: PlaylistShareAccess?) = write {
-        val shared = householdShares.any { it.householdId == household.id }
-        api.call {
-            when {
-                access == null ->
-                    playlists.deletePlaylistHouseholdShare(profileId, playlistId, household.id)
-                !shared ->
-                    playlists.createPlaylistHouseholdShare(
-                        profileId,
-                        playlistId,
-                        PlaylistHouseholdShareInput(household.id, access),
-                    )
-                else ->
-                    playlists.replacePlaylistHouseholdShare(
-                        profileId,
-                        playlistId,
-                        household.id,
-                        PlaylistShareChange(access),
-                    )
-            }
-        }
-        reload()
+        queue.shareWithHousehold(profileId, playlistId, household.id, access(household), access)
+        householdShares =
+            householdShares.filter { it.householdId != household.id } +
+                listOfNotNull(
+                    access?.let {
+                        PlaylistHouseholdShare(
+                            playlistId,
+                            household.id,
+                            household.name,
+                            it,
+                            OffsetDateTime.now(ZoneOffset.UTC),
+                        )
+                    },
+                )
     }
 
     /** As for a household; a kid only views, whatever [access] asks. */
     suspend fun set(profile: ShareProfile, access: PlaylistShareAccess?) = write {
         val granted =
             if (access != null && access !in profile.choices) PlaylistShareAccess.read else access
-        api.call {
-            when {
-                granted == null ->
-                    playlists.deletePlaylistShare(profileId, playlistId, profile.profileId)
-                profile.access == null ->
-                    playlists.createPlaylistShare(
-                        profileId,
-                        playlistId,
-                        PlaylistShareInput(profile.profileId, granted),
-                    )
-                else ->
-                    playlists.replacePlaylistShare(
-                        profileId,
-                        playlistId,
-                        profile.profileId,
-                        PlaylistShareChange(granted),
-                    )
-            }
-        }
-        reload()
+        val old = shares.firstOrNull { it.profileId == profile.profileId }
+        queue.share(profileId, playlistId, profile.profileId, old?.access, granted)
+        val rest = shares.filter { it.profileId != profile.profileId }
+        val candidate = candidates.firstOrNull { it.profileId == profile.profileId }
+        shares =
+            rest +
+                listOfNotNull(
+                    granted?.let {
+                        old?.copy(access = it)
+                            ?: candidate?.let { c ->
+                                PlaylistShare(
+                                    playlistId,
+                                    profile.profileId,
+                                    c.name,
+                                    c.kind,
+                                    it,
+                                    OffsetDateTime.now(ZoneOffset.UTC),
+                                    c.color,
+                                    c.householdId,
+                                )
+                            }
+                    },
+                )
     }
 
     private suspend fun reload() {
