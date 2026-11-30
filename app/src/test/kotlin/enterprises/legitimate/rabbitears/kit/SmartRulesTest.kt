@@ -28,7 +28,7 @@ class SmartRulesTest {
         get() = synced.server
 
     private lateinit var playlists: PlaylistsModel
-    private val collections by lazy { CollectionsModel(server.api()) }
+    private val collections by lazy { synced.collections() }
 
     /** How the server answers a playlist's rules put, whatever its id. */
     private var rules = 200 to RULES
@@ -410,17 +410,22 @@ class SmartRulesTest {
 
     @Test
     fun aSmartCollectionIsManagedButItsMoviesAreNotAndNoPickerOffersIt() = runBlocking {
-        server.on(
-            "GET /collections",
-            body =
-                Json.page(
-                    Json.collection("1", "Picks"),
-                    Json.collection("2", "Rainy", smart = true),
-                    Json.collection("3", "Saga", "tmdb"),
-                ),
-        )
+        synced.replica.write { db ->
+            db.collection(1, "Picks")
+            db.collection(2, "Rainy")
+            db.collection(3, "Saga", "tmdb")
+            db.item(10, "movie", "Comet")
+            db.item(11, "movie", "Comet II")
+            db.collect(10, 3)
+            db.collect(11, 3)
+            db.execute(
+                "INSERT INTO smart_list(id, collection_id, created_at) VALUES (?, ?, 0)",
+                idBytes(70),
+                idBytes(2),
+            )
+        }
         collections.load()
-        assertEquals(listOf("1"), collections.custom.map { it.id })
+        assertEquals(listOf(uid(1)), collections.custom.map { it.id })
         val (picks, smart, saga) = collections.collections
         assertTrue(smart.manageable(adult = true) && !smart.moviesEditable(adult = true))
         assertTrue(picks.moviesEditable(adult = true))

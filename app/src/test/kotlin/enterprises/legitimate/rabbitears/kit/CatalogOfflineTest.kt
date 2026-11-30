@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
+import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.SyncActionBatch
 import java.io.IOException
@@ -112,31 +113,66 @@ class CatalogOfflineTest {
 
     @Test
     fun aColdStartWithNoServerSearchesTheReplica() = runBlocking {
-        fixture
-            .v1 { db ->
-                db.account(1, "Avery")
-                db.item(20, "movie", "Dune", rating = "PG-13")
-                db.item(10, "show", "Dune Show", rating = "TV-MA")
-                db.person(5, "Denis Dune", tmdb = 99)
-            }
-            .close()
-        downloads.setMe(me)
-        store.server = "https://192.168.1.20"
-        store.token = "t1"
-        server.before = { throw IOException("connection refused") }
-        val app =
-            AppModel(store, "Pixel 9", server.http, downloads, replicaDirectory = fixture.directory)
-
-        app.restore()
-        if (app.phase == AppModel.Phase.ChoosingProfile) app.choose(app.profiles.single())
-
-        assertTrue(app.offline)
+        val app = coldStart { db ->
+            db.account(1, "Avery")
+            db.item(20, "movie", "Dune", rating = "PG-13")
+            db.item(10, "show", "Dune Show", rating = "TV-MA")
+            db.person(5, "Denis Dune", tmdb = 99)
+        }
         val session = app.sync!!
         val model = CatalogModel(app.api!!, session.replica, session.queue, app.activeProfile!!.id)
         val found = model.search("dune")!!
         assertEquals(listOf(uid(20)), found.movies.map { it.id })
         assertEquals(listOf(uid(10)), found.shows.map { it.id })
         assertEquals(listOf(uid(5)), found.people.map { it.id })
+    }
+
+    @Test
+    fun aColdStartWithNoServerReadsTheCollectionsAndAFilmsNeighbors() = runBlocking {
+        val app = coldStart { db ->
+            db.account(1, "Avery")
+            db.item(30, "movie", "The Fellowship of the Ring", rating = "PG", year = 2001)
+            db.item(31, "movie", "The Two Towers", rating = "PG-13", year = 2002)
+            db.collection(6, "The Lord of the Rings", "tmdb")
+            db.collect(30, 6)
+            db.collect(31, 6)
+            db.collection(7, "Movie night")
+            db.collect(30, 7)
+            db.collect(31, 7)
+        }
+        val session = app.sync!!
+        val profile = app.activeProfile!!.id
+        val collections = CollectionsModel(app.api!!, session.replica, profile)
+        collections.load()
+        assertEquals("by name", listOf(uid(7), uid(6)), collections.collections.map { it.id })
+        assertEquals(listOf(uid(30), uid(31)), collections.movies(uid(6))?.map { it.id })
+        assertEquals(listOf(uid(7), uid(6)), collections.ofMovie(uid(31)).map { it.id })
+        val related =
+            CatalogModel(app.api!!, session.replica, session.queue, profile).related(uid(31))!!
+        assertEquals(uid(30), related.previous?.id)
+        assertEquals(
+            listOf("The Lord of the Rings", "Movie night"),
+            Catalog.related(related).map { it.collection.name },
+        )
+    }
+
+    /**
+     * A launch over a replica of [rows] with the server refusing every connection, browsing as the
+     * profile it kept.
+     */
+    private suspend fun coldStart(rows: (SQLiteConnection) -> Unit): AppModel {
+        fixture.v1(rows = rows).close()
+        downloads.setMe(me)
+        store.server = "https://192.168.1.20"
+        store.token = "t1"
+        server.before = { throw IOException("connection refused") }
+        val app =
+            AppModel(store, "Pixel 9", server.http, downloads, replicaDirectory = fixture.directory)
+        app.restore()
+        if (app.phase == AppModel.Phase.ChoosingProfile) app.choose(app.profiles.single())
+        assertEquals(AppModel.Phase.Browsing, app.phase)
+        assertTrue(app.offline)
+        return app
     }
 
     private suspend fun queued(session: SyncSession) =

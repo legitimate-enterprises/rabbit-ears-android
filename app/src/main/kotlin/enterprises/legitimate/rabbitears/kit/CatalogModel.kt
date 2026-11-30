@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.Collection
+import enterprises.legitimate.rabbitears.api.models.Credit
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemCredits
 import enterprises.legitimate.rabbitears.api.models.ItemKind
@@ -11,11 +13,10 @@ import enterprises.legitimate.rabbitears.api.models.ItemRelated
 import enterprises.legitimate.rabbitears.api.models.KidsContentBatchInput
 import enterprises.legitimate.rabbitears.api.models.KidsContentInput
 import enterprises.legitimate.rabbitears.api.models.Person
+import enterprises.legitimate.rabbitears.api.models.RelatedCollection
 import enterprises.legitimate.rabbitears.api.models.SearchResult
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import enterprises.legitimate.rabbitears.api.models.WatchState
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -197,27 +198,82 @@ class CatalogModel(
         }
     }
 
+    /**
+     * The credits of an item the profile may see, as getItemCredits answers them; null otherwise or
+     * when the replica could not be read.
+     */
     suspend fun credits(id: String): ItemCredits? = runCatching {
-        api.call { people.getItemCredits(id) }
-    }
-        .getOrNull()
-
-    /** The person and every movie and show crediting them; null when either read fails. */
-    suspend fun person(id: String): Pair<Person, List<Item>>? = runCatching {
-        coroutineScope {
-            val person = async { api.call { people.getPerson(id) } }
-            val titles = pages { offset ->
-                api.call { items.listItems(personId = id, limit = PAGE, offset = offset ?: 0) }
-                    .let { it.items to it.nextOffset }
+        replica.read { db ->
+            val item = ReplicaRows.id(id)
+            if (
+                db.rows(
+                        "SELECT 1 FROM item WHERE id = ? AND id $SEEN_BY",
+                        item,
+                        ReplicaRows.id(profileId),
+                    ) {}
+                    .isEmpty()
+            )
+                return@read null
+            val cast = mutableListOf<Credit>()
+            val crew = mutableListOf<Credit>()
+            for (row in
+                db.rows(
+                    "SELECT c.person_id, p.name, p.profile_path, p.headshot_url, c.kind, c.character, " +
+                        "c.job, c.department FROM credit_shown c JOIN person p ON p.id = c.person_id " +
+                        "WHERE c.item_id = ? ORDER BY c.kind, c.position",
+                    item,
+                ) {
+                    it.row()
+                }) {
+                fun text(column: String) = (row[column] as String?)?.takeIf { it.isNotEmpty() }
+                val credit =
+                    Credit(
+                        personId = Uid.text(row["person_id"] as ByteArray),
+                        name = row["name"] as String,
+                        profilePath = text("profile_path"),
+                        headshotUrl = text("headshot_url"),
+                        character = text("character"),
+                        job = text("job"),
+                        department = text("department"),
+                    )
+                if (row["kind"] == "cast") cast += credit else crew += credit
             }
-            person.await() to titles
+            ItemCredits(cast, crew)
         }
     }
         .getOrNull()
 
-    /** A title's related movies and its neighbors in play order; null when the read fails. */
+    /**
+     * The person and the titles crediting them that the profile browses, by title; null for one the
+     * profile does not meet or an unread replica.
+     */
+    suspend fun person(id: String): Pair<Person, List<Item>>? = runCatching {
+        replica.read { db ->
+            val me = ReplicaRows.id(profileId)
+            val person =
+                db.rows("$PEOPLE_SQL AND p.id = ?", me, ReplicaRows.id(id)) {
+                        ReplicaRows.person(it.row())
+                    }
+                    .firstOrNull() ?: return@read null
+            val items =
+                ReplicaRows.items(
+                    db,
+                    "EXISTS (SELECT 1 FROM credit_shown c WHERE c.item_id = i.id AND c.person_id = ?) " +
+                        "AND i.id $BROWSED_BY ORDER BY ${ReplicaSearch.TITLE_ORDER}",
+                    listOf(ReplicaRows.id(id), me),
+                    profileId,
+                )
+            person to items
+        }
+    }
+        .getOrNull()
+
+    /**
+     * As getItemRelated answers; null for a title the profile may not see or an unread replica, so
+     * the page shows neither the collections nor the neighbors.
+     */
     suspend fun related(id: String): ItemRelated? = runCatching {
-        api.call { items.getItemRelated(id) }
+        replica.read { related(id, profileId, it) }
     }
         .getOrNull()
 
@@ -352,6 +408,106 @@ class CatalogModel(
                         )
                         .first,
             )
+        }
+
+        /** The movies each related collection lists at most. */
+        const val RELATED_LIMIT = 10
+
+        private fun related(id: String, profile: String, db: SQLiteConnection): ItemRelated? {
+            val kind =
+                db.rows(
+                        "SELECT kind FROM item WHERE id = ? " +
+                            "AND kind IN ('movie', 'show', 'season', 'episode') AND id $SEEN_BY",
+                        ReplicaRows.id(id),
+                        ReplicaRows.id(profile),
+                    ) {
+                        it.getText(0)
+                    }
+                    .firstOrNull() ?: return null
+            var around: Pair<String?, String?> = null to null
+            var collections = emptyList<Pair<Collection, List<String>>>()
+            if (kind == "movie") {
+                around = ReplicaRows.neighbors(db, FRANCHISE, CollectionRows.ORDER, id, profile)
+                collections = collections(holding = id, profile, db)
+            } else if (kind == "episode") {
+                around = ReplicaRows.neighbors(db, SHOW_EPISODES, EPISODE_ORDER, id, profile)
+            }
+            val ids = listOfNotNull(around.first, around.second) + collections.flatMap { it.second }
+            val items = ReplicaRows.items(db, ids, profile).associateBy { it.id }
+            return ItemRelated(
+                collections =
+                    collections.map { (c, movies) ->
+                        RelatedCollection(c, movies.mapNotNull { items[it] })
+                    },
+                similar = emptyList(),
+                previous = around.first?.let { items[it] },
+                next = around.second?.let { items[it] },
+            )
+        }
+
+        /**
+         * The collections holding the movie that the household and profile see, TMDB's first then
+         * the rest by name, each with the ids of the [RELATED_LIMIT] other movies nearest it; one
+         * with none is left out.
+         */
+        private fun collections(
+            holding: String,
+            profile: String,
+            db: SQLiteConnection,
+        ): List<Pair<Collection, List<String>>> =
+            // As collection.seen: an adult hiding kids' content still sees an empty one.
+            db.rows(
+                    "$COLLECTION_SQL WHERE (c.household_id = (SELECT household_id FROM replica_meta) " +
+                        "OR c.source = 'tmdb' AND (SELECT use_remote FROM metadata_setting) " +
+                        "AND (SELECT COUNT(*) FROM collection_movie n WHERE n.collection_id = c.id) >= 2) " +
+                        "AND (a.browse_mode = 0 OR movie_count > 0 OR a.browse_mode = 2 " +
+                        "AND NOT EXISTS (SELECT 1 FROM collection_movie e WHERE e.collection_id = c.id)) " +
+                        "AND EXISTS (SELECT 1 FROM collection_movie x WHERE x.collection_id = c.id " +
+                        "AND x.item_id = ?) ORDER BY c.source != 'tmdb', c.name COLLATE NOCASE, c.id",
+                    ReplicaRows.id(profile),
+                    ReplicaRows.id(holding),
+                ) {
+                    it.row()
+                }
+                .mapNotNull { row ->
+                    val collection =
+                        CollectionRows.collection(
+                            row,
+                            (row["movie_count"] as Long).toInt(),
+                            row["custom_order"] == 1L,
+                        ) ?: return@mapNotNull null
+                    val movies = around(holding, collection.id, profile, db)
+                    if (movies.isEmpty()) null else collection to movies
+                }
+
+        /**
+         * collection.Repo.Around: the collection's other movies the profile browses nearest the
+         * movie, half before it and half after, a side short of its half giving the rest to the
+         * other. The movie places the window even when the profile does not browse it.
+         */
+        private fun around(
+            movie: String,
+            collection: String,
+            profile: String,
+            db: SQLiteConnection,
+        ): List<String> {
+            val rows =
+                db.rows(
+                    "SELECT item.id, item.id IN (SELECT item_id FROM profile_item WHERE account_id = ?2) " +
+                        "AS seen FROM collection_movie cm JOIN item ON item.id = cm.item_id " +
+                        "WHERE cm.collection_id = ?1 ORDER BY ${CollectionRows.ORDER}",
+                    ReplicaRows.id(collection),
+                    ReplicaRows.id(profile),
+                ) {
+                    Uid.text(it.getBlob(0)) to (it.getLong(1) != 0L)
+                }
+            val others = mutableListOf<String>()
+            var at = 0
+            for ((id, seen) in rows) {
+                if (id == movie) at = others.size else if (seen) others += id
+            }
+            val low = maxOf(minOf(at - RELATED_LIMIT / 2, others.size - RELATED_LIMIT), 0)
+            return others.subList(low, minOf(low + RELATED_LIMIT, others.size))
         }
 
         private fun catalogIn(profile: String, db: SQLiteConnection): Catalog {

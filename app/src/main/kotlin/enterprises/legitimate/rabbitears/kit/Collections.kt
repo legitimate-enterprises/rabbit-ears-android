@@ -23,7 +23,12 @@ fun Collection.moviesEditable(adult: Boolean): Boolean = manageable(adult) && sm
  * The movie collections the active profile may see. A TMDB collection is read-only and a custom one
  * belongs to the household; kids' writes are answered with 403, so the screens offer them none.
  */
-class CollectionsModel(val api: Api, private val offline: OfflineLibrary? = null) {
+class CollectionsModel(
+    val api: Api,
+    val replica: Replica,
+    /** The active profile, whose view of each collection is read. */
+    val profileId: String,
+) {
     var collections by mutableStateOf<List<Collection>>(emptyList())
         private set
 
@@ -37,51 +42,52 @@ class CollectionsModel(val api: Api, private val offline: OfflineLibrary? = null
     val custom: List<Collection>
         get() = collections.filter { it.source == CollectionSource.custom && it.smart != true }
 
+    /** Before the replica's first snapshot nothing is loaded. */
     suspend fun load() {
-        write {
-            collections =
-                offline.answer({ collections() }) {
-                    pages { o ->
-                        api.call { collections.listCollections(limit = PAGE, offset = o ?: 0) }
-                            .let { it.items to it.nextOffset }
-                    }
-                }
+        try {
+            collections = replica.read { CollectionRows.list(it, profileId) }
+            error = null
+        } catch (e: Replica.Failure.Empty) {
+            return
+        } catch (e: Exception) {
+            error = AppError.from(e, AppError.SignedOut).message
         }
         loaded = true
     }
 
-    /** One collection, fresh from the server, replacing its copy in the list; null when unseen. */
+    /** One collection, replacing its copy in the list; null when unseen. */
     suspend fun get(id: String): Collection? {
-        var fresh: Collection? = null
+        var read: Collection? = null
         write {
-            fresh =
-                offline
-                    .answer({ collection(id) }) { api.call { collections.getCollection(id) } }
-                    ?.also(::replace)
+            read =
+                found(replica.read { CollectionRows.list(it, profileId, only = id) })
+                    .also(::replace)
         }
-        return fresh
+        return read
     }
 
-    /** The movies in release order; null when they could not be read. */
+    /**
+     * Its movies in collection order; null when they could not be read. A collection reached by a
+     * link is read too, as the list may not be loaded.
+     */
     suspend fun movies(id: String): List<Item>? {
         var movies: List<Item>? = null
         write {
-            movies =
-                offline.answer({ collectionMovies(id) }) {
-                    pages { o ->
-                        api.call {
-                                collections.listCollectionMovies(id, limit = PAGE, offset = o ?: 0)
-                            }
-                            .let { it.items to it.nextOffset }
-                    }
+            val (collection, read) =
+                replica.read {
+                    CollectionRows.list(it, profileId, only = id).firstOrNull() to
+                        CollectionRows.movies(it, profileId, id)
                 }
+            if (collection == null) throw AppError("not found")
+            if (collections.none { it.id == id }) collections = collections + collection
+            movies = read
         }
         return movies
     }
 
-    /** The collections a movie is in; only its details carry them. */
+    /** The collections holding the movie that the profile may see. */
     suspend fun ofMovie(itemId: String): List<Collection> = runCatching {
-        api.call { items.getItem(itemId) }.collections
+        replica.read { CollectionRows.list(it, profileId, holding = itemId) }
     }
         .getOrNull()
         .orEmpty()
@@ -208,8 +214,4 @@ class CollectionsModel(val api: Api, private val offline: OfflineLibrary? = null
             error = AppError.from(e, AppError.SignedOut).message
             false
         }
-
-    companion object {
-        const val PAGE = 200
-    }
 }

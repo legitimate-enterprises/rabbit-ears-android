@@ -444,64 +444,35 @@ class CatalogModelTest {
     }
 
     @Test
-    fun relatedTakesARowPerCollectionAndNeighbors() = runBlocking {
-        server.on(
-            "GET /items/2/related",
-            body =
-                """{"collections":[""" +
-                    """{"collection":${Json.collection("7", "The Lord of the Rings", "tmdb")},""" +
-                    """"items":[${Json.item("1", "movie", "Fellowship")},${Json.item("3", "movie", "Return")}]},""" +
-                    """{"collection":${Json.collection("9", "Empty")},"items":[]},""" +
-                    """{"collection":${Json.collection("8", "Epics")},"items":[${Json.item("4", "movie", "Ben-Hur")}]}],""" +
-                    """"similar":[${Json.item("5", "movie", "Willow")}],""" +
-                    """"previous":${Json.item("1", "movie", "Fellowship")},"next":${Json.item("3", "movie", "Return")}}""",
-        )
-        val related = model(fixture.open(), 1).related("2")!!
-        assertEquals("1", related.previous?.id)
-        assertEquals("3", related.next?.id)
-        val rows = Catalog.related(related)
-        assertEquals(listOf("The Lord of the Rings", "Epics"), rows.map { it.collection.name })
-        assertEquals(
-            listOf(listOf("1", "3"), listOf("4")),
-            rows.map { row -> row.items.map { it.id } },
-        )
-    }
+    fun creditsAndAPersonsTitlesAsTheProfileSeesThem() = runBlocking {
+        val replica = household { db ->
+            db.item(21, "movie", "Arrakis", rating = "PG")
+            db.person(5, "Zendaya", tmdb = 50, profile = "/z.jpg", headshot = address("z"))
+            db.person(6, "Denis Villeneuve", tmdb = 60)
+            db.person(7, "Nobody Credited", tmdb = 70)
+            db.credit(1, item = 20, person = 6, kind = "crew", position = 0, job = "Director")
+            db.credit(2, item = 20, person = 5, kind = "cast", position = 1, character = "Chani")
+            db.credit(3, item = 20, person = 7, kind = "cast", position = 0, character = "")
+            db.credit(4, item = 21, person = 5, kind = "cast", position = 0, character = "Herself")
+        }
+        val avery = model(replica, 1)
+        val credits = avery.credits(uid(20))!!
+        assertEquals("billing order", ids(7, 5), credits.cast.map { it.personId })
+        assertEquals(listOf(null, "Chani"), credits.cast.map { it.character })
+        assertEquals("/z.jpg", credits.cast.last().profilePath)
+        assertEquals(listOf(null, address("z")), credits.cast.map { it.headshotUrl })
+        assertEquals(listOf("Director"), credits.crew.map { it.job })
+        val (person, titles) = avery.person(uid(5))!!
+        assertEquals("Zendaya", person.name)
+        assertEquals(50L, person.tmdbId)
+        assertEquals(address("z"), person.headshotUrl)
+        assertEquals("by title", ids(21, 20), titles.map { it.id })
+        assertTrue("no request is made", server.calls.isEmpty())
 
-    @Test
-    fun anEmptyRelatedAnswerHasNoRowAndNoNeighbors() = runBlocking {
-        server.on("GET /items/2/related", body = """{"collections":[],"similar":[]}""")
-        val related = model(fixture.open(), 1).related("2")!!
-        assertNull(related.previous)
-        assertNull(related.next)
-        assertTrue(Catalog.related(related).isEmpty())
-    }
-
-    /** Loading and a failed read, offline included, both leave the answer null. */
-    @Test
-    fun aFailedRelatedReadHasNoRow() = runBlocking {
-        val model = model(fixture.open(), 1)
-        server.on("GET /items/2/related", 500, "")
-        assertNull(model.related("2"))
-        server.error("GET /items/2/related", 404, "not_found")
-        assertNull(model.related("2"))
-        assertTrue(Catalog.related(null).isEmpty())
-    }
-
-    @Test
-    fun aPersonComesWithEveryTitleCreditingThem() = runBlocking {
-        val model = model(fixture.open(), 1)
-        server.on("GET /people/7", body = """{"id":"7","name":"Rebecca Ferguson"}""")
-        server.on(
-            "GET /items",
-            body = Json.page(Json.item("1", "movie", "Dune"), Json.item("10", "show", "Silo")),
-        )
-        val (person, titles) = model.person("7")!!
-        assertEquals("Rebecca Ferguson", person.name)
-        assertEquals(listOf("1", "10"), titles.map { it.id })
-        assertTrue(server.called("GET /items").single().query!!.contains("personId=7"))
-
-        server.on("GET /people/7", 404, "")
-        assertNull(model.person("7"))
+        val kit = model(replica, 3)
+        assertNull("Dune is past Kit's ceiling", kit.credits(uid(20)))
+        assertEquals(ids(21), kit.person(uid(5))?.second?.map { it.id })
+        assertNull("credited only on what Kit may not see", kit.person(uid(6)))
     }
 
     @Test

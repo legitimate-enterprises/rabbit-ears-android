@@ -128,7 +128,7 @@ class Navigator(
             adult = !app.isKid,
         )
     }
-    val collections by lazy { CollectionsModel(catalog.api, offline) }
+    val collections by lazy { CollectionsModel(catalog.api, catalog.replica, catalog.profileId) }
     val stations by lazy {
         StationsModel(catalog.api, catalog.replica, catalog.queue, catalog.profileId)
     }

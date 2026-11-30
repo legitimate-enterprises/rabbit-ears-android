@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
+import enterprises.legitimate.rabbitears.api.models.CollectionInput
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.FolderInput
 import enterprises.legitimate.rabbitears.api.models.Item
@@ -623,7 +624,7 @@ class SyncEndToEndTest {
             app.choose(app.profiles.first { it.id == profile })
             waitOutTheLockedPass(session)
             val api = app.api!!
-            DownloadsEndToEndTest().scannedMovie(api)
+            withArt(api, DownloadsEndToEndTest().scannedMovie(api))
             DownloadsEndToEndTest().scannedAlbum(api)
             scannedChannels(api)
             session.engine.catchUp()
@@ -646,6 +647,84 @@ class SyncEndToEndTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    /**
+     * The collections, a collection's movies and a film's related rows read from the replica are
+     * what the server answers the same profile.
+     */
+    @Test
+    fun theCollectionsReadFromTheReplicaAreWhatTheServerAnswers() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-collections").toFile()
+        try {
+            val app =
+                AppModel(MemoryCredentialStore(), "e2e collections", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            val api = app.api!!
+            val movie = DownloadsEndToEndTest().scannedMovie(api)
+            withArt(api, movie)
+            val made = api.call {
+                collections.createCollection(CollectionInput("e2e ${System.nanoTime()}"))
+            }
+            api.call { collections.addCollectionMovie(made.id, movie) }
+            session.engine.catchUp()
+
+            val model = CollectionsModel(api, session.replica, profile)
+            model.load()
+            assertNull(model.error)
+            val listed = pages { offset ->
+                api.call { collections.listCollections(offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertTrue("the one made is in it", listed.any { it.id == made.id })
+            assertEquals(listed, model.collections)
+            for (collection in listed) {
+                val movies = pages { offset ->
+                    api.call {
+                            collections.listCollectionMovies(collection.id, offset = offset ?: 0)
+                        }
+                        .let { it.items to it.nextOffset }
+                }
+                assertEquals(collection.name, movies.map(::shown), model.movies(collection.id))
+            }
+            assertEquals(
+                api.call { items.getItem(movie) }.collections.orEmpty(),
+                model.ofMovie(movie),
+            )
+            val related = api.call { items.getItemRelated(movie) }
+            assertEquals(
+                related.copy(
+                    collections =
+                        related.collections.map { c -> c.copy(items = c.items.map(::shown)) },
+                    previous = related.previous?.let(::shown),
+                    next = related.next?.let(::shown),
+                ),
+                CatalogModel(api, session.replica, session.queue, profile).related(movie),
+            )
+            api.call { collections.deleteCollection(made.id) }
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    /**
+     * Waits for the art a scan names for [movie] a moment after its file, which a replica holds.
+     */
+    private suspend fun withArt(api: Api, movie: String) {
+        repeat(DownloadsEndToEndTest.SCAN_TRIES) {
+            val item = api.call { items.getItem(movie) }
+            if (item.posterUrl != null && item.backdropUrl != null) return
+            delay(1_000)
+        }
+        error("the film's art was never named")
     }
 
     /** A YouTube library over the fixtures, once it has scanned both channels' videos. */
