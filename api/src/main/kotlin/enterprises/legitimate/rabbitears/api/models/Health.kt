@@ -38,6 +38,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param setupRequired True until first run has created the admin.
  * @param serverName Set at first run.
  * @param publicUrl The address the server is reached at from outside its network: a scheme and host, with a port unless it is the scheme's own, and no path. RABBIT_EARS_URL sets it at start-up; absent when that is unset.
+ * @param timeZone The IANA name of the time zone the server keeps local time in: station schedules and days, and scan hours. A client draws those, from the API or its replica, in this zone rather than the device's. Absent when the server's zone has no name, as when /etc/localtime is a copy rather than a link.
  */
 @Serializable
 
@@ -60,7 +61,11 @@ data class Health (
 
     /* The address the server is reached at from outside its network: a scheme and host, with a port unless it is the scheme's own, and no path. RABBIT_EARS_URL sets it at start-up; absent when that is unset. */
     @Contextual @SerialName(value = "publicUrl")
-    val publicUrl: java.net.URI? = null
+    val publicUrl: java.net.URI? = null,
+
+    /* The IANA name of the time zone the server keeps local time in: station schedules and days, and scan hours. A client draws those, from the API or its replica, in this zone rather than the device's. Absent when the server's zone has no name, as when /etc/localtime is a copy rather than a link. */
+    @SerialName(value = "timeZone")
+    val timeZone: kotlin.String? = null
 
 ) {
 

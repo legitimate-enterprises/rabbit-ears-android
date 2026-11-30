@@ -19,8 +19,8 @@ class CollectionsTest {
         get() = synced.server
 
     /**
-     * Household 7's Movie night (7, empty) and Rainy days (8), TMDB's Comet saga (6, three movies)
-     * and Solo (5, one), and Elsewhere (9) of another household. Kit (2) is a kid under PG.
+     * Comet saga (6, three movies), Night (7, two rated R), Rainy days (8, two) and Solo (5, one,
+     * too few to show). Kit (2) is a kid under PG.
      */
     @Before
     fun setUp() = runBlocking {
@@ -31,15 +31,17 @@ class CollectionsTest {
             db.item(11, "movie", "Comet II", rating = "R", year = 2019)
             db.item(12, "movie", "Comet III", rating = "PG", year = 2012)
             db.item(13, "movie", "Puddles", rating = "G")
-            db.collection(6, "Comet saga", "tmdb")
-            db.collection(5, "Solo", "tmdb")
-            db.collection(7, "Movie night")
+            db.item(14, "movie", "Night Owl", rating = "R", year = 2001)
+            db.collection(6, "Comet saga")
+            db.collection(5, "Solo")
+            db.collection(7, "Night")
             db.collection(8, "Rainy days")
-            db.collection(9, "Elsewhere", household = 8)
             for (movie in listOf(10, 11, 12)) db.collect(movie, 6)
             db.collect(13, 5)
+            db.collect(11, 7)
+            db.collect(14, 7)
+            db.collect(11, 8)
             db.collect(13, 8)
-            db.collect(10, 9)
         }
         model = synced.collections()
         model.load()
@@ -50,15 +52,14 @@ class CollectionsTest {
     private fun ids(vararg n: Int) = n.map(::uid)
 
     @Test
-    fun loadsWhatTheHouseholdAndProfileMaySeeByName() = runBlocking {
+    fun loadsWhatTheProfileMaySeeByName() = runBlocking {
         assertTrue(model.loaded)
         assertEquals(ids(6, 7, 8), model.collections.map { it.id })
         assertEquals(
-            listOf("3 movies", "0 movies", "1 movie"),
+            listOf("3 movies", "2 movies", "2 movies"),
             model.collections.map { it.caption },
         )
-        assertEquals(listOf(600L, null, null), model.collections.map { it.tmdbId })
-        assertEquals(listOf(null, uid(7), uid(7)), model.collections.map { it.householdId })
+        assertEquals(listOf(600L, 700L, 800L), model.collections.map { it.tmdbId })
         assertEquals("Three of them.", model.collections.first().overview)
         assertNull(model.error)
         assertTrue("no request is made", server.calls.isEmpty())
@@ -90,14 +91,14 @@ class CollectionsTest {
     fun moviesComeInReleaseOrderAndOnlyThoseTheProfileMaySee() = runBlocking {
         assertEquals(ids(12, 10, 11), model.movies(uid(6))!!.map { it.id })
         assertEquals(ids(12, 10), synced.collections(2).movies(uid(6))!!.map { it.id })
-        assertNull("another household's", model.movies(uid(9)))
+        assertNull("one holding too few", model.movies(uid(5)))
         assertNotNull(model.error)
     }
 
     @Test
     fun aCollectionReachedByALinkIsReadWithItsMovies() = runBlocking {
         val fresh = synced.collections()
-        assertEquals(ids(13), fresh.movies(uid(8))!!.map { it.id })
+        assertEquals("undated last", ids(11, 13), fresh.movies(uid(8))!!.map { it.id })
         assertEquals(listOf("Rainy days"), fresh.collections.map { it.name })
     }
 
@@ -106,7 +107,7 @@ class CollectionsTest {
         val fresh = synced.collections()
         assertEquals(uid(6), fresh.get(uid(6))?.id)
         assertEquals(ids(6), fresh.collections.map { it.id })
-        assertNull(fresh.get(uid(9)))
+        assertNull(fresh.get(uid(5)))
         assertNotNull(fresh.error)
     }
 
@@ -117,7 +118,10 @@ class CollectionsTest {
             listOf("Rainy days"),
             model.ofMovie(uid(13)).map { it.name },
         )
-        assertEquals(listOf("Comet saga"), model.ofMovie(uid(11)).map { it.name })
+        assertEquals(
+            listOf("Comet saga", "Night", "Rainy days"),
+            model.ofMovie(uid(11)).map { it.name },
+        )
         assertEquals(
             "a movie the profile may not open names none",
             emptyList<String>(),
@@ -126,20 +130,8 @@ class CollectionsTest {
     }
 
     @Test
-    fun aHandOrderedCollectionKeepsItsOrderWhateverTheYears() = runBlocking {
-        synced.replica.write { db ->
-            db.collect(10, 7, position = 1)
-            db.collect(11, 7, position = 0)
-            db.collect(12, 7, position = 2)
-        }
-        model.load()
-        assertEquals(true, model.collections.first { it.id == uid(7) }.customOrder)
-        assertEquals(ids(11, 10, 12), model.movies(uid(7))!!.map { it.id })
-    }
-
-    @Test
     fun aCollectionEntryReadsAsOneRow() {
-        val theirs = Json.collection("2", "Dark Harbor saga", "tmdb", 3)
+        val theirs = Json.collection("2", "Dark Harbor saga", 3)
         val entry =
             Serializer.kotlinxSerializationJson.decodeFromString(
                 PlaylistEntry.serializer(),

@@ -133,7 +133,7 @@ class CatalogOfflineTest {
             db.account(1, "Avery")
             db.item(30, "movie", "The Fellowship of the Ring", rating = "PG", year = 2001)
             db.item(31, "movie", "The Two Towers", rating = "PG-13", year = 2002)
-            db.collection(6, "The Lord of the Rings", "tmdb")
+            db.collection(6, "The Lord of the Rings")
             db.collect(30, 6)
             db.collect(31, 6)
             db.collection(7, "Movie night")
@@ -151,7 +151,7 @@ class CatalogOfflineTest {
             CatalogModel(app.api!!, session.replica, session.queue, profile).related(uid(31))!!
         assertEquals(uid(30), related.previous?.id)
         assertEquals(
-            listOf("The Lord of the Rings", "Movie night"),
+            listOf("Movie night", "The Lord of the Rings"),
             Catalog.related(related).map { it.collection.name },
         )
     }

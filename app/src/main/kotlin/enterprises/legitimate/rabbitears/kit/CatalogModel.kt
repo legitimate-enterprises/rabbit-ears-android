@@ -439,31 +439,27 @@ class CatalogModel(
                     collections.map { (c, movies) ->
                         RelatedCollection(c, movies.mapNotNull { items[it] })
                     },
-                similar = emptyList(),
                 previous = around.first?.let { items[it] },
                 next = around.second?.let { items[it] },
             )
         }
 
         /**
-         * The collections holding the movie that the household and profile see, TMDB's first then
-         * the rest by name, each with the ids of the [RELATED_LIMIT] other movies nearest it; one
-         * with none is left out.
+         * The collections holding the movie that the profile sees, by name, each with the ids of
+         * the [RELATED_LIMIT] other movies nearest it; one with none is left out.
          */
         private fun collections(
             holding: String,
             profile: String,
             db: SQLiteConnection,
         ): List<Pair<Collection, List<String>>> =
-            // As collection.seen: an adult hiding kids' content still sees an empty one.
+            // As collection.seen.
             db.rows(
-                    "$COLLECTION_SQL WHERE (c.household_id = (SELECT household_id FROM replica_meta) " +
-                        "OR c.source = 'tmdb' AND (SELECT use_remote FROM metadata_setting) " +
-                        "AND (SELECT COUNT(*) FROM collection_movie n WHERE n.collection_id = c.id) >= 2) " +
-                        "AND (a.browse_mode = 0 OR movie_count > 0 OR a.browse_mode = 2 " +
-                        "AND NOT EXISTS (SELECT 1 FROM collection_movie e WHERE e.collection_id = c.id)) " +
+                    "$COLLECTION_SQL WHERE (SELECT use_remote FROM metadata_setting) " +
+                        "AND (SELECT COUNT(*) FROM collection_movie n WHERE n.collection_id = c.id) >= 2 " +
+                        "AND (a.browse_mode = 0 OR movie_count > 0) " +
                         "AND EXISTS (SELECT 1 FROM collection_movie x WHERE x.collection_id = c.id " +
-                        "AND x.item_id = ?) ORDER BY c.source != 'tmdb', c.name COLLATE NOCASE, c.id",
+                        "AND x.item_id = ?) ORDER BY c.name COLLATE NOCASE, c.id",
                     ReplicaRows.id(profile),
                     ReplicaRows.id(holding),
                 ) {
@@ -471,11 +467,7 @@ class CatalogModel(
                 }
                 .mapNotNull { row ->
                     val collection =
-                        CollectionRows.collection(
-                            row,
-                            (row["movie_count"] as Long).toInt(),
-                            row["custom_order"] == 1L,
-                        ) ?: return@mapNotNull null
+                        CollectionRows.collection(row, (row["movie_count"] as Long).toInt())
                     val movies = around(holding, collection.id, profile, db)
                     if (movies.isEmpty()) null else collection to movies
                 }

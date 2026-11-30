@@ -23,32 +23,21 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
-import enterprises.legitimate.rabbitears.api.models.CollectionSource
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param id
- * @param source
  * @param name
+ * @param tmdbId The TMDB collection id.
  * @param movieCount Its movies the active profile may see.
  * @param createdAt
  * @param modifiedAt
- * @param overview TMDB's overview; a custom collection has none.
- * @param householdId The household of a custom collection; absent for TMDB.
- * @param tmdbId The TMDB collection id; absent for custom.
- * @param customOrder True while a custom collection's movies are in a hand order, set by replaceCollectionMoviePosition; false for release order, and always for TMDB. Always sent; optional so a copy a client stored before the field existed still reads.
- * @param smart True while rules choose its movies (getCollectionRules). Always sent; optional so a copy a client stored before the field existed still reads.
+ * @param overview TMDB's overview.
  * @param posterUrl Server-relative URL of the collection's poster: its own TMDB image, else its first movie's in listCollectionMovies order for the active profile, served by getArtwork; it changes exactly when the image does. Absent when there is none.
  * @param backdropUrl Server-relative URL of the collection's backdrop, as posterUrl, served by getArtwork; it changes exactly when the image does. Absent when there is none.
- * @param createdBy The profile that created it; absent when none did, as for what the server made, or when that profile is gone.
- * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone.
  */
 @Serializable
 
@@ -57,11 +46,12 @@ data class Collection (
     @SerialName(value = "id")
     val id: kotlin.String,
 
-    @Contextual @SerialName(value = "source")
-    val source: CollectionSource,
-
     @SerialName(value = "name")
     val name: kotlin.String,
+
+    /* The TMDB collection id. */
+    @SerialName(value = "tmdbId")
+    val tmdbId: kotlin.Long,
 
     /* Its movies the active profile may see. */
     @SerialName(value = "movieCount")
@@ -73,25 +63,9 @@ data class Collection (
     @Contextual @SerialName(value = "modifiedAt")
     val modifiedAt: java.time.OffsetDateTime,
 
-    /* TMDB's overview; a custom collection has none. */
+    /* TMDB's overview. */
     @SerialName(value = "overview")
     val overview: kotlin.String? = null,
-
-    /* The household of a custom collection; absent for TMDB. */
-    @SerialName(value = "householdId")
-    val householdId: kotlin.String? = null,
-
-    /* The TMDB collection id; absent for custom. */
-    @SerialName(value = "tmdbId")
-    val tmdbId: kotlin.Long? = null,
-
-    /* True while a custom collection's movies are in a hand order, set by replaceCollectionMoviePosition; false for release order, and always for TMDB. Always sent; optional so a copy a client stored before the field existed still reads. */
-    @SerialName(value = "customOrder")
-    val customOrder: kotlin.Boolean? = null,
-
-    /* True while rules choose its movies (getCollectionRules). Always sent; optional so a copy a client stored before the field existed still reads. */
-    @SerialName(value = "smart")
-    val smart: kotlin.Boolean? = null,
 
     /* Server-relative URL of the collection's poster: its own TMDB image, else its first movie's in listCollectionMovies order for the active profile, served by getArtwork; it changes exactly when the image does. Absent when there is none. */
     @SerialName(value = "posterUrl")
@@ -99,15 +73,7 @@ data class Collection (
 
     /* Server-relative URL of the collection's backdrop, as posterUrl, served by getArtwork; it changes exactly when the image does. Absent when there is none. */
     @SerialName(value = "backdropUrl")
-    val backdropUrl: kotlin.String? = null,
-
-    /* The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
-    @SerialName(value = "createdBy")
-    val createdBy: kotlin.String? = null,
-
-    /* The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
-    @SerialName(value = "modifiedBy")
-    val modifiedBy: kotlin.String? = null
+    val backdropUrl: kotlin.String? = null
 
 ) {
 

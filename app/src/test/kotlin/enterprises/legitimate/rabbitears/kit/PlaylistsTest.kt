@@ -104,15 +104,28 @@ class PlaylistsTest {
 
     @Test
     fun aKidReadsWhatIsSharedWithItAndNeverWrites() = runBlocking {
+        synced.replica.write { db ->
+            db.item(20, "movie", "Coco", rating = "G")
+            db.item(21, "movie", "Heat", rating = "R")
+            for ((n, of) in listOf(20 to 120, 21 to 121)) db.edition(of, of = n, ms = 60_000)
+            db.entry(40, playlist = 4, item = 20, rank = "a")
+            db.entry(41, playlist = 6, item = 20, rank = "a")
+            db.entry(42, playlist = 5, item = 21, rank = "a")
+        }
         val kid = synced.playlists(2, adult = false)
         kid.load()
-        assertEquals(listOf("Movie night", "Ours", "Theirs"), kid.playlists.map { it.name })
+        assertEquals(
+            "Theirs plays nothing Kit may see",
+            listOf("Movie night", "Ours"),
+            kid.playlists.map { it.name },
+        )
+        assertNull(synced.replica.read { PlaylistRows.playlist(it, idBytes(2), idBytes(5)) })
         assertEquals(
             "a kid reads whatever its share says",
-            List(3) { PlaylistAccess.read },
+            List(2) { PlaylistAccess.read },
             kid.playlists.map { it.access },
         )
-        assertEquals(listOf("Avery", "Ann", "Ann"), kid.playlists.map { it.ownerName })
+        assertEquals(listOf("Avery", "Ann"), kid.playlists.map { it.ownerName })
         assertTrue(kid.offersView(PlaylistKind.movies))
         assertFalse(kid.offersView(PlaylistKind.music))
         assertEquals(emptyList<String>(), kid.editable(PlaylistKind.movies).map { it.id })
@@ -235,7 +248,7 @@ class PlaylistsTest {
             db.item(21, "movie", "Arrival", rating = "PG")
             db.edition(122, of = 21, ms = 6_960_000)
             db.item(70, "show", "Severance", rating = "TV-MA")
-            db.collection(30, "Comet saga", source = "tmdb")
+            db.collection(30, "Comet saga")
         }
 
     @Test

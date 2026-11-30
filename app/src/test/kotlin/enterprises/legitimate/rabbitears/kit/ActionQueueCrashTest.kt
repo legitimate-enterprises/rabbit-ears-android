@@ -1,6 +1,5 @@
 package enterprises.legitimate.rabbitears.kit
 
-import enterprises.legitimate.rabbitears.api.models.CollectionInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntriesInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistInput
@@ -189,10 +188,6 @@ class ActionQueueCrashTest : ActionQueueCase() {
                             listOf(PlaylistEntryInput(id = uid(11), itemId = uid(40))),
                         ),
                     )
-                },
-            "createCollection" to
-                {
-                    collections.createCollection(CollectionInput("Late", uid(12)))
                 },
             "createStation" to
                 {

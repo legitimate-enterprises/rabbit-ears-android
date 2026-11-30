@@ -2,7 +2,6 @@ package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.infrastructure.Success
 import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
-import enterprises.legitimate.rabbitears.api.models.CollectionInput
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.FolderInput
 import enterprises.legitimate.rabbitears.api.models.HomeRow
@@ -669,10 +668,6 @@ class SyncEndToEndTest {
             val api = app.api!!
             val movie = DownloadsEndToEndTest().scannedMovie(api)
             withArt(api, movie)
-            val made = api.call {
-                collections.createCollection(CollectionInput("e2e ${System.nanoTime()}"))
-            }
-            api.call { collections.addCollectionMovie(made.id, movie) }
             session.engine.catchUp()
 
             val model = CollectionsModel(session.replica, profile)
@@ -682,7 +677,6 @@ class SyncEndToEndTest {
                 api.call { collections.listCollections(offset = offset ?: 0) }
                     .let { it.items to it.nextOffset }
             }
-            assertTrue("the one made is in it", listed.any { it.id == made.id })
             assertEquals(listed, model.collections)
             for (collection in listed) {
                 val movies = pages { offset ->
@@ -707,7 +701,6 @@ class SyncEndToEndTest {
                 ),
                 CatalogModel(api, session.replica, session.queue, profile).related(movie),
             )
-            api.call { collections.deleteCollection(made.id) }
             app.signOut()
         } finally {
             directory.deleteRecursively()

@@ -24,21 +24,27 @@ internal object PlaylistRows {
     private val SEEN_ROWS =
         "FROM playlist_row r WHERE r.playlist_id = p.id AND ${seen("r.item_id")}"
 
-    private const val REACHES =
-        "(p.account_id = ?1 OR p.id IN (SELECT playlist_id FROM playlist_reach WHERE account_id = ?1))"
-
     /**
-     * The profile's own playlists and those reaching it, by name, as listPlaylists answers; a
-     * station's own is left out.
+     * Whether the profile bound at [me] may open playlist `p`, as playlist access decides: one
+     * profile_playlist lists, or a station's own that it owns or that reaches it.
      */
+    fun opens(me: String) =
+        "(p.id IN (SELECT playlist_id FROM profile_playlist WHERE account_id = $me) " +
+            "OR p.station_owned AND (p.account_id = $me " +
+            "OR p.id IN (SELECT playlist_id FROM playlist_reach WHERE account_id = $me)))"
+
+    /** The playlists profile_playlist lists for the profile, by name, as listPlaylists answers. */
     fun playlists(db: SQLiteConnection, profile: ByteArray): List<Playlist> =
-        playlists(db, profile, null, "$REACHES AND NOT p.station_owned")
+        playlists(
+            db,
+            profile,
+            null,
+            "p.id IN (SELECT playlist_id FROM profile_playlist WHERE account_id = ?1)",
+        )
 
-    /**
-     * One playlist the profile owns or that reaches it, as getPlaylist answers; null when neither.
-     */
+    /** One playlist the profile may open, as getPlaylist answers; null when it may not. */
     fun playlist(db: SQLiteConnection, profile: ByteArray, id: ByteArray): Playlist? =
-        playlists(db, profile, id, "p.id = ?2 AND $REACHES").firstOrNull()
+        playlists(db, profile, id, "p.id = ?2 AND ${opens("?1")}").firstOrNull()
 
     private fun playlists(
         db: SQLiteConnection,
@@ -188,7 +194,7 @@ internal object PlaylistRows {
                 return@mapNotNull entry.copy(
                     kind = PlaylistEntryKind.collection,
                     collectionId = collection.id,
-                    collection = collection.copy(movieCount = total.first, customOrder = false),
+                    collection = collection.copy(movieCount = total.first),
                 )
             }
             val itemBytes = row["item_id"] as ByteArray? ?: return@mapNotNull null

@@ -12,8 +12,8 @@ account_allow account_id item_id
 account_card id name kind color household_id revoked_at pending
 adult_link a_id b_id tv created_at
 chapter id media_file_id position start_ms end_ms title
-collection id source household_id tmdb_id name overview poster_path backdrop_path created_at modified_at created_by modified_by
-collection_movie collection_id item_id position
+collection id tmdb_id name overview poster_path backdrop_path created_at modified_at
+collection_movie collection_id item_id
 cover id playlist_id station_id item_id backdrop created_at
 credit id item_id person_id kind character job department position
 credit_shown id item_id person_id kind character job department position
@@ -29,6 +29,7 @@ genre id name tmdb_id
 holiday key name
 holiday_color key position color
 holiday_date key day
+home_row account_id kind position enabled
 household id name adult_id created_at modified_at created_by modified_by
 household_member household_id account_id
 item id library_id parent_id kind parsed_title parsed_year season_number episode_number disc_number track_number artist_id sort_title added_at kids_content explicit
@@ -63,13 +64,15 @@ playlist_share playlist_id account_id access created_at
 profile_art account_id item_id poster_url backdrop_url
 profile_audience account_id mode browse_mode allow_list movie tv
 profile_collection_art account_id collection_id poster_url backdrop_url
+profile_home_row account_id kind position enabled
 profile_item account_id item_id
 profile_item_open account_id item_id
 profile_offer id profile_id household_id from_id to_id created_at modified_at created_by modified_by
+profile_playlist account_id playlist_id
 profile_station account_id station_id
 replica_meta schema version household_id
 server_info id name metadata_source metadata_mode
-smart_list id playlist_id collection_id created_at
+smart_list id playlist_id created_at
 station id account_id playlist_id name shuffled visibility rating loop created_at modified_at created_by modified_by timing household_id
 station_day station_id weekday
 station_loop station_id position entry_id item_id

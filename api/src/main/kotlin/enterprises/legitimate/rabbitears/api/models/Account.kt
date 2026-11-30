@@ -25,6 +25,7 @@ package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.AccountKind
 import enterprises.legitimate.rabbitears.api.models.FilterMode
+import enterprises.legitimate.rabbitears.api.models.HomeRowSetting
 import enterprises.legitimate.rabbitears.api.models.MovieRating
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.TvRating
@@ -63,6 +64,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param autoplay Always present. Whether Up next plays the next item when a movie, episode or video ends, after a 10-second countdown; on for a new profile. Set with setProfilePreferences.
  * @param skipForwardSeconds Always present. How far a player's skip forward control jumps; 10 for a new profile. Set with setProfilePreferences.
  * @param skipBackSeconds Always present. How far a player's skip back control jumps; 10 for a new profile. Set with setProfilePreferences.
+ * @param homeRows On getMe, listProfiles and the profile operations: every kind of Home row after continue_watching, each once, in the order getHome shows them, with whether it does. A kind the profile set nothing for, as one a later server adds, follows the rest, on, in getHome's default order; a new profile has every one on in that order. Set with setProfilePreferences.
  * @param revokedAt
  * @param createdBy The profile that created it; absent when none did, as for what the server made, or when that profile is gone.
  * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone.
@@ -159,6 +161,10 @@ data class Account (
     /* Always present. How far a player's skip back control jumps; 10 for a new profile. Set with setProfilePreferences. */
     @Contextual @SerialName(value = "skipBackSeconds")
     val skipBackSeconds: SkipSeconds? = null,
+
+    /* On getMe, listProfiles and the profile operations: every kind of Home row after continue_watching, each once, in the order getHome shows them, with whether it does. A kind the profile set nothing for, as one a later server adds, follows the rest, on, in getHome's default order; a new profile has every one on in that order. Set with setProfilePreferences. */
+    @SerialName(value = "homeRows")
+    val homeRows: kotlin.collections.List<HomeRowSetting>? = null,
 
     @Contextual @SerialName(value = "revokedAt")
     val revokedAt: java.time.OffsetDateTime? = null,

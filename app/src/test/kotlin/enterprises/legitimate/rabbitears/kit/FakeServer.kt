@@ -165,16 +165,9 @@ object Json {
         """{"itemId":$item,"positionMs":$position,"watched":$watched,"playCount":0,""" +
             """"changedAt":"$T","lastPlayedAt":"$played"}"""
 
-    fun collection(
-        id: String,
-        name: String,
-        source: String = "custom",
-        movies: Int = 2,
-        customOrder: Boolean = false,
-        smart: Boolean = false,
-    ) =
-        """{"id":$id,"source":"$source","name":"$name","movieCount":$movies,"customOrder":$customOrder,""" +
-            """"smart":$smart,"createdAt":"$T","modifiedAt":"$T"}"""
+    fun collection(id: String, name: String, movies: Int = 2) =
+        """{"id":$id,"tmdbId":1,"name":"$name","movieCount":$movies,""" +
+            """"createdAt":"$T","modifiedAt":"$T"}"""
 
     fun playlist(
         id: String,

@@ -29,7 +29,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * A range of the day in the server's local time, as 18:00 to 22:00. A to at or before from runs past midnight, and belongs to the day it starts on.
+ * A range of the day in the server's local time (Health.timeZone), as 18:00 to 22:00. A to at or before from runs past midnight, and belongs to the day it starts on.
  *
  * @param from
  * @param to

@@ -91,10 +91,7 @@ class ShippedSnapshotTest {
         try {
             val shorter = other.v1 { db ->
                 db.execute("DROP TABLE smart_list")
-                db.execute(
-                    "CREATE TABLE smart_list (id BLOB, playlist_id BLOB, created_at INTEGER, " +
-                        "PRIMARY KEY (id))",
-                )
+                db.execute("CREATE TABLE smart_list (id BLOB, playlist_id BLOB, PRIMARY KEY (id))")
             }
             assertTrue("a column missing", shorter.dropOutdated())
             assertTrue(shorter.isEmpty)

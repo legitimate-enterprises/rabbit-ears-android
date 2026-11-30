@@ -1,7 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
-import enterprises.legitimate.rabbitears.api.models.CollectionSource
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -17,9 +16,8 @@ class RelatedTest {
     @After fun tearDown() = runBlocking { fixture.remove() }
 
     /**
-     * Avery an adult (1) and Kit a kid to PG (3). The Lord of the Rings is TMDB's, by year; Long
-     * ones is the household's own; Elsewhere is another household's. Alpha's specials come after
-     * its seasons.
+     * Avery an adult (1) and Kit a kid to PG (3). The Lord of the Rings and Long ones are by year.
+     * Alpha's specials come after its seasons.
      */
     private suspend fun library(rows: (SQLiteConnection) -> Unit = {}): Replica = fixture.v1 { db ->
         db.account(1, "Avery")
@@ -29,12 +27,10 @@ class RelatedTest {
         db.item(30, "movie", "The Fellowship of the Ring", rating = "PG", year = 2001)
         db.item(32, "movie", "The Return of the King", rating = "PG-13", year = 2003)
         db.item(40, "movie", "Heat", rating = "R", year = 1995)
-        db.collection(6, "The Lord of the Rings", "tmdb")
+        db.collection(6, "The Lord of the Rings")
         for (movie in listOf(33, 31, 30, 32)) db.collect(movie, 6)
         db.collection(7, "Long ones")
         for (movie in listOf(40, 32, 31)) db.collect(movie, 7)
-        db.collection(8, "Elsewhere", household = 9)
-        for (movie in listOf(31, 40)) db.collect(movie, 8)
         db.item(10, "show", "Alpha", rating = "TV-14")
         db.item(16, "season", "Specials", parent = 10, season = 0)
         db.item(17, "episode", "Extra", parent = 16, season = 0, episode = 1)
@@ -60,20 +56,14 @@ class RelatedTest {
     fun eachCollectionHoldsItsOtherFilmsInOrderAndTheNeighborsAreNamed() = runBlocking {
         val related = model(library()).related(uid(31))!!
         assertEquals(
-            listOf("The Lord of the Rings", "Long ones"),
+            listOf("Long ones", "The Lord of the Rings"),
             related.collections.map { it.collection.name },
         )
         assertEquals(
-            listOf(ids(30, 32, 33), ids(40, 32)),
+            listOf(ids(40, 32), ids(30, 32, 33)),
             related.collections.map { c -> c.items.map { it.id } },
         )
-        assertEquals(listOf(4, 3), related.collections.map { it.collection.movieCount })
-        assertEquals(
-            listOf(CollectionSource.tmdb, CollectionSource.custom),
-            related.collections.map { it.collection.source },
-        )
-        assertEquals(listOf(false, false), related.collections.map { it.collection.customOrder })
-        assertTrue(related.similar.isEmpty())
+        assertEquals(listOf(3, 4), related.collections.map { it.collection.movieCount })
         assertEquals(uid(30), related.previous?.id)
         assertEquals(uid(32), related.next?.id)
         assertTrue("no request is made", server.calls.isEmpty())
@@ -99,14 +89,13 @@ class RelatedTest {
         val replica = library { db ->
             for (n in 100..114) db.item(n, "movie", "Film $n", rating = "PG")
             db.collection(9, "Marathon")
-            for (n in 100..114) db.collect(n, 9, position = n - 100)
+            for (n in 100..114) db.collect(n, 9)
         }
         val early = model(replica).related(uid(102))
         assertEquals(
             ids(100, 101) + (103..110).map(::uid),
             early?.collections?.first()?.items?.map { it.id },
         )
-        assertEquals(true, early?.collections?.first()?.collection?.customOrder)
         val late = model(replica).related(uid(113))
         assertEquals(
             (104..112).map(::uid) + uid(114),

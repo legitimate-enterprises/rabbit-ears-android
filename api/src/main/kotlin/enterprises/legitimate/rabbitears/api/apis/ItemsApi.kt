@@ -27,7 +27,6 @@ import java.io.IOException
 import okhttp3.Call
 import okhttp3.HttpUrl
 
-import enterprises.legitimate.rabbitears.api.models.ArtworkKind
 import enterprises.legitimate.rabbitears.api.models.ArtworkStore
 import enterprises.legitimate.rabbitears.api.models.Error
 import enterprises.legitimate.rabbitears.api.models.Genre
@@ -1024,91 +1023,6 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/items/{itemId}".replace("{"+"itemId"+"}", encodeURIComponent(itemId.toString())),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-            body = localVariableBody
-        )
-    }
-
-    /**
-     * GET /items/{itemId}/artwork/{kind}
-     * The item&#39;s image, or its nearest ancestor&#39;s when it has none.
-     * The image Item.posterUrl or backdropUrl names, cached for a day and revalidated; kept because released clients use it.
-     * @param itemId 
-     * @param kind 
-     * @param ifNoneMatch  (optional)
-     * @return java.io.File
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     * @throws UnsupportedOperationException If the API returns an informational or redirection response
-     * @throws ClientException If the API returns a client error response
-     * @throws ServerException If the API returns a server error response
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    @Deprecated(message = "This operation is deprecated.")
-    fun getItemArtwork(itemId: kotlin.String, kind: ArtworkKind, ifNoneMatch: kotlin.String? = null) : java.io.File {
-        @Suppress("DEPRECATION")
-        val localVarResponse = getItemArtworkWithHttpInfo(itemId = itemId, kind = kind, ifNoneMatch = ifNoneMatch)
-
-        return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as java.io.File
-            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
-            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
-            ResponseType.ClientError -> {
-                val localVarError = localVarResponse as ClientError<*>
-                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
-            }
-            ResponseType.ServerError -> {
-                val localVarError = localVarResponse as ServerError<*>
-                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
-            }
-        }
-    }
-
-    /**
-     * GET /items/{itemId}/artwork/{kind}
-     * The item&#39;s image, or its nearest ancestor&#39;s when it has none.
-     * The image Item.posterUrl or backdropUrl names, cached for a day and revalidated; kept because released clients use it.
-     * @param itemId 
-     * @param kind 
-     * @param ifNoneMatch  (optional)
-     * @return ApiResponse<java.io.File?>
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class)
-    @Deprecated(message = "This operation is deprecated.")
-    fun getItemArtworkWithHttpInfo(itemId: kotlin.String, kind: ArtworkKind, ifNoneMatch: kotlin.String?) : ApiResponse<java.io.File?> {
-        @Suppress("DEPRECATION")
-        val localVariableConfig = getItemArtworkRequestConfig(itemId = itemId, kind = kind, ifNoneMatch = ifNoneMatch)
-
-        return request<Unit, java.io.File>(
-            localVariableConfig
-        )
-    }
-
-    /**
-     * To obtain the request config of the operation getItemArtwork
-     *
-     * @param itemId 
-     * @param kind 
-     * @param ifNoneMatch  (optional)
-     * @return RequestConfig
-     */
-    @Deprecated(message = "This operation is deprecated.")
-    fun getItemArtworkRequestConfig(itemId: kotlin.String, kind: ArtworkKind, ifNoneMatch: kotlin.String?) : RequestConfig<Unit> {
-        val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
-        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
-        localVariableHeaders["Accept"] = "application/json"
-        ifNoneMatch?.apply { localVariableHeaders["If-None-Match"] = this.toString() }
-
-        return RequestConfig(
-            method = RequestMethod.GET,
-            path = "/items/{itemId}/artwork/{kind}".replace("{"+"itemId"+"}", encodeURIComponent(itemId.toString())).replace("{"+"kind"+"}", encodeURIComponent(kind.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

@@ -119,8 +119,7 @@ internal object UpNext {
     ): Next? {
         val reached =
             db.rows(
-                "SELECT 1 FROM playlist p WHERE p.id = ?1 AND (p.account_id = ?2 " +
-                    "OR EXISTS (SELECT 1 FROM playlist_reach r WHERE r.playlist_id = p.id AND r.account_id = ?2))",
+                "SELECT 1 FROM playlist p WHERE p.id = ?1 AND ${PlaylistRows.opens("?2")}",
                 ReplicaRows.id(playlist),
                 ReplicaRows.id(profile),
             ) {

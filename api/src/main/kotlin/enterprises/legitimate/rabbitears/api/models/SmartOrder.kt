@@ -34,7 +34,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * How a smart list orders and cuts the titles its conditions match. With `field`, a number field of the list's kind, by it ascending, or descending, a missing value last and ties in the kind's fixed order; without, the fixed order alone. With `limit`, only the first that many titles; without, all. With `playDays`, playCount counts only the plays of the last that many days, in the conditions and the order alike (not for a collection); without, every play. The server dates plays from the release that added playDays on, so playDays counts none before it. An empty order is the fixed order of every title.
+ * How a smart list orders and cuts the titles its conditions match. With `field`, a number field of the list's kind, by it ascending, or descending, a missing value last and ties in the kind's fixed order; without, the fixed order alone. With `limit`, only the first that many titles; without, all. With `playDays`, playCount counts only the plays of the last that many days, in the conditions and the order alike; without, every play. The server dates plays from the release that added playDays on, so playDays counts none before it. An empty order is the fixed order of every title.
  *
  * @param `field`
  * @param descending

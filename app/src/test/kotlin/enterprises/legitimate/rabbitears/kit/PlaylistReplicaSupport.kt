@@ -129,30 +129,21 @@ fun SQLiteConnection.card(id: Int, name: String, household: Int = 8) =
         idBytes(household),
     )
 
-/** A TMDB collection's tmdb_id is 100 times the n of its uid(n) id. */
-fun SQLiteConnection.collection(
-    id: Int,
-    name: String,
-    source: String = "custom",
-    household: Int? = 7,
-) =
+/** A collection's tmdb_id is 100 times the n of its uid(n) id. */
+fun SQLiteConnection.collection(id: Int, name: String) =
     execute(
-        "INSERT INTO collection(id, source, household_id, tmdb_id, name, overview, created_at, " +
-            "modified_at) VALUES (?, ?, ?, ?, ?, ?, 1000, 2000)",
+        "INSERT INTO collection(id, tmdb_id, name, overview, created_at, modified_at) " +
+            "VALUES (?, ?, ?, 'Three of them.', 1000, 2000)",
         idBytes(id),
-        source,
-        household?.takeIf { source == "custom" }?.let(::idBytes),
-        if (source == "tmdb") id * 100L else null,
+        id * 100L,
         name,
-        if (source == "tmdb") "Three of them." else null,
     )
 
-fun SQLiteConnection.collect(item: Int, collection: Int, position: Int? = null) =
+fun SQLiteConnection.collect(item: Int, collection: Int) =
     execute(
-        "INSERT INTO collection_movie(collection_id, item_id, position) VALUES (?, ?, ?)",
+        "INSERT INTO collection_movie(collection_id, item_id) VALUES (?, ?)",
         idBytes(collection),
         idBytes(item),
-        position,
     )
 
 /**

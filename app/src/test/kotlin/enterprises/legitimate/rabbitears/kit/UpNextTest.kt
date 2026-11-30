@@ -39,7 +39,7 @@ class UpNextTest {
         db.item(30, "movie", "Dune Part Two", rating = "PG-13", year = 2024)
         db.item(31, "movie", "Dune", rating = "PG-13", year = 2021)
         db.playable(30)
-        db.collection(6, "Dune", "tmdb")
+        db.collection(6, "Dune")
         db.collect(30, 6)
         db.collect(31, 6)
         db.library(4, "youtube")

@@ -16,14 +16,11 @@ internal const val SEEN_BY = "IN (SELECT item_id FROM profile_item_open WHERE ac
 /** A profile browses an item the way the server's BrowseAudienceFor decides. */
 internal const val BROWSED_BY = "IN (SELECT item_id FROM profile_item WHERE account_id = ?)"
 
-/**
- * A movie's TMDB collection while the metadata settings use remote data, as collection.franchise.
- */
+/** A movie's collection while the metadata settings use remote data, as collection.franchise. */
 internal const val FRANCHISE =
     "FROM collection_movie cm JOIN item ON item.id = cm.item_id " +
         "WHERE cm.collection_id = (SELECT x.collection_id FROM collection_movie x " +
-        "JOIN collection xc ON xc.id = x.collection_id " +
-        "WHERE x.item_id = ?1 AND xc.source = 'tmdb' AND (SELECT use_remote FROM metadata_setting))"
+        "WHERE x.item_id = ?1 AND (SELECT use_remote FROM metadata_setting))"
 
 /** An episode's show's episodes, as item.episodes. */
 internal const val SHOW_EPISODES =
@@ -99,12 +96,9 @@ internal fun ReplicaRows.neighbors(
  * `collection c`.
  */
 internal val COLLECTION_SQL =
-    "SELECT c.id, c.source, c.household_id, c.tmdb_id, c.name, c.overview, c.created_at, c.modified_at, " +
-        "c.created_by, c.modified_by, " +
+    "SELECT c.id, c.tmdb_id, c.name, c.overview, c.created_at, c.modified_at, " +
         "(SELECT COUNT(*) FROM collection_movie cm WHERE cm.collection_id = c.id " +
         "AND cm.item_id IN (SELECT item_id FROM profile_item WHERE account_id = a.account_id)) AS movie_count, " +
-        "c.source = 'custom' AND EXISTS (SELECT 1 FROM collection_movie o WHERE o.collection_id = c.id " +
-        "AND o.position IS NOT NULL) AS custom_order, ${CollectionRows.SMART} AS smart, " +
         "${CollectionRows.art("poster_url", "a.account_id")} AS poster_url, " +
         "${CollectionRows.art("backdrop_url", "a.account_id")} AS backdrop_url " +
         "FROM collection c JOIN profile_audience a ON a.account_id = ?"

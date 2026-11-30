@@ -40,7 +40,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * A station and what is on it. days and times are its schedule: both empty is continuous; otherwise programs start only on those days (any day when days is empty) within those times (all day when times is empty), and one still running when its window closes plays to its end. timing places each program after the one before ends. Hours, half hours, days and times are the server's local time.  The identity image is imageUrl when present, else the client's own, drawn from the name. A client offers Edit station, Reschedule now and Delete only when ownerId is the active profile, and shows visibility server as a read-only Server. 
+ * A station and what is on it. days and times are its schedule: both empty is continuous; otherwise programs start only on those days (any day when days is empty) within those times (all day when times is empty), and one still running when its window closes plays to its end. timing places each program after the one before ends. Hours, half hours, days and times are the server's local time, in Health.timeZone.  The identity image is imageUrl when present, else the client's own, drawn from the name. A client offers Edit station, Reschedule now and Delete only when ownerId is the active profile, and shows visibility server as a read-only Server. 
  *
  * @param id
  * @param name
