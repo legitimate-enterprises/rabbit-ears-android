@@ -366,6 +366,11 @@ open class ApiClient(val baseUrl: String, val client: Call.Factory = defaultClie
                 requestConfig.headers[AUTHORIZATION] = "Bearer $token"
             }
         }
+            if (apiKey["rabbit-ears-device"] != null) {
+                if (apiKeyPrefix["rabbit-ears-device"] != null) {
+                } else {
+                }
+            }
     }
 
     protected inline fun <reified I, reified T: Any?> request(requestConfig: RequestConfig<I>): ApiResponse<T?> {

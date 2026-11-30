@@ -40,6 +40,7 @@ import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.FavoritePage
 import enterprises.legitimate.rabbitears.api.models.FriendRequestInput
 import enterprises.legitimate.rabbitears.api.models.FriendRequestList
+import enterprises.legitimate.rabbitears.api.models.Home
 import enterprises.legitimate.rabbitears.api.models.HouseholdAdultInput
 import enterprises.legitimate.rabbitears.api.models.HouseholdInvite
 import enterprises.legitimate.rabbitears.api.models.JoinCodeResendInput
@@ -1266,6 +1267,85 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.DELETE,
             path = "/profiles/{profileId}/watch-state/{itemId}/position".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())).replace("{"+"itemId"+"}", encodeURIComponent(itemId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /profiles/{profileId}/home
+     * The profile&#39;s Home rows, in the order Home shows them.
+     * Every row is one HomeRowKind, in this order, and a row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names,   most recently played show first, then by Item.sortTitle. One   every file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. At most   12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids). 
+     * @param profileId 
+     * @param date The calendar day where the client is, which decides the occasions.
+     * @return Home
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getHome(profileId: kotlin.String, date: java.time.LocalDate) : Home {
+        val localVarResponse = getHomeWithHttpInfo(profileId = profileId, date = date)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as Home
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /profiles/{profileId}/home
+     * The profile&#39;s Home rows, in the order Home shows them.
+     * Every row is one HomeRowKind, in this order, and a row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names,   most recently played show first, then by Item.sortTitle. One   every file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. At most   12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids). 
+     * @param profileId 
+     * @param date The calendar day where the client is, which decides the occasions.
+     * @return ApiResponse<Home?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getHomeWithHttpInfo(profileId: kotlin.String, date: java.time.LocalDate) : ApiResponse<Home?> {
+        val localVariableConfig = getHomeRequestConfig(profileId = profileId, date = date)
+
+        return request<Unit, Home>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getHome
+     *
+     * @param profileId 
+     * @param date The calendar day where the client is, which decides the occasions.
+     * @return RequestConfig
+     */
+    fun getHomeRequestConfig(profileId: kotlin.String, date: java.time.LocalDate) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                put("date", listOf(parseDateToQueryString<java.time.LocalDate>(date)))
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/profiles/{profileId}/home".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

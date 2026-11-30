@@ -66,7 +66,7 @@ class DownloadsTest {
             DecoderCapabilities(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
             DisplayCapabilities(1920, 1080, 60.0, emptyList()),
             AudioRouteCapabilities(2, emptyList()),
-            NetworkPathCapabilities(true, false, false, false),
+            NetworkPathCapabilities(true, false, false, false, auto = true),
         )
 
     private fun title(

@@ -30,19 +30,19 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * @param appVersion The reporting app's version, as M.m.N; the web viewer sends the server's.
- * @param osVersion The operating system and its version, as \"iOS 27.1\"; the web viewer sends the browser's user agent.
+ * @param appVersion The reporting app's version, as M.m.N; the web viewer sends the server's. Stored cut to 64 characters.
+ * @param osVersion The operating system and its version, as \"iOS 27.1\"; the web viewer sends the browser's user agent. Stored cut to 256 characters.
  * @param propertyEntries
  */
 @Serializable
 
 data class ClientErrorBatch (
 
-    /* The reporting app's version, as M.m.N; the web viewer sends the server's. */
+    /* The reporting app's version, as M.m.N; the web viewer sends the server's. Stored cut to 64 characters. */
     @SerialName(value = "appVersion")
     val appVersion: kotlin.String,
 
-    /* The operating system and its version, as \"iOS 27.1\"; the web viewer sends the browser's user agent. */
+    /* The operating system and its version, as \"iOS 27.1\"; the web viewer sends the browser's user agent. Stored cut to 256 characters. */
     @SerialName(value = "osVersion")
     val osVersion: kotlin.String,
 

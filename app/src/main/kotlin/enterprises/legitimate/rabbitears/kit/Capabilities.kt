@@ -314,9 +314,8 @@ object Snapshot {
     }
 
     /**
-     * auto is always sent, since the server treats a snapshot without it as a v1 client; the cap
-     * only for a fixed rung. A server at a public address is discovered locally once a local check
-     * finds it.
+     * The cap is sent only for a fixed rung. A server at a public address is discovered locally
+     * once a local check finds it.
      */
     fun network(
         path: PathFacts,

@@ -67,11 +67,11 @@ class ClientErrors(
         val at = now()
         val entry =
             ClientError(
-                uuid7(at),
-                OffsetDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneOffset.UTC),
-                bounded(scrub(message), MESSAGE).ifEmpty { "Unknown error" },
-                bounded(scrub(context), CONTEXT).ifEmpty { "app" },
-                detail?.let { bounded(scrub(it), DETAIL) }?.ifEmpty { null },
+                id = uuid7(at),
+                at = OffsetDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneOffset.UTC),
+                message = bounded(scrub(message), MESSAGE).ifEmpty { "Unknown error" },
+                context = bounded(scrub(context), CONTEXT).ifEmpty { "app" },
+                detail = detail?.let { bounded(scrub(it), DETAIL) }?.ifEmpty { null },
             )
         val key = entry.context + "\n" + entry.message
         if (key in seen || !signedIn()) return
@@ -125,7 +125,7 @@ class ClientErrors(
                 }
             when (outcome(status)) {
                 Outcome.Sent,
-                Outcome.Dropped -> remove(batch.map { it.id }.toSet())
+                Outcome.Dropped -> remove(batch.mapNotNull { it.id }.toSet())
                 Outcome.Kept -> {
                     notBefore = now() + RETRY_MS
                     return

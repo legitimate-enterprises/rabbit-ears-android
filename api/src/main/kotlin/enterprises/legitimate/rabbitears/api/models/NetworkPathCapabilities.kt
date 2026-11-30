@@ -35,7 +35,7 @@ import kotlinx.serialization.Contextual
  * @param metered
  * @param lowData
  * @param vpn
- * @param auto The viewer wants Auto: away from home the stream is the Auto ladder and the player moves between its rungs; at home, where there is no Auto, it plays as Original. maxBitrate must then be absent (400). Clients send true until the viewer picks Original or a rung, then false. Absent marks a v1 client, which gets v1 rules: a cap tops a ladder, nothing is blocked, and the stream has no away or auto. 
+ * @param auto The viewer wants Auto: away from home the stream is the Auto ladder and the player moves between its rungs; at home, where there is no Auto, it plays as Original. maxBitrate must then be absent (400). Clients send true until the viewer picks Original or a rung, then false. 
  * @param maxBitrate The viewer's quality cap in bits per second; absent means Original, or Auto when auto is true.
  */
 @Serializable
@@ -55,9 +55,9 @@ data class NetworkPathCapabilities (
     @SerialName(value = "vpn")
     val vpn: kotlin.Boolean,
 
-    /* The viewer wants Auto: away from home the stream is the Auto ladder and the player moves between its rungs; at home, where there is no Auto, it plays as Original. maxBitrate must then be absent (400). Clients send true until the viewer picks Original or a rung, then false. Absent marks a v1 client, which gets v1 rules: a cap tops a ladder, nothing is blocked, and the stream has no away or auto.  */
+    /* The viewer wants Auto: away from home the stream is the Auto ladder and the player moves between its rungs; at home, where there is no Auto, it plays as Original. maxBitrate must then be absent (400). Clients send true until the viewer picks Original or a rung, then false.  */
     @SerialName(value = "auto")
-    val auto: kotlin.Boolean? = null,
+    val auto: kotlin.Boolean,
 
     /* The viewer's quality cap in bits per second; absent means Original, or Auto when auto is true. */
     @SerialName(value = "maxBitrate")

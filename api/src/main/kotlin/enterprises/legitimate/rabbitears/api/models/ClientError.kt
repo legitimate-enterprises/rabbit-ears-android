@@ -29,33 +29,33 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * @param id Chosen by the client, once per error, and kept when it is sent again.
  * @param at When it happened on the device.
- * @param message What went wrong, in the words of the error or the screen.
- * @param context Where: the screen or operation, as home, details or playback.start.
- * @param detail More to go on, such as a stack trace or the failing request's operationId and status.
+ * @param message What went wrong, in the words of the error or the screen. Stored cut to 1000 characters.
+ * @param context Where: the screen or operation, as home, details or playback.start. Stored cut to 100 characters.
+ * @param id Chosen by the client, once per error, and kept when it is sent again; absent, the server chooses one.
+ * @param detail More to go on, such as a stack trace or the failing request's operationId and status. Stored cut to 4000 characters.
  */
 @Serializable
 
 data class ClientError (
 
-    /* Chosen by the client, once per error, and kept when it is sent again. */
-    @SerialName(value = "id")
-    val id: kotlin.String,
-
     /* When it happened on the device. */
     @Contextual @SerialName(value = "at")
     val at: java.time.OffsetDateTime,
 
-    /* What went wrong, in the words of the error or the screen. */
+    /* What went wrong, in the words of the error or the screen. Stored cut to 1000 characters. */
     @SerialName(value = "message")
     val message: kotlin.String,
 
-    /* Where: the screen or operation, as home, details or playback.start. */
+    /* Where: the screen or operation, as home, details or playback.start. Stored cut to 100 characters. */
     @SerialName(value = "context")
     val context: kotlin.String,
 
-    /* More to go on, such as a stack trace or the failing request's operationId and status. */
+    /* Chosen by the client, once per error, and kept when it is sent again; absent, the server chooses one. */
+    @SerialName(value = "id")
+    val id: kotlin.String? = null,
+
+    /* More to go on, such as a stack trace or the failing request's operationId and status. Stored cut to 4000 characters. */
     @SerialName(value = "detail")
     val detail: kotlin.String? = null
 

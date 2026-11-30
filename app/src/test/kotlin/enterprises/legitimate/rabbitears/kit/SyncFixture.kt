@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.BuildConfig
 import java.io.File
 import java.util.UUID
 
@@ -69,8 +70,11 @@ object SyncFixture {
         return file
     }
 
-    fun ranges(apiMin: String = "0.29.0", apiMax: String = "0.29.0", schemaMax: Int = 1) =
-        """{"apiMin":"$apiMin","apiMax":"$apiMax","schemaMin":1,"schemaMax":$schemaMax}"""
+    fun ranges(
+        apiMin: String = BuildConfig.API_VERSION,
+        apiMax: String = BuildConfig.API_VERSION,
+        schemaMax: Int = 1,
+    ) = """{"apiMin":"$apiMin","apiMax":"$apiMax","schemaMin":1,"schemaMax":$schemaMax}"""
 
     fun mode(mode: String, ranges: String = ranges()) = """{"mode":"$mode","ranges":$ranges}"""
 
