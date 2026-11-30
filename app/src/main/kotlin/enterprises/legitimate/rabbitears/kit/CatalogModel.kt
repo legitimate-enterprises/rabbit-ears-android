@@ -245,20 +245,23 @@ class CatalogModel(
     }
         .getOrNull()
 
-    /** Everything matching the query, as the server filters it for the profile; null when blank. */
-    suspend fun search(query: String): SearchResult? {
-        val q = query.trim()
+    /**
+     * Everything matching the query across every library, as the server filters it for the profile;
+     * null when blank or when the replica could not be read.
+     */
+    suspend fun search(query: String, limit: Int = SEARCH_LIMIT): SearchResult? {
+        val q = query.trim().take(YouTubeModel.QUERY)
         if (q.isEmpty()) return null
-        return api.call { items.search(q, SEARCH_LIMIT) }
+        return runCatching { replica.read { search(q, limit, profileId, it) } }.getOrNull()
     }
 
     /**
      * Search's answer for [query] once typing pauses, handed to [show] unless a newer query
-     * cancelled this one, even while its request was still out.
+     * cancelled this one, even while its read was still out.
      */
     suspend fun searchTyped(query: String, show: (SearchResult?) -> Unit) {
         delay(SEARCH_PAUSE_MS)
-        val found = if (query.isBlank()) null else runCatching { search(query) }.getOrNull()
+        val found = search(query)
         currentCoroutineContext().ensureActive()
         show(found)
     }
@@ -286,6 +289,70 @@ class CatalogModel(
         const val PAGE = 200
         const val SEARCH_LIMIT = 30
         private const val SEARCH_PAUSE_MS = 300L
+
+        /**
+         * People the profile browses, over `person p`; it binds the profile. As the server's
+         * person.seen: an adult meets whom TMDB names, anyone those credited on what they browse.
+         */
+        private const val PEOPLE_SQL =
+            "SELECT p.id, p.name, p.tmdb_id, p.profile_path, p.headshot_url FROM person p " +
+                "CROSS JOIN metadata_setting z JOIN profile_audience a ON a.account_id = ? " +
+                "WHERE (a.browse_mode = 0 AND (p.tmdb_id IS NULL OR z.use_remote) " +
+                "OR EXISTS (SELECT 1 FROM credit_shown c JOIN profile_item v ON v.item_id = c.item_id " +
+                "AND v.account_id = a.account_id WHERE c.person_id = p.id))"
+
+        /**
+         * Movies, shows, episodes and people as the server's search finds them for the profile's
+         * browsing, each list best first, and its music and YouTube as their listings find them.
+         */
+        private fun search(
+            query: String,
+            limit: Int,
+            profile: String,
+            db: SQLiteConnection,
+        ): SearchResult {
+            val me = ReplicaRows.id(profile)
+            val itemOrder = ReplicaSearch.items(query, db)
+            val items =
+                ReplicaRows.items(
+                        db,
+                        "i.id IN (SELECT unhex(value, '-') FROM json_each(?)) AND i.id $BROWSED_BY",
+                        listOf(ReplicaRows.json(itemOrder), me),
+                        profile,
+                    )
+                    .associateBy { it.id }
+            val personOrder = ReplicaSearch.people(query, db)
+            val people =
+                db.rows(
+                        "$PEOPLE_SQL AND p.id IN (SELECT unhex(value, '-') FROM json_each(?))",
+                        me,
+                        ReplicaRows.json(personOrder),
+                    ) {
+                        ReplicaRows.person(it.row())
+                    }
+                    .associateBy { it.id }
+            val found = itemOrder.mapNotNull { items[it] }
+            fun kind(kind: ItemKind) = found.filter { it.kind == kind }.take(limit)
+            val music = MusicRows.Filter(query = query, limit = limit)
+            return SearchResult(
+                movies = kind(ItemKind.movie),
+                shows = kind(ItemKind.show),
+                episodes = kind(ItemKind.episode),
+                people = personOrder.mapNotNull { people[it] }.take(limit),
+                artists = MusicRows.artists(db, profile, music).first,
+                albums = MusicRows.albums(db, profile, music).first,
+                songs = MusicRows.songs(db, profile, music).first,
+                channels =
+                    YouTubeRows.channels(db, profile, sort = "best", query = query).take(limit),
+                videos =
+                    YouTubeRows.videos(
+                            db,
+                            profile,
+                            YouTubeRows.VideoFilter(query = query, sort = "best", limit = limit),
+                        )
+                        .first,
+            )
+        }
 
         private fun catalogIn(profile: String, db: SQLiteConnection): Catalog {
             val browsed = "i.id $BROWSED_BY"

@@ -6,6 +6,7 @@ import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.ItemMetadata
+import enterprises.legitimate.rabbitears.api.models.Person
 import enterprises.legitimate.rabbitears.api.models.WatchState
 import java.time.Instant
 import java.time.LocalDate
@@ -92,6 +93,15 @@ object ReplicaRows {
             changedAt = instant(row["changed_at"] as Long),
             editionId = (row["edition_id"] as ByteArray?)?.let(Uid::text),
             lastPlayedAt = (row["last_played_at"] as Long?)?.let(::instant),
+        )
+
+    fun person(row: Map<String, Any?>) =
+        Person(
+            id = Uid.text(row["id"] as ByteArray),
+            name = row["name"] as String,
+            tmdbId = row["tmdb_id"] as Long?,
+            profilePath = text(row["profile_path"]),
+            headshotUrl = text(row["headshot_url"]),
         )
 
     /**

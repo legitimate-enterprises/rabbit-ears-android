@@ -2,8 +2,8 @@ package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.ItemKind
+import enterprises.legitimate.rabbitears.api.models.SearchResult
 import enterprises.legitimate.rabbitears.api.models.Verdict
-import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -336,46 +336,87 @@ class CatalogModelTest {
     }
 
     @Test
-    fun searchIsOneUniversalQueryWithNineLists() = runBlocking {
-        server.on(
-            "GET /search",
-            body =
-                """{"movies":[${Json.item("1", "movie", "Dune")}],"shows":[${Json.item("2", "show", "Dune Show")}],""" +
-                    """"episodes":[${Json.item("3", "episode", "Dune Day")}],""" +
-                    """"people":[],"artists":[],"albums":[],"songs":[],"channels":[],"videos":[]}""",
+    fun searchReadsTheReplicaAsTheProfileBrowses() = runBlocking {
+        val replica = household { db ->
+            db.item(21, "movie", "Dune Two", rating = "G")
+            db.item(22, "movie", "Paddington Dune", rating = "PG")
+            db.item(33, "show", "Dune Show", rating = "TV-Y")
+            db.execute("UPDATE item_metadata SET title = 'Dune Day' WHERE item_id = ${sqlId(32)}")
+            db.person(5, "Denis Dune", tmdb = 99)
+            db.person(
+                6,
+                "Dune Extra",
+                tmdb = 98,
+                profile = "/x.jpg",
+                headshot = "/api/v2/artwork/w185/x.jpg",
+            )
+            db.person(7, "Dune Local")
+            db.credit(1, item = 20, person = 5, kind = "crew")
+            db.credit(2, item = 30, person = 6, kind = "cast")
+            db.library(3, "music")
+            db.library(4, "youtube")
+            db.artist(40, "Sand Dune")
+            db.album(41, "Dunes", artist = 40)
+            db.song(42, "Dune Song", album = 41, track = 1)
+            db.song(43, "Sand Song", album = 41, track = 2)
+            db.channel(50, "Low Dune")
+            db.channel(51, "Dune Works")
+            db.video(52, "Over the dune", channel = 50)
+            db.video(53, "Dune walk", channel = 51)
+            db.channel(54, "Dune Empty")
+        }
+        val avery = model(replica, 1)
+        assertNull(avery.search("  "))
+
+        val found = avery.search(" dune ")!!
+        assertEquals("those starting with it first", ids(20, 21, 22), found.movies.map { it.id })
+        assertEquals(ids(33), found.shows.map { it.id })
+        assertEquals(ids(32), found.episodes.map { it.id })
+        assertEquals(ids(6, 7, 5), found.people.map { it.id })
+        assertEquals(
+            listOf("/api/v2/artwork/w185/x.jpg", null, null),
+            found.people.map { it.headshotUrl },
         )
-        val model = model(fixture.open(), 1)
-        val found = model.search(" dune ")!!
-        assertEquals(listOf("1"), found.movies.map { it.id })
-        assertEquals(listOf("3", "2"), found.tv.map { it.id })
-        assertTrue(server.calls.single().query!!.contains("q=dune"))
-        assertFalse(found.isEmpty)
-        assertNull(model.search("  "))
-        assertEquals(1, server.calls.size)
+        assertEquals(ids(40), found.artists.map { it.id })
+        assertEquals(ids(41), found.albums.map { it.id })
+        assertEquals(ids(42), found.songs.map { it.id })
+        assertEquals(
+            "a channel with no videos is not listed",
+            ids(51, 50),
+            found.channels.map { it.id },
+        )
+        assertEquals(ids(53, 52), found.videos.map { it.id })
+        assertEquals(ids(32, 33), found.tv.map { it.id })
+        val one = avery.search("dune", limit = 1)!!
+        assertEquals(ids(51), one.channels.map { it.id })
+        assertEquals(ids(53), one.videos.map { it.id })
+        assertTrue("the server's search is not asked", server.calls.isEmpty())
+
+        val kids = model(replica, 3).search("dune", limit = 1)!!
+        assertEquals("Dune is PG-13, and one each", ids(21), kids.movies.map { it.id })
+        assertEquals(ids(33), kids.shows.map { it.id })
+        assertEquals("only those credited on what Kit sees", ids(6), kids.people.map { it.id })
+
+        val empty = ReplicaFixture()
+        try {
+            assertNull("an unread replica", model(empty.open(), 1).search("dune"))
+        } finally {
+            empty.remove()
+        }
     }
 
     @Test
-    fun aSearchANewerQueryCancelledShowsNothingThoughItsAnswerCameAfter() = runBlocking {
-        server.on(
-            "GET /search",
-            body =
-                """{"movies":[${Json.item("1", "movie", "Dune")}],"shows":[],"episodes":[],""" +
-                    """"people":[],"artists":[],"albums":[],"songs":[],"channels":[],"videos":[]}""",
-        )
-        val model = model(fixture.open(), 1)
-        val answer = CountDownLatch(1)
-        server.before = { if (it == "GET /search") answer.await() }
+    fun aSearchANewerQueryCancelledShowsNothing() = runBlocking {
+        val model = model(household(), 1)
         val shown = mutableListOf<Any?>()
-        val older = launch { model.searchTyped("dun") { shown += it } }
-        try {
-            eventually { server.called("GET /search").size == 1 }
-            older.cancel()
-        } finally {
-            answer.countDown()
-        }
+        val older = launch { model.searchTyped("dune") { shown += it } }
+        older.cancel()
         older.join()
-        assertEquals(emptyList<Any?>(), shown)
+        model.searchTyped("dune") { shown += it }
+        assertEquals(listOf(ids(20)), shown.map { (it as SearchResult).movies.map { m -> m.id } })
     }
+
+    private fun ids(vararg n: Int) = n.map(::uid)
 
     private fun flagged(on: Boolean, override: Boolean?) =
         Json.item("\"${uid(20)}\"", "movie", "Dune").dropLast(1) +

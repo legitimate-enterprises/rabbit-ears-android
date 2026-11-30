@@ -608,6 +608,46 @@ class SyncEndToEndTest {
         }
     }
 
+    /** Search over the replica finds what the server's search answers the same profile. */
+    @Test
+    fun theSearchOfTheReplicaIsWhatTheServerAnswers() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-search").toFile()
+        try {
+            val app = AppModel(MemoryCredentialStore(), "e2e search", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            val api = app.api!!
+            DownloadsEndToEndTest().scannedMovie(api)
+            DownloadsEndToEndTest().scannedAlbum(api)
+            scannedChannels(api)
+            session.engine.catchUp()
+
+            val model = CatalogModel(api, session.replica, session.queue, profile)
+            for (query in listOf("the", "light", "gear", "bench", "toy")) {
+                val served = api.call { items.search(query, CatalogModel.SEARCH_LIMIT) }
+                assertFalse("$query finds something", served.isEmpty)
+                assertEquals(
+                    query,
+                    served.copy(
+                        movies = served.movies.map(::shown),
+                        shows = served.shows.map(::shown),
+                        episodes = served.episodes.map(::shown),
+                    ),
+                    model.search(query),
+                )
+            }
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     /** A YouTube library over the fixtures, once it has scanned both channels' videos. */
     private suspend fun scannedChannels(api: Api) {
         if (api.call { libraries.listLibraries() }.items.none { it.kind == LibraryKind.youtube }) {

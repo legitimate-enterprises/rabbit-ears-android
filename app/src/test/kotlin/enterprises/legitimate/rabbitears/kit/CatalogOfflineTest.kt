@@ -110,6 +110,35 @@ class CatalogOfflineTest {
         assertTrue("the replica keeps the mark", model.catalog.isWatched(uid(20)))
     }
 
+    @Test
+    fun aColdStartWithNoServerSearchesTheReplica() = runBlocking {
+        fixture
+            .v1 { db ->
+                db.account(1, "Avery")
+                db.item(20, "movie", "Dune", rating = "PG-13")
+                db.item(10, "show", "Dune Show", rating = "TV-MA")
+                db.person(5, "Denis Dune", tmdb = 99)
+            }
+            .close()
+        downloads.setMe(me)
+        store.server = "https://192.168.1.20"
+        store.token = "t1"
+        server.before = { throw IOException("connection refused") }
+        val app =
+            AppModel(store, "Pixel 9", server.http, downloads, replicaDirectory = fixture.directory)
+
+        app.restore()
+        if (app.phase == AppModel.Phase.ChoosingProfile) app.choose(app.profiles.single())
+
+        assertTrue(app.offline)
+        val session = app.sync!!
+        val model = CatalogModel(app.api!!, session.replica, session.queue, app.activeProfile!!.id)
+        val found = model.search("dune")!!
+        assertEquals(listOf(uid(20)), found.movies.map { it.id })
+        assertEquals(listOf(uid(10)), found.shows.map { it.id })
+        assertEquals(listOf(uid(5)), found.people.map { it.id })
+    }
+
     private suspend fun queued(session: SyncSession) =
         session.replica.read { db ->
             db.rows("SELECT count(*) FROM queue.action") { it.getLong(0) }

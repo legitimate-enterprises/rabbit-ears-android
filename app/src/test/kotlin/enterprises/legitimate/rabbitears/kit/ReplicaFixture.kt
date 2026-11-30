@@ -314,6 +314,43 @@ fun SQLiteConnection.art(item: Int, poster: String?, backdrop: String? = null) =
 /** Where the server serves TMDB's image [name] from its [store]. */
 fun address(name: String, store: String = "w500") = "/api/v2/artwork/$store/$name.jpg"
 
+fun SQLiteConnection.person(
+    id: Int,
+    name: String,
+    tmdb: Long? = null,
+    profile: String? = null,
+    headshot: String? = null,
+) =
+    execute(
+        "INSERT INTO person(id, tmdb_id, name, profile_path, headshot_url) VALUES (?, ?, ?, ?, ?)",
+        idBytes(id),
+        tmdb,
+        name,
+        profile,
+        headshot,
+    )
+
+fun SQLiteConnection.credit(
+    id: Int,
+    item: Int,
+    person: Int,
+    kind: String,
+    position: Int = 0,
+    character: String? = null,
+    job: String? = null,
+) =
+    execute(
+        "INSERT INTO credit(id, item_id, person_id, kind, character, job, position) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        idBytes(id),
+        idBytes(item),
+        idBytes(person),
+        kind,
+        character,
+        job,
+        position,
+    )
+
 fun SQLiteConnection.allow(item: Int, profile: Int) =
     execute(
         "INSERT INTO account_allow(account_id, item_id) VALUES (?, ?)",
