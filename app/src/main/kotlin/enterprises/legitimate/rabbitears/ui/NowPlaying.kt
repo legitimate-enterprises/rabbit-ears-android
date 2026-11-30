@@ -87,7 +87,6 @@ import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.AudioDetails
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
-import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.AudioQueue
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
@@ -119,7 +118,7 @@ private fun rememberClock(player: MusicPlayer): Pair<Long, Long> {
 @Composable
 fun AlbumArt(albumId: String, url: String?, size: Dp, radius: Dp = 8.dp) {
     Art(
-        ArtworkPath.item(albumId, url),
+        url,
         artColor(albumId),
         Modifier.size(size).clip(RoundedCornerShape(radius)),
         PlaceholderKind.Album,
@@ -129,7 +128,7 @@ fun AlbumArt(albumId: String, url: String?, size: Dp, radius: Dp = 8.dp) {
 @Composable
 fun CollectionArt(id: String, url: String?, size: Dp, radius: Dp = 8.dp) {
     Art(
-        ArtworkPath.collection(id, url),
+        url,
         artColor(id),
         Modifier.size(size).clip(RoundedCornerShape(radius)),
         PlaceholderKind.Collection,
@@ -230,7 +229,7 @@ private fun FlipArt(albumId: String, url: String?, audio: AudioDetails?) {
         ) {
             if (turn <= 90f || audio == null)
                 Art(
-                    ArtworkPath.item(albumId, url),
+                    url,
                     artColor(albumId),
                     Modifier.fillMaxSize().clip(shape),
                     PlaceholderKind.Album,
@@ -918,7 +917,7 @@ private fun StationNowPlaying(player: MusicPlayer, tuner: StationTuner) {
                     )
                 } else {
                     Art(
-                        ArtworkPath.item(song.albumId, song.posterUrl),
+                        song.posterUrl,
                         artColor(song.albumId),
                         art,
                         PlaceholderKind.Album,

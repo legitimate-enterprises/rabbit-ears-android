@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.Person
-import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.placeholderKind
@@ -66,7 +65,7 @@ fun PersonScreen(id: String) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Art(
-                    ArtworkPath.person(person.id, person.headshotUrl),
+                    person.headshotUrl,
                     avatarColor(person.id),
                     Modifier.size(112.dp).clip(CircleShape),
                     PlaceholderKind.Person,

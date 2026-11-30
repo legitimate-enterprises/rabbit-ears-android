@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.SearchResult
-import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
@@ -130,7 +129,7 @@ fun Search() {
         item { Strip("Albums", found.albums) { AlbumTile(it, Modifier.width(poster)) } }
         item {
             Strip("Artists", found.artists) {
-                Round(ArtworkPath.item(it.id, it.posterUrl), it.id, it.name, isDownloaded(it.id)) {
+                Round(it.posterUrl, it.id, it.name, isDownloaded(it.id)) {
                     nav.open(Route.Artist(it.id))
                 }
             }
@@ -139,7 +138,7 @@ fun Search() {
             Strip("Videos", found.videos) {
                 WideTile(
                     Held.Video(it),
-                    ArtworkPath.item(it.id, it.posterUrl),
+                    it.posterUrl,
                     it.title,
                     it.channelTitle,
                     { nav.open(Route.Video(it.id)) },
@@ -150,7 +149,7 @@ fun Search() {
         }
         item {
             Strip("Channels", found.channels) {
-                Round(ArtworkPath.item(it.id, it.posterUrl), it.id, it.title, isDownloaded(it.id)) {
+                Round(it.posterUrl, it.id, it.title, isDownloaded(it.id)) {
                     nav.open(Route.Channel(it.id))
                 }
             }
@@ -158,7 +157,7 @@ fun Search() {
         item {
             Strip("People", found.people) {
                 Round(
-                    ArtworkPath.person(it.id, it.headshotUrl),
+                    it.headshotUrl,
                     it.id,
                     it.name,
                     false,
@@ -173,7 +172,7 @@ fun Search() {
 
 @Composable
 internal fun Round(
-    art: String,
+    art: String?,
     id: String,
     name: String,
     downloaded: Boolean,

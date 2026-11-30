@@ -64,7 +64,7 @@ data class ImageRequest(val target: ImageTarget, val profileId: String, val play
 object CustomImage {
     /**
      * The artwork the entries offer, each title once: a poster, and a backdrop for movies and TV;
-     * music has only covers, and a collection offers none.
+     * music has only covers, and a collection offers none. A title without the image offers none.
      */
     fun choices(entries: List<PlaylistEntry>): List<ArtChoice> {
         val seen = mutableSetOf<String>()
@@ -74,14 +74,9 @@ object CustomImage {
             val kinds =
                 if (entry.item == null) listOf(ArtworkKind.poster)
                 else listOf(ArtworkKind.poster, ArtworkKind.backdrop)
-            kinds.map {
+            kinds.mapNotNull {
                 val url = if (it == ArtworkKind.backdrop) entry.item?.backdropUrl else entry.artUrl
-                ArtChoice(
-                    id,
-                    it,
-                    "${entry.title}, ${it.value}",
-                    ArtworkPath.item(id, url, it.value),
-                )
+                url?.let { u -> ArtChoice(id, it, "${entry.title}, ${it.value}", u) }
             }
         }
     }

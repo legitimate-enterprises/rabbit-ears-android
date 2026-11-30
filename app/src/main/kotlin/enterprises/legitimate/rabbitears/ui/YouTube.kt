@@ -56,7 +56,6 @@ import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
-import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.ChannelSort
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.ListFilter
@@ -227,7 +226,7 @@ fun YouTubeTab() {
                             // The badge sits outside the circle's clip, on its square's corner.
                             Box(Modifier.size(if (Wide) 120.dp else 96.dp)) {
                                 Art(
-                                    ArtworkPath.item(channel.id, channel.posterUrl),
+                                    channel.posterUrl,
                                     artColor(channel.id),
                                     Modifier.matchParentSize().clip(CircleShape),
                                     PlaceholderKind.Channel,
@@ -332,7 +331,7 @@ private fun VideoTile(
     Hold(Held.Video(video, changed), selection, { nav.open(Route.Video(video.id)) }) { gesture ->
         Column(gesture.dimmedOffline(video.id)) {
             Art(
-                ArtworkPath.item(video.id, video.posterUrl),
+                video.posterUrl,
                 artColor(video.id),
                 Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small),
                 PlaceholderKind.Video,
@@ -382,7 +381,7 @@ fun ChannelScreen(id: String) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Art(
-                        ArtworkPath.item(channel.id, channel.posterUrl),
+                        channel.posterUrl,
                         artColor(channel.id),
                         Modifier.size(if (Wide) 112.dp else 80.dp).clip(CircleShape),
                         PlaceholderKind.Channel,
@@ -464,7 +463,7 @@ fun VideoScreen(id: String) {
         val v = video ?: return@LazyColumn item { model.error?.let { Text(it) } }
         item {
             Art(
-                ArtworkPath.item(v.id, v.posterUrl),
+                v.posterUrl,
                 artColor(v.id),
                 Modifier.widthIn(max = 720.dp)
                     .fillMaxWidth()

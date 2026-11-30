@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.api.models.Collection
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
-import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.caption
@@ -39,7 +38,7 @@ fun CollectionTile(c: Collection, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     Column(modifier.clickable { nav.open(Route.Collection(c.id)) }) {
         Art(
-            ArtworkPath.collection(c.id, c.posterUrl),
+            c.posterUrl,
             artColor(c.id),
             Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small),
             PlaceholderKind.Collection,
@@ -91,7 +90,7 @@ fun CollectionScreen(id: String) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     val width = if (LocalWidth.current == WidthClass.Expanded) 160.dp else 112.dp
                     Art(
-                        ArtworkPath.collection(id, collection.posterUrl),
+                        collection.posterUrl,
                         artColor(id),
                         Modifier.width(width)
                             .height(width * 1.5f)

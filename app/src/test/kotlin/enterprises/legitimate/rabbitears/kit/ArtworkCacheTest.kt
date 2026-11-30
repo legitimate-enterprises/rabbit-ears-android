@@ -1,9 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
 import com.sun.net.httpserver.HttpServer
-import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
-import enterprises.legitimate.rabbitears.api.models.Item
-import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.util.Collections
@@ -37,51 +34,10 @@ class ArtworkCacheTest {
     private fun api() =
         Api(ServerEndpoint("http://127.0.0.1:${server.address.port}"), "tok", Api.cached(dir))
 
-    private fun item(posterUrl: String?) =
-        Serializer.kotlinxSerializationJson.decodeFromString(
-            Item.serializer(),
-            Json.item("1", "movie").let {
-                if (posterUrl == null) it
-                else it.removeSuffix("}") + ""","posterUrl":"$posterUrl"}"""
-            },
-        )
-
-    @Test
-    fun anAddressIsTakenFromTheObjectsField() {
-        val url = "/api/v2/artwork/w500/abc.jpg"
-        assertEquals(url, ArtworkPath.item("1", item(url).posterUrl))
-        assertEquals(url, ArtworkPath.item("1", url, "backdrop"))
-        assertEquals(url, ArtworkPath.collection("1", url))
-        assertEquals(url, ArtworkPath.person("1", url))
-    }
-
-    @Test
-    fun withoutTheFieldTheIdAddressIsTakenWithNoGeneration() {
-        assertEquals("/api/v2/items/1/artwork/poster", ArtworkPath.item("1", item(null).posterUrl))
-        assertEquals("/api/v2/items/1/artwork/backdrop", ArtworkPath.item("1", null, "backdrop"))
-        assertEquals("/api/v2/collections/1/artwork/poster", ArtworkPath.collection("1", null))
-        assertEquals("/api/v2/people/1/artwork", ArtworkPath.person("1", null))
-    }
-
-    @Test
-    fun aVideosChannelAvatarIsAtTheAddressTheVideoCarriesElseTheChannelsIdAddress() {
-        fun video(extra: String) =
-            Serializer.kotlinxSerializationJson.decodeFromString(
-                YouTubeVideo.serializer(),
-                """{"id":"5","libraryId":"2","channelId":"30","channelTitle":"Workbench",""" +
-                    """"title":"V","watched":false,"positionMs":0,"addedAt":"${Json.T}"$extra}""",
-            )
-        assertEquals(
-            "/api/v2/artwork/youtube/c.jpg",
-            video(""","channelPosterUrl":"/api/v2/artwork/youtube/c.jpg"""").channelArt,
-        )
-        assertEquals("/api/v2/items/30/artwork/poster", video("").channelArt)
-    }
-
     @Test
     fun anImageTheServerAllowsKeepingIsReadFromDiskTheSecondTimeAskedForAsNamed() {
         serve("private, max-age=31536000, immutable")
-        val path = ArtworkPath.item("1", item("/api/v2/artwork/w500/a.jpg").posterUrl)
+        val path = "/api/v2/artwork/w500/a.jpg"
         val before = api()
         val first = before.bytes(path)
         // A new Api, as after a restart, shares only the cache directory.
@@ -96,9 +52,9 @@ class ArtworkCacheTest {
     fun aChangedAddressIsAskedForAndAnUnchangedOneIsNot() {
         serve("private, max-age=31536000, immutable")
         val api = api()
-        val before = ArtworkPath.item("1", item("/api/v2/artwork/w500/a.jpg").posterUrl)
-        val same = ArtworkPath.item("1", item("/api/v2/artwork/w500/a.jpg").posterUrl)
-        val changed = ArtworkPath.item("1", item("/api/v2/artwork/w500/b.jpg").posterUrl)
+        val before = "/api/v2/artwork/w500/a.jpg"
+        val same = "/api/v2/artwork/w500/a.jpg"
+        val changed = "/api/v2/artwork/w500/b.jpg"
         assertEquals(before, same)
         assertNotEquals(before, changed)
         api.bytes(before)
@@ -111,8 +67,8 @@ class ArtworkCacheTest {
     fun anImageTheServerWantsRevalidatedIsAskedForAgainWithNoGeneration() {
         serve("private, max-age=0")
         val api = api()
-        api.bytes(ArtworkPath.item("1", null))
-        api.bytes(ArtworkPath.item("1", null))
-        assertEquals(List(2) { "/api/v2/items/1/artwork/poster" }, asked)
+        api.bytes("/api/v2/artwork/w500/a.jpg")
+        api.bytes("/api/v2/artwork/w500/a.jpg")
+        assertEquals(List(2) { "/api/v2/artwork/w500/a.jpg" }, asked)
     }
 }

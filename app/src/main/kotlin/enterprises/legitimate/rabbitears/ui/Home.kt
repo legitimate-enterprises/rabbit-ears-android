@@ -39,7 +39,6 @@ import enterprises.legitimate.rabbitears.api.models.HomeRowKind
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
-import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.OccasionShelf
@@ -215,7 +214,7 @@ fun Home() {
                             Strip("New from your channels", entries.mapNotNull { it.video }) {
                                 WideTile(
                                     Held.Video(it),
-                                    ArtworkPath.item(it.id, it.posterUrl),
+                                    it.posterUrl,
                                     it.title,
                                     listOfNotNull(
                                             it.channelTitle,
@@ -271,7 +270,7 @@ private fun HomeLoad(nav: Navigator) {
 /** What a tile or row of Also in progress shows. */
 private class Pick(
     val held: Held,
-    val art: String,
+    val art: String?,
     val title: String,
     val caption: String,
     val open: () -> Unit,
@@ -294,7 +293,7 @@ private fun HomeEntry.pick(c: Catalog, nav: Navigator): Pick {
             }
     return Pick(
         Held.Video(video),
-        ArtworkPath.item(video.id, video.posterUrl),
+        video.posterUrl,
         video.title,
         caption(video),
         { nav.open(Route.Video(video.id)) },
@@ -310,8 +309,7 @@ private fun EntryHero(c: Catalog, hero: HomeEntry, wide: Boolean) {
 
 /** A wide tile's image: an episode's still, else the title's backdrop. */
 private fun art(item: Item) =
-    if (item.kind == ItemKind.episode) ArtworkPath.item(item.id, item.posterUrl)
-    else ArtworkPath.item(item.id, item.backdropUrl, "backdrop")
+    if (item.kind == ItemKind.episode) item.posterUrl else item.backdropUrl
 
 /** A video's caption: `Workbench Weekly · 18m left`. */
 private fun caption(video: YouTubeVideo) =
@@ -346,7 +344,7 @@ private fun VideoHero(video: YouTubeVideo, wide: Boolean) {
     val nav = LocalNav.current
     Hero(
         Held.Video(video),
-        ArtworkPath.item(video.id, video.posterUrl),
+        video.posterUrl,
         video.title,
         caption(video),
         video.resumeProgress(),
@@ -360,7 +358,7 @@ private fun VideoHero(video: YouTubeVideo, wide: Boolean) {
 @Composable
 private fun Hero(
     held: Held,
-    art: String,
+    art: String?,
     heading: String,
     caption: String,
     progress: Double?,

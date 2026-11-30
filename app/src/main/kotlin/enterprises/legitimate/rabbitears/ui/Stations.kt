@@ -66,7 +66,6 @@ import enterprises.legitimate.rabbitears.api.models.StationTimeRange
 import enterprises.legitimate.rabbitears.api.models.StationTiming
 import enterprises.legitimate.rabbitears.api.models.StationVisibility
 import enterprises.legitimate.rabbitears.api.models.Weekday
-import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.SmartDraft
@@ -85,11 +84,9 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-fun programArt(p: StationProgram): String =
-    p.song?.let { ArtworkPath.item(it.albumId, it.posterUrl) }
-        ?: if (p.kind == PlaylistEntryKind.movie)
-            ArtworkPath.item(p.itemId, p.item?.backdropUrl, "backdrop")
-        else ArtworkPath.item(p.itemId, p.item?.posterUrl)
+fun programArt(p: StationProgram): String? =
+    p.song?.posterUrl
+        ?: if (p.kind == PlaylistEntryKind.movie) p.item?.backdropUrl else p.item?.posterUrl
 
 @Composable
 fun StationIdentity(

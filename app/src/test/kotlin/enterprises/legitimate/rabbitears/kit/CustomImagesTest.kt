@@ -19,13 +19,20 @@ class CustomImagesTest {
         """{"id":$id,"playlistId":"3","position":$id,"kind":"movie","itemCount":1,"durationMs":0,""" +
             """"addedAt":"${Json.T}","createdAt":"${Json.T}","modifiedAt":"${Json.T}"$json}"""
 
+    private val heat =
+        Json.item("7", "movie", "Heat").removeSuffix("}") +
+            ""","posterUrl":"/api/v2/artwork/w500/p.jpg","backdropUrl":"/api/v2/artwork/w1280/b.jpg"}"""
+
     @Test
     fun offersEachTitleOnceWithABackdropOnlyForVideo() {
+        val posterOnly =
+            Json.item("8", "movie").removeSuffix("}") +
+                ""","posterUrl":"/api/v2/artwork/w500/q.jpg"}"""
         val entries =
             listOf(
-                    entry("1", ""","itemId":"7","item":${Json.item("7", "movie", "Heat")}"""),
-                    entry("2", ""","itemId":"7","item":${Json.item("7", "movie", "Heat")}"""),
-                    entry("3", ""","itemId":"8""""),
+                    entry("1", ""","itemId":"7","item":$heat"""),
+                    entry("2", ""","itemId":"7","item":$heat"""),
+                    entry("3", ""","itemId":"8","item":$posterOnly"""),
                     entry("4", ""","collectionId":"2""""),
                 )
                 .map { Serializer.kotlinxSerializationJson.decodeFromString<PlaylistEntry>(it) }
@@ -42,10 +49,7 @@ class CustomImagesTest {
     }
 
     @Test
-    fun aChoiceIsPreviewedAtTheAddressItsEntryCarriesElseItsIdAddress() {
-        val heat =
-            Json.item("7", "movie", "Heat").removeSuffix("}") +
-                ""","posterUrl":"/api/v2/artwork/w500/p.jpg","backdropUrl":"/api/v2/artwork/w1280/b.jpg"}"""
+    fun aChoiceIsPreviewedAtTheAddressItsEntryCarriesAndOneWithoutIsNotOffered() {
         val entries =
             listOf(
                     entry("1", ""","itemId":"7","item":$heat"""),
@@ -56,8 +60,6 @@ class CustomImagesTest {
             listOf(
                 "/api/v2/artwork/w500/p.jpg",
                 "/api/v2/artwork/w1280/b.jpg",
-                "/api/v2/items/8/artwork/poster",
-                "/api/v2/items/8/artwork/backdrop",
             ),
             CustomImage.choices(entries).map { it.path },
         )

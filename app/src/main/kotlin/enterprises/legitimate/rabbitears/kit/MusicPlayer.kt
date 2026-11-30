@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
  */
 interface AudioOutput {
     /** [artUrl] is the song's album art for the lock screen. */
-    fun load(url: String, hls: Boolean, song: MusicSong, artUrl: String)
+    fun load(url: String, hls: Boolean, song: MusicSong, artUrl: String?)
 
     fun play()
 
@@ -400,7 +400,7 @@ class MusicPlayer(
             api.endpoint.resolveStream(started.streamUrl),
             started.streamKind == PlaybackStream.StreamKind.hls,
             song,
-            api.endpoint.resolve(ArtworkPath.item(song.albumId, song.posterUrl)),
+            song.posterUrl?.let(api.endpoint::resolve),
         )
         if (started.positionMs > 0) output.seek(started.positionMs)
         output.play()

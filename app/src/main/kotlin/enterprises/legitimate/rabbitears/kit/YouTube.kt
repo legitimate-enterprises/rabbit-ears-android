@@ -196,5 +196,5 @@ fun Format.channelParts(channel: YouTubeChannel, today: LocalDate = LocalDate.no
     )
 
 /** Where the video's channel avatar is asked for. */
-val YouTubeVideo.channelArt: String
-    get() = ArtworkPath.item(channelId, channelPosterUrl)
+val YouTubeVideo.channelArt: String?
+    get() = channelPosterUrl

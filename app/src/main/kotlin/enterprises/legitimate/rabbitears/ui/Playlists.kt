@@ -56,7 +56,6 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistShareAccess
 import enterprises.legitimate.rabbitears.api.models.Station
-import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.CustomImageModel
 import enterprises.legitimate.rabbitears.kit.Editions
 import enterprises.legitimate.rabbitears.kit.Format
@@ -104,7 +103,7 @@ fun PlaylistTile(p: Playlist, modifier: Modifier = Modifier) {
     val more = { held = true }.takeIf { p.isOwned || nav.downloads != null }
     Column(modifier.pick(null, p.id, more) { nav.open(Route.Playlist(p.id)) }) {
         Art(
-            p.imageUrl ?: p.artItemId?.let { ArtworkPath.item(it, p.posterUrl) },
+            p.imageUrl ?: p.artItemId?.let { p.posterUrl },
             artColor(p.id),
             Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small),
             PlaceholderKind.Playlist,

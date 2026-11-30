@@ -50,14 +50,14 @@ object MusicJson {
 class MusicPlayerTest {
     class Output : AudioOutput {
         val loads = mutableListOf<Pair<String, String>>()
-        val arts = mutableListOf<String>()
+        val arts = mutableListOf<String?>()
         var stopped = 0
         override var positionMs = 0L
         override var isPaused = true
         override var onFailure: ((String) -> Unit)? = null
         override var onEnd: (() -> Unit)? = null
 
-        override fun load(url: String, hls: Boolean, song: MusicSong, artUrl: String) {
+        override fun load(url: String, hls: Boolean, song: MusicSong, artUrl: String?) {
             loads += url to song.id
             arts += artUrl
         }
@@ -295,7 +295,7 @@ class MusicPlayerTest {
     }
 
     @Test
-    fun theLockScreenShowsTheSongsArtAtItsAddressElseItsAlbumsIdAddress() = runBlocking {
+    fun theLockScreenShowsTheSongsArtAtItsAddressAndNoneWithout() = runBlocking {
         answers(7)
         val songs = listOf(song("1").copy(posterUrl = "/api/v2/artwork/caa/a1.jpg"), song("2"))
         player.play(songs, source = "x")
@@ -304,7 +304,7 @@ class MusicPlayerTest {
         assertEquals(
             listOf(
                 "http://media.example.com:8477/api/v2/artwork/caa/a1.jpg",
-                "http://media.example.com:8477/api/v2/items/50/artwork/poster",
+                null,
             ),
             output.arts,
         )

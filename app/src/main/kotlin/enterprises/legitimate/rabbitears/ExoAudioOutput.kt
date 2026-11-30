@@ -63,13 +63,13 @@ class ExoAudioOutput(context: Context, private val onPlay: () -> Unit) : AudioOu
         )
     }
 
-    override fun load(url: String, hls: Boolean, song: MusicSong, artUrl: String) {
+    override fun load(url: String, hls: Boolean, song: MusicSong, artUrl: String?) {
         val metadata =
             MediaMetadata.Builder()
                 .setTitle(song.title)
                 .setArtist(song.artistName)
                 .setAlbumTitle(song.albumTitle)
-                .setArtworkUri(artUrl.toUri())
+                .setArtworkUri(artUrl?.toUri())
                 .setDurationMs(song.durationMs)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                 .build()

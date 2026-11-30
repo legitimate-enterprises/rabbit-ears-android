@@ -48,7 +48,6 @@ import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.kit.AlbumSort
-import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.ListFilter
 import enterprises.legitimate.rabbitears.kit.MusicModel
@@ -242,7 +241,7 @@ fun MusicTab() {
                                     // corner.
                                     Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
                                         Art(
-                                            ArtworkPath.item(artist.id, artist.posterUrl),
+                                            artist.posterUrl,
                                             artColor(artist.id),
                                             Modifier.matchParentSize().clip(CircleShape),
                                             PlaceholderKind.Artist,
@@ -316,7 +315,7 @@ fun AlbumTile(
     Hold(Held.Album(album), selection, { nav.open(Route.Album(album.id)) }, modifier) { gesture ->
         Column(gesture.dimmedOffline(album.id)) {
             Art(
-                ArtworkPath.item(album.id, album.posterUrl),
+                album.posterUrl,
                 artColor(album.id),
                 Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small),
                 PlaceholderKind.Album,
@@ -454,7 +453,7 @@ fun ArtistScreen(id: String) {
             MusicHeader(
                 {
                     Art(
-                        ArtworkPath.item(artist.id, artist.posterUrl),
+                        artist.posterUrl,
                         artColor(artist.id),
                         Modifier.size(112.dp).clip(CircleShape),
                         PlaceholderKind.Artist,
