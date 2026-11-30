@@ -124,6 +124,14 @@ class DownloadStore(
     var state by mutableStateOf(read())
         private set
 
+    init {
+        // What no release reads goes: the metadata folder, and stale fields by writing over them.
+        if (stateFile.exists()) {
+            writer.execute { File(dir, "meta").deleteRecursively() }
+            persist()
+        }
+    }
+
     /**
      * Made once per process, before any transfer, so a title still Downloading was cut off by the
      * process dying; it goes back to Pending to resume from its partial file.
@@ -490,6 +498,9 @@ class DownloadStore(
         )
 
     fun media(name: String) = File(dir, "media/$name")
+
+    /** Where the image at the server path is kept, for a download shown offline. */
+    fun art(path: String) = File(dir, "art/" + path.trim('/').replace(Regex("[^A-Za-z0-9]+"), "-"))
 
     private fun deleteFiles(title: StoredTitle) {
         title.file?.let {

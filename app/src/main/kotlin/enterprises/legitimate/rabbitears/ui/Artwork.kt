@@ -26,9 +26,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.kit.Api
+import enterprises.legitimate.rabbitears.kit.Fetched
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.remembersArtwork
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,7 +44,9 @@ import kotlinx.coroutines.withContext
  */
 class ArtworkStore(
     private val api: Api,
-    /** With the server out of reach, artwork comes only from the disk cache. */
+    /** The art kept with downloads, which stands in with the server out of reach. */
+    private val kept: (path: String) -> File? = { null },
+    /** With the server out of reach, artwork comes from downloads, else the disk cache. */
     private val unreachable: () -> Boolean = { false },
 ) {
     private val cache =
@@ -63,7 +67,11 @@ class ArtworkStore(
         if (path in missing) return null
         val (fetched, image) =
             withContext(Dispatchers.IO) {
-                val fetched = api.bytes(path, kept = unreachable())
+                val offline = unreachable()
+                val fetched =
+                    kept(path)
+                        ?.takeIf { offline && it.exists() }
+                        ?.let { Fetched(200, it.readBytes()) } ?: api.bytes(path, kept = offline)
                 fetched to
                     runCatching {
                         fetched.body?.let { bytes ->

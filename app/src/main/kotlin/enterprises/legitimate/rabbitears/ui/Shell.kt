@@ -65,6 +65,8 @@ import enterprises.legitimate.rabbitears.kit.LibrarySection
 import enterprises.legitimate.rabbitears.kit.OfflineLibrary
 import enterprises.legitimate.rabbitears.kit.Replica
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
+import enterprises.legitimate.rabbitears.kit.TitleState
+import enterprises.legitimate.rabbitears.kit.keepArt
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -167,11 +169,18 @@ private fun Browse(app: AppModel) {
                 )
             Navigator(app, catalog, process.music(api, profile.id), downloads)
         }
-    val artwork = remember(api) { ArtworkStore(api) { app.offline } }
+    val artwork = remember(api) { ArtworkStore(api, downloads.store::art) { app.offline } }
     val scope = rememberCoroutineScope()
     // Back online, what the profile downloaded is brought up to date.
     LaunchedEffect(nav, app.offline) { if (!app.offline) downloads.sync(api, profile.id) }
     LaunchedEffect(nav, downloads.store.state) { nav.readPlayable() }
+    val onDevice =
+        downloads.store.state.titles.values
+            .filter { it.state == TitleState.OnDevice }
+            .map { it.itemId }
+    LaunchedEffect(nav, app.offline, onDevice) {
+        if (!app.offline) downloads.store.keepArt(api, session.replica)
+    }
     // The catalog reads the replica again on each commit to what it shows, the first snapshot's
     // among them.
     val live = app.live

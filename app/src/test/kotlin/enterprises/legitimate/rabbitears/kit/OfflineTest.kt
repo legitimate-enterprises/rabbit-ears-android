@@ -31,6 +31,7 @@ class OfflineTest {
     /** Dune 2; Severance 10, its Season 1 11 and episodes 101 to 103; Blue 30 by Joni 40. */
     private val replica = runBlocking {
         fixture.v1 { db ->
+            db.account(1, "Avery")
             db.item(2, "movie", "Dune")
             db.item(10, "show", "Severance")
             db.item(11, "season", "Season 1", parent = 10, season = 1)
@@ -41,6 +42,9 @@ class OfflineTest {
             db.execute("UPDATE item SET artist_id = ? WHERE id = ?", idBytes(41), idBytes(7))
             db.item(90, "channel", "Tom")
             db.item(9, "video", "Vlog", parent = 90)
+            db.art(10, poster = "sev", backdrop = "sev-wide")
+            db.art(101, poster = "e1")
+            db.art(102, poster = "e2")
         }
     }
     private val queue = ActionQueue(replica, server.api(), debounce = { awaitCancellation() })
@@ -132,6 +136,24 @@ class OfflineTest {
             setOf(2, 10, 11, 101, 103, 7, 30, 40, 41, 9, 90).map(::uid).toSet(),
             offline.playableIds(),
         )
+    }
+
+    @Test
+    fun theArtOfWhatIsOnTheDeviceIsKeptWithItAndArtNoneNeedsGoes() = runBlocking {
+        library()
+        for (name in listOf("sev", "e1")) server.on("GET /artwork/w500/$name.jpg", body = name)
+        server.on("GET /artwork/w1280/sev-wide.jpg", body = "wide")
+        val stale = store.art(address("gone")).apply { parentFile!!.mkdirs() }
+        stale.writeText("old")
+        store.keepArt(server.api(), replica)
+        assertEquals("sev", store.art(address("sev")).readText())
+        assertEquals("wide", store.art(address("sev-wide", "w1280")).readText())
+        assertEquals("e1", store.art(address("e1")).readText())
+        assertFalse("an episode not on the device keeps none", store.art(address("e2")).exists())
+        assertFalse(stale.exists())
+        val asked = server.calls.size
+        store.keepArt(server.api(), replica)
+        assertEquals("what is kept is not asked for again", asked, server.calls.size)
     }
 
     @Test
