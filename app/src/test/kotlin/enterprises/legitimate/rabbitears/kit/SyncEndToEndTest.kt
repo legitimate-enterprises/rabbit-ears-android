@@ -6,6 +6,7 @@ import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.FolderInput
 import enterprises.legitimate.rabbitears.api.models.HomeRow
 import enterprises.legitimate.rabbitears.api.models.HomeRowKind
+import enterprises.legitimate.rabbitears.api.models.HomeRowSetting
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.LibraryInput
@@ -819,6 +820,29 @@ class SyncEndToEndTest {
             next.load()
             assertEquals(model.rows, next.rows)
             offline = false
+
+            // Rows set through the queue, as the profile's Preferences sets them.
+            val set =
+                HomeRowSetting.Kind.entries
+                    .map { HomeRowSetting(it, it != HomeRowSetting.Kind.recently_added) }
+                    .let { it.takeLast(1) + it.dropLast(1) }
+            session.queue.setHomeRows(set, profile)
+            assertEquals(ActionQueue.Flush.Done, session.queue.flush())
+            assertEquals(set, api.call { auth.getMe() }.account.homeRows)
+            val arranged = api.call { profiles.getHome(profile, today) }.rows
+            assertEquals(
+                listOf(HomeRowKind.continue_watching, HomeRowKind.new_videos),
+                arranged.map { it.kind }.distinct().take(2),
+            )
+            assertTrue(arranged.none { it.kind == HomeRowKind.recently_added })
+            session.engine.catchUp()
+            model.load()
+            assertEquals(
+                arranged.map { it.kind to it.ids() },
+                model.rows.map { it.kind to it.ids() },
+            )
+            session.queue.setHomeRows(emptyList(), profile)
+            assertEquals(ActionQueue.Flush.Done, session.queue.flush())
             app.signOut()
         } finally {
             directory.deleteRecursively()

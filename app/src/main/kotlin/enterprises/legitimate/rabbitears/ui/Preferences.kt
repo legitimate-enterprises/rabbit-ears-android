@@ -18,6 +18,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,8 +35,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.api.models.Account
+import enterprises.legitimate.rabbitears.api.models.HomeRowSetting
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.kit.AppError
+import enterprises.legitimate.rabbitears.kit.HomeRows
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.adminUrl
 import enterprises.legitimate.rabbitears.kit.visiting
@@ -110,6 +113,7 @@ fun Preferences() {
                             ?.let { e -> AppError.from(e).message }
                 }
             }
+            HomeRowsPreferences()
             if (!app.isKid) {
                 Toggle(
                     "Hide kids’ content",
@@ -144,6 +148,45 @@ fun Preferences() {
                 app.adminUrl?.let { admin -> Pill("Admin", { uri.openUri(admin) }) }
                 DeleteAccount()
                 FriendsEntry()
+            }
+        }
+    }
+}
+
+/**
+ * The profile's Home rows after Continue watching, which is always first and not offered: each
+ * shown or not, in the order a drag or a screen reader's Move up and Move down puts them.
+ */
+@Composable
+private fun HomeRowsPreferences() {
+    val nav = LocalNav.current
+    val model = nav.homeRows
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(model, nav.app.live.household) { model.load() }
+    if (model.rows.isEmpty()) return
+    val order =
+        rememberOrdering<HomeRowSetting>(
+            { it.kind.value },
+            { model.rows },
+            model::arrange,
+            {},
+        ) { row, from ->
+            if (model.rows.indexOfFirst { it.kind == row.kind } != from)
+                scope.launch { model.save() }
+        }
+    Text("Home", style = MaterialTheme.typography.titleMedium)
+    model.error?.let { Text(it, color = Palette.accent) }
+    Column {
+        model.rows.forEachIndexed { index, row ->
+            val name = HomeRows.name(row.kind)
+            OrderRow(order, row, row.kind.value, index, model.rows.size, name) {
+                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Switch(
+                    row.enabled,
+                    { scope.launch { model.toggle(row.kind) } },
+                    Modifier.semantics { contentDescription = "Show $name" },
+                    colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent),
+                )
             }
         }
     }

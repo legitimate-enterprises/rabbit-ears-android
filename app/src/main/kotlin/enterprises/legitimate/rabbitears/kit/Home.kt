@@ -13,7 +13,8 @@ import kotlinx.coroutines.withContext
 /**
  * Home's rows as the server decides them for the profile: its last answer, kept in the replica's
  * queue, at once, and then its next answer, which is kept in its place. The replica's watch states
- * stand over either where newer, so a mark made offline shows at once.
+ * stand over either where newer, and its Home rows arrange either, so a change made offline shows
+ * at once.
  */
 class HomeModel(
     private val api: Api,
@@ -67,16 +68,16 @@ class HomeModel(
     }
 
     /**
-     * [home] with each entry whose item or video the replica no longer has dropped, a row left
-     * empty with it, and the replica's watch state where newer. Before the first snapshot, or with
-     * the replica unread, [home] as it is.
+     * [home] in the replica's order of rows without those turned off, each entry whose item or
+     * video the replica no longer has dropped, a row left empty with it, and the replica's watch
+     * state where newer. Before the first snapshot, or with the replica unread, [home] as it is.
      */
     private suspend fun local(home: Home): List<HomeRow> {
         val ids =
             home.rows.flatMap { row ->
                 row.propertyEntries.mapNotNull { it.item?.id ?: it.video?.id }
             }
-        val (held, states) =
+        val (held, states, settings) =
             try {
                 replica.read { db ->
                     val list = ReplicaRows.json(ids.distinct())
@@ -98,14 +99,14 @@ class HomeModel(
                                 ReplicaRows.watchState(it.row())
                             }
                             .associateBy { it.itemId }
-                    held to states
+                    Triple(held, states, HomeRows.read(db, profileId))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 return home.rows
             }
-        return home.rows
+        return HomeRows.arranged(home.rows, settings)
             .map { row ->
                 row.copy(
                     propertyEntries =

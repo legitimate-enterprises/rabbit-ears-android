@@ -466,6 +466,7 @@ class Replica(val directory: File) {
                     listOf(
                         "household",
                         "account",
+                        "home_row",
                         "account_card",
                         "household_member",
                         "adult_link",

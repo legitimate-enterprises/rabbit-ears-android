@@ -15,6 +15,7 @@ import enterprises.legitimate.rabbitears.kit.FavoritesModel
 import enterprises.legitimate.rabbitears.kit.Filters
 import enterprises.legitimate.rabbitears.kit.FriendsModel
 import enterprises.legitimate.rabbitears.kit.HomeModel
+import enterprises.legitimate.rabbitears.kit.HomeRowsModel
 import enterprises.legitimate.rabbitears.kit.MusicModel
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
 import enterprises.legitimate.rabbitears.kit.OccasionsModel
@@ -135,6 +136,7 @@ class Navigator(
     }
     val occasions by lazy { OccasionsModel(catalog.replica, catalog.profileId) }
     val home by lazy { HomeModel(catalog.api, catalog.replica, catalog.profileId) }
+    val homeRows by lazy { HomeRowsModel(catalog.replica, catalog.queue, catalog.profileId) }
     val favorites by lazy { FavoritesModel(catalog.replica, catalog.queue, catalog.profileId) }
     val friends by lazy {
         FriendsModel(

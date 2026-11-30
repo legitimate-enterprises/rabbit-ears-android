@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.HomeRowKind
+import enterprises.legitimate.rabbitears.api.models.HomeRowSetting
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.awaitCancellation
@@ -160,6 +161,45 @@ class HomeModelTest {
         queue.putWatchState(true, item = uid(20), profileId = uid(1))
         model.load()
         assertEquals(true, model.rows.single().propertyEntries.single().watchState?.watched)
+    }
+
+    @Test
+    fun aRowsEditMadeOfflineArrangesTheKeptRowsAtOnce() = runBlocking {
+        val replica = household()
+        keep(
+            replica,
+            home(
+                row("continue_watching", entry(20, watch(20, 1_000))),
+                row("next_up", entry(21)),
+                row("occasion", entry(22)),
+                row("occasion", entry(21)),
+                row("recently_added", entry(20)),
+            ),
+        )
+        server.before = { throw IOException("connection refused") }
+        val queue = ActionQueue(replica, api, debounce = { awaitCancellation() })
+        queue.setHomeRows(
+            listOf(
+                HomeRowSetting(HomeRowSetting.Kind.recently_added, true),
+                HomeRowSetting(HomeRowSetting.Kind.occasion, true),
+                HomeRowSetting(HomeRowSetting.Kind.next_up, false),
+                HomeRowSetting(HomeRowSetting.Kind.on_now, true),
+                HomeRowSetting(HomeRowSetting.Kind.new_videos, true),
+            ),
+            uid(1),
+        )
+        val model = model(replica)
+        model.load()
+        assertEquals(
+            "Continue watching stays first; the occasions move together, in their order",
+            listOf(
+                HomeRowKind.continue_watching to listOf(uid(20)),
+                HomeRowKind.recently_added to listOf(uid(20)),
+                HomeRowKind.occasion to listOf(uid(22)),
+                HomeRowKind.occasion to listOf(uid(21)),
+            ),
+            shown(model),
+        )
     }
 
     @Test
