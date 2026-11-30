@@ -171,9 +171,6 @@ fun SQLiteConnection.edition(id: Int, of: Int, ms: Long, tag: String? = null) {
     )
 }
 
-fun SQLiteConnection.library(id: Int, kind: String) =
-    execute("INSERT INTO library(id, name, kind) VALUES (?, ?, ?)", idBytes(id), kind, kind)
-
 fun SQLiteConnection.music(
     id: Int,
     kind: String,

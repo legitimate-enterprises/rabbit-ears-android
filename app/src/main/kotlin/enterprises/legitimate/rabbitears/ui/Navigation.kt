@@ -127,8 +127,10 @@ class Navigator(
         )
     }
     val collections by lazy { CollectionsModel(catalog.api, offline) }
-    val stations by lazy { StationsModel(catalog.api) }
-    val occasions by lazy { OccasionsModel(catalog.api, catalog.profileId) }
+    val stations by lazy {
+        StationsModel(catalog.api, catalog.replica, catalog.queue, catalog.profileId)
+    }
+    val occasions by lazy { OccasionsModel(catalog.replica, catalog.profileId) }
     val favorites by lazy { FavoritesModel(catalog.replica, catalog.queue, catalog.profileId) }
     val friends by lazy {
         FriendsModel(

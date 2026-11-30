@@ -203,7 +203,7 @@ class ActionRecorderTest : ActionQueueCase() {
                 }
                 .toSet()
         assertTrue("the app queues ${named.size} operations", named.size >= 5)
-        // Each that a playlist, share, favorite or friend write queues, so none drops out unseen.
+        // Each that a playlist, share, favorite, friend or station write queues, so none drops out.
         val lists =
             setOf(
                 "createPlaylist",
@@ -224,6 +224,10 @@ class ActionRecorderTest : ActionQueueCase() {
                 "sendFriendRequest",
                 "deleteFriendRequest",
                 "deleteFriend",
+                "createStation",
+                "replaceStation",
+                "deleteStation",
+                "rescheduleStation",
             )
         assertEquals(emptySet<String>(), lists - named)
         assertEquals(

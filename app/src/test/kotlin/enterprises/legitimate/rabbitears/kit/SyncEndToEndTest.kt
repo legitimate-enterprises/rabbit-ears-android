@@ -1,14 +1,19 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.Platform
+import enterprises.legitimate.rabbitears.api.models.PlaylistEntryInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SetupRequest
+import enterprises.legitimate.rabbitears.api.models.Station
+import enterprises.legitimate.rabbitears.api.models.StationProgram
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -377,6 +382,155 @@ class SyncEndToEndTest {
             directory.deleteRecursively()
         }
     }
+
+    /**
+     * A station made through the queue, given the scanned movie and scheduled by the server, reads
+     * from the replica as the server lists it to the same profile, with its day's schedule.
+     */
+    @Test
+    fun theStationsReadFromTheReplicaAreWhatTheServerLists() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-stations").toFile()
+        try {
+            val app =
+                AppModel(MemoryCredentialStore(), "e2e stations", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            session.engine.catchUp()
+            val api = app.api!!
+            val movie = DownloadsEndToEndTest().scannedMovie(api)
+            val model = StationsModel(api, session.replica, session.queue, profile)
+            val made = model.create("E2E Station", PlaylistKind.movies)!!
+            assertEquals(ActionQueue.Flush.Done, session.queue.flush())
+            api.call {
+                playlists.addPlaylistEntry(
+                    profile,
+                    made.playlistId,
+                    PlaylistEntryInput(itemId = movie),
+                )
+            }
+            api.call { stations.rescheduleStation(made.id) }
+            session.engine.catchUp()
+
+            model.load()
+            assertNull(model.error)
+            val listed = pages { offset ->
+                api.call { stations.listStations(limit = 200, offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertTrue(
+                "the made station has programs",
+                listed.single { it.id == made.id }.onAir.next != null,
+            )
+            assertEquals(listed.map(::station), model.stations.map(::station))
+            val today = LocalDate.now()
+            val schedule = pages { offset ->
+                api.call { stations.listStationSchedule(made.id, today, 200, offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertTrue(schedule.isNotEmpty())
+            assertEquals(schedule.map(::program), model.schedule(made.id, today)?.map(::program))
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    /**
+     * The occasions in season today and each occasion's members read from the replica as the server
+     * answers them to the same profile; a Home row holds members only.
+     */
+    @Test
+    fun theOccasionsReadFromTheReplicaAreWhatTheServerAnswers() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-occasions").toFile()
+        try {
+            val app =
+                AppModel(MemoryCredentialStore(), "e2e occasions", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            session.engine.catchUp()
+            val api = app.api!!
+            DownloadsEndToEndTest().scannedMovie(api)
+            session.engine.catchUp()
+
+            val today = LocalDate.now()
+            val model = OccasionsModel(session.replica, profile) { today }
+            val active = api.call { profiles.listActiveOccasions(profile, today) }.items
+            val held = session.replica.read { OccasionsModel.active(today, profile, it) }
+            assertEquals(active.map(::occasion), held.map(::occasion))
+
+            val occasions = pages { offset ->
+                api.call { items.listOccasions(200, offset ?: 0) }.let { it.items to it.nextOffset }
+            }
+            assertTrue("the server seeds its occasions", occasions.isNotEmpty())
+            for (occasion in occasions) {
+                val members = pages { offset ->
+                    api.call {
+                            items.listItems(
+                                occasionId = occasion.id,
+                                limit = 200,
+                                offset = offset ?: 0,
+                            )
+                        }
+                        .let { it.items to it.nextOffset }
+                }
+                assertEquals(
+                    occasion.name,
+                    members.map { it.id },
+                    model.members(occasion.id)?.map { it.id },
+                )
+            }
+            model.load()
+            assertEquals(active.map { it.id }, model.shelves.map { it.occasion.id })
+            for (shelf in model.shelves) {
+                val members = model.members(shelf.occasion.id)!!.map { it.id }
+                assertEquals(minOf(20, members.size), shelf.items.size)
+                assertTrue(members.containsAll(shelf.items.map { it.id }))
+            }
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    /** A station as both read it, what is on as of the read left out. */
+    private fun station(it: Station) =
+        listOf(
+            it.copy(
+                onAir =
+                    it.onAir.copy(positionMs = null, now = null, next = null, upNext = emptyList()),
+            ),
+            it.onAir.now?.let(::program),
+            it.onAir.next?.let(::program),
+            it.onAir.upNext.map(::program),
+        )
+
+    private fun program(it: StationProgram) =
+        listOf(
+            it.itemId,
+            it.editionId,
+            it.kind,
+            it.startsAt,
+            it.endsAt,
+            it.durationMs,
+            it.editionName,
+            it.show?.id,
+            it.song?.id,
+        )
+
+    /** An occasion as both answer it, its headline a random pick of its phrases. */
+    private fun occasion(it: ActiveOccasion) = it.copy(headline = null)
 
     /**
      * [item] as the replica holds it: no file path, no fetch instant, audit instants its addedAt,

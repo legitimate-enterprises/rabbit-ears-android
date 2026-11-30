@@ -340,3 +340,55 @@ fun SQLiteConnection.file(id: Int, edition: Int, missing: Boolean = false) {
         idBytes(id),
     )
 }
+
+fun SQLiteConnection.library(id: Int, kind: String) =
+    execute(
+        "INSERT INTO library(id, name, kind) VALUES (?, ?, ?)",
+        idBytes(id),
+        kind.replaceFirstChar { it.uppercase() },
+        kind,
+    )
+
+/** An occasion washed with the server's defaults, holding [members] by hand. */
+fun SQLiteConnection.occasion(
+    id: ByteArray,
+    name: String,
+    holiday: String? = null,
+    month: Int? = null,
+    day: Int? = null,
+    before: Int,
+    after: Int,
+    members: List<ByteArray> = emptyList(),
+    phrases: List<String> = emptyList(),
+    colors: List<String>? = null,
+) {
+    execute(
+        "INSERT INTO occasion(id, name, holiday, month, day, days_before, days_after, color1, color2, " +
+            "color3, created_at, modified_at, wash_strength, wash_brightness, wash_sharpness, wash_reach) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 200, 15, 0, 100)",
+        id,
+        name,
+        holiday,
+        month,
+        day,
+        before,
+        after,
+        colors?.get(0),
+        colors?.get(1),
+        colors?.get(2),
+    )
+    for (member in members) execute(
+        "INSERT INTO occasion_item(occasion_id, item_id) VALUES (?, ?)",
+        id,
+        member,
+    )
+    for (phrase in phrases) execute(
+        "INSERT INTO occasion_phrase(occasion_id, phrase) VALUES (?, ?)",
+        id,
+        phrase,
+    )
+}
+
+fun SQLiteConnection.holiday(key: String, vararg days: String) {
+    for (day in days) execute("INSERT INTO holiday_date(key, day) VALUES (?, ?)", key, day)
+}

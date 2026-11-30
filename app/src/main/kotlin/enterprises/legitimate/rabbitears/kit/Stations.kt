@@ -3,6 +3,7 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
@@ -29,7 +30,9 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -134,10 +137,22 @@ object Stations {
 }
 
 /**
- * The stations the active profile may see, each with what is on. Kids see what the server lists and
- * write nothing; the server answers their writes with 403.
+ * The stations the active profile may see, read from the replica at [now], and the owner's edits to
+ * them, queued. The server writes every schedule, order and program; this reads them and what is
+ * on. Kids write nothing; the server refuses their queued writes.
  */
-class StationsModel(val api: Api) {
+class StationsModel(
+    val api: Api,
+    private val replica: Replica,
+    private val queue: ActionQueue,
+    val profileId: String,
+    private val now: () -> Instant = Instant::now,
+    /** Whose days and hours a schedule's days, ranges and dates are. */
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val sleep: suspend (Instant) -> Unit = {
+        delay(maxOf(0, Duration.between(Instant.now(), it).toMillis()))
+    },
+) {
     var stations by mutableStateOf<List<Station>>(emptyList())
         private set
 
@@ -147,9 +162,13 @@ class StationsModel(val api: Api) {
     var error by mutableStateOf<String?>(null)
         private set
 
-    /** The last save's refusals by request field, such as `name`. */
+    /** A refused save's messages by the field each names, as `name`; only what is checked here. */
     var fieldErrors by mutableStateOf<Map<String, String>>(emptyMap())
         private set
+
+    /** The one pending wake at a program's start or end, and when it is due. */
+    private var wakeAt: Instant? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun of(kind: PlaylistKind) = stations.filter { it.kind == kind }
 
@@ -170,58 +189,96 @@ class StationsModel(val api: Api) {
 
     /** Reads one kind's stations, or every station without [kind]. */
     suspend fun load(kind: PlaylistKind? = null) {
-        write {
-            val fetched = pages { o ->
-                api.call { stations.listStations(kind, PAGE, o ?: 0) }
-                    .let { it.items to it.nextOffset }
-            }
-            stations = if (kind == null) fetched else stations.filter { it.kind != kind } + fetched
-        }
-        loaded = true
+        val read = read(kind = kind)
+        if (read != null)
+            stations = if (kind == null) read else stations.filter { it.kind != kind } + read
+        if (read != null || error != null) loaded = true
     }
 
-    /** One station, fresh from the server, replacing its copy; null when unseen. */
+    /** One station, read again, replacing its copy; null when unseen, and gone from [stations]. */
     suspend fun get(id: String): Station? {
-        var fresh: Station? = null
-        write { fresh = api.call { stations.getStation(id) }.also(::replace) }
+        val read = read(id = id) ?: return null
+        val fresh = read.firstOrNull()
+        if (fresh != null) replace(fresh) else stations = stations.filter { it.id != id }
         return fresh
     }
 
-    /** The programs of [date], by start; null when they could not be read. */
+    /**
+     * The programs that overlap [date] in this device's zone, by start; null when the station is
+     * not the profile's to see or could not be read.
+     */
     suspend fun schedule(id: String, date: LocalDate): List<StationProgram>? {
-        var programs: List<StationProgram>? = null
-        write {
-            programs = pages { o ->
-                api.call { stations.listStationSchedule(id, date, PAGE, o ?: 0) }
-                    .let { it.items to it.nextOffset }
-            }
-        }
-        return programs
+        val zone = zone()
+        return read { db, _ -> StationRows.schedule(db, id, profileId, date, zone) }
     }
 
-    /** Creates a station, or replaces station [id]; null when refused, with [fieldErrors] set. */
+    /**
+     * Makes a station, or replaces station [id], queued: it reads back at once, offline too; null
+     * when it has no name or the write could not be queued. A range equal to one the station has
+     * keeps its id. The server's refusal arrives as the queue's notice.
+     */
     suspend fun save(id: String?, input: StationInput): Station? {
-        var saved: Station? = null
-        write {
-            saved =
-                api.call {
-                        if (id == null) stations.createStation(input)
-                        else stations.replaceStation(id, input)
-                    }
-                    .also(::replace)
+        fieldErrors = emptyMap()
+        if (input.name.isBlank()) return null
+        val stored = id?.let { read(id = it)?.firstOrNull() }
+        val saved = id ?: newId()
+        val sent = input.copy(times = identified(input.times.orEmpty(), stored?.times.orEmpty()))
+        val queued = write {
+            if (id != null) queue.replaceStation(id, sent, stored, profileId)
+            else queue.createStation(saved, newId(), sent, profileId)
         }
-        return saved
+        if (!queued) return null
+        val station = read(id = saved)?.firstOrNull() ?: return null
+        replace(station)
+        return station
     }
 
-    suspend fun delete(station: Station) = write {
-        api.call { stations.deleteStation(station.id) }
+    /** Queued: gone here at once, and from the server when the queue reaches it. */
+    suspend fun delete(station: Station): Boolean = write {
+        queue.deleteStation(station.id, profileId)
         stations = stations.filter { it.id != station.id }
     }
 
+    /**
+     * Reschedule now, queued: the new schedule arrives once the server has made it; until then the
+     * station reads as it stood. Null when it could not be queued.
+     */
     suspend fun reschedule(station: Station): Station? {
-        var fresh: Station? = null
-        write { fresh = api.call { stations.rescheduleStation(station.id) }.also(::replace) }
-        return fresh
+        if (!write { queue.rescheduleStation(station.id, profileId) }) return null
+        return get(station.id)
+    }
+
+    private fun newId() = ClientErrors.uuid7(now().toEpochMilli())
+
+    private suspend fun read(kind: PlaylistKind? = null, id: String? = null): List<Station>? {
+        val zone = zone()
+        val read = read { db, at -> StationRows.stations(db, profileId, kind, id, at, zone) }
+        wake(read.orEmpty())
+        return read
+    }
+
+    /**
+     * What is on changes when a program starts or ends, which commits nothing; the soonest such
+     * moment among [read] moves the stations count once, so every board showing them reads them
+     * again.
+     */
+    private fun wake(read: List<Station>) {
+        val at = now()
+        val next =
+            read
+                .flatMap { listOfNotNull(it.onAir.now, it.onAir.next) }
+                .flatMap { listOf(it.startsAt.toInstant(), it.endsAt.toInstant()) }
+                .filter { it > at }
+                .minOrNull() ?: return
+        synchronized(this) {
+            if (wakeAt?.let { next < it } == false) return
+            wakeAt = next
+        }
+        scope.launch {
+            sleep(next)
+            synchronized(this@StationsModel) { if (wakeAt == next) wakeAt = null }
+            replica.elapsed(Replica.Group.Stations)
+        }
     }
 
     private fun replace(fresh: Station) {
@@ -231,20 +288,48 @@ class StationsModel(val api: Api) {
             else stations + fresh
     }
 
+    /**
+     * Null, and [error] set, when the replica could not be read; null alone before its first
+     * snapshot.
+     */
+    private suspend fun <T> read(body: (SQLiteConnection, Instant) -> T): T? {
+        val at = now()
+        return try {
+            replica.read { body(it, at) }.also { error = null }
+        } catch (e: Replica.Failure.Empty) {
+            null
+        } catch (e: Exception) {
+            error = AppError.from(e).message
+            null
+        }
+    }
+
     private suspend fun write(block: suspend () -> Unit): Boolean =
         try {
             block()
             error = null
-            fieldErrors = emptyMap()
             true
         } catch (e: Exception) {
             error = AppError.from(e, AppError.SignedOut).message
-            fieldErrors = ApiError.from(e)?.fields.orEmpty()
             false
         }
 
-    companion object {
-        const val PAGE = 200
+    /**
+     * Each range takes the id of an equal one in [stored], each such id once, and the rest new ids,
+     * as the server keeps a range's id.
+     */
+    private fun identified(
+        ranges: List<StationTimeRange>,
+        stored: List<StationTimeRange>,
+    ): List<StationTimeRange> {
+        val free = stored.toMutableList()
+        fun same(a: StationTimeRange, b: StationTimeRange) =
+            StationRows.minutes(a.from) == StationRows.minutes(b.from) &&
+                StationRows.minutes(a.to) == StationRows.minutes(b.to)
+        return ranges.map { range ->
+            val at = free.indexOfFirst { it.id != null && same(it, range) }
+            range.copy(id = if (at >= 0) free.removeAt(at).id else newId())
+        }
     }
 }
 

@@ -56,6 +56,15 @@ class Replica(val directory: File) {
         get() = changed
 
     private val changed = MutableSharedFlow<Group>(extraBufferCapacity = Channel.UNLIMITED)
+
+    /**
+     * What [group] shows changed with the clock, as a program starting, though nothing was
+     * committed.
+     */
+    fun elapsed(group: Group) {
+        changed.tryEmit(group)
+    }
+
     private val writing = Mutex()
     private val lock = Any()
     private var store: Store? = null

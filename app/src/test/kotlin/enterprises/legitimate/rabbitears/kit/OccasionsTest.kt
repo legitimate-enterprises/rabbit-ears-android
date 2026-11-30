@@ -1,179 +1,313 @@
 package enterprises.legitimate.rabbitears.kit
 
+import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
 import enterprises.legitimate.rabbitears.api.models.OccasionWash
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Avery an adult (1) and Kit a kid to PG (3). Christmas holds 25 films Kit may see, one of them
+ * removed by hand and one by keyword; Halloween Nights a show only Avery may see; New Year's window
+ * reaches back into December; Leap Day falls only in leap years.
+ */
 class OccasionsTest {
-    private val server = FakeServer()
-    private var today = LocalDate.of(2026, 12, 3)
-    private val model = OccasionsModel(server.api(), profileId = "7") { today }
+    private val fixture = ReplicaFixture()
+    private var today = LocalDate.of(2026, 12, 24)
 
-    private fun occasion(id: String, name: String, extra: String = "") =
-        """{"id":$id,"name":"$name",$extra"anchorDate":"2026-12-25","firstDate":"2026-12-01",""" +
-            """"lastDate":"2026-12-26",""" +
-            """"wash":{"strength":200,"brightness":15,"sharpness":0,"reach":100}}"""
+    @After fun tearDown() = runBlocking { fixture.remove() }
 
-    private fun active(vararg occasions: String) =
-        server.on(
-            "GET /profiles/7/occasions",
-            body = """{"items":[${occasions.joinToString(",")}]}""",
+    private suspend fun seasons(rows: (SQLiteConnection) -> Unit = {}): Replica = fixture.v1 { db ->
+        db.account(1, "Avery")
+        db.account(3, "Kit", kind = "kid", movies = "PG")
+        // Titles run against ids, so title order shows.
+        for (id in 101..125) db.item(id, "movie", "Elf ${226 - id}", rating = "PG")
+        db.item(126, "movie", "Elf Gone", rating = "PG")
+        db.item(127, "movie", "A Keyworded Elf", rating = "PG")
+        db.item(200, "show", "Spooky", rating = "TV-MA")
+        db.item(300, "movie", "Ball Drop", rating = "PG")
+        db.holiday("christmas", "2025-12-25", "2026-12-25", "2027-12-25")
+        db.holiday("new-years-day", "2026-01-01", "2027-01-01")
+        db.occasion(
+            CHRISTMAS,
+            "Christmas",
+            holiday = "christmas",
+            before = 30,
+            after = 5,
+            members = (101..126).map(::idBytes),
+            phrases = listOf("Ho, Ho, Ho!"),
+            colors = listOf("#C8102E", "#00843D", "#FFD100"),
         )
+        db.execute(
+            "INSERT INTO occasion_exclusion(occasion_id, item_id) VALUES (?, ?)",
+            CHRISTMAS,
+            idBytes(126),
+        )
+        db.execute("INSERT INTO occasion_keyword(occasion_id, keyword_id) VALUES (?, 9)", CHRISTMAS)
+        db.execute("INSERT INTO item_keyword(item_id, keyword_id) VALUES (?, 9)", idBytes(127))
+        db.occasion(
+            HALLOWEEN,
+            "Halloween  Nights",
+            month = 10,
+            day = 31,
+            before = 30,
+            after = 1,
+            members = listOf(idBytes(200)),
+        )
+        db.occasion(
+            idBytes(3),
+            "New Year",
+            holiday = "new-years-day",
+            before = 10,
+            after = 0,
+            members = listOf(idBytes(300)),
+        )
+        db.occasion(
+            idBytes(4),
+            "Leap Day",
+            month = 2,
+            day = 29,
+            before = 0,
+            after = 0,
+            members = listOf(idBytes(300)),
+        )
+        rows(db)
+    }
 
-    /** Answers each occasion's own titles; an occasion not named has none. */
-    private fun titles(vararg byOccasion: Pair<Long, List<String>>) {
-        server.respond = { request ->
-            if (request.url.encodedPath != "/api/v2/items") null
-            else
-                200 to
-                    Json.page(
-                        *byOccasion
-                            .firstOrNull {
-                                request.url.queryParameter("occasionId") == "${it.first}"
-                            }
-                            ?.second
-                            .orEmpty()
-                            .toTypedArray(),
-                    )
+    private fun model(replica: Replica, profile: Int = 1) =
+        OccasionsModel(replica, uid(profile)) { today }
+
+    @Test
+    fun theOccasionsInSeasonAreNearestTheirAnchorFirstEachWithARowOfItsTitles() = runBlocking {
+        val model = model(seasons())
+        model.load()
+        assertEquals(
+            "1 day off, then 8",
+            listOf("Christmas", "New Year"),
+            model.shelves.map { it.occasion.name },
+        )
+        val christmas = model.shelves.first()
+        assertEquals(20, christmas.items.size)
+        assertFalse("removed by hand", christmas.items.any { it.id == uid(126) })
+        assertEquals("Ho, Ho, Ho!", christmas.title)
+        assertEquals(listOf("#C8102E", "#00843D", "#FFD100"), christmas.occasion.colors)
+        assertEquals(
+            listOf("2026-12-25", "2026-11-25", "2026-12-30").map(LocalDate::parse),
+            listOf(
+                christmas.occasion.anchorDate,
+                christmas.occasion.firstDate,
+                christmas.occasion.lastDate,
+            ),
+        )
+        val newYear = model.shelves[1]
+        assertEquals("no phrase", "New Year", newYear.title)
+        assertNull(newYear.occasion.colors)
+        assertEquals(
+            listOf("2027-01-01", "2026-12-22").map(LocalDate::parse),
+            listOf(newYear.occasion.anchorDate, newYear.occasion.firstDate),
+        )
+    }
+
+    /** The sample's Snow is washed 300/30/20/140; its Sun keeps the server's defaults. */
+    @Test
+    fun eachOccasionCarriesItsWashFromTheReplica() = runBlocking {
+        val model = OccasionsModel(fixture.v1(sample = true), uid(101)) { today }
+        today = LocalDate.of(2026, 1, 2)
+        model.load()
+        assertEquals(listOf("Snow"), model.shelves.map { it.occasion.name })
+        assertEquals(OccasionWash(300, 30, 20, 140), model.shelves.first().occasion.wash)
+        today = LocalDate.of(2026, 7, 1)
+        model.load()
+        assertEquals(listOf("Sun"), model.shelves.map { it.occasion.name })
+        assertEquals(OccasionWash(200, 15, 0, 100), model.shelves.first().occasion.wash)
+    }
+
+    @Test
+    fun aRowHoldsItsOrderThroughADayAndTurnsOverWithTheNext() = runBlocking {
+        val model = model(seasons())
+        suspend fun row(day: LocalDate): List<String> {
+            today = day
+            model.load()
+            return model.shelves.firstOrNull()?.items.orEmpty().map { it.id }
         }
-    }
-
-    @Test
-    fun keepsTheServersOrderAndNamesVerbatim() = runBlocking {
-        active(occasion("2", "Halloween"), occasion("1", "Christmas"))
-        titles(
-            2L to listOf(Json.item("1", "movie", "Hocus Pocus")),
-            1L to listOf(Json.item("2", "movie", "Elf")),
+        val morning = row(LocalDate.of(2026, 12, 24))
+        assertEquals(20, morning.size)
+        assertEquals(morning, row(LocalDate.of(2026, 12, 24)))
+        assertNotEquals(morning, row(LocalDate.of(2026, 12, 25)))
+        val seen = (1..7).flatMap { row(LocalDate.of(2026, 12, it)) }.toSet()
+        assertEquals(
+            "each member has its days, the keyworded one too, not only the first by title",
+            26,
+            seen.size,
         )
-        model.load()
-        assertEquals(listOf("Halloween", "Christmas"), model.shelves.map { it.occasion.name })
-        assertEquals(listOf("Hocus Pocus"), model.shelves[0].items.map { Catalog.title(it) })
     }
 
     @Test
-    fun sendsTheDevicesLocalDate() = runBlocking {
-        active()
+    fun twoOccasionsOnADayOrderTheSameTitlesTheirOwnWays() = runBlocking {
+        val replica = seasons {
+            it.occasion(
+                idBytes(5),
+                "Christmas Eve",
+                month = 12,
+                day = 24,
+                before = 0,
+                after = 0,
+                members = (101..127).map(::idBytes),
+            )
+        }
+        val model = model(replica)
         model.load()
-        assertEquals("date=2026-12-03", server.called("GET /profiles/7/occasions").single().query)
+        val rows = model.shelves.associate { it.occasion.name to it.items.map { item -> item.id } }
+        assertEquals(20, rows["Christmas Eve"]?.size)
+        assertNotEquals(rows["Christmas"], rows["Christmas Eve"])
     }
 
     @Test
-    fun anOccasionWithoutTitlesShowsNothing() = runBlocking {
-        active(occasion("1", "Christmas"), occasion("2", "Halloween"))
-        titles(2L to listOf(Json.item("1", "movie", "Hocus Pocus")))
+    fun theDevicesDayDecidesWhatIsInSeason() = runBlocking {
+        val model = model(seasons())
+        today = LocalDate.of(2026, 11, 24)
         model.load()
-        assertEquals(listOf("Halloween"), model.shelves.map { it.occasion.name })
-    }
-
-    @Test
-    fun asksForAsManyTitlesAsRecentlyAdded() = runBlocking {
-        active(occasion("1", "Christmas"))
-        titles(1L to listOf(Json.item("1", "movie", "Elf")))
+        assertEquals(
+            "a day before Christmas's window",
+            emptyList<String>(),
+            model.shelves.map { it.occasion.name },
+        )
+        today = LocalDate.of(2026, 11, 25)
         model.load()
-        assertTrue(server.called("GET /items").single().query!!.contains("limit=20"))
-    }
-
-    @Test
-    fun loadsAgainForANewDate() = runBlocking {
-        active(occasion("1", "Christmas"))
-        titles(1L to listOf(Json.item("1", "movie", "Elf")))
+        assertEquals(listOf("Christmas"), model.shelves.map { it.occasion.name })
+        today = LocalDate.of(2026, 10, 20)
         model.load()
-        assertEquals(1, model.shelves.size)
-        active()
+        assertEquals(listOf("Halloween  Nights"), model.shelves.map { it.occasion.name })
         today = LocalDate.of(2027, 1, 20)
         model.load()
         assertTrue(model.shelves.isEmpty())
-        assertEquals("date=2027-01-20", server.called("GET /profiles/7/occasions").last().query)
     }
 
     @Test
-    fun aFailureLeavesNoShelf() = runBlocking {
-        server.error("GET /profiles/7/occasions", 500, "internal")
+    fun anOccasionWithNothingTheProfileBrowsesIsNotInSeason() = runBlocking {
+        val model = model(seasons(), profile = 3)
+        today = LocalDate.of(2026, 10, 20)
+        model.load()
+        assertTrue("Spooky is past Kit's ceiling", model.shelves.isEmpty())
+    }
+
+    @Test
+    fun anUnreadReplicaKeepsWhatShows() = runBlocking {
+        val replica = seasons()
+        val model = model(replica)
+        model.load()
+        replica.write { it.execute("DROP VIEW occasion_member") }
+        model.load()
+        assertEquals(listOf("Christmas", "New Year"), model.shelves.map { it.occasion.name })
+    }
+
+    @Test
+    fun beforeTheFirstSnapshotNothingShows() = runBlocking {
+        val model = OccasionsModel(fixture.open(), uid(1)) { today }
         model.load()
         assertTrue(model.shelves.isEmpty())
     }
 
     @Test
-    fun aHeadlineTitlesTheRowAndTheNameTitlesWhenThereIsNone() = runBlocking {
-        active(
-            occasion("1", "Christmas", """"headline":"Ho, Ho, Ho!","""),
-            occasion("2", "Halloween"),
-            occasion("3", "Easter", """"headline":"  ","""),
-        )
-        titles(
-            1L to listOf(Json.item("1", "movie", "Elf")),
-            2L to listOf(Json.item("2", "movie", "Hocus Pocus")),
-            3L to listOf(Json.item("3", "movie", "Hop")),
-        )
-        model.load()
-        assertEquals(listOf("Ho, Ho, Ho!", "Halloween", "Easter"), model.shelves.map { it.title })
-        assertEquals(
-            listOf("Christmas", "Halloween", "Easter"),
-            model.shelves.map { it.occasion.name },
+    fun aWindowCanCrossTheYearAndLeapDayNeedsALeapYear() {
+        fun leap(day: String) =
+            OccasionsModel.window(LocalDate.parse(day), 0, 0) {
+                    OccasionsModel.anchor(it, null, 2, 29)
+                }
+                ?.distance
+        assertEquals(0L, leap("2028-02-29"))
+        assertNull("no Feb 29 in 2027", leap("2027-03-01"))
+        val newYears = listOf("2026-01-01", "2027-01-01").map(LocalDate::parse)
+        val newYear =
+            OccasionsModel.window(LocalDate.parse("2026-12-28"), 10, 2) {
+                OccasionsModel.anchor(it, newYears, 0, 0)
+            }
+        assertEquals(LocalDate.parse("2027-01-01"), newYear?.anchor)
+        assertEquals(4L, newYear?.distance)
+        assertNull(
+            "a holiday without this year's date",
+            OccasionsModel.window(LocalDate.parse("2026-12-28"), 10, 2) {
+                OccasionsModel.anchor(it, emptyList(), 0, 0)
+            },
         )
     }
 
     @Test
-    fun theOccasionScreenReadsEveryPageOfMembers() = runBlocking {
-        server.respond = { request ->
-            if (request.url.encodedPath != "/api/v2/items") null
-            else if (request.url.queryParameter("offset") == "200")
-                200 to Json.page(Json.item("201", "movie", "Elf 201"))
-            else
-                200 to
-                    """{"items":[${Json.item("1", "movie", "Elf 1")}],"total":201,"nextOffset":200}"""
+    fun aBlankHeadlineIsNoHeadline() {
+        fun shelf(headline: String?) =
+            OccasionShelf(
+                ActiveOccasion(
+                    id = uid(1),
+                    name = "Christmas",
+                    wash = OccasionWash(200, 15, 0, 100),
+                    anchorDate = LocalDate.of(2026, 12, 25),
+                    firstDate = LocalDate.of(2026, 12, 1),
+                    lastDate = LocalDate.of(2026, 12, 31),
+                    headline = headline,
+                ),
+                emptyList(),
+            )
+        assertEquals("Christmas", shelf(" ").title)
+        assertEquals("Christmas", shelf(null).title)
+        assertEquals("Ho, Ho, Ho!", shelf("Ho, Ho, Ho!").title)
+    }
+
+    @Test
+    fun theOccasionScreenReadsEveryMemberTheProfileBrowsesByTitle() = runBlocking {
+        val replica = seasons { db ->
+            for (id in 1000..1200) db.item(id, "movie", "Gift $id", rating = "R")
+            for (id in 1000..1200) db.execute(
+                "INSERT INTO occasion_item(occasion_id, item_id) VALUES (?, ?)",
+                CHRISTMAS,
+                idBytes(id),
+            )
         }
-        val all = model.members("1")
-        assertEquals(listOf("Elf 1", "Elf 201"), all?.map { Catalog.title(it) })
-        assertTrue(server.called("GET /items").all { it.query!!.contains("occasionId=1") })
+        val all = model(replica).members(Uid.text(CHRISTMAS))!!
+        assertEquals(227, all.size)
+        assertEquals(
+            "by title, the keyworded one too",
+            listOf(127, 125, 124).map(::uid),
+            all.take(3).map { it.id },
+        )
+        assertEquals(
+            "not the R-rated gifts",
+            26,
+            model(replica, profile = 3).members(Uid.text(CHRISTMAS))?.size,
+        )
     }
 
     @Test
     fun theOccasionScreenSaysWhyItsMembersCouldNotBeRead() = runBlocking {
-        server.on("GET /items", 500, "")
-        assertNull(model.members("1"))
-        assertEquals("The server answered 500.", model.error)
-        server.on("GET /items", body = Json.page(Json.item("1", "movie", "Elf 1")))
-        model.members("1")
+        val replica = seasons()
+        val model = model(replica)
+        assertEquals(26, model.members(Uid.text(CHRISTMAS))?.size)
         assertNull(model.error)
+        replica.write { it.execute("DROP VIEW occasion_member") }
+        assertNull(model.members(Uid.text(CHRISTMAS)))
+        assertNotNull(model.error)
     }
 
     @Test
-    fun aDetailsRowHoldsTheOtherMembersOfEachOccasionTheTitleIsIn() = runBlocking {
-        active(occasion("1", "Christmas"), occasion("2", "Halloween"))
-        server.respond = { request ->
-            if (request.url.encodedPath != "/api/v2/items") null
-            else if (request.url.queryParameter("occasionId") == "2")
-                200 to Json.page(Json.item("31", "movie", "Elf"))
-            else
-                200 to
-                    Json.page(
-                        Json.item("31", "movie", "Elf"),
-                        Json.item("32", "movie", "Home Alone"),
-                    )
+    fun aTitlesDetailsRowHoldsTheOtherMembersOfEachOccasionItIsIn() = runBlocking {
+        val replica = seasons {
+            it.execute(
+                "INSERT INTO occasion_item(occasion_id, item_id) VALUES (?, ?)",
+                idBytes(3),
+                idBytes(125),
+            )
         }
-        val rows = model.containing("31")
-        assertEquals(listOf("Christmas"), rows.map { it.occasion.name })
-        assertEquals(listOf("32"), rows.single().items.map { it.id })
-        assertEquals(
-            "date=2026-12-03&itemId=31",
-            server.called("GET /profiles/7/occasions").single().query,
-        )
-    }
-
-    @Test
-    fun aHomeRowIsTheDaysShuffleAndTheOccasionScreenKeepsTheServersOrder() = runBlocking {
-        active(occasion("1", "Christmas"))
-        titles(1L to listOf(Json.item("1", "movie", "Elf")))
-        model.load()
-        assertTrue(server.called("GET /items").single().query!!.contains("sort=daily"))
-        model.members("1")
-        assertFalse(server.called("GET /items").last().query!!.contains("sort="))
+        val rows = model(replica).containing(uid(300))
+        assertEquals(listOf("New Year"), rows.map { it.occasion.name })
+        assertEquals(listOf(uid(125)), rows.first().items.map { it.id })
+        assertTrue("Halloween is out of season", model(replica).containing(uid(200)).isEmpty())
     }
 
     private val christmas = listOf("#1F6B45", "#B3263E", "#E0B252")
@@ -242,3 +376,7 @@ class OccasionsTest {
         assertEquals(3, glows(listOf("#C8102E", "#00843d", "#FFD100"))?.size)
     }
 }
+
+/** The server seeds Christmas and Halloween under ids of their own, never small integers. */
+private val CHRISTMAS = Uid.bytes("00000000-0000-7000-9000-000000000001")!!
+private val HALLOWEEN = Uid.bytes("00000000-0000-7000-9000-000000000002")!!
