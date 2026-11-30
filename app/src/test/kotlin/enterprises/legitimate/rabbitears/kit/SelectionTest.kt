@@ -109,20 +109,36 @@ class SelectionTest {
         )
     }
 
+    /** Marking is queued, a channel as each of its videos; for kids goes in one request. */
     @Test
-    fun youTubeSelectionsMarkAndSetForKidsInOneRequestEach() = runBlocking {
-        server.on("PUT /profiles/1/watch-state/batch", 204)
+    fun youTubeSelectionsMarkThroughTheQueueAndSetForKidsInOneRequest() = runBlocking {
         server.on("PUT /items/kids-content/batch", 204)
-        val model = YouTubeModel(server.api(), profileId = "1")
-        assertTrue(model.setWatched(listOf("60", "61"), false))
-        assertTrue(model.setForKids(listOf("60"), true))
-        assertTrue(
-            server
-                .called("PUT /profiles/1/watch-state/batch")
+        val replica = fixture.v1 { db ->
+            db.account(1, "Avery")
+            db.library(4, "youtube")
+            db.channel(60, "Workbench Weekly")
+            db.video(70, "Lathes", channel = 60)
+            db.video(71, "Mills", channel = 60)
+            db.channel(61, "Clockwork Corner")
+            db.video(72, "Gears", channel = 61)
+        }
+        val model =
+            YouTubeModel(
+                server.api(),
+                replica,
+                ActionQueue(replica, server.api(), debounce = { awaitCancellation() }),
+                uid(1),
+            )
+        assertTrue(model.setWatched(listOf(uid(60), uid(72)), true))
+        assertTrue(model.setForKids(listOf(uid(60)), true))
+        assertTrue(server.called("PUT /profiles/${uid(1)}/watch-state/batch").isEmpty())
+        val body = replica.read { db ->
+            db.rows("SELECT body FROM queue.action WHERE operation_id = 'putWatchStates'") {
+                    it.getBlob(0).decodeToString()
+                }
                 .single()
-                .body
-                .contains("""["60","61"]"""),
-        )
+        }
+        assertTrue(body, body.contains("""["${uid(70)}","${uid(71)}","${uid(72)}"]"""))
         assertTrue(server.called("PUT /items/kids-content/batch").single().body.contains("true"))
     }
 }

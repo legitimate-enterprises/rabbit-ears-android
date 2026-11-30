@@ -135,44 +135,6 @@ class OfflineTest {
         )
 
     @Test
-    fun musicAndYouTubeShowWhatIsDownloaded() = runBlocking {
-        meta(
-            "song-7",
-            """{"id":"7","libraryId":"2","albumId":"30","albumTitle":"Blue","albumArtistId":"40",""" +
-                """"artistId":"40","artistName":"Joni","title":"River","lossless":true,"trackNumber":2}""",
-        )
-        meta(
-            "album-30",
-            """{"id":"30","libraryId":"2","artistId":"40","artistName":"Joni","title":"Blue",""" +
-                """"songCount":10,"durationMs":1,"lossless":true,"genres":[],"addedAt":"${Json.T}"}""",
-        )
-        meta(
-            "artist-40",
-            """{"id":"40","libraryId":"2","name":"Joni","sortName":"Joni","albumCount":1,"songCount":10,"genres":[],"addedAt":"${Json.T}"}""",
-        )
-        meta(
-            "video-9",
-            """{"id":"9","libraryId":"3","channelId":"90","channelTitle":"Tom","title":"Vlog",""" +
-                """"watched":false,"positionMs":0,"addedAt":"${Json.T}"}""",
-        )
-        meta(
-            "channel-90",
-            """{"id":"90","libraryId":"3","title":"Tom","videoCount":5,"unwatchedCount":5,"addedAt":"${Json.T}"}""",
-        )
-        onDevice(DownloadTarget(itemId = "30"), "7" to Kind.song)
-        onDevice(DownloadTarget(itemId = "9"), "9" to Kind.video)
-        val music = MusicModel(server.api(), offline)
-        assertEquals(listOf("7"), music.album("30")?.songs?.map { it.id })
-        music.loadAlbums()
-        assertEquals(listOf("30"), music.albums?.map { it.id })
-        val youtube = YouTubeModel(server.api(), "1", offline)
-        youtube.loadChannels()
-        assertEquals(listOf("90"), youtube.channels?.map { it.id })
-        assertEquals(listOf("9"), youtube.channel("90")?.videos?.map { it.id })
-        assertTrue(server.calls.isEmpty())
-    }
-
-    @Test
     fun playableIdsAreTheTitlesAndTheContainersAboveThem() {
         library()
         meta(

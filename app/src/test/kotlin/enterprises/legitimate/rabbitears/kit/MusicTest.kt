@@ -1,8 +1,11 @@
 package enterprises.legitimate.rabbitears.kit
 
+import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.AudioDelivered
 import enterprises.legitimate.rabbitears.api.models.AudioDetails
 import enterprises.legitimate.rabbitears.api.models.AudioSource
+import enterprises.legitimate.rabbitears.api.models.Genre
+import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import java.io.IOException
@@ -14,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -307,120 +311,413 @@ class MusicPlayerTest {
     }
 }
 
+/**
+ * Avery an adult (1) and Kit a kid (3). Radiohead (40) has In Rainbows (50, 2007), OK Computer (51,
+ * 1997) and Undated (54); The Beatles (41, filed as Beatles) have Abbey Road (52, 1969) and Rude
+ *       (53), which holds only an explicit song; Guest (42) performs a song on In Rainbows.
+ */
 class MusicModelTest {
     private val server = FakeServer()
-    private val model = MusicModel(server.api())
+    private val fixture = ReplicaFixture()
 
-    @Test
-    fun anAlbumReadsItsSongsInTrackOrder() = runBlocking {
-        server.on("GET /music/albums/50", body = MusicJson.album("50", "In Rainbows"))
-        server.on("GET /music/songs", body = Json.page(MusicJson.song("1"), MusicJson.song("2")))
-        val detail = model.album("50")!!
-        assertEquals("In Rainbows", detail.album.title)
-        assertEquals(listOf("1", "2"), detail.songs.map { it.id })
-        assertTrue(server.called("GET /music/songs").single().query!!.contains("albumId=50"))
-    }
+    @After fun tearDown() = runBlocking { fixture.remove() }
 
-    @Test
-    fun anAlbumOffersTheArtistsOtherAlbums() = runBlocking {
-        server.on("GET /music/albums/50", body = MusicJson.album("50", "In Rainbows"))
-        server.on("GET /music/songs", body = Json.page(MusicJson.song("1")))
-        server.on(
-            "GET /music/albums",
-            body = Json.page(MusicJson.album("50"), MusicJson.album("51", year = 1997)),
+    private suspend fun library(rows: (SQLiteConnection) -> Unit = {}): Replica = fixture.v1 { db ->
+        db.account(1, "Avery")
+        db.account(3, "Kit", kind = "kid", movies = "PG", tv = "TV-Y")
+        db.library(3, "music")
+        db.artist(40, "Radiohead")
+        db.artist(41, "The Beatles", sort = "Beatles")
+        db.artist(42, "Guest")
+        db.album(50, "In Rainbows", artist = 40, year = 2007, added = "2026-02-01T00:00:00Z")
+        db.album(51, "OK Computer", artist = 40, year = 1997, added = "2026-03-01T00:00:00Z")
+        db.album(54, "Undated", artist = 40, added = "2026-01-15T00:00:00Z")
+        db.album(52, "Abbey Road", artist = 41, year = 1969, added = "2026-01-10T00:00:00Z")
+        db.album(53, "Rude", artist = 41, year = 2001, added = "2026-04-01T00:00:00Z")
+        db.song(3, "Nude", album = 50, track = 3, durationMs = 255_000)
+        db.song(1, "15 Step", album = 50, track = 1, durationMs = 237_000, codec = "pcm_s16le")
+        db.song(
+            2,
+            "Weird Fishes",
+            album = 50,
+            disc = 2,
+            track = 1,
+            performer = 42,
+            explicit = true,
+            codec = "mp3",
         )
-        assertEquals(listOf("51"), model.album("50")!!.moreByArtist.map { it.id })
-        val query = server.called("GET /music/albums").single().query!!
-        assertTrue(query, query.contains("artistId=40") && query.contains("sort=year"))
+        db.song(4, "Airbag", album = 51, track = 1, year = 1996, missing = true)
+        db.song(5, "Come Together", album = 52, track = 1)
+        db.song(6, "Swear", album = 53, track = 1, explicit = true)
+        db.song(7, "Undated Song", album = 54, codec = null)
+        db.described(50, overview = "Seventh album.", mbid = "mb-50")
+        db.described(51, overview = "Third album.", mbid = "mb-51", status = "unmatched")
+        db.genre(6, "Rock", on = 50)
+        db.genre(5, "Alternative", on = 50)
+        db.genre(5, "Alternative", on = 41)
+        rows(db)
     }
 
+    private fun model(replica: Replica, profile: Int = 1) =
+        MusicModel(server.api(), replica, uid(profile))
+
+    private fun ids(vararg n: Int) = n.map(::uid)
+
+    private suspend fun <T> rows(
+        replica: Replica,
+        profile: Int = 1,
+        read: (SQLiteConnection, String) -> T,
+    ) = replica.read { read(it, uid(profile)) }
+
     @Test
-    fun anArtistHasFivePopularSongsAndAlbumsNewestFirst() = runBlocking {
-        server.on("GET /music/artists/40", body = MusicJson.artist("40"))
-        server.on("GET /music/songs", body = Json.page(MusicJson.song("1")))
-        server.on(
-            "GET /music/albums",
-            body = Json.page(MusicJson.album("1", year = 1997), MusicJson.album("2", year = 2007)),
+    fun anAlbumHasItsSongsByDiscThenTrackAndMoreByTheArtistNewestFirst() = runBlocking {
+        val detail = model(library()).album(uid(50))!!
+        assertEquals(
+            MusicAlbum(
+                id = uid(50),
+                libraryId = uid(3),
+                artistId = uid(40),
+                artistName = "Radiohead",
+                title = "In Rainbows",
+                year = 2007,
+                songCount = 3,
+                durationMs = 692_000,
+                lossless = false,
+                overview = "Seventh album.",
+                genres = listOf(Genre(uid(5), "Alternative"), Genre(uid(6), "Rock")),
+                musicBrainzId = "mb-50",
+                addedAt = ReplicaRows.instant(ms("2026-02-01T00:00:00Z")),
+            ),
+            detail.album,
         )
-        val detail = model.artist("40")!!
-        assertEquals(listOf("2", "1"), detail.albums.map { it.id })
-        val query = server.called("GET /music/songs").single().query!!
-        assertTrue(query.contains("sort=popular") && query.contains("limit=5"))
+        assertEquals(ids(1, 3, 2), detail.songs.map { it.id })
+        assertEquals(
+            MusicSong(
+                id = uid(2),
+                libraryId = uid(3),
+                albumId = uid(50),
+                albumTitle = "In Rainbows",
+                albumArtistId = uid(40),
+                artistId = uid(42),
+                artistName = "Guest",
+                title = "Weird Fishes",
+                lossless = false,
+                discNumber = 2,
+                trackNumber = 1,
+                durationMs = 200_000,
+                year = 2007,
+                codec = "mp3",
+            ),
+            detail.songs[2],
+        )
+        assertEquals("pcm_s16le", detail.songs[0].codec)
+        assertTrue(detail.songs[0].lossless)
+        assertEquals(
+            "by year, the undated last, without itself",
+            ids(51, 54),
+            detail.moreByArtist.map { it.id },
+        )
+        assertTrue("read from the replica", server.calls.isEmpty())
     }
 
     @Test
-    fun albumsLoadOnceAndAnErrorIsNamed() = runBlocking {
-        server.on("GET /music/albums", body = Json.page(MusicJson.album("1")))
+    fun aKidHearsNoExplicitSongAndCountsOnlyTheOthers() = runBlocking {
+        val kid = model(library(), profile = 3)
+        val album = kid.album(uid(50))!!
+        assertEquals(ids(1, 3), album.songs.map { it.id })
+        assertEquals(2, album.album.songCount)
+        assertEquals(492_000L, album.album.durationMs)
+        assertNull("an album of only explicit songs is not found", kid.album(uid(53)))
+        assertEquals("not found", kid.error)
+        kid.loadAlbums()
+        assertEquals(
+            ids(51, 50, 54, 52),
+            MusicModel.sorted(kid.albums!!, AlbumSort.Added).map { it.id },
+        )
+        assertEquals(4, kid.albumTotal)
+        kid.loadArtists()
+        assertEquals(
+            "Guest performs only an explicit song",
+            ids(41, 40),
+            kid.artists!!.map { it.id },
+        )
+        assertEquals(listOf(1, 4), kid.artists!!.map { it.songCount })
+    }
+
+    @Test
+    fun anArtistCountsItsAlbumsAndSongsWithPopularFromTheServerAndAlbumsNewestFirst() =
+        runBlocking {
+            server.on("GET /music/songs", body = Json.page(MusicJson.song("3")))
+            val replica = library()
+            val detail = model(replica).artist(uid(40))!!
+            assertEquals("Radiohead", detail.artist.name)
+            assertEquals("Radiohead", detail.artist.sortName)
+            assertEquals(3, detail.artist.albumCount)
+            assertEquals(5, detail.artist.songCount)
+            assertEquals(listOf("3"), detail.popular.map { it.id })
+            val query = server.called("GET /music/songs").single().query!!
+            assertTrue(query, query.startsWith("artistId=${uid(40)}&sort=popular&limit=5"))
+            assertEquals(ids(50, 51, 54), detail.albums.map { it.id })
+            val guest = model(replica).artist(uid(42))!!
+            assertEquals(
+                "a performer on another's album",
+                listOf(0, 1),
+                listOf(guest.artist.albumCount, guest.artist.songCount),
+            )
+            val beatles = model(replica).artist(uid(41))!!
+            assertEquals("Beatles", beatles.artist.sortName)
+            assertEquals(listOf("Alternative"), beatles.artist.genres.map { it.name })
+        }
+
+    @Test
+    fun albumsSortPageAndFilterAsTheServerDoes() = runBlocking {
+        val replica = library()
+        suspend fun albums(filter: MusicRows.Filter) =
+            rows(replica) { db, me -> MusicRows.albums(db, me, filter) }
+        suspend fun sorted(sort: String?) =
+            albums(MusicRows.Filter(sort = sort)).first.map { it.id }
+        assertEquals(ids(52, 50, 51, 53, 54), sorted("title"))
+        assertEquals("Beatles first, years rising", ids(52, 53, 54, 51, 50), sorted("artist"))
+        assertEquals(ids(50, 53, 51, 52, 54), sorted("year"))
+        assertEquals(ids(53, 51, 50, 54, 52), sorted("added"))
+        val first = albums(MusicRows.Filter(limit = 2))
+        assertEquals(ids(52, 50), first.first.map { it.id })
+        assertEquals(2, first.second)
+        assertEquals(
+            5,
+            rows(replica) { db, me -> MusicRows.countAlbums(db, me, MusicRows.Filter(limit = 2)) },
+        )
+        val last = albums(MusicRows.Filter(offset = 4, limit = 2))
+        assertEquals(ids(54), last.first.map { it.id })
+        assertNull(last.second)
+        assertEquals(ids(50), albums(MusicRows.Filter(genreId = uid(5))).first.map { it.id })
+        assertEquals(ids(51), albums(MusicRows.Filter(letter = "O")).first.map { it.id })
+    }
+
+    @Test
+    fun songsSortByTitleAndAnArtistsSongsGoAlbumByAlbum() = runBlocking {
+        val model = model(library())
+        model.loadSongs()
+        val songs = model.songs!!
+        assertEquals(ids(1, 4, 5, 3, 6, 7, 2), songs.map { it.id })
+        assertEquals(true, songs[1].unavailable)
+        assertEquals(1996, songs[1].year)
+        assertNull(songs[5].durationMs)
+        assertEquals(7, model.songTotal)
+        model.loadSongs(genreId = uid(6))
+        assertEquals("by their album's genre", ids(1, 3, 2), model.songs!!.map { it.id })
+        assertEquals(ids(1, 3, 2, 4, 7), model.songsBy(uid(40)).map { it.id })
+        assertEquals(ids(2), model.songsBy(uid(42)).map { it.id })
+        assertTrue(server.calls.isEmpty())
+    }
+
+    @Test
+    fun theDownloadedFilterKeepsWhatIsPlayableHereAlongsideGenre() = runBlocking {
+        val replica = library()
+        // Weird Fishes (2) is on the device, so In Rainbows, Radiohead and Guest are playable here.
+        val here = ids(2, 50, 40, 42).toSet()
+        suspend fun albums(filter: MusicRows.Filter) =
+            rows(replica) { db, me -> MusicRows.albums(db, me, filter).first.map { it.id } }
+        assertEquals(ids(50), albums(MusicRows.Filter(onDevice = here)))
+        assertEquals(
+            1,
+            rows(replica) { db, me ->
+                MusicRows.countAlbums(db, me, MusicRows.Filter(onDevice = here))
+            },
+        )
+        assertEquals(
+            ids(42, 40),
+            rows(replica) { db, me ->
+                MusicRows.artists(db, me, MusicRows.Filter(onDevice = here)).first.map { it.id }
+            },
+        )
+        assertEquals(
+            ids(2),
+            rows(replica) { db, me ->
+                MusicRows.songs(db, me, MusicRows.Filter(onDevice = here)).first.map { it.id }
+            },
+        )
+        assertEquals(ids(50), albums(MusicRows.Filter(genreId = uid(6), onDevice = here)))
+        assertEquals(
+            emptyList<String>(),
+            albums(MusicRows.Filter(genreId = uid(5), onDevice = setOf(uid(52)))),
+        )
+        assertEquals(emptyList<String>(), albums(MusicRows.Filter(onDevice = emptySet())))
+        assertEquals("off, every album", 5, albums(MusicRows.Filter()).size)
+    }
+
+    /** In Rainbows (50), The Beatles (41) and Come Together (5, on Abbey Road) starred. */
+    @Test
+    fun favoritesKeepOnlyWhatWasStarredItselfAndTheTotalCountsBeforeAnyFilter() = runBlocking {
+        val replica = library { db ->
+            for (item in listOf(50, 41, 5)) db.execute(
+                "INSERT INTO favorite VALUES (?, ?, ?)",
+                idBytes(1),
+                idBytes(item),
+                1_800_000_000_000,
+            )
+        }
+        val starred = MusicRows.Filter(favorites = true)
+        assertEquals(
+            "not Abbey Road for its starred song",
+            ids(50),
+            rows(replica) { db, me -> MusicRows.albums(db, me, starred).first.map { it.id } },
+        )
+        assertEquals(
+            "not Radiohead for its starred album",
+            ids(41),
+            rows(replica) { db, me -> MusicRows.artists(db, me, starred).first.map { it.id } },
+        )
+        assertEquals(
+            "not In Rainbows' songs",
+            ids(5),
+            rows(replica) { db, me -> MusicRows.songs(db, me, starred).first.map { it.id } },
+        )
+        assertEquals(
+            ids(50),
+            rows(replica) { db, me ->
+                MusicRows.albums(db, me, starred.copy(genreId = uid(6))).first.map { it.id }
+            },
+        )
+        val model = model(replica)
         model.loadAlbums()
-        model.loadAlbums()
-        assertEquals(1, server.called("GET /music/albums").size)
-        server.error("GET /music/artists", 500, "internal", "Database is locked.")
         model.loadArtists()
-        assertEquals("Database is locked.", model.error)
+        model.loadSongs()
+        assertEquals(listOf(5, 3, 7), listOf(model.albumTotal, model.artistTotal, model.songTotal))
+    }
+
+    @Test
+    fun lettersFileUnderTheSortNameAToZThenHash() = runBlocking {
+        val replica = library { db ->
+            db.artist(43, "4 Non Blondes")
+            db.artist(44, "abba")
+        }
+        val artists = rows(replica) { db, me -> MusicRows.letters(db, me, "artist") }
+        assertEquals(listOf("A", "B", "G", "R", "#"), artists.map { it.letter })
+        assertEquals(listOf(1, 1, 1, 1, 1), artists.map { it.count })
+        assertEquals(
+            "Rude holds only an explicit song",
+            listOf("A", "I", "O", "U"),
+            rows(replica, profile = 3) { db, me -> MusicRows.letters(db, me, "album") }
+                .map { it.letter },
+        )
+    }
+
+    @Test
+    fun aSearchFindsPrefixMatchesFirst() = runBlocking {
+        val replica = library { it.album(55, "Rainbow Road", artist = 41, year = 2020) }
+        assertEquals(
+            ids(55, 50),
+            rows(replica) { db, me ->
+                MusicRows.albums(db, me, MusicRows.Filter(query = "rainbow", limit = 20))
+                    .first
+                    .map { it.id }
+            },
+        )
+        assertEquals(
+            emptyList<String>(),
+            rows(replica) { db, me ->
+                MusicRows.artists(db, me, MusicRows.Filter(query = "rainbow", limit = 20)).first
+            },
+        )
+        assertEquals(
+            "none starts with e; by title, to the limit",
+            ids(1, 5),
+            rows(replica) { db, me ->
+                MusicRows.songs(db, me, MusicRows.Filter(query = "e", limit = 2)).first.map {
+                    it.id
+                }
+            },
+        )
+    }
+
+    @Test
+    fun anUnknownAlbumOrArtistIsNotFound() = runBlocking {
+        val model = model(library())
+        assertNull(model.album(uid(9)))
+        assertEquals("not found", model.error)
+        assertNull(model.artist(uid(50)))
+        assertEquals("not found", model.error)
+        assertTrue("found missing before asking for Popular", server.calls.isEmpty())
+    }
+
+    @Test
+    fun albumsLoadOnceAndAnUnreadableReplicaIsNamed() = runBlocking {
+        val replica = library()
+        val model = model(replica)
+        model.loadAlbums()
+        replica.write { it.album(55, "Rainbow Road", artist = 41) }
+        model.loadAlbums()
+        assertEquals("kept", 5, model.albums!!.size)
+        replica.write { it.execute("DROP VIEW music_artist") }
+        model.loadArtists()
+        assertNotNull(model.error)
         assertNull(model.artists)
     }
 
-    private fun library(id: String, kind: String) =
-        """{"id":$id,"name":"Library $id","kind":"$kind","scanHour":3,"watchFiles":false,""" +
-            """"folders":[],"stats":{"movies":0,"shows":0,"seasons":0,"episodes":0,"files":0,""" +
-            """"bytes":0,"unmatched":0},"createdAt":"${Json.T}","modifiedAt":"${Json.T}"}"""
-
     @Test
     fun theGenresAreThoseOfMusicLibrariesOnceEachByName() = runBlocking {
-        server.on("GET /libraries", body = Json.page(library("1", "movies"), library("2", "music")))
-        server.on(
-            "GET /genres",
-            body = Json.page("""{"id":"8","name":"Rock"}""", """{"id":"3","name":"Jazz"}"""),
-        )
-        assertEquals(listOf("Jazz", "Rock"), model.genres().map { it.name })
-        assertTrue(server.called("GET /genres").single().query!!.contains("libraryId=2"))
+        val replica = library { db ->
+            db.library(1, "movies")
+            db.item(20, "movie", "Dune", genres = listOf(9 to "Science Fiction"))
+        }
+        assertEquals(listOf("Alternative", "Rock"), model(replica).genres().map { it.name })
     }
 
     @Test
-    fun aListIsReadAgainOnlyForAnotherGenreOrSort() = runBlocking {
-        server.on("GET /music/albums", body = Json.page(MusicJson.album("1")))
-        model.loadAlbums(genreId = "8")
-        model.loadAlbums(genreId = "8")
-        assertEquals(1, server.called("GET /music/albums").size)
-        assertTrue(server.called("GET /music/albums").single().query!!.contains("genreId=8"))
+    fun aListIsReadAgainOnlyForAnotherGenreOrSortAndPopularAsksTheServer() = runBlocking {
+        val replica = library()
+        val model = model(replica)
+        model.loadAlbums(genreId = uid(5))
+        replica.write { it.genre(5, "Alternative", on = 52) }
+        model.loadAlbums(genreId = uid(5))
+        assertEquals(ids(50), model.albums!!.map { it.id })
         model.loadAlbums()
-        assertEquals(2, server.called("GET /music/albums").size)
+        assertEquals(5, model.albums!!.size)
 
         server.on("GET /music/songs", body = Json.page(MusicJson.song("1")))
-        model.loadSongs(SongSort.Popular, genreId = "8")
-        model.loadSongs(SongSort.Popular, genreId = "8")
+        model.loadSongs(SongSort.Popular, genreId = uid(6))
+        model.loadSongs(SongSort.Popular, genreId = uid(6))
         val query = server.called("GET /music/songs").single().query!!
-        assertTrue(query.contains("sort=popular") && query.contains("genreId=8"))
-        model.loadSongs(SongSort.Added, genreId = "8")
-        assertEquals(2, server.called("GET /music/songs").size)
+        assertTrue(query, query.contains("sort=popular") && query.contains("genreId=${uid(6)}"))
+        assertEquals(listOf("1"), model.songs!!.map { it.id })
+        model.loadSongs(SongSort.Added, genreId = uid(6))
+        assertEquals("newest first, then by id", ids(3, 2, 1), model.songs!!.map { it.id })
+        assertEquals(1, server.called("GET /music/songs").size)
     }
 
     @Test
     fun aGenreCountsAgainstTheWholeListLastRead() = runBlocking {
-        server.on("GET /music/albums", body = Json.page(MusicJson.album("1"), MusicJson.album("2")))
+        val model = model(library())
         model.loadAlbums()
-        server.on("GET /music/albums", body = Json.page(MusicJson.album("1")))
-        model.loadAlbums(genreId = "8")
-        assertEquals(listOf("1"), model.albums?.map { it.id })
-        assertEquals(2, model.albumTotal)
-        server.on("GET /music/songs", body = Json.page(MusicJson.song("1")))
-        model.loadSongs(genreId = "8")
+        model.loadAlbums(genreId = uid(5))
+        assertEquals(ids(50), model.albums?.map { it.id })
+        assertEquals(5, model.albumTotal)
+        model.loadSongs(genreId = uid(6))
         assertNull(model.songTotal)
     }
 
     @Test
     fun aWatchChangeElsewhereReadsEachListAgain() = runBlocking {
-        server.on("GET /music/albums", body = Json.page(MusicJson.album("1")))
-        server.on("GET /music/artists", body = Json.page(MusicJson.artist("40")))
-        server.on("GET /music/songs", body = Json.page(MusicJson.song("1")))
-        for (watched in listOf(0, 0, 1)) {
+        val replica = library()
+        val model = model(replica)
+        for (watched in listOf(0, 0)) {
             model.loadAlbums(watched = watched)
             model.loadArtists(watched = watched)
             model.loadSongs(watched = watched)
         }
-        assertEquals(2, server.called("GET /music/albums").size)
-        assertEquals(2, server.called("GET /music/artists").size)
-        assertEquals(2, server.called("GET /music/songs").size)
+        replica.write { db ->
+            db.artist(45, "Zoo")
+            db.album(55, "Zoo Album", artist = 45)
+            db.song(8, "Zoo Song", album = 55)
+        }
+        model.loadAlbums(watched = 1)
+        model.loadArtists(watched = 1)
+        model.loadSongs(watched = 1)
+        assertEquals(
+            listOf(6, 4, 8),
+            listOf(model.albums!!.size, model.artists!!.size, model.songs!!.size),
+        )
     }
 
     private val flac =

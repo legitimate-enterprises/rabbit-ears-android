@@ -3,16 +3,13 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.KidsContentBatchInput
-import enterprises.legitimate.rabbitears.api.models.WatchStateBatchInput
-import enterprises.legitimate.rabbitears.api.models.WatchStateInput
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannel
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannelForKidsInput
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannelSort
-import enterprises.legitimate.rabbitears.api.models.YouTubeChannelWatchInput
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideoSort
-import java.io.IOException
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -34,13 +31,14 @@ enum class ChannelSort(val label: String, val api: YouTubeChannelSort) {
 }
 
 /**
- * The active profile's YouTube. The server answers a kid with empty pages and 404s, so nothing here
- * checks the profile kind. Watch state is the profile's, written per video or per channel.
+ * The active profile's YouTube, read from the replica as the server's views let it see, and its
+ * watch state, queued. Watch state is the profile's, written per video or per channel.
  */
 class YouTubeModel(
     val api: Api,
+    val replica: Replica,
+    val queue: ActionQueue,
     val profileId: String,
-    private val offline: OfflineLibrary? = null,
 ) {
     var channels by mutableStateOf<List<YouTubeChannel>?>(null)
         private set
@@ -55,48 +53,31 @@ class YouTubeModel(
         inProgress: Boolean = false,
         channelId: String? = null,
         limit: Int = PAGE,
-    ): List<YouTubeVideo> =
-        read(
-                {
-                    videos().filter {
-                        (!unwatched || !it.watched) &&
-                            (!inProgress || it.positionMs > 0 && !it.watched) &&
-                            (channelId == null || it.channelId == channelId)
-                    }
-                },
-            ) {
-                api.call {
-                        youtube.listYouTubeVideos(
-                            channelId = channelId,
-                            unwatched = unwatched.takeIf { it },
-                            inProgress = inProgress.takeIf { it },
-                            sort = sort.api,
-                            limit = limit,
-                        )
-                    }
-                    .items
-            }
-            .orEmpty()
+    ): List<YouTubeVideo> = read { db, me ->
+        YouTubeRows.videos(
+                db,
+                me,
+                YouTubeRows.VideoFilter(
+                    channelId = channelId,
+                    unwatched = unwatched,
+                    inProgress = inProgress,
+                    sort = sort.api.value,
+                    limit = limit,
+                ),
+            )
+            .first
+    }
+        .orEmpty()
 
-    /**
-     * Videos whose title holds [query], newest first; offline, those on the device. A blank query
-     * asks nothing.
-     */
+    /** Videos whose title holds [query], newest first. A blank query asks nothing. */
     suspend fun search(query: String): List<YouTubeVideo> {
         val q =
             query.trim().take(QUERY).ifEmpty {
                 return emptyList()
             }
-        return read({ videos().filter { it.title.contains(q, ignoreCase = true) } }) {
-                api.call {
-                        youtube.listYouTubeVideos(
-                            q = q,
-                            sort = YouTubeVideoSort.newest,
-                            limit = PAGE,
-                        )
-                    }
-                    .items
-            }
+        return read { db, me ->
+            YouTubeRows.videos(db, me, YouTubeRows.VideoFilter(query = q, limit = PAGE)).first
+        }
             .orEmpty()
     }
 
@@ -105,108 +86,95 @@ class YouTubeModel(
         videos(VideoSort.Newest, unwatched = true, limit = NEW)
 
     /** Home's In progress: every video with a resume position, latest played first. */
-    suspend fun inProgress(): List<YouTubeVideo> =
-        read({ inProgress() }) {
-                api.call {
-                        youtube.listYouTubeVideos(
-                            inProgress = true,
-                            sort = YouTubeVideoSort.played,
-                            limit = PAGE,
-                        )
-                    }
-                    .items
-            }
-            .orEmpty()
+    suspend fun inProgress(): List<YouTubeVideo> = read { db, me ->
+        YouTubeRows.videos(
+                db,
+                me,
+                YouTubeRows.VideoFilter(inProgress = true, sort = "played", limit = PAGE),
+            )
+            .first
+    }
+        .orEmpty()
 
     suspend fun loadChannels(sort: ChannelSort = ChannelSort.Title) {
         channels =
-            read({ channels() }) {
-                pages { o ->
-                    api.call {
-                            youtube.listYouTubeChannels(
-                                sort = sort.api,
-                                limit = PAGE,
-                                offset = o ?: 0,
-                            )
-                        }
-                        .let { it.items to it.nextOffset }
-                }
-            } ?: channels
+            read { db, me -> YouTubeRows.channels(db, me, sort = sort.api.value) } ?: channels
     }
 
-    suspend fun channel(id: String): ChannelDetail? =
-        read({ channel(id) }) {
-            ChannelDetail(
-                api.call { youtube.getYouTubeChannel(id) },
-                pages { o ->
-                    api.call {
-                            youtube.listYouTubeVideos(
-                                channelId = id,
-                                sort = YouTubeVideoSort.newest,
-                                limit = PAGE,
-                                offset = o ?: 0,
-                            )
-                        }
-                        .let { it.items to it.nextOffset }
-                },
-            )
-        }
+    suspend fun channel(id: String): ChannelDetail? = read { db, me ->
+        val channel =
+            found(YouTubeRows.channels(db, me, id = id, audience = YouTubeRows.Audience.Open))
+        val videos =
+            YouTubeRows.videos(
+                    db,
+                    me,
+                    YouTubeRows.VideoFilter(channelId = id, limit = Int.MAX_VALUE - 1),
+                )
+                .first
+        ChannelDetail(channel, videos)
+    }
 
-    suspend fun video(id: String): YouTubeVideo? =
-        read({ video(id) }) { api.call { youtube.getYouTubeVideo(id) } }
+    suspend fun video(id: String): YouTubeVideo? = read { db, me ->
+        found(
+            YouTubeRows.videos(
+                    db,
+                    me,
+                    YouTubeRows.VideoFilter(id = id, audience = YouTubeRows.Audience.Open),
+                )
+                .first,
+        )
+    }
 
     /** Whether the channel is for kids, any adult's to set; false when it was refused. */
-    suspend fun setForKids(channelId: String, forKids: Boolean): Boolean =
-        read {
-            api.call {
-                youtube.setYouTubeChannelForKids(channelId, YouTubeChannelForKidsInput(forKids))
-            }
-        } != null
+    suspend fun setForKids(channelId: String, forKids: Boolean): Boolean = call {
+        api.call {
+            youtube.setYouTubeChannelForKids(channelId, YouTubeChannelForKidsInput(forKids))
+        }
+    }
 
-    /** Marks a selection of channels and videos in one request; a channel marks each video. */
-    suspend fun setWatched(ids: List<String>, watched: Boolean): Boolean =
-        read {
-            api.call { profiles.putWatchStates(profileId, WatchStateBatchInput(ids, watched)) }
-        } != null
+    /** Marks a selection of channels and videos, queued; a channel marks each video. */
+    suspend fun setWatched(ids: List<String>, watched: Boolean): Boolean = call {
+        queue.putWatchStates(watched, ids, profileId, replica)
+    }
 
     /** Marks a selection of channels for kids, or not, in one request. */
-    suspend fun setForKids(ids: List<String>, forKids: Boolean): Boolean =
-        read { api.call { items.setKidsContents(KidsContentBatchInput(ids, forKids)) } } != null
+    suspend fun setForKids(ids: List<String>, forKids: Boolean): Boolean = call {
+        api.call { items.setKidsContents(KidsContentBatchInput(ids, forKids)) }
+    }
 
-    /** Mark all watched, or unwatched, on Channel. */
-    suspend fun setWatched(channelId: String, watched: Boolean): Boolean =
-        read {
-            api.call {
-                youtube.putYouTubeChannelWatchState(
-                    profileId,
-                    channelId,
-                    YouTubeChannelWatchInput(watched),
-                )
-            }
-        } != null
+    /** Mark all watched, or unwatched, on Channel, queued. */
+    suspend fun setWatched(channelId: String, watched: Boolean): Boolean = call {
+        markChannel(channelId, watched)
+    }
 
-    /** Watched on Video; either way the resume position is forgotten. */
-    suspend fun setWatched(video: YouTubeVideo, watched: Boolean): Boolean =
-        read({ if (has(video.id)) record(video.id, 0, watched) else throw IOException() }) {
-            api.call { profiles.putWatchState(profileId, video.id, WatchStateInput(watched)) }
-        } != null
+    /** Watched on Video, queued; either way the resume position is forgotten. */
+    suspend fun setWatched(video: YouTubeVideo, watched: Boolean): Boolean = call {
+        queue.putWatchState(watched, item = video.id, profileId = profileId)
+    }
 
-    /** Dismiss on Video: it leaves In progress, still watched or not as it was. */
-    suspend fun dismiss(video: YouTubeVideo): Boolean =
-        read({ if (has(video.id)) dismiss(video.id) else throw IOException() }) {
-            api.call { profiles.dismissWatchState(profileId, video.id) }
-        } != null
+    /** Dismiss on Video, queued: it leaves In progress, still watched or not as it was. */
+    suspend fun dismiss(video: YouTubeVideo): Boolean = call {
+        queue.dismissWatchState(video.id, profileId)
+    }
 
-    /** Null after an error, which [error] names; [local] answers when the server can't. */
-    private suspend fun <T> read(
-        local: (OfflineLibrary.() -> T?)? = null,
-        block: suspend () -> T?,
-    ): T? =
+    /** Null after an error, which [error] names. */
+    private suspend fun <T> read(body: (SQLiteConnection, String) -> T): T? =
         try {
-            (if (local == null) block() else offline.answer(local, block)).also { error = null }
+            replica.read { body(it, profileId) }.also { error = null }
         } catch (e: Exception) {
             error = AppError.from(e, AppError.SignedOut).message
             null
+        }
+
+    /** False after an error, which [error] names. */
+    private suspend fun call(block: suspend () -> Unit): Boolean =
+        try {
+            block()
+            error = null
+            true
+        } catch (e: Exception) {
+            error = AppError.from(e, AppError.SignedOut).message
+            false
         }
 
     companion object {

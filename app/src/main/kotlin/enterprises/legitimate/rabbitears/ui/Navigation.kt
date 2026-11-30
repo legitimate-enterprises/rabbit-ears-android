@@ -115,8 +115,10 @@ class Navigator(
     fun canPlay(itemId: String) = !app.offline || playable()?.contains(itemId) == true
 
     val stack = mutableStateListOf<Route>()
-    val musicLibrary by lazy { MusicModel(catalog.api, offline) }
-    val youtube by lazy { YouTubeModel(catalog.api, catalog.profileId, offline) }
+    val musicLibrary by lazy { MusicModel(catalog.api, catalog.replica, catalog.profileId) }
+    val youtube by lazy {
+        YouTubeModel(catalog.api, catalog.replica, catalog.queue, catalog.profileId)
+    }
     val playlists by lazy {
         PlaylistsModel(
             catalog.api,

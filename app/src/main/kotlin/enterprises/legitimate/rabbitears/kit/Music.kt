@@ -3,15 +3,15 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.AudioDetails
 import enterprises.legitimate.rabbitears.api.models.Genre
-import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
-import enterprises.legitimate.rabbitears.api.models.MusicAlbumSort
 import enterprises.legitimate.rabbitears.api.models.MusicArtist
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.MusicSongSort
 import enterprises.legitimate.rabbitears.api.models.Verdict
+import enterprises.legitimate.rabbitears.kit.MusicRows.Filter
 import java.math.BigDecimal
 import java.util.Locale
 
@@ -45,11 +45,11 @@ enum class SongSort(val label: String, val api: MusicSongSort) {
 }
 
 /**
- * The active profile's music. The server answers a kid with empty pages, so nothing here checks the
- * profile kind. The Music tab's lists load once per profile and genre, and the songs once per sort
- * too, and are kept.
+ * The active profile's music, read from the replica as the server's views let it hear; what reads
+ * the profile's plays asks the server. The Music tab's lists load once per profile and genre, and
+ * the songs once per sort too, and are kept.
  */
-class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
+class MusicModel(val api: Api, val replica: Replica, val profileId: String) {
     var albums by mutableStateOf<List<MusicAlbum>?>(null)
         private set
 
@@ -89,19 +89,13 @@ class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
 
     /**
      * shortcut: each list is read whole, as the video catalog is; page on scroll once a library
-     * passes tens of thousands of songs. Offline, the device's lists stand whatever the genre. A
-     * list is read again once [watched] has moved.
+     * passes tens of thousands of songs. A list is read again once [watched] has moved.
      */
     suspend fun loadAlbums(genreId: String? = null, watched: Int = 0) {
         if (albums != null && albumsFor == genreId to watched) return
-        read({ albums() }) {
-                pages { o ->
-                    api.call {
-                            music.listMusicAlbums(genreId = genreId, limit = PAGE, offset = o ?: 0)
-                        }
-                        .let { it.items to it.nextOffset }
-                }
-            }
+        read { db, me ->
+            MusicRows.albums(db, me, Filter(genreId = genreId, limit = Filter.ALL)).first
+        }
             ?.let {
                 albums = it
                 albumsFor = genreId to watched
@@ -111,14 +105,9 @@ class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
 
     suspend fun loadArtists(genreId: String? = null, watched: Int = 0) {
         if (artists != null && artistsFor == genreId to watched) return
-        read({ artists() }) {
-                pages { o ->
-                    api.call {
-                            music.listMusicArtists(genreId = genreId, limit = PAGE, offset = o ?: 0)
-                        }
-                        .let { it.items to it.nextOffset }
-                }
-            }
+        read { db, me ->
+            MusicRows.artists(db, me, Filter(genreId = genreId, limit = Filter.ALL)).first
+        }
             ?.let {
                 artists = it
                 artistsFor = genreId to watched
@@ -126,123 +115,99 @@ class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
             }
     }
 
+    /** Popular reads plays, which the replica does not hold, so it alone asks the server. */
     suspend fun loadSongs(
         sort: SongSort = SongSort.Title,
         genreId: String? = null,
         watched: Int = 0,
     ) {
         if (songs != null && songsFor == Triple(sort, genreId, watched)) return
-        read({ songs() }) {
-                pages { o ->
-                    api.call {
-                            music.listMusicSongs(
-                                genreId = genreId,
-                                sort = sort.api,
-                                limit = PAGE,
-                                offset = o ?: 0,
-                            )
-                        }
-                        .let { it.items to it.nextOffset }
-                }
-            }
-            ?.let {
-                songs = it
-                songsFor = Triple(sort, genreId, watched)
-                if (genreId == null) songTotal = it.size
-            }
-    }
-
-    /** The genre menu's options: the genres of music libraries only, by name; none offline. */
-    suspend fun genres(): List<Genre> = runCatching {
-        offline.answer({ emptyList() }) {
-            pages { o ->
-                api.call { libraries.listLibraries(PAGE, o ?: 0) }.let { it.items to it.nextOffset }
-            }
-                .filter { it.kind == LibraryKind.music }
-                .flatMap { library ->
+        val read =
+            if (sort == SongSort.Popular)
+                call {
                     pages { o ->
-                        api.call { items.listGenres(library.id, PAGE, o ?: 0) }
+                        api.call {
+                                music.listMusicSongs(
+                                    genreId = genreId,
+                                    sort = sort.api,
+                                    limit = PAGE,
+                                    offset = o ?: 0,
+                                )
+                            }
                             .let { it.items to it.nextOffset }
                     }
                 }
-                .distinctBy { it.id }
-                .sortedBy { it.name }
+            else
+                read { db, me ->
+                    MusicRows.songs(
+                            db,
+                            me,
+                            Filter(genreId = genreId, sort = sort.api.value, limit = Filter.ALL),
+                        )
+                        .first
+                }
+        read?.let {
+            songs = it
+            songsFor = Triple(sort, genreId, watched)
+            if (genreId == null) songTotal = it.size
         }
     }
-        .getOrDefault(emptyList())
 
-    suspend fun artist(id: String): ArtistDetail? =
-        read({ artist(id) }) {
-            ArtistDetail(
-                api.call { music.getMusicArtist(id) },
+    /** The genre menu's options: the genres of music libraries only, by name. */
+    suspend fun genres(): List<Genre> = read { db, me ->
+        MusicRows.genres(db, me)
+    }
+        .orEmpty()
+        .sortedBy { it.name }
+
+    /**
+     * Popular, the most played across every profile, is online only: plays are not in the replica.
+     */
+    suspend fun artist(id: String): ArtistDetail? {
+        val (artist, albums) =
+            read { db, me ->
+                found(MusicRows.artists(db, me, Filter(id = id)).first) to
+                    MusicRows.albums(
+                            db,
+                            me,
+                            Filter(artistId = id, sort = "year", limit = Filter.ALL),
+                        )
+                        .first
+            } ?: return null
+        val popular =
+            call {
                 api.call {
                         music.listMusicSongs(artistId = id, sort = MusicSongSort.popular, limit = 5)
                     }
-                    .items,
-                pages { o ->
-                    api.call {
-                            music.listMusicAlbums(
-                                artistId = id,
-                                sort = MusicAlbumSort.year,
-                                limit = PAGE,
-                                offset = o ?: 0,
-                            )
-                        }
-                        .let { it.items to it.nextOffset }
-                }
-                    .sortedByDescending { it.year ?: 0 },
-            )
-        }
+                    .items
+            } ?: return null
+        return ArtistDetail(artist, popular, albums)
+    }
 
-    suspend fun album(id: String): AlbumDetail? =
-        read({ album(id) }) {
-            val album = api.call { music.getMusicAlbum(id) }
-            AlbumDetail(
-                album,
-                pages { o ->
-                    api.call { music.listMusicSongs(albumId = id, limit = PAGE, offset = o ?: 0) }
-                        .let { it.items to it.nextOffset }
-                },
-                // The strip is extra; without it the album still shows.
-                runCatching {
-                        api.call {
-                            music.listMusicAlbums(
-                                artistId = album.artistId,
-                                sort = MusicAlbumSort.year,
-                                limit = MORE_BY_ARTIST + 1,
-                            )
-                        }
-                    }
-                    .getOrNull()
-                    ?.items
-                    .orEmpty()
-                    .filter { it.id != id }
-                    .take(MORE_BY_ARTIST)
-                    .sortedByDescending { it.year ?: 0 },
-            )
-        }
+    suspend fun album(id: String): AlbumDetail? = read { db, me ->
+        val album = found(MusicRows.albums(db, me, Filter(id = id)).first)
+        val songs = MusicRows.songs(db, me, Filter(albumId = id, limit = Filter.ALL)).first
+        val more =
+            MusicRows.albums(db, me, Filter(artistId = album.artistId, sort = "year", limit = 21))
+                .first
+        AlbumDetail(album, songs, more.filter { it.id != id })
+    }
 
     /** Every song an artist plays, album by album, for Play and Shuffle on Artist. */
-    suspend fun songsBy(artistId: String): List<MusicSong> =
-        read({ songsBy(artistId) }) {
-                pages { o ->
-                    api.call {
-                            music.listMusicSongs(
-                                artistId = artistId,
-                                sort = MusicSongSort.album,
-                                limit = PAGE,
-                                offset = o ?: 0,
-                            )
-                        }
-                        .let { it.items to it.nextOffset }
-                }
-            }
-            .orEmpty()
+    suspend fun songsBy(artistId: String): List<MusicSong> = read { db, me ->
+        MusicRows.songs(db, me, Filter(artistId = artistId, sort = "album", limit = Filter.ALL))
+            .first
+    }
+        .orEmpty()
 
-    /** Null after an error, which [error] names; [local] answers when the server can't. */
-    private suspend fun <T> read(local: OfflineLibrary.() -> T?, block: suspend () -> T?): T? =
+    /** Null after an error, which [error] names. */
+    private suspend fun <T> read(body: (SQLiteConnection, String) -> T): T? = call {
+        replica.read { body(it, profileId) }
+    }
+
+    private suspend fun <T> call(block: suspend () -> T): T? =
         try {
-            (if (offline != null) offline.or(local, block) else block()).also { error = null }
+            block().also { error = null }
         } catch (e: Exception) {
             error = AppError.from(e, AppError.SignedOut).message
             null
@@ -250,7 +215,6 @@ class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
 
     companion object {
         const val PAGE = 200
-        const val MORE_BY_ARTIST = 20
 
         fun sorted(albums: List<MusicAlbum>, sort: AlbumSort): List<MusicAlbum> =
             when (sort) {
@@ -268,6 +232,9 @@ class MusicModel(val api: Api, private val offline: OfflineLibrary? = null) {
             }
     }
 }
+
+/** What a by-id read of the replica found, or the server's not found. */
+internal fun <T> found(rows: List<T>): T = rows.firstOrNull() ?: throw AppError("not found")
 
 /**
  * One row of the player's file details. A [lossless] value wears the Lossless tag; [success] is

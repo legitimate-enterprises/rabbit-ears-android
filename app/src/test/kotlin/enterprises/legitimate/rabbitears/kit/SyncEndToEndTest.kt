@@ -2,8 +2,11 @@ package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
+import enterprises.legitimate.rabbitears.api.models.FolderInput
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
+import enterprises.legitimate.rabbitears.api.models.LibraryInput
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
@@ -14,6 +17,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -502,6 +506,127 @@ class SyncEndToEndTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    /** The music read from the replica is what the server lists to the same profile. */
+    @Test
+    fun theMusicReadFromTheReplicaIsWhatTheServerLists() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-music").toFile()
+        try {
+            val app = AppModel(MemoryCredentialStore(), "e2e music", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            val api = app.api!!
+            val album = DownloadsEndToEndTest().scannedAlbum(api)
+            session.engine.catchUp()
+
+            val model = MusicModel(api, session.replica, profile)
+            model.loadAlbums()
+            model.loadArtists()
+            model.loadSongs()
+            assertNull(model.error)
+            assertTrue("the scanned album is in it", model.albums!!.any { it.id == album })
+            val albums = pages { offset ->
+                api.call { music.listMusicAlbums(limit = 200, offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertEquals(albums.map { it.copy(lastPlayedAt = null) }, model.albums)
+            val artists = pages { offset ->
+                api.call { music.listMusicArtists(limit = 200, offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertEquals(artists, model.artists)
+            val songs = pages { offset ->
+                api.call { music.listMusicSongs(limit = 200, offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertEquals(songs, model.songs)
+            val tracks = pages { offset ->
+                api.call {
+                        music.listMusicSongs(albumId = album, limit = 200, offset = offset ?: 0)
+                    }
+                    .let { it.items to it.nextOffset }
+            }
+            assertEquals(tracks, model.album(album)?.songs)
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    /**
+     * The channels and videos read from the replica are what the server lists to the same profile.
+     */
+    @Test
+    fun theYouTubeReadFromTheReplicaIsWhatTheServerLists() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-youtube").toFile()
+        try {
+            val app = AppModel(MemoryCredentialStore(), "e2e youtube", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            val api = app.api!!
+            scannedChannels(api)
+            session.engine.catchUp()
+
+            val model = YouTubeModel(api, session.replica, session.queue, profile)
+            model.loadChannels()
+            assertNull(model.error)
+            val channels = pages { offset ->
+                api.call { youtube.listYouTubeChannels(limit = 200, offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertTrue("the fixtures' channels are in it", channels.size >= 2)
+            assertEquals(channels, model.channels)
+            for (sort in VideoSort.entries) {
+                val videos = pages { offset ->
+                    api.call {
+                            youtube.listYouTubeVideos(
+                                sort = sort.api,
+                                limit = 200,
+                                offset = offset ?: 0,
+                            )
+                        }
+                        .let { it.items to it.nextOffset }
+                }
+                assertEquals("$sort", videos, model.videos(sort))
+            }
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    /** A YouTube library over the fixtures, once it has scanned both channels' videos. */
+    private suspend fun scannedChannels(api: Api) {
+        if (api.call { libraries.listLibraries() }.items.none { it.kind == LibraryKind.youtube }) {
+            val library = api.call {
+                libraries.createLibrary(LibraryInput("YouTube", LibraryKind.youtube))
+            }
+            api.call {
+                libraries.addLibraryFolder(
+                    library.id,
+                    FolderInput("${System.getenv("RABBIT_EARS_FIXTURES")}/youtube"),
+                )
+            }
+        }
+        repeat(DownloadsEndToEndTest.SCAN_TRIES) {
+            val channels = api.call { youtube.listYouTubeChannels() }.items
+            if (channels.size >= 2 && channels.all { it.videoCount > 0 }) return
+            delay(1_000)
+        }
+        error("the fixtures' channels were never scanned")
     }
 
     /** A station as both read it, what is on as of the read left out. */
