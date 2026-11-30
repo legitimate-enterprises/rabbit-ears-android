@@ -28,7 +28,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,23 +43,19 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import enterprises.legitimate.rabbitears.R
-import enterprises.legitimate.rabbitears.api.models.Account
 import enterprises.legitimate.rabbitears.api.models.IncomingFriendRequest
 import enterprises.legitimate.rabbitears.kit.Format
+import enterprises.legitimate.rabbitears.kit.FriendCard
 import enterprises.legitimate.rabbitears.kit.FriendsModel
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
-/** Reads friends again on open and on each return to the app, as no event tells of a change. */
+/** Reads friends from the replica on open and again on each change to its household rows. */
 @Composable
 private fun FriendsLoad(model: FriendsModel) {
-    var starts by remember { mutableIntStateOf(0) }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { starts++ }
-    LaunchedEffect(model, starts) { model.load() }
+    LaunchedEffect(model, LocalNav.current.app.live.household) { model.load() }
 }
 
 /** Preferences' Friends group, for an adult only: the friend count and requests received. */
@@ -71,17 +66,13 @@ fun FriendsEntry() {
     FriendsLoad(model)
     Text("Friends", style = MaterialTheme.typography.titleLarge)
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = !nav.app.offline) { nav.open(Route.Friends) },
+        Modifier.fillMaxWidth().clickable { nav.open(Route.Friends) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text("Friends", style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (nav.app.offline) "Needs the server"
-                else Format.plural(model.friends.size, "friend"),
-                color = Palette.secondary,
-            )
+            Text(Format.plural(model.friends.size, "friend"), color = Palette.secondary)
         }
         if (model.badge > 0)
             Text(
@@ -107,7 +98,7 @@ fun Friends() {
     val model = nav.friends
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
-    var removing by remember { mutableStateOf<Account?>(null) }
+    var removing by remember { mutableStateOf<FriendCard?>(null) }
     var showSent by remember { mutableStateOf(false) }
     FriendsLoad(model)
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -119,7 +110,7 @@ fun Friends() {
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.headlineMedium,
                 )
-                Pill("Add Friend", { adding = true }, primary = true, enabled = !nav.app.offline)
+                Pill("Add Friend", { adding = true }, primary = true)
             }
         }
         model.notice?.let { item { Text(it, color = Palette.secondary) } }
@@ -141,9 +132,7 @@ fun Friends() {
                     color = Palette.dim,
                 )
             }
-        items(model.friends, key = { it.id }) { friend ->
-            FriendRow(friend, model.household(friend.id)) { removing = friend }
-        }
+        items(model.friends, key = { it.id }) { friend -> FriendRow(friend) { removing = friend } }
         if (model.sent.isNotEmpty()) {
             item {
                 Text(
@@ -247,7 +236,7 @@ private fun RequestRow(
 }
 
 @Composable
-private fun FriendRow(friend: Account, household: String?, remove: () -> Unit) {
+private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth()
@@ -256,11 +245,18 @@ private fun FriendRow(friend: Account, household: String?, remove: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Avatar(friend, 40.dp)
-        Column(Modifier.weight(1f)) {
-            Text(friend.name, style = MaterialTheme.typography.titleMedium)
-            household?.let { Text(it, color = Palette.secondary) }
+        Box(
+            Modifier.size(40.dp).background(Color(ProfileColors.argb(friend.color)), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                friend.name.take(1).uppercase(),
+                color = Color.White,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+            )
         }
+        Text(friend.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         Box {
             IconButton({ open = true }) {
                 Icon(painterResource(R.drawable.ic_more), "More for ${friend.name}")

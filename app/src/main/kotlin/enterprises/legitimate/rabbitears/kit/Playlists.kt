@@ -164,7 +164,7 @@ class PlaylistsModel(
     var editions by mutableStateOf<List<Edition>>(emptyList())
         private set
 
-    private val me = ReplicaRows.id(profileId)
+    private val me by lazy { ReplicaRows.id(profileId) }
 
     fun shares(playlistId: String) = PlaylistSharesModel(api, queue, profileId, playlistId)
 

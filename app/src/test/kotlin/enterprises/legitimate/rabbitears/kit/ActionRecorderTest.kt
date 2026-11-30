@@ -219,6 +219,11 @@ class ActionRecorderTest : ActionQueueCase() {
                 "createPlaylistHouseholdShare",
                 "replacePlaylistHouseholdShare",
                 "deletePlaylistHouseholdShare",
+                "putFavorite",
+                "deleteFavorite",
+                "sendFriendRequest",
+                "deleteFriendRequest",
+                "deleteFriend",
             )
         assertEquals(emptySet<String>(), lists - named)
         assertEquals(

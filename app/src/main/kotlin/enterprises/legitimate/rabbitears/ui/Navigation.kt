@@ -129,8 +129,17 @@ class Navigator(
     val collections by lazy { CollectionsModel(catalog.api, offline) }
     val stations by lazy { StationsModel(catalog.api) }
     val occasions by lazy { OccasionsModel(catalog.api, catalog.profileId) }
-    val favorites by lazy { FavoritesModel(catalog.api, catalog.profileId) }
-    val friends by lazy { FriendsModel(catalog.api, catalog.profileId, adult = !app.isKid) }
+    val favorites by lazy { FavoritesModel(catalog.replica, catalog.queue, catalog.profileId) }
+    val friends by lazy {
+        FriendsModel(
+            catalog.api,
+            catalog.replica,
+            catalog.queue,
+            app.sync?.engine,
+            catalog.profileId,
+            adult = !app.isKid,
+        )
+    }
     private val togethers = mutableMapOf<String, WatchTogetherModel>()
 
     /** Watch together on a title, kept from details into the player. */

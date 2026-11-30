@@ -1,215 +1,342 @@
 package enterprises.legitimate.rabbitears.kit
 
+import androidx.sqlite.SQLiteConnection
+import java.io.IOException
+import java.time.Duration
 import java.time.ZoneOffset
 import java.util.Locale
-import java.util.concurrent.CountDownLatch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
+/** A profile of another household as its card shows it. */
+fun SQLiteConnection.friend(
+    id: Int,
+    name: String,
+    color: String? = null,
+    revoked: Boolean = false,
+    pending: Boolean = false,
+) =
+    execute(
+        "INSERT INTO account_card(id, name, kind, color, household_id, revoked_at, pending) " +
+            "VALUES (?, ?, 'adult', ?, ?, ?, ?)",
+        idBytes(id),
+        name,
+        color,
+        idBytes(8),
+        if (revoked) 1000L else null,
+        pending,
+    )
+
+fun SQLiteConnection.friendship(first: Int, second: Int) =
+    execute("INSERT INTO friendship VALUES (?, ?, 1000)", idBytes(first), idBytes(second))
+
+fun SQLiteConnection.requestIn(
+    id: Int,
+    from: Int,
+    to: Int,
+    created: String,
+    expires: String = "2099-01-01T00:00:00Z",
+) =
+    execute(
+        "INSERT INTO friend_request_in VALUES (?, ?, ?, ?, ?)",
+        idBytes(id),
+        idBytes(from),
+        ms(created),
+        ms(expires),
+        idBytes(to),
+    )
+
+fun SQLiteConnection.requestOut(
+    id: Int,
+    from: Int,
+    email: String,
+    created: String,
+    expires: String = "2099-01-01T00:00:00Z",
+) =
+    execute(
+        "INSERT INTO friend_request VALUES (?, ?, ?, ?, ?)",
+        idBytes(id),
+        idBytes(from),
+        email,
+        ms(created),
+        ms(expires),
+    )
+
+fun SQLiteConnection.decline(request: Int, by: Int) =
+    execute(
+        "INSERT INTO friend_request_decline VALUES (?, ?, 1000)",
+        idBytes(by),
+        idBytes(request),
+    )
+
+/**
+ * Friends and friend requests of the active adult, read from the replica and written through the
+ * queue, or the server where it does not replay.
+ */
 class FriendsTest {
-    private val server = FakeServer()
-    private val model = FriendsModel(server.api(), "1", adult = true)
+    private lateinit var synced: SyncedReplica
+    private lateinit var model: FriendsModel
 
-    private fun incoming(id: String, name: String, at: String = Json.T) =
-        """{"id":"$id","fromProfileId":"7$id","fromName":"$name","fromColor":"#2E6B5B",""" +
-            """"createdAt":"$at","expiresAt":"2026-02-01T00:00:00Z"}"""
-
-    private fun outgoing(id: String, email: String) =
-        """{"id":"$id","email":"$email","createdAt":"2026-01-02T00:00:00Z",""" +
-            """"expiresAt":"2026-02-01T00:00:00Z"}"""
-
-    private fun requests(
-        incoming: List<String> = emptyList(),
-        outgoing: List<String> = emptyList(),
-    ) =
-        server.on(
-            "GET /friend-requests",
-            body =
-                """{"incoming":[${incoming.joinToString(",")}],""" +
-                    """"outgoing":[${outgoing.joinToString(",")}]}""",
-        )
-
-    private fun friends(vararg accounts: String) {
-        server.on("GET /friends", body = Json.page(*accounts))
-        server.on("GET /profiles/1/share-candidates", body = """{"items":[]}""")
-    }
-
-    @Test
-    fun anAdultSeesTheirFriendsByHouseholdAndWhatTheyReceivedAndSent() = runBlocking {
-        server.respond = {
-            if (it.url.encodedPath.endsWith("/friends"))
-                200 to
-                    if (it.url.queryParameter("offset") == "1")
-                        """{"items":[${Json.account("31", "Mabel")}]}"""
-                    else """{"items":[${Json.account("30", "Hal")}],"nextOffset":1}"""
-            else null
+    @Before
+    fun setUp() = runBlocking {
+        synced = SyncedReplica.open { db ->
+            db.account(1, "Avery")
+            db.account(2, "Robin", kind = "kid")
+            db.account(3, "Cy")
+            db.friend(10, "zed", color = "#2E6B5B")
+            db.friend(11, "Bea")
+            db.friend(12, "Gone", revoked = true)
+            db.friend(13, "Invited", pending = true)
+            db.friend(14, "Dana")
+            db.friend(15, "Eli", revoked = true)
+            db.friend(16, "Fay")
+            db.friend(17, "Gus")
+            db.friend(18, "Hal")
+            // Stored either way round.
+            db.friendship(1, 10)
+            db.friendship(11, 1)
+            db.friendship(1, 12)
+            db.friendship(13, 1)
+            db.friendship(3, 18)
+            db.requestIn(40, from = 14, to = 1, created = "2026-02-01T00:00:00Z")
+            db.requestIn(41, from = 16, to = 1, created = "2026-03-01T00:00:00Z")
+            db.requestIn(42, from = 15, to = 1, created = "2026-03-02T00:00:00Z")
+            db.requestIn(43, from = 11, to = 1, created = "2026-03-03T00:00:00Z")
+            db.requestIn(44, from = 17, to = 1, created = "2026-03-04T00:00:00Z")
+            db.requestIn(
+                45,
+                from = 17,
+                to = 1,
+                created = "2025-12-01T00:00:00Z",
+                expires = "2025-12-31T00:00:00Z",
+            )
+            db.requestIn(46, from = 18, to = 3, created = "2026-03-05T00:00:00Z")
+            db.requestIn(47, from = 99, to = 1, created = "2026-03-06T00:00:00Z")
+            db.decline(44, by = 1)
+            db.decline(46, by = 3)
+            db.requestOut(50, 1, "pat@example.test", created = "2026-02-01T00:00:00Z")
+            db.requestOut(51, 1, "Lee@Example.test", created = "2026-04-01T00:00:00Z")
+            db.requestOut(
+                52,
+                1,
+                "old@example.test",
+                created = "2025-12-01T00:00:00Z",
+                expires = "2025-12-31T00:00:00Z",
+            )
+            db.requestOut(53, 3, "cys@example.test", created = "2026-05-01T00:00:00Z")
         }
-        server.on(
-            "GET /profiles/1/share-candidates",
-            body =
-                """{"items":[{"profileId":"30","name":"Hal","kind":"adult",""" +
-                    """"householdName":"Hal's place","householdId":"9","color":"#2E6B5B"}]}""",
-        )
-        requests(listOf(incoming("5", "Ivy")), listOf(outgoing("6", "dot@example.com")))
+        model = friends(1)
         model.load()
-        assertNull(model.error)
-        assertEquals(listOf("30", "31"), model.friends.map { it.id })
-        assertEquals("Hal's place", model.household("30"))
-        assertNull(model.household("31"))
-        assertEquals(listOf("Ivy"), model.received.map { it.fromName })
-        assertEquals(listOf("dot@example.com"), model.sent.map { it.email })
-        assertEquals(1, model.badge)
+    }
+
+    @After fun tearDown() = runBlocking { synced.remove() }
+
+    private fun friends(profile: Int, adult: Boolean = true) =
+        FriendsModel(synced.server.api(), synced.replica, synced.queue, null, uid(profile), adult)
+
+    /** Every request fails before the server sees it. */
+    private fun offline() {
+        synced.server.before = { throw IOException("offline") }
+    }
+
+    private fun posted() = synced.server.called("POST /friend-requests")
+
+    private suspend fun touched() =
+        synced.read(
+            "SELECT t.table_name || ' ' || t.key1 || COALESCE('/' || t.key2, '') " +
+                "FROM queue.action_touch t ORDER BY t.action, t.rowid",
+        ) {
+            it.getText(0)
+        }
+
+    @Test
+    fun receivedAreTheActiveAdultsOwnLiveRequestsNewestFirst() {
+        assertEquals(
+            "not another member's, expired, declined, from a friend, a revoked card or one missing",
+            listOf(41, 40).map(::uid),
+            model.received.map { it.id },
+        )
+        assertEquals(listOf("Fay", "Dana"), model.received.map { it.fromName })
+        assertEquals(listOf(16, 14).map(::uid), model.received.map { it.fromProfileId })
+        assertEquals(
+            "no color is the server's by id",
+            ProfileColors.PALETTE[16 % 8],
+            model.received.first().fromColor,
+        )
+        assertEquals(2, model.badge)
     }
 
     @Test
-    fun aKidAsksForNothingAndHasNothingToShow() = runBlocking {
-        val kid = FriendsModel(server.api(), "7", adult = false)
+    fun sentAreTheActiveAdultsOwnUnexpiredRequestsNewestFirstWithNoStatus() {
+        assertEquals(listOf(51, 50).map(::uid), model.sent.map { it.id })
+        assertEquals(listOf("Lee@Example.test", "pat@example.test"), model.sent.map { it.email })
+        assertEquals(
+            "Sent Feb 1, 2026 · Expires Jan 1, 2099",
+            FriendsModel.sentLine(model.sent[1], ZoneOffset.UTC, Locale.US),
+        )
+    }
+
+    @Test
+    fun friendsAreEitherSideOfAFriendshipJoinedNotRevokedByNameIgnoringCase() {
+        assertEquals(listOf("Bea", "zed"), model.friends.map { it.name })
+        assertEquals("#2E6B5B", model.friends.last().color)
+        assertEquals(ProfileColors.PALETTE[11 % 8], model.friends.first().color)
+    }
+
+    @Test
+    fun aKidHasNoFriendsRequestsOrCounts() = runBlocking {
+        val kid = friends(2, adult = false)
         kid.load()
-        assertTrue(server.calls.isEmpty())
         assertTrue(kid.friends.isEmpty() && kid.received.isEmpty() && kid.sent.isEmpty())
         assertEquals(0, kid.badge)
+        kid.remove(model.friends.first())
+        assertTrue(synced.server.calls.isEmpty())
+        assertEquals(emptyList<String>(), synced.queued())
     }
 
     @Test
-    fun everySendTheServerTakesHasTheSameAnswerWhoeverHoldsTheEmail() = runBlocking {
-        friends()
-        requests(outgoing = listOf(outgoing("6", "dot@example.com")))
-        server.on("POST /friend-requests", 202, outgoing("6", "dot@example.com"))
-        assertNull(model.notice)
-        assertNull(model.send("  dot@example.com "))
+    fun sendingToOnesOwnLiveRequestSendsNothingAndSaysTheSame() = runBlocking {
+        assertNull(model.send("  PAT@example.test "))
         assertEquals(FriendsModel.SENT, model.notice)
-        // The server answers a repeat with the request it already has.
-        assertNull(model.send("Dot@Example.com"))
-        val sent = server.called("POST /friend-requests")
-        assertTrue(sent[0].body.contains(""""email":"dot@example.com""""))
-        assertEquals(2, sent.size)
-        assertEquals(1, model.sent.size)
-        assertEquals(
-            "If they're on this server, they'll get your friend request.",
-            FriendsModel.SENT,
-        )
+        assertTrue(posted().isEmpty())
+        assertEquals(emptyList<String>(), synced.queued())
+        assertEquals(2, model.sent.size)
     }
 
     @Test
-    fun aMalformedEmailAndTooManySendsSaySoUnderTheField() = runBlocking {
-        server.error("POST /friend-requests", 400, "bad_request", "email is not an email")
-        assertEquals("Enter a valid email address.", model.send("dot@example.com"))
-        assertNull(model.notice)
-        server.error("POST /friend-requests", 429, "too_many_requests")
-        assertEquals(
-            "You've sent a lot of requests today. Try again later.",
-            model.send("dot@example.com"),
-        )
-        assertTrue(server.called("GET /friend-requests").isEmpty())
+    fun everyAcceptedSendSaysTheSameLineWhateverTheAnswer() = runBlocking {
+        for ((email, answered) in listOf("new@example.test" to 60, "other@example.test" to 50)) {
+            synced.server.on(
+                "POST /friend-requests",
+                202,
+                """{"id":"${uid(answered)}","email":"$email","createdAt":"2026-06-01T00:00:00Z",""" +
+                    """"expiresAt":"2026-07-01T00:00:00Z"}""",
+            )
+            assertNull(model.send(" $email"))
+            assertEquals(
+                "If they're on this server, they'll get your friend request.",
+                model.notice,
+            )
+            assertTrue(posted().last().body.contains(""""email":"$email""""))
+        }
+        assertEquals("the server's own row comes by sync", 2, model.sent.size)
+        assertEquals(emptyList<String>(), synced.queued())
     }
 
     @Test
-    fun onlyAnAddressShapedLikeAnEmailCanBeSent() {
-        assertTrue(FriendsModel.isEmail(" dot@example.com "))
-        listOf("", "dot", "dot@", "@example.com", "dot@example", "d ot@example.com").forEach {
+    fun aMalformedEmailIsRefusedHereAndByTheServerWithTheSameLine() = runBlocking {
+        listOf("", "pat", "pat@", "@example.test", "pat@example", "p at@example.test").forEach {
             assertFalse(it, FriendsModel.isEmail(it))
         }
-    }
-
-    @Test
-    fun acceptingMakesThemAFriendAndOneWhoCanNoLongerBeAddedSaysSo() = runBlocking {
-        requests(listOf(incoming("5", "Ivy"), incoming("8", "Rex")))
-        friends()
-        model.load()
-        server.on("POST /friend-requests/5/accept", 204)
-        requests(listOf(incoming("8", "Rex")))
-        friends(Json.account("75", "Ivy"))
-        model.accept(model.received[0])
+        assertTrue(FriendsModel.isEmail(" pat@example.test "))
+        assertEquals("Enter a valid email address.", model.send("pat@"))
+        assertTrue(posted().isEmpty())
+        synced.server.error("POST /friend-requests", 400, "bad_request", "email is not an email")
+        assertEquals("Enter a valid email address.", model.send("pat@example.invalid"))
         assertNull(model.notice)
-        assertEquals(listOf("75"), model.friends.map { it.id })
-        assertEquals(listOf("Rex"), model.received.map { it.fromName })
-
-        server.error("POST /friend-requests/8/accept", 409, "conflict")
-        model.accept(model.received[0])
-        assertEquals("This person can no longer be added.", model.notice)
-        assertTrue(model.received.isEmpty())
     }
 
     @Test
-    fun aRequestGoneWhenAcceptedLeavesQuietly() = runBlocking {
-        requests(listOf(incoming("5", "Ivy")))
-        friends()
-        model.load()
-        server.error("POST /friend-requests/5/accept", 404, "not_found")
-        requests()
-        model.accept(model.received[0])
-        assertNull(model.notice)
-        assertTrue(model.received.isEmpty())
-        assertNull(model.error)
-    }
-
-    @Test
-    fun aDeclineTakesTheRowAwayBeforeTheServerAnswers() = runBlocking {
-        requests(listOf(incoming("5", "Ivy")))
-        friends()
-        model.load()
-        val answer = CountDownLatch(1)
-        var seen: Int? = null
-        server.before = {
-            if (it.startsWith("DELETE")) {
-                seen = model.received.size
-                answer.await()
-            }
-        }
-        server.error("DELETE /friend-requests/5", 404, "not_found")
-        val decline = launch(Dispatchers.IO) { model.decline(model.received[0]) }
-        eventually { seen != null }
-        requests()
-        answer.countDown()
-        decline.join()
-        assertEquals(0, seen)
-        assertTrue(model.received.isEmpty())
-        assertNull(model.error)
-    }
-
-    @Test
-    fun aDeclineThatNeverReachedTheServerPutsTheRowBack() = runBlocking {
-        requests(listOf(incoming("5", "Ivy")))
-        friends()
-        model.load()
-        server.error("DELETE /friend-requests/5", 500, "internal", "Database is locked.")
-        model.decline(model.received[0])
-        assertEquals(listOf("5"), model.received.map { it.id })
-        assertEquals("Database is locked.", model.error)
-    }
-
-    @Test
-    fun aWithdrawnRequestAndARemovedFriendGoWhetherOrNotTheServerStillHadThem() = runBlocking {
-        requests(outgoing = listOf(outgoing("6", "dot@example.com")))
-        friends(Json.account("30", "Hal"))
-        model.load()
-        server.on("DELETE /friend-requests/6", 204)
-        server.error("DELETE /friends/30", 404, "not_found")
-        requests()
-        friends()
-        val hal = model.friends[0]
-        model.withdraw(model.sent[0])
-        model.remove(hal)
-        assertTrue(model.sent.isEmpty() && model.friends.isEmpty())
-        assertEquals(1, server.called("DELETE /friend-requests/6").size)
-        assertEquals(1, server.called("DELETE /friends/30").size)
-        assertNull(model.error)
-    }
-
-    @Test
-    fun aSentRowSaysOnlyWhenItWasSentAndWhenItExpires() = runBlocking {
-        requests(outgoing = listOf(outgoing("6", "dot@example.com")))
-        friends()
-        model.load()
+    fun tooManySendsSaysSoInline() = runBlocking {
+        synced.server.error("POST /friend-requests", 429, "too_many_requests")
         assertEquals(
-            "Sent Jan 2, 2026 · Expires Feb 1, 2026",
-            FriendsModel.sentLine(model.sent[0], ZoneOffset.UTC, Locale.US),
+            "You've sent a lot of requests today. Try again later.",
+            model.send("new@example.test"),
         )
+        assertNull(model.notice)
+    }
+
+    @Test
+    fun aClientIdInUseIsSentOnceMoreUnderANewOneThenSaysTheSame() = runBlocking {
+        synced.server.error("POST /friend-requests", 409, "conflict")
+        assertNull(model.send("new@example.test"))
+        assertEquals(FriendsModel.SENT, model.notice)
+        val ids =
+            posted().map {
+                kotlinx.serialization.json.Json.parseToJsonElement(it.body).let { e ->
+                    (e as kotlinx.serialization.json.JsonObject)["id"]?.jsonPrimitive?.content
+                }
+            }
+        assertEquals(2, ids.size)
+        assertNotEquals(ids.first(), ids.last())
+    }
+
+    @Test
+    fun offlineASendIsQueuedAndShownAtOnce() = runBlocking {
+        offline()
+        assertNull(model.send(" new@example.test "))
+        assertEquals(FriendsModel.SENT, model.notice)
+        val sent = model.sent.first()
+        assertEquals("new@example.test", sent.email)
+        assertEquals(Duration.ofDays(30), Duration.between(sent.createdAt, sent.expiresAt))
+        assertEquals(listOf("sendFriendRequest POST /friend-requests"), synced.queued())
+        assertEquals(listOf("friend_request ${sent.id}"), touched())
+        assertEquals(sent.id, synced.lastBody()?.get("id")?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun declineWithdrawAndRemoveAreQueuedAndApplyHereAtOnce() = runBlocking {
+        offline()
+        model.decline(model.received.first { it.id == uid(40) })
+        assertEquals(listOf(uid(41)), model.received.map { it.id })
+        model.withdraw(model.sent.first { it.id == uid(50) })
+        assertEquals(listOf(uid(51)), model.sent.map { it.id })
+        model.remove(model.friends.first { it.id == uid(11) })
+        assertEquals(listOf(uid(10)), model.friends.map { it.id })
+        assertNull(model.error)
+        assertEquals(
+            listOf(
+                "deleteFriendRequest DELETE /friend-requests/${uid(40)}",
+                "deleteFriendRequest DELETE /friend-requests/${uid(50)}",
+                "deleteFriend DELETE /friends/${uid(11)}",
+            ),
+            synced.queued(),
+        )
+        assertEquals(
+            "the friendship's ids as stored",
+            listOf(
+                "friend_request_decline ${uid(1)}/${uid(40)}",
+                "friend_request ${uid(50)}",
+                "friendship ${uid(1)}/${uid(11)}",
+            ),
+            touched(),
+        )
+    }
+
+    @Test
+    fun acceptIsMadeOnTheServerAndNeverQueued() = runBlocking {
+        synced.server.on("POST /friend-requests/${uid(41)}/accept", 204)
+        model.accept(model.received.first { it.id == uid(41) })
+        assertEquals(listOf(uid(40)), model.received.map { it.id })
+        assertNull(model.error)
+        assertNull(model.notice)
+
+        offline()
+        model.accept(model.received.first())
+        assertEquals(AppError.Unreachable.message, model.error)
+        assertEquals("still there to accept online", listOf(uid(40)), model.received.map { it.id })
+        assertEquals(emptyList<String>(), synced.queued())
+    }
+
+    @Test
+    fun anAcceptRefusedRemovesTheRowAndOnlyAConflictSaysWhy() = runBlocking {
+        synced.server.error("POST /friend-requests/${uid(41)}/accept", 404, "not_found")
+        model.accept(model.received.first { it.id == uid(41) })
+        assertEquals(listOf(uid(40)), model.received.map { it.id })
+        assertNull(model.notice)
+        assertNull(model.error)
+        synced.server.error("POST /friend-requests/${uid(40)}/accept", 409, "conflict")
+        model.accept(model.received.first())
+        assertTrue(model.received.isEmpty())
+        assertEquals("This person can no longer be added.", model.notice)
+        assertNull(model.error)
     }
 }

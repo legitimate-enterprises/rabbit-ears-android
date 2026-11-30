@@ -3,71 +3,67 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import enterprises.legitimate.rabbitears.api.models.Favorite
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
- * The profile's favorites, most recently starred first as the server lists them, and the star's
- * writes. A write shows at once and is taken back when the server refuses it. shortcut: online
- * only, a write without the server fails; queue it as watch state is once favorites sync.
+ * The active profile's stars, read from the replica once and held, so a star or a menu shows its
+ * state without a read per title. Loaded again on each change to the replica's favorites.
  */
-class FavoritesModel(val api: Api, val profileId: String) {
-    var favorites by mutableStateOf<List<Favorite>>(emptyList())
-        private set
+class FavoritesModel(val replica: Replica, val queue: ActionQueue, val profileId: String) {
+    /** Each starred title the profile may open, by id, most recently starred first. */
+    private var starred by mutableStateOf<Map<String, FavoriteKind>>(emptyMap())
 
     var error by mutableStateOf<String?>(null)
         private set
 
-    operator fun contains(id: String) = favorites.any { it.itemId == id }
+    private val me by lazy { ReplicaRows.id(profileId) }
+
+    operator fun contains(id: String) = id in starred
 
     /** The ids of [kind]'s favorites, most recently starred first. */
-    fun of(kind: FavoriteKind): List<String> =
-        favorites.filter { it.kind == kind }.map { it.itemId }
+    fun of(kind: FavoriteKind): List<String> = starred.filterValues { it == kind }.keys.toList()
 
+    /**
+     * Replaces what is known with the profile's stars on what it may open, as a kids' title reached
+     * under Hide kids' content; a replica that cannot be read holds none.
+     */
     suspend fun load() {
-        try {
-            favorites = pages { offset ->
-                api.call { profiles.listFavorites(profileId, limit = PAGE, offset = offset ?: 0) }
-                    .let { it.items to it.nextOffset }
-            }
-            error = null
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-        }
-    }
-
-    /** Stars [id] when [on], else unstars it; a refused write leaves the star as it was. */
-    suspend fun set(id: String, kind: FavoriteKind, on: Boolean) {
-        val was = favorites.firstOrNull { it.itemId == id }
-        if ((was != null) == on) return
-        favorites =
-            if (on) listOf(Favorite(id, kind, OffsetDateTime.now(ZoneOffset.UTC))) + favorites
-            else favorites - was!!
-        try {
-            // A screen or menu that closes mid-write must not take back a star the server took.
-            withContext(NonCancellable) {
-                api.call {
-                    if (on) profiles.putFavorite(profileId, id)
-                    else profiles.deleteFavorite(profileId, id)
+        starred =
+            runCatching {
+                replica.read { db ->
+                    db.rows(
+                        "SELECT f.item_id, i.kind FROM favorite f JOIN item i ON i.id = f.item_id " +
+                            "WHERE f.account_id = ?1 AND f.item_id IN " +
+                            "(SELECT item_id FROM profile_item_open WHERE account_id = ?1) " +
+                            "ORDER BY f.created_at DESC, f.item_id",
+                        me,
+                    ) {
+                        val kind = it.getText(1)
+                        FavoriteKind.entries
+                            .firstOrNull { k -> k.value == kind }
+                            ?.let { k -> Uid.text(it.getBlob(0)) to k }
+                    }
                 }
             }
-            error = null
-        } catch (e: Exception) {
-            // Only this id is put back, so another star written meanwhile stays.
-            favorites =
-                if (on) favorites.filter { it.itemId != id }
-                else (favorites + was!!).sortedWith(newestFirst)
-            error = AppError.from(e, AppError.SignedOut).message
-        }
+                .getOrNull()
+                .orEmpty()
+                .filterNotNull()
+                .toMap()
     }
 
-    companion object {
-        const val PAGE = 200
-        private val newestFirst =
-            compareByDescending<Favorite> { it.createdAt }.thenBy { it.itemId }
+    /** Stars [id] when [on], else unstars it, here at once and on the server when it is reached. */
+    suspend fun set(id: String, on: Boolean) {
+        try {
+            // A screen or menu that closes mid-write must still read the star back.
+            withContext(NonCancellable) {
+                if (on) queue.putFavorite(id, profileId) else queue.deleteFavorite(id, profileId)
+            }
+            error = null
+        } catch (e: Exception) {
+            error = AppError.from(e, AppError.SignedOut).message
+        }
+        load()
     }
 }

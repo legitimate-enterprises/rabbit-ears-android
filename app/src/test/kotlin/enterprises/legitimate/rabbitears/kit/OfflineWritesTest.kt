@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SyncActionBatch
 import java.io.IOException
@@ -10,6 +11,7 @@ import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -113,5 +115,63 @@ class OfflineWritesTest {
         )
         assertEquals("the replica keeps the entry", 1, model.entries(uid(4))!!.size)
         assertEquals(PlaylistKind.movies, model.playlists.single().kind)
+    }
+
+    @Test
+    fun favoritesShowAndAStarWaitsInTheQueueUntilTheServerIsBack() = runBlocking {
+        val app = offline { db ->
+            db.item(20, "movie", "Dune", rating = "PG-13")
+            db.item(21, "movie", "Arrival", rating = "PG")
+            db.execute("INSERT INTO favorite VALUES (?, ?, 1000)", idBytes(1), idBytes(21))
+        }
+        val session = app.sync!!
+        val model = FavoritesModel(session.replica, session.queue, app.activeProfile!!.id)
+        model.load()
+        assertEquals(listOf(uid(21)), model.of(FavoriteKind.movie))
+
+        model.set(uid(20), true)
+
+        assertEquals(listOf(20, 21).map(::uid), model.of(FavoriteKind.movie))
+        assertEquals(listOf(1L), queued(session))
+
+        val sent = reconnect(app)
+        assertEquals(
+            listOf("putFavorite PUT /profiles/${uid(1)}/favorites/${uid(20)}"),
+            sent.map { it.substringBefore('?') },
+        )
+        model.load()
+        assertTrue("the replica keeps the star", uid(20) in model)
+    }
+
+    @Test
+    fun friendsShowAndARemovalWaitsInTheQueueUntilTheServerIsBack() = runBlocking {
+        val app = offline { db ->
+            db.friend(10, "Bea")
+            db.friend(11, "Cy")
+            db.friendship(10, 1)
+            db.friendship(1, 11)
+        }
+        val session = app.sync!!
+        val model =
+            FriendsModel(
+                app.api!!,
+                session.replica,
+                session.queue,
+                session.engine,
+                app.activeProfile!!.id,
+                adult = true,
+            )
+        model.load()
+        assertEquals(listOf("Bea", "Cy"), model.friends.map { it.name })
+
+        model.remove(model.friends.first())
+
+        assertEquals(listOf("Cy"), model.friends.map { it.name })
+        assertNull(model.error)
+        assertEquals(listOf(1L), queued(session))
+
+        assertEquals(listOf("deleteFriend DELETE /friends/${uid(10)}"), reconnect(app))
+        model.load()
+        assertEquals("the replica keeps the removal", listOf("Cy"), model.friends.map { it.name })
     }
 }

@@ -20,9 +20,8 @@ fun FavoriteStar(id: String, kind: FavoriteKind) {
     val scope = rememberCoroutineScope()
     val on = id in nav.favorites
     IconButton(
-        { scope.launch { nav.favorites.set(id, kind, !on) } },
+        { scope.launch { nav.favorites.set(id, !on) } },
         Modifier.semantics { selected = on },
-        enabled = !nav.app.offline,
     ) {
         Icon(
             painterResource(if (on) R.drawable.ic_star_filled else R.drawable.ic_star),
@@ -40,9 +39,7 @@ fun FavoriteMenuItem(id: String, kind: FavoriteKind) {
     val on = id in nav.favorites
     MenuAction(
         if (on) "Remove from Favorites" else "Add to Favorites",
-        !nav.app.offline,
-        "Needs the server".takeIf { nav.app.offline },
     ) {
-        scope.launch { nav.favorites.set(id, kind, !on) }
+        scope.launch { nav.favorites.set(id, !on) }
     }
 }

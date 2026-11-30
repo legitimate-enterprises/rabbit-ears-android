@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.Platform
@@ -285,6 +286,91 @@ class SyncEndToEndTest {
             )
 
             assertTrue(model.delete(model.playlists.first { it.id == made.id }))
+            assertEquals(ActionQueue.Flush.Done, session.queue.flush())
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    /** A star made through the queue reads from the replica as the server lists the favorites. */
+    @Test
+    fun favoritesReadFromTheReplicaAreWhatTheServerLists() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-favorites").toFile()
+        try {
+            val app =
+                AppModel(MemoryCredentialStore(), "e2e favorites", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            val api = app.api!!
+            val movie = DownloadsEndToEndTest().scannedMovie(api)
+            session.engine.catchUp()
+
+            val model = FavoritesModel(session.replica, session.queue, profile)
+            model.set(movie, true)
+            assertNull(model.error)
+            assertEquals(ActionQueue.Flush.Done, session.queue.flush())
+            session.engine.catchUp()
+            model.load()
+
+            val listed = pages { offset ->
+                api.call { profiles.listFavorites(profile, offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertTrue(listed.any { it.itemId == movie })
+            for (kind in FavoriteKind.entries) assertEquals(
+                "$kind",
+                listed.filter { it.kind == kind }.map { it.itemId },
+                model.of(kind),
+            )
+
+            model.set(movie, false)
+            assertEquals(ActionQueue.Flush.Done, session.queue.flush())
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    /** A request sent from the Friends screen reads from the replica as the server lists it. */
+    @Test
+    fun friendsReadFromTheReplicaAreWhatTheServerLists() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-friends").toFile()
+        try {
+            val app = AppModel(MemoryCredentialStore(), "e2e friends", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            session.engine.catchUp()
+            val api = app.api!!
+
+            val model =
+                FriendsModel(api, session.replica, session.queue, session.engine, profile, true)
+            assertNull(model.send("e2e-${System.nanoTime()}@example.test"))
+            model.load()
+
+            val requests = api.call { profiles.listFriendRequests() }
+            assertTrue(requests.outgoing.isNotEmpty())
+            assertEquals(requests.outgoing, model.sent)
+            assertEquals(requests.incoming, model.received)
+            val listed = pages { offset ->
+                api.call { profiles.listFriends(offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
+            }
+            assertEquals(listed.map { it.id to it.name }, model.friends.map { it.id to it.name })
+
+            for (request in model.sent) model.withdraw(request)
             assertEquals(ActionQueue.Flush.Done, session.queue.flush())
             app.signOut()
         } finally {

@@ -196,8 +196,8 @@ private fun Browse(app: AppModel) {
             sync?.unfollow()
         }
     }
-    // The stars on pages and in menus read what the server last listed.
-    LaunchedEffect(nav, app.offline) { if (!app.offline) nav.favorites.load() }
+    // The stars on pages and in menus read the replica, again on each change to its favorites.
+    LaunchedEffect(nav, live.favorites) { nav.favorites.load() }
     // Hide kids' content belongs to the profile, so a change made on another device reaches the
     // profile read again on returning to the foreground and on a household change, and the catalog
     // follows it.
