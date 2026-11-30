@@ -183,10 +183,6 @@ class StationsModel(
     suspend fun create(name: String, kind: PlaylistKind): Station? =
         save(null, StationForm(kind = kind).also { it.name = name }.input)
 
-    /** Home's On now row: every kind, only what is on the air. */
-    val onNow: List<Station>
-        get() = stations.filter { it.onAir.status == StationStatus.on_air }
-
     /** Reads one kind's stations, or every station without [kind]. */
     suspend fun load(kind: PlaylistKind? = null) {
         val read = read(kind = kind)

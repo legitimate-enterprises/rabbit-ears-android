@@ -85,16 +85,25 @@ class OccasionsTest {
     private fun model(replica: Replica, profile: Int = 1) =
         OccasionsModel(replica, uid(profile)) { today }
 
+    /** The occasions in season today with a row of each one's titles, as a details page reads. */
+    private suspend fun shelves(replica: Replica, profile: Int = 1) = replica.read { db ->
+        OccasionsModel.shelves(
+            OccasionsModel.active(today, uid(profile), db),
+            today,
+            uid(profile),
+            db,
+        )
+    }
+
     @Test
     fun theOccasionsInSeasonAreNearestTheirAnchorFirstEachWithARowOfItsTitles() = runBlocking {
-        val model = model(seasons())
-        model.load()
+        val shelves = shelves(seasons())
         assertEquals(
             "1 day off, then 8",
             listOf("Christmas", "New Year"),
-            model.shelves.map { it.occasion.name },
+            shelves.map { it.occasion.name },
         )
-        val christmas = model.shelves.first()
+        val christmas = shelves.first()
         assertEquals(20, christmas.items.size)
         assertFalse("removed by hand", christmas.items.any { it.id == uid(126) })
         assertEquals("Ho, Ho, Ho!", christmas.title)
@@ -107,7 +116,7 @@ class OccasionsTest {
                 christmas.occasion.lastDate,
             ),
         )
-        val newYear = model.shelves[1]
+        val newYear = shelves[1]
         assertEquals("no phrase", "New Year", newYear.title)
         assertNull(newYear.occasion.colors)
         assertEquals(
@@ -119,24 +128,21 @@ class OccasionsTest {
     /** The sample's Snow is washed 300/30/20/140; its Sun keeps the server's defaults. */
     @Test
     fun eachOccasionCarriesItsWashFromTheReplica() = runBlocking {
-        val model = OccasionsModel(fixture.v1(sample = true), uid(101)) { today }
+        val replica = fixture.v1(sample = true)
         today = LocalDate.of(2026, 1, 2)
-        model.load()
-        assertEquals(listOf("Snow"), model.shelves.map { it.occasion.name })
-        assertEquals(OccasionWash(300, 30, 20, 140), model.shelves.first().occasion.wash)
+        assertEquals(listOf("Snow"), shelves(replica, 101).map { it.occasion.name })
+        assertEquals(OccasionWash(300, 30, 20, 140), shelves(replica, 101).first().occasion.wash)
         today = LocalDate.of(2026, 7, 1)
-        model.load()
-        assertEquals(listOf("Sun"), model.shelves.map { it.occasion.name })
-        assertEquals(OccasionWash(200, 15, 0, 100), model.shelves.first().occasion.wash)
+        assertEquals(listOf("Sun"), shelves(replica, 101).map { it.occasion.name })
+        assertEquals(OccasionWash(200, 15, 0, 100), shelves(replica, 101).first().occasion.wash)
     }
 
     @Test
     fun aRowHoldsItsOrderThroughADayAndTurnsOverWithTheNext() = runBlocking {
-        val model = model(seasons())
+        val replica = seasons()
         suspend fun row(day: LocalDate): List<String> {
             today = day
-            model.load()
-            return model.shelves.firstOrNull()?.items.orEmpty().map { it.id }
+            return shelves(replica).firstOrNull()?.items.orEmpty().map { it.id }
         }
         val morning = row(LocalDate.of(2026, 12, 24))
         assertEquals(20, morning.size)
@@ -163,57 +169,34 @@ class OccasionsTest {
                 members = (101..127).map(::idBytes),
             )
         }
-        val model = model(replica)
-        model.load()
-        val rows = model.shelves.associate { it.occasion.name to it.items.map { item -> item.id } }
+        val rows =
+            shelves(replica).associate { it.occasion.name to it.items.map { item -> item.id } }
         assertEquals(20, rows["Christmas Eve"]?.size)
         assertNotEquals(rows["Christmas"], rows["Christmas Eve"])
     }
 
     @Test
     fun theDevicesDayDecidesWhatIsInSeason() = runBlocking {
-        val model = model(seasons())
+        val replica = seasons()
         today = LocalDate.of(2026, 11, 24)
-        model.load()
         assertEquals(
             "a day before Christmas's window",
             emptyList<String>(),
-            model.shelves.map { it.occasion.name },
+            shelves(replica).map { it.occasion.name },
         )
         today = LocalDate.of(2026, 11, 25)
-        model.load()
-        assertEquals(listOf("Christmas"), model.shelves.map { it.occasion.name })
+        assertEquals(listOf("Christmas"), shelves(replica).map { it.occasion.name })
         today = LocalDate.of(2026, 10, 20)
-        model.load()
-        assertEquals(listOf("Halloween  Nights"), model.shelves.map { it.occasion.name })
+        assertEquals(listOf("Halloween  Nights"), shelves(replica).map { it.occasion.name })
         today = LocalDate.of(2027, 1, 20)
-        model.load()
-        assertTrue(model.shelves.isEmpty())
+        assertTrue(shelves(replica).isEmpty())
     }
 
     @Test
     fun anOccasionWithNothingTheProfileBrowsesIsNotInSeason() = runBlocking {
-        val model = model(seasons(), profile = 3)
-        today = LocalDate.of(2026, 10, 20)
-        model.load()
-        assertTrue("Spooky is past Kit's ceiling", model.shelves.isEmpty())
-    }
-
-    @Test
-    fun anUnreadReplicaKeepsWhatShows() = runBlocking {
         val replica = seasons()
-        val model = model(replica)
-        model.load()
-        replica.write { it.execute("DROP VIEW occasion_member") }
-        model.load()
-        assertEquals(listOf("Christmas", "New Year"), model.shelves.map { it.occasion.name })
-    }
-
-    @Test
-    fun beforeTheFirstSnapshotNothingShows() = runBlocking {
-        val model = OccasionsModel(fixture.open(), uid(1)) { today }
-        model.load()
-        assertTrue(model.shelves.isEmpty())
+        today = LocalDate.of(2026, 10, 20)
+        assertTrue("Spooky is past Kit's ceiling", shelves(replica, profile = 3).isEmpty())
     }
 
     @Test

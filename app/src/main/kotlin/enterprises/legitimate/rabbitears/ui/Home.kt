@@ -34,14 +34,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import enterprises.legitimate.rabbitears.R
+import enterprises.legitimate.rabbitears.api.models.HomeEntry
+import enterprises.legitimate.rabbitears.api.models.HomeRowKind
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.ArtworkPath
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.Format
+import enterprises.legitimate.rabbitears.kit.OccasionShelf
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
-import enterprises.legitimate.rabbitears.kit.Resumable
 import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.kit.resumeProgress
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -53,49 +55,50 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Home: the title in progress, else nothing, with Also in progress, then Next up, On now, a shelf
- * for each occasion in season, Recently added and New from your channels. Several in progress put
- * the latest beside the others, one fills the width, none leaves the row off.
+ * Home: the server's rows for the profile in its order: the title in progress with Also in
+ * progress, then Next up, On now, a shelf for each occasion in season, Recently added and New from
+ * your channels. Several in progress put the latest beside the others, one fills the width, none
+ * leaves the row off.
  */
 @Composable
 fun Home() {
     val nav = LocalNav.current
     val model = nav.catalog
-    val c = model.catalog
+    val home = nav.home
+    val rows = home.rows
+    // Home's watch states, the server's or the replica's where newer, over the catalog's.
+    val c =
+        remember(model.catalog, rows) {
+            model.catalog.with(rows.flatMap { r -> r.propertyEntries.mapNotNull { it.watchState } })
+        }
     val wide = LocalWidth.current != WidthClass.Compact
     val tileWidth = if (wide) 264.dp else 168.dp
-    // Videos are not in the catalog, so a watch change elsewhere reads them again.
-    val watched = nav.app.live.watched
-    // A failed read is null, so the strip keeps what it showed.
-    val inProgress =
-        rememberLoaded(c, watched) { nav.youtube.inProgress().takeIf { nav.youtube.error == null } }
-    val fresh =
-        rememberLoaded(c, watched) {
-            nav.youtube.newFromChannels().takeIf { nav.youtube.error == null }
-        }
-    val videos = inProgress.value.orEmpty()
-    val newVideos = fresh.value.orEmpty()
-    val lead = c.homeLead(videos)
-    val nextUp = c.nextUp
     val open = { item: Item -> nav.open(Route.Details(item.id)) }
-    LaunchedEffect(nav.stations) { nav.stations.load() }
-    // A library change reloads the catalog, which reads the occasions again with it.
-    OccasionsLoad(nav, c)
+    HomeLoad(nav)
     val reload: suspend () -> Unit = {
         coroutineScope {
             launch { model.reload() }
-            launch { inProgress.reload() }
-            launch { fresh.reload() }
-            launch { nav.stations.load() }
-            launch { nav.occasions.load() }
+            launch { home.load() }
         }
+    }
+    val poster: @Composable (Item) -> Unit = {
+        val caption =
+            if (it.kind == ItemKind.show) Format.plural(c.seasons(it.id).size, "season")
+            else it.metadata?.runtimeMinutes?.let(Format::runtime)
+        PosterTile(
+            it,
+            caption,
+            { open(it) },
+            Modifier.width(if (wide) 160.dp else 112.dp),
+            kind = placeholderKind(it.kind.value),
+        )
     }
 
     Refreshable(reload) {
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             item { Header("Home") }
             model.error?.let { item { Text(it, color = Palette.accent) } }
-            if (model.loaded && model.error == null && c.recentlyAdded.isEmpty())
+            if (home.loaded && rows.isEmpty())
                 item {
                     Text(
                         if (nav.app.me?.account?.isAdmin == true)
@@ -104,121 +107,127 @@ fun Home() {
                         color = Palette.dim,
                     )
                 }
-            lead.hero?.let { hero ->
-                item {
-                    if (lead.also.isNotEmpty() && wide)
-                        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                            Box(Modifier.weight(2f)) { ResumableHero(c, hero, wide) }
-                            Column(
-                                Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                SectionTitle("Also in progress")
-                                lead.also.forEach {
+            for (row in rows) {
+                val entries = row.propertyEntries
+                val items = entries.mapNotNull { it.item }
+                when (row.kind) {
+                    HomeRowKind.continue_watching -> {
+                        val hero = entries.first()
+                        val also = entries.drop(1)
+                        item {
+                            if (also.isNotEmpty() && wide)
+                                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                                    Box(Modifier.weight(2f)) { EntryHero(c, hero, wide) }
+                                    Column(
+                                        Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        SectionTitle("Also in progress")
+                                        also.forEach {
+                                            val pick = it.pick(c, nav)
+                                            MediaRow(
+                                                pick.title,
+                                                pick.caption,
+                                                pick.open,
+                                                {
+                                                    Art(
+                                                        pick.art,
+                                                        artColor(pick.held.id),
+                                                        Modifier.size(96.dp, 54.dp)
+                                                            .clip(MaterialTheme.shapes.small),
+                                                    )
+                                                },
+                                                downloaded = isDownloaded(pick.held.id),
+                                                held = pick.held,
+                                            )
+                                        }
+                                    }
+                                }
+                            else EntryHero(c, hero, wide)
+                        }
+                        if (!wide && also.isNotEmpty())
+                            item {
+                                Strip("Also in progress", also) {
                                     val pick = it.pick(c, nav)
-                                    MediaRow(
+                                    WideTile(
+                                        pick.held,
+                                        pick.art,
                                         pick.title,
                                         pick.caption,
                                         pick.open,
-                                        {
-                                            Art(
-                                                pick.art,
-                                                artColor(pick.held.id),
-                                                Modifier.size(96.dp, 54.dp)
-                                                    .clip(MaterialTheme.shapes.small),
-                                            )
-                                        },
-                                        downloaded = isDownloaded(pick.held.id),
-                                        held = pick.held,
+                                        Modifier.width(tileWidth),
+                                        kind = pick.kind,
                                     )
                                 }
                             }
-                        }
-                    else ResumableHero(c, hero, wide)
-                }
-            }
-            if (!wide)
-                item {
-                    Strip("Also in progress", lead.also) {
-                        val pick = it.pick(c, nav)
-                        WideTile(
-                            pick.held,
-                            pick.art,
-                            pick.title,
-                            pick.caption,
-                            pick.open,
-                            Modifier.width(tileWidth),
-                            kind = pick.kind,
-                        )
                     }
-                }
-            item {
-                Strip("Next up", nextUp) {
-                    // Offline, a title the device lacks opens its page, where Play is disabled.
-                    val playable = c.start(it)?.let { s -> nav.canPlay(s.itemId) } ?: true
-                    WideTile(
-                        Held.Title(it),
-                        art(it),
-                        c.heading(it),
-                        c.episodeCaption(it),
-                        {
-                            // Plays as the title's menu does: resuming a position kept.
-                            val start = c.start(it)
-                            if (start == null || !playable) open(it)
-                            else
-                                nav.play(
-                                    start.itemId,
-                                    start.positionMs,
-                                    editionId = start.editionId,
+                    HomeRowKind.next_up ->
+                        item {
+                            Strip("Next up", items) {
+                                // Offline, a title the device lacks opens its page, where Play is
+                                // disabled.
+                                val playable =
+                                    c.start(it)?.let { s -> nav.canPlay(s.itemId) } ?: true
+                                WideTile(
+                                    Held.Title(it),
+                                    art(it),
+                                    c.heading(it),
+                                    c.episodeCaption(it),
+                                    {
+                                        // Plays as the title's menu does: resuming a position kept.
+                                        val start = c.start(it)
+                                        if (start == null || !playable) open(it)
+                                        else
+                                            nav.play(
+                                                start.itemId,
+                                                start.positionMs,
+                                                editionId = start.editionId,
+                                            )
+                                    },
+                                    Modifier.width(tileWidth),
+                                    kind = placeholderKind(it.kind.value),
+                                    plays = c.playLabel(it).takeIf { playable },
+                                    details = { open(it) },
                                 )
-                        },
-                        Modifier.width(tileWidth),
-                        kind = placeholderKind(it.kind.value),
-                        plays = c.playLabel(it).takeIf { playable },
-                        details = { open(it) },
-                    )
-                }
-            }
-            item {
-                Strip("On now", nav.stations.onNow) {
-                    StationTile(it, Modifier.width(tileWidth), onNow = true)
-                }
-            }
-            val poster: @Composable (Item) -> Unit = {
-                val caption =
-                    if (it.kind == ItemKind.show) Format.plural(c.seasons(it.id).size, "season")
-                    else it.metadata?.runtimeMinutes?.let(Format::runtime)
-                PosterTile(
-                    it,
-                    caption,
-                    { open(it) },
-                    Modifier.width(if (wide) 160.dp else 112.dp),
-                    kind = placeholderKind(it.kind.value),
-                )
-            }
-            nav.occasions.shelves.forEach { shelf ->
-                item(key = "occasion-${shelf.occasion.id}") {
-                    Strip(
-                        shelf.title,
-                        shelf.items,
-                        SeeAll(shelf.occasion.name) { nav.open(Route.Occasion(shelf.occasion)) },
-                        poster,
-                    )
-                }
-            }
-            item { Strip("Recently added", c.recentlyAdded, tile = poster) }
-            item {
-                Strip("New from your channels", newVideos) {
-                    WideTile(
-                        Held.Video(it),
-                        ArtworkPath.item(it.id, it.posterUrl),
-                        it.title,
-                        listOfNotNull(it.channelTitle, it.durationMs?.let(Format::minutes))
-                            .joinToString(" · "),
-                        { nav.open(Route.Video(it.id)) },
-                        Modifier.width(tileWidth),
-                        kind = PlaceholderKind.Video,
-                    )
+                            }
+                        }
+                    HomeRowKind.on_now ->
+                        item {
+                            Strip("On now", entries.mapNotNull { it.station }) {
+                                StationTile(it, Modifier.width(tileWidth), onNow = true)
+                            }
+                        }
+                    HomeRowKind.occasion ->
+                        row.occasion?.let { occasion ->
+                            item(key = "occasion-${occasion.id}") {
+                                Strip(
+                                    OccasionShelf(occasion, items).title,
+                                    items,
+                                    SeeAll(occasion.name) { nav.open(Route.Occasion(occasion)) },
+                                    poster,
+                                )
+                            }
+                        }
+                    HomeRowKind.recently_added ->
+                        item { Strip("Recently added", items, tile = poster) }
+                    HomeRowKind.new_videos ->
+                        item {
+                            Strip("New from your channels", entries.mapNotNull { it.video }) {
+                                WideTile(
+                                    Held.Video(it),
+                                    ArtworkPath.item(it.id, it.posterUrl),
+                                    it.title,
+                                    listOfNotNull(
+                                            it.channelTitle,
+                                            it.durationMs?.let(Format::minutes),
+                                        )
+                                        .joinToString(" · "),
+                                    { nav.open(Route.Video(it.id)) },
+                                    Modifier.width(tileWidth),
+                                    kind = PlaceholderKind.Video,
+                                )
+                            }
+                        }
                 }
             }
             item { Box(Modifier.height(8.dp)) }
@@ -227,18 +236,31 @@ fun Home() {
 }
 
 /**
- * Reads the occasions in season when Home appears, [catalog] is read again, the app returns to the
- * foreground and the device's calendar date turns.
+ * Asks the server for Home when it appears, the app returns to the foreground, the device's
+ * calendar date turns, the profile's Hide kids' content changes, and the live counts of what its
+ * rows hold move.
  */
 @Composable
-private fun OccasionsLoad(nav: Navigator, catalog: Catalog) {
+private fun HomeLoad(nav: Navigator) {
     var today by remember { mutableStateOf(LocalDate.now()) }
     var starts by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         starts++
         today = LocalDate.now()
     }
-    LaunchedEffect(nav, catalog, starts, today) { nav.occasions.load() }
+    val live = nav.app.live
+    LaunchedEffect(
+        nav,
+        starts,
+        today,
+        live.watched,
+        live.library,
+        live.stations,
+        live.household,
+        nav.catalog.hideKidsContent,
+    ) {
+        nav.home.load()
+    }
     LaunchedEffect(today) {
         val midnight = today.plusDays(1).atStartOfDay(ZonedDateTime.now().zone)
         delay(maxOf(1_000L, Duration.between(ZonedDateTime.now(), midnight).toMillis()))
@@ -256,34 +278,35 @@ private class Pick(
     val kind: PlaceholderKind,
 )
 
-private fun Resumable.pick(c: Catalog, nav: Navigator): Pick =
-    when (this) {
-        is Resumable.Title ->
-            Pick(
-                Held.Title(item),
-                art(item),
-                c.heading(item),
-                c.leftCaption(item),
-                { nav.open(Route.Details(item.id)) },
-                placeholderKind(item.kind.value),
-            )
-        is Resumable.Video ->
-            Pick(
-                Held.Video(video),
-                ArtworkPath.item(video.id, video.posterUrl),
-                video.title,
-                caption(video),
-                { nav.open(Route.Video(video.id)) },
-                PlaceholderKind.Video,
-            )
-    }
+/** A movie, episode or video in progress; an entry holds exactly one. */
+private fun HomeEntry.pick(c: Catalog, nav: Navigator): Pick {
+    val video =
+        video
+            ?: return item!!.let { item ->
+                Pick(
+                    Held.Title(item),
+                    art(item),
+                    c.heading(item),
+                    c.leftCaption(item),
+                    { nav.open(Route.Details(item.id)) },
+                    placeholderKind(item.kind.value),
+                )
+            }
+    return Pick(
+        Held.Video(video),
+        ArtworkPath.item(video.id, video.posterUrl),
+        video.title,
+        caption(video),
+        { nav.open(Route.Video(video.id)) },
+        PlaceholderKind.Video,
+    )
+}
 
 @Composable
-private fun ResumableHero(c: Catalog, hero: Resumable, wide: Boolean) =
-    when (hero) {
-        is Resumable.Title -> TitleHero(c, hero.item, wide)
-        is Resumable.Video -> VideoHero(hero.video, wide)
-    }
+private fun EntryHero(c: Catalog, hero: HomeEntry, wide: Boolean) {
+    val video = hero.video
+    if (video != null) VideoHero(video, wide) else hero.item?.let { TitleHero(c, it, wide) }
+}
 
 /** A wide tile's image: an episode's still, else the title's backdrop. */
 private fun art(item: Item) =

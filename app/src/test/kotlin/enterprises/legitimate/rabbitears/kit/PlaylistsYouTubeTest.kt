@@ -96,21 +96,6 @@ class YouTubeTest {
     ) = replica.read { YouTubeRows.videos(it, uid(profile), filter) }
 
     @Test
-    fun newFromYourChannelsIsTheNewestUnwatched() = runBlocking {
-        assertEquals(
-            "the watched one left out, the unpublished last",
-            ids(70, 73, 74, 72),
-            model(library()).newFromChannels().map { it.id },
-        )
-        assertTrue("read from the replica", server.calls.isEmpty())
-    }
-
-    @Test
-    fun inProgressIsLatestPlayedFirst() = runBlocking {
-        assertEquals(ids(73, 70), model(library()).inProgress().map { it.id })
-    }
-
-    @Test
     fun aVideoCarriesItsChannelFileAndTheProfilesWatchState() = runBlocking {
         val replica = library()
         assertEquals(

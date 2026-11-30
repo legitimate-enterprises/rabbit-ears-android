@@ -5,6 +5,8 @@ import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
 import enterprises.legitimate.rabbitears.api.models.CollectionInput
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.FolderInput
+import enterprises.legitimate.rabbitears.api.models.HomeRow
+import enterprises.legitimate.rabbitears.api.models.HomeRowKind
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.LibraryInput
@@ -16,6 +18,7 @@ import enterprises.legitimate.rabbitears.api.models.SetupRequest
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationProgram
 import enterprises.legitimate.rabbitears.api.models.UpNext
+import enterprises.legitimate.rabbitears.api.models.WatchStateInput
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -450,7 +453,7 @@ class SyncEndToEndTest {
 
     /**
      * The occasions in season today and each occasion's members read from the replica as the server
-     * answers them to the same profile; a Home row holds members only.
+     * answers them to the same profile.
      */
     @Test
     fun theOccasionsReadFromTheReplicaAreWhatTheServerAnswers() = runBlocking {
@@ -497,13 +500,6 @@ class SyncEndToEndTest {
                     members.map { it.id },
                     model.members(occasion.id)?.map { it.id },
                 )
-            }
-            model.load()
-            assertEquals(active.map { it.id }, model.shelves.map { it.occasion.id })
-            for (shelf in model.shelves) {
-                val members = model.members(shelf.occasion.id)!!.map { it.id }
-                assertEquals(minOf(20, members.size), shelf.items.size)
-                assertTrue(members.containsAll(shelf.items.map { it.id }))
             }
             app.signOut()
         } finally {
@@ -764,6 +760,71 @@ class SyncEndToEndTest {
                 assertEquals(id, served, upNext(session.replica, profile, id, null))
             }
             assertTrue("some video has one after it", followed > 0)
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    /**
+     * Home's rows are the server's answer to the same profile, a title in progress among them, and
+     * stand as kept with the server gone.
+     */
+    @Test
+    fun homeIsTheServersAnswerAndStandsWithTheServerGone() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        var offline = false
+        val http =
+            OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    if (offline) throw IOException("offline")
+                    chain.proceed(chain.request())
+                }
+                .build()
+        val directory = Files.createTempDirectory("e2e-home").toFile()
+        try {
+            val app =
+                AppModel(MemoryCredentialStore(), "e2e home", http, replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            val api = app.api!!
+            val movie = DownloadsEndToEndTest().scannedMovie(api)
+            scannedChannels(api)
+            api.call {
+                profiles.putWatchState(
+                    profile,
+                    movie,
+                    WatchStateInput(watched = false, positionMs = 1_000),
+                )
+            }
+            session.engine.catchUp()
+
+            val today = LocalDate.now()
+            val model = HomeModel(api, session.replica, profile) { today }
+            model.load()
+            val served = api.call { profiles.getHome(profile, today) }.rows
+            fun HomeRow.ids() = propertyEntries.map {
+                it.item?.id ?: it.video?.id ?: it.station?.id
+            }
+            assertEquals(served.map { it.kind to it.ids() }, model.rows.map { it.kind to it.ids() })
+            assertEquals(
+                served.map { row -> row.propertyEntries.map { it.watchState?.positionMs } },
+                model.rows.map { row -> row.propertyEntries.map { it.watchState?.positionMs } },
+            )
+            val resuming = model.rows.first { it.kind == HomeRowKind.continue_watching }
+            assertEquals(movie, resuming.propertyEntries.first().item?.id)
+            assertTrue(model.rows.any { it.kind == HomeRowKind.new_videos })
+
+            offline = true
+            val next = HomeModel(api, session.replica, profile) { today }
+            next.load()
+            assertEquals(model.rows, next.rows)
+            offline = false
             app.signOut()
         } finally {
             directory.deleteRecursively()

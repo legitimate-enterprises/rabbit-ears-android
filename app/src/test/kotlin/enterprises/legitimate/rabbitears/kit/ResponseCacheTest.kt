@@ -10,6 +10,7 @@ import enterprises.legitimate.rabbitears.api.models.WatchStateInput
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineStart
@@ -334,6 +335,15 @@ class ResponseCacheTest {
                 .close()
         }
         for (path in always) assertEquals("$path is asked each time", 2, asked(path))
+    }
+
+    @Test
+    fun homeIsNeverKeptHereSinceTheReplicasQueueKeepsIt() = runBlocking {
+        val day = LocalDate.of(2026, 12, 24)
+        server.on("GET /profiles/1/home", body = """{"rows":[]}""")
+        api.call { profiles.getHome("1", day) }
+        server.before = { throw IOException("no route to host") }
+        assertTrue(runCatching { api.call { profiles.getHome("1", day) } }.isFailure)
     }
 
     /** Dune downloaded for profile 1, with what the downloads keep of it. */

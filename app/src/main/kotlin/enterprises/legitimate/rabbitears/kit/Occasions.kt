@@ -78,30 +78,17 @@ object Wash {
 }
 
 /**
- * Home's occasion shelves, as the server would list them: the occasions in season on the device's
- * calendar day that hold a title the profile browses, nearest their anchor first.
+ * The occasions in season on the device's calendar day that hold a title the profile browses,
+ * nearest their anchor first, for a details page and an occasion's own screen.
  */
 class OccasionsModel(
     private val replica: Replica,
     private val profileId: String,
     private val today: () -> LocalDate = LocalDate::now,
 ) {
-    var shelves by mutableStateOf<List<OccasionShelf>>(emptyList())
-        private set
-
     /** Why an occasion's own screen could not read its members. */
     var error by mutableStateOf<String?>(null)
         private set
-
-    /** A replica that cannot be read keeps what shows. */
-    suspend fun load() {
-        val day = today()
-        shelves =
-            runCatching {
-                replica.read { db -> shelves(active(day, profileId, db), day, profileId, db) }
-            }
-                .getOrNull() ?: return
-    }
 
     /**
      * Every title the profile browses in an occasion, by title, for its own screen; null if
@@ -140,7 +127,7 @@ class OccasionsModel(
     )
 
     companion object {
-        /** As many as Home's Recently added. */
+        /** As many as a row of Home holds. */
         private const val SHELF = 20
 
         /**

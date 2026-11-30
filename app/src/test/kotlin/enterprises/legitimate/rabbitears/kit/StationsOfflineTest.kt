@@ -153,7 +153,7 @@ class StationsOfflineTest {
     }
 
     @Test
-    fun aColdStartWithNoServerShowsTheOccasionsInSeason() = runBlocking {
+    fun aColdStartWithNoServerShowsAnOccasionsTitles() = runBlocking {
         fixture
             .v1 { db ->
                 db.account(1, "Avery")
@@ -174,9 +174,7 @@ class StationsOfflineTest {
             OccasionsModel(app.sync!!.replica, app.activeProfile!!.id) {
                 LocalDate.of(2026, 12, 24)
             }
-        model.load()
-        assertEquals(listOf("Christmas"), model.shelves.map { it.occasion.name })
-        assertEquals(listOf(uid(20)), model.shelves.single().items.map { it.id })
+        assertEquals(listOf(uid(20)), model.members(uid(1))?.map { it.id })
         assertTrue("nothing is asked of the server", server.calls.none { "occasions" in it.route })
     }
 

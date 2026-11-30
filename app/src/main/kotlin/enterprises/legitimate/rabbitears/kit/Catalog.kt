@@ -6,7 +6,6 @@ import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.ItemRelated
 import enterprises.legitimate.rabbitears.api.models.RelatedCollection
 import enterprises.legitimate.rabbitears.api.models.WatchState
-import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import java.time.OffsetDateTime
 
 /** The toggles a list's filters may hold; each list offers its own of them. */
@@ -33,18 +32,6 @@ data class Filters(val on: Set<ListFilter> = emptySet(), val pick: String? = nul
 inline fun <reified E : Enum<E>> enumNamed(name: String?, default: E): E =
     enumValues<E>().firstOrNull { it.name == name } ?: default
 
-/** One entry of Home's In progress: a catalog title or a YouTube video. */
-sealed interface Resumable {
-    data class Title(val item: Item) : Resumable
-
-    data class Video(val video: YouTubeVideo) : Resumable
-}
-
-/**
- * Home's top: the most recent in-progress entry, none when nothing is, and the others beside it.
- */
-data class HomeLead(val hero: Resumable?, val also: List<Resumable>)
-
 /** What Play starts: a title, where in it, and the edition a resume keeps. */
 data class Start(val itemId: String, val positionMs: Long, val editionId: String? = null)
 
@@ -59,7 +46,7 @@ enum class GridSort(val label: String) {
  * A profile's whole catalog and watch state, with every derived list the screens show. The server
  * applied the profile's ceilings before any of it arrived. [kids] are the kids' titles an adult who
  * hides them asked for with the Kids pill: found by id and shown under that pill alone, so no other
- * list, count or Home row holds them.
+ * list or count holds them.
  */
 class Catalog(
     items: List<Item> = emptyList(),
@@ -159,50 +146,6 @@ class Catalog(
         val duration = durationMs(id) ?: return null
         return maxOf(0, duration - watch[id]!!.positionMs)
     }
-
-    val continueWatching: List<Item>
-        get() =
-            watch.values
-                .filter { isInProgress(it.itemId) && items[it.itemId] != null }
-                .sortedByDescending { it.lastPlayedAt ?: EPOCH }
-                .mapNotNull { items[it.itemId] }
-
-    /** Home's In progress: [continueWatching] and the in-progress [videos], latest played first. */
-    fun continueWatching(videos: List<YouTubeVideo>): List<Resumable> =
-        (continueWatching.map { Resumable.Title(it) to watch[it.id]?.lastPlayedAt } +
-                videos.map { Resumable.Video(it) to it.lastPlayedAt })
-            .sortedByDescending { it.second ?: EPOCH }
-            .map { it.first }
-
-    fun homeLead(videos: List<YouTubeVideo>): HomeLead =
-        continueWatching(videos).let { HomeLead(it.firstOrNull(), it.drop(1)) }
-
-    /** For each show whose latest play finished an episode, the episode after it. */
-    val nextUp: List<Item>
-        get() =
-            items.values
-                .filter { it.kind == ItemKind.show }
-                .mapNotNull { show ->
-                    val episodes = episodes(show.id).filter { it.seasonNumber != 0 }
-                    if (episodes.any { isInProgress(it.id) }) return@mapNotNull null
-                    val latest =
-                        latestPlayed(episodes)?.takeIf { isWatched(it.id) }
-                            ?: return@mapNotNull null
-                    val next =
-                        episodes.drop(episodes.indexOf(latest) + 1).firstOrNull {
-                            !isWatched(it.id)
-                        } ?: return@mapNotNull null
-                    next to (watch[latest.id]?.lastPlayedAt ?: EPOCH)
-                }
-                .sortedByDescending { it.second }
-                .map { it.first }
-
-    val recentlyAdded: List<Item>
-        get() =
-            items.values
-                .filter { it.kind == ItemKind.movie || it.kind == ItemKind.show }
-                .sortedByDescending { it.addedAt }
-                .take(20)
 
     /** The episode Play or Resume starts for a show or season. */
     fun resumeTarget(id: String): Item? {

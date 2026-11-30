@@ -712,5 +712,8 @@ class AppModel(
     companion object {
         /** The key the replica's queue keeps the server at [base]'s last Me under. */
         fun keptMe(base: String) = "me $base"
+
+        /** The key the replica's queue keeps [profileId]'s last Home from [base] under. */
+        fun keptHome(base: String, profileId: String) = "home $base $profileId"
     }
 }

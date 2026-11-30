@@ -4,7 +4,6 @@ import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.WatchState
-import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -167,68 +166,6 @@ class CatalogTest {
     fun aWatchedTitlePlayedAgainPartwayIsInProgress() {
         val c = catalog(Json.watch(1, position = 600_000, watched = true))
         assertTrue(c.isInProgress("1"))
-        assertEquals(listOf("1"), c.continueWatching.map { it.id })
-    }
-
-    @Test
-    fun inProgressMergesVideosAndTitlesLatestPlayedFirst() {
-        val c =
-            catalog(
-                Json.watch(1, position = 600_000, played = "2025-05-02T00:00:00Z"),
-                Json.watch(102, position = 60_000, played = "2025-05-04T00:00:00Z"),
-            )
-        val video =
-            Serializer.kotlinxSerializationJson.decodeFromString(
-                YouTubeVideo.serializer(),
-                """{"id":"900","libraryId":"2","channelId":"30","channelTitle":"Workbench",""" +
-                    """"title":"Lathe","watched":true,"positionMs":5000,"addedAt":"${Json.T}",""" +
-                    """"lastPlayedAt":"2025-05-03T00:00:00Z"}""",
-            )
-        assertEquals(
-            listOf(
-                Resumable.Title(c.item("102")!!),
-                Resumable.Video(video),
-                Resumable.Title(c.item("1")!!),
-            ),
-            c.continueWatching(listOf(video)),
-        )
-    }
-
-    @Test
-    fun homeRowsComeFromWatchState() {
-        val c =
-            catalog(
-                Json.watch(1, position = 600_000, played = "2025-05-02T00:00:00Z"),
-                Json.watch(102, position = 60_000, played = "2025-05-03T00:00:00Z"),
-                Json.watch(401, watched = true, played = "2025-05-01T00:00:00Z"),
-            )
-        assertEquals(listOf("102", "1"), c.continueWatching.map { it.id })
-        // Severance has an episode in progress, so it is not Next up; Bluey has nothing after.
-        assertEquals(emptyList<Long>(), c.nextUp.map { it.id })
-        val next = catalog(Json.watch(101, watched = true)).nextUp
-        assertEquals(listOf("102"), next.map { it.id })
-        assertEquals(listOf("20", "1", "2", "10", "3"), c.recentlyAdded.map { it.id })
-    }
-
-    @Test
-    fun theHeroIsTheMostRecentInProgressAndNextUpIsNeverItsFallback() {
-        val none = catalog(Json.watch(101, watched = true))
-        assertNull(none.homeLead(emptyList()).hero)
-        assertTrue(none.homeLead(emptyList()).also.isEmpty())
-        assertEquals(listOf("102"), none.nextUp.map { it.id })
-
-        val one = catalog(Json.watch(1, position = 600_000))
-        assertEquals(Resumable.Title(one.item("1")!!), one.homeLead(emptyList()).hero)
-        assertTrue(one.homeLead(emptyList()).also.isEmpty())
-
-        val several =
-            catalog(
-                Json.watch(1, position = 600_000, played = "2025-05-02T00:00:00Z"),
-                Json.watch(102, position = 60_000, played = "2025-05-04T00:00:00Z"),
-            )
-        val lead = several.homeLead(emptyList())
-        assertEquals(Resumable.Title(several.item("102")!!), lead.hero)
-        assertEquals(listOf<Resumable>(Resumable.Title(several.item("1")!!)), lead.also)
     }
 
     @Test
@@ -237,7 +174,6 @@ class CatalogTest {
         val flagged = item(Json.item("2", "movie", "Flow").dropLast(1) + ""","kidsContent":true}""")
         val fresh = c.with(flagged)
         assertEquals(true, fresh.item("2")?.kidsContent)
-        assertEquals(c.recentlyAdded.size, fresh.recentlyAdded.size)
         assertTrue(fresh.isInProgress("1"))
         val added = c.with(item(Json.item("99", "movie", "New")))
         assertEquals("New", Catalog.title(added.item("99")!!))
@@ -501,11 +437,8 @@ class CatalogTest {
     }
 
     @Test
-    fun heldKidsTitlesNeverReachHomeOrTheFilters() {
+    fun heldKidsTitlesNeverReachTheFilters() {
         val c = holding(Json.watch(501, position = 1000))
-        assertTrue(c.recentlyAdded.none { it.id in setOf("5", "30") })
-        assertTrue(c.continueWatching.none { it.id == "501" })
-        assertTrue(c.nextUp.none { it.id == "501" })
         assertEquals(listOf("Drama"), c.genres(ItemKind.show).map { it.name })
         assertEquals(
             c.grid(ItemKind.show).map { it.id },

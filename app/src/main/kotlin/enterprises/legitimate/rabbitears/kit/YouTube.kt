@@ -81,21 +81,6 @@ class YouTubeModel(
             .orEmpty()
     }
 
-    /** Home's New from your channels. */
-    suspend fun newFromChannels(): List<YouTubeVideo> =
-        videos(VideoSort.Newest, unwatched = true, limit = NEW)
-
-    /** Home's In progress: every video with a resume position, latest played first. */
-    suspend fun inProgress(): List<YouTubeVideo> = read { db, me ->
-        YouTubeRows.videos(
-                db,
-                me,
-                YouTubeRows.VideoFilter(inProgress = true, sort = "played", limit = PAGE),
-            )
-            .first
-    }
-        .orEmpty()
-
     suspend fun loadChannels(sort: ChannelSort = ChannelSort.Title) {
         channels =
             read { db, me -> YouTubeRows.channels(db, me, sort = sort.api.value) } ?: channels
@@ -181,7 +166,6 @@ class YouTubeModel(
         const val PAGE = 200
         /** The longest search sent; the rest is cut. */
         const val QUERY = 200
-        const val NEW = 20
     }
 }
 

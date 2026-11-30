@@ -150,8 +150,6 @@ class CatalogModelTest {
         )
         assertEquals(listOf(uid(30)), c.grid(ItemKind.show, kids()).map { it.id })
         assertEquals(listOf(uid(32)), c.episodes(uid(30)).map { it.id })
-        assertTrue(c.recentlyAdded.none { it.id == uid(30) })
-        assertTrue(c.continueWatching.isEmpty())
         assertTrue("no request is made", server.calls.isEmpty())
     }
 
@@ -262,12 +260,11 @@ class CatalogModelTest {
             )
         }
         val model = loaded(replica, 1)
-        assertEquals(listOf(uid(20)), model.catalog.continueWatching.map { it.id })
+        assertTrue(model.catalog.isInProgress(uid(20)))
         model.dismiss(model.catalog.item(uid(20))!!)
         assertNull(model.error)
         assertFalse(model.catalog.isInProgress(uid(20)))
         assertTrue(model.catalog.isWatched(uid(20)))
-        assertTrue(model.catalog.continueWatching.isEmpty())
         assertEquals(
             "2026-02-01T00:00Z",
             model.catalog.watchState(uid(20))!!.lastPlayedAt.toString(),

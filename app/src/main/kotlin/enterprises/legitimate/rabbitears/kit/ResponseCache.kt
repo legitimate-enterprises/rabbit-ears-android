@@ -338,8 +338,8 @@ class ResponseCache(private val directory: File, private val downloads: Download
 
         /**
          * Reads never kept: what something waits on to change or what changes with the time, Me,
-         * which names the active profile, a link's token, and the watch state and up next the
-         * downloads answer offline from this device's own plays.
+         * which names the active profile, a link's token, the watch state and up next the downloads
+         * answer offline from this device's own plays, and Home, which the replica's queue keeps.
          */
         private val ASKED =
             listOf(
@@ -347,6 +347,7 @@ class ResponseCache(private val directory: File, private val downloads: Download
                 "events",
                 "profiles/*/watch-state/*",
                 "profiles/*/up-next/*",
+                "profiles/*/home",
                 "playback/sessions",
                 "playback/sessions/*",
                 "watch-together",

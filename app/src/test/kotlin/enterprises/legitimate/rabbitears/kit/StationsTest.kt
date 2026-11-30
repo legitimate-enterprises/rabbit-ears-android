@@ -244,13 +244,12 @@ class StationsModelTest {
     }
 
     @Test
-    fun loadingOneKindKeepsTheOthersAndOnNowMixesEveryKindOnTheAir() = runBlocking {
+    fun loadingOneKindKeepsTheOthers() = runBlocking {
         val model = stationsModel(fixture.stationHousehold())
         model.load(PlaylistKind.movies)
         assertEquals(ids(5, 11), model.stations.map { it.id })
         model.load(PlaylistKind.music)
         assertEquals(ids(5, 11, 8), model.stations.map { it.id })
-        assertEquals(ids(5, 8), model.onNow.map { it.id })
     }
 
     /**
