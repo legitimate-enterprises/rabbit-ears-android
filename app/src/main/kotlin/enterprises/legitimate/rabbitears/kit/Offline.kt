@@ -22,13 +22,13 @@ fun LocalWatch.asWatchState(): WatchState {
     return WatchState(itemId, positionMs, watched, 0, at, editionId, at)
 }
 
-/**
- * What Shuffle may play of [titles]: those with a file, and only those on the device while the
- * server is known to be out of reach, as the catalog may then hold kept answers.
- */
+/** What Shuffle may play of [titles]: those with a file that [plays]. */
 fun OfflineLibrary?.playable(titles: List<Item>): List<Item> = titles.filter {
-    it.unavailable != true && (this == null || !isUnreachable || has(it.id))
+    it.unavailable != true && plays(it.id)
 }
+
+/** Whether the title may play: any while the server is in reach, else only one on the device. */
+fun OfflineLibrary?.plays(itemId: String) = this == null || !isUnreachable || has(itemId)
 
 /**
  * What one profile has on this device, in the shapes the server answers with, so the usual models

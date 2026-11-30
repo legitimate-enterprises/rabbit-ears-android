@@ -124,6 +124,7 @@ import enterprises.legitimate.rabbitears.kit.UP_NEXT_SECONDS
 import enterprises.legitimate.rabbitears.kit.UpNextPlay
 import enterprises.legitimate.rabbitears.kit.local
 import enterprises.legitimate.rabbitears.kit.nextEpisode
+import enterprises.legitimate.rabbitears.kit.plays
 import enterprises.legitimate.rabbitears.kit.upNext
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlin.math.roundToInt
@@ -282,7 +283,9 @@ private fun PlayerScreen(route: Route.Player) {
         else
             scope.launch {
                 val next =
-                    upNext(nav.catalog.replica, nav.catalog.profileId, route.itemId, route.run)
+                    upNext(nav.catalog.replica, nav.catalog.profileId, route.itemId, route.run) {
+                        nav.catalog.offline.plays(it)
+                    }
                 if (next == null) nav.back() else upNext = next
             }
     }

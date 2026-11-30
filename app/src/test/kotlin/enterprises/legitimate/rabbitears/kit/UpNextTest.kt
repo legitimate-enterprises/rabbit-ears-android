@@ -50,8 +50,12 @@ class UpNextTest {
         rows(db)
     }
 
-    private suspend fun next(replica: Replica, item: Int, run: PlaylistRun? = null) =
-        upNext(replica, uid(1), uid(item), run)
+    private suspend fun next(
+        replica: Replica,
+        item: Int,
+        run: PlaylistRun? = null,
+        plays: (String) -> Boolean = { true },
+    ) = upNext(replica, uid(1), uid(item), run, plays)
 
     private fun row(item: Int, kind: String = "episode") =
         Serializer.kotlinxSerializationJson.decodeFromString<PlaylistPlayOrderItem>(
@@ -129,6 +133,23 @@ class UpNextTest {
         }
         val rows = listOf(60, 61).map { row(it, "movie") }
         assertNull(next(replica, 60, PlaylistRun(uid(4), rows, 0)))
+    }
+
+    @Test
+    fun onlyWhatTheDeviceCanPlayIsOffered() = runBlocking {
+        val replica = library { db ->
+            db.item(24, "episode", "Fourth", parent = 11, season = 1, episode = 4)
+            db.playable(24)
+        }
+        val onDevice = setOf(uid(24))
+        assertNull(
+            "Third is not on the device, and Fourth is not skipped to",
+            next(replica, 21) { it in onDevice },
+        )
+        val rows = listOf(21, 23, 24).map { row(it) }
+        val next = next(replica, 21, PlaylistRun(null, rows, 0)) { it in onDevice }
+        assertEquals("a run skips the rows the device lacks", uid(24), next?.itemId)
+        assertEquals(2, next?.run?.index)
     }
 
     @Test

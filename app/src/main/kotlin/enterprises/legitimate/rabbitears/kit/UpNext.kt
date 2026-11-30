@@ -15,16 +15,20 @@ data class UpNextPlay(
 )
 
 /**
- * What follows [itemId] for [profile], as getUpNext answers: from [run] its next row, otherwise the
- * episode, film or video after it; null for nothing, a title the profile may not see, or an unread
- * replica.
+ * What follows [itemId] for [profile], as getUpNext answers: from [run] its next row that [plays],
+ * otherwise the episode, film or video after it while it [plays]; null for nothing, a title the
+ * profile may not see, or an unread replica.
  */
 suspend fun upNext(
     replica: Replica,
     profile: String,
     itemId: String,
     run: PlaylistRun?,
-): UpNextPlay? = runCatching { replica.read { UpNext.next(itemId, run, profile, it) } }.getOrNull()
+    plays: (String) -> Boolean = { true },
+): UpNextPlay? = runCatching {
+    replica.read { UpNext.next(itemId, run, profile, it, plays) }
+}
+    .getOrNull()
 
 internal object UpNext {
     private class Next(val id: String, var title: String) {
@@ -33,7 +37,13 @@ internal object UpNext {
     }
 
     /** Only what has a file on disk counts. */
-    fun next(id: String, run: PlaylistRun?, profile: String, db: SQLiteConnection): UpNextPlay? {
+    fun next(
+        id: String,
+        run: PlaylistRun?,
+        profile: String,
+        db: SQLiteConnection,
+        plays: (String) -> Boolean = { true },
+    ): UpNextPlay? {
         val seen =
             db.rows(
                 "SELECT 1 FROM item WHERE id = ? AND id $SEEN_BY",
@@ -57,10 +67,10 @@ internal object UpNext {
                         "video" -> CHANNEL_VIDEOS to VIDEO_ORDER
                         else -> return null
                     }
-                val after = ReplicaRows.next(db, from, order, id, profile) ?: return null
-                titled(after, profile, db)
-            } else if (run.playlistId == null) nextShuffled(run, profile, db)
-            else nextRow(id, run, run.playlistId, profile, db)
+                val after = ReplicaRows.next(db, from, order, id, profile)?.takeIf(plays)
+                titled(after ?: return null, profile, db)
+            } else if (run.playlistId == null) nextShuffled(run, profile, db, plays)
+            else nextRow(id, run, run.playlistId, profile, db, plays)
         next ?: return null
         val row = next.index?.let { run?.rows?.getOrNull(it) }
         return if (row != null)
@@ -69,9 +79,15 @@ internal object UpNext {
     }
 
     /** A Shuffle's next row the profile may see with a file on disk; nothing follows its last. */
-    private fun nextShuffled(run: PlaylistRun, profile: String, db: SQLiteConnection): Next? {
+    private fun nextShuffled(
+        run: PlaylistRun,
+        profile: String,
+        db: SQLiteConnection,
+        plays: (String) -> Boolean,
+    ): Next? {
         for (index in run.index + 1 until run.rows.size) {
             val id = run.rows[index].itemId
+            if (!plays(id)) continue
             val playable =
                 db.rows(
                         "SELECT NOT ${ReplicaRows.unavailable("i.id")} FROM item i WHERE i.id = ? AND i.id $SEEN_BY",
@@ -99,6 +115,7 @@ internal object UpNext {
         playlist: String,
         profile: String,
         db: SQLiteConnection,
+        plays: (String) -> Boolean,
     ): Next? {
         val reached =
             db.rows(
@@ -127,7 +144,9 @@ internal object UpNext {
         val at =
             if (run.index in rows.indices && rows[run.index].item == id) run.index
             else rows.indexOfFirst { it.item == id }.takeIf { it >= 0 } ?: return null
-        val index = (at + 1 until rows.size).firstOrNull { !rows[it].gone } ?: return null
+        val index =
+            (at + 1 until rows.size).firstOrNull { !rows[it].gone && plays(rows[it].item) }
+                ?: return null
         val next = titled(rows[index].item, profile, db) ?: return null
         rows[index].edition?.let { edition ->
             next.editionId = Uid.text(edition)
