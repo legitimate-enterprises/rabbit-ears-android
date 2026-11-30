@@ -186,7 +186,7 @@ fun StationTile(station: Station, modifier: Modifier = Modifier, onNow: Boolean 
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        CaptionLines(Stations.caption(station.onAir, station.kind))
+        CaptionLines(Stations.caption(station.onAir, station.kind, LocalNav.current.app.serverZone))
     }
 }
 
@@ -218,7 +218,9 @@ private fun StationRow(station: Station) {
                 )
                 if (station.smart == true) SmartMark()
             }
-            CaptionLines(Stations.caption(station.onAir, station.kind))
+            CaptionLines(
+                Stations.caption(station.onAir, station.kind, LocalNav.current.app.serverZone),
+            )
         }
     }
 }
@@ -281,8 +283,7 @@ private fun orderName(o: StationOrder) =
         StationOrder.random -> "Shuffled"
     }
 
-private fun time(at: OffsetDateTime) =
-    Stations.time(at, ZoneId.systemDefault(), Locale.getDefault())
+private fun time(at: OffsetDateTime, zone: ZoneId) = Stations.time(at, zone, Locale.getDefault())
 
 @Composable
 fun StationScreen(id: String) {
@@ -299,7 +300,7 @@ fun StationScreen(id: String) {
         }
     val programs by
         produceState<List<StationProgram>?>(null, id, station?.modifiedAt) {
-            value = model.schedule(id, LocalDate.now())
+            value = model.schedule(id, LocalDate.now(nav.app.serverZone))
         }
     val wide = LocalWidth.current != WidthClass.Compact
     // Use rules asks first, then edits new rules; Edit rules opens the saved ones.
@@ -399,7 +400,10 @@ fun StationScreen(id: String) {
                 else "Plays in order"
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(order, color = Palette.secondary)
-                Text(Stations.caption(station.onAir, station.kind).joinToString(". "))
+                Text(
+                    Stations.caption(station.onAir, station.kind, LocalNav.current.app.serverZone)
+                        .joinToString(". "),
+                )
             }
         }
         if (owned) {
@@ -436,7 +440,7 @@ private fun ScheduleRow(p: StationProgram, on: Boolean) {
     val color = if (on) Palette.accent else if (past) Palette.dim else Palette.text
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            time(p.startsAt),
+            time(p.startsAt, LocalNav.current.app.serverZone),
             Modifier.width(88.dp),
             color = if (on) Palette.accent else Palette.dim,
             fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,

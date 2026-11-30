@@ -1159,7 +1159,7 @@ private fun StationPlayerScreen(station: Station) {
     }
     val fade = controlsAlpha(shown, idle)
     val onAir = tuner.onAir
-    val lines = Stations.caption(onAir, station.kind)
+    val lines = Stations.caption(onAir, station.kind, LocalNav.current.app.serverZone)
     val onPip = pipActivity?.let {
         {
             runCatching { it.enterPictureInPictureMode(pipParams(output.aspect, bounds, true)) }

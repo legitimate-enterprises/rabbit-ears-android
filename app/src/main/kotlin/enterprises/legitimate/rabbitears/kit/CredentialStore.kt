@@ -10,6 +10,8 @@ interface CredentialStore {
     var server: String?
     /** What [server] last called itself. */
     var serverName: String?
+    /** The IANA zone [server] last said it keeps local time in. */
+    var serverZone: String?
     var token: String?
 
     /** The [LocalData.SCHEMA] of what this device keeps; null before any was recorded. */

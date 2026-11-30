@@ -125,7 +125,13 @@ class Navigator(
     }
     val collections by lazy { CollectionsModel(catalog.replica, catalog.profileId) }
     val stations by lazy {
-        StationsModel(catalog.api, catalog.replica, catalog.queue, catalog.profileId)
+        StationsModel(
+            catalog.api,
+            catalog.replica,
+            catalog.queue,
+            catalog.profileId,
+            zone = { app.serverZone },
+        )
     }
     val occasions by lazy { OccasionsModel(catalog.replica, catalog.profileId) }
     val home by lazy { HomeModel(catalog.api, catalog.replica, catalog.profileId) }

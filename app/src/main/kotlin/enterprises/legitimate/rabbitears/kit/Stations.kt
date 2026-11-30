@@ -47,7 +47,7 @@ val StationProgram.title: String
 
 /** The station lines tiles, pages and the player share; the client computes no schedule. */
 object Stations {
-    /** `4:00 PM` in the device's zone and locale. */
+    /** `4:00 PM` in [zone], the server's, and the device's locale. */
     fun time(at: OffsetDateTime, zone: ZoneId, locale: Locale): String =
         at.atZoneSameInstant(zone)
             .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
@@ -59,7 +59,7 @@ object Stations {
     fun caption(
         onAir: StationOnAir,
         kind: PlaylistKind,
-        zone: ZoneId = ZoneId.systemDefault(),
+        zone: ZoneId,
         locale: Locale = Locale.getDefault(),
     ): List<String> {
         val next = onAir.next
@@ -147,7 +147,7 @@ class StationsModel(
     private val queue: ActionQueue,
     val profileId: String,
     private val now: () -> Instant = Instant::now,
-    /** Whose days and hours a schedule's days, ranges and dates are. */
+    /** Whose days and hours a schedule's days, ranges and dates are: the server's. */
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val sleep: suspend (Instant) -> Unit = {
         delay(maxOf(0, Duration.between(Instant.now(), it).toMillis()))

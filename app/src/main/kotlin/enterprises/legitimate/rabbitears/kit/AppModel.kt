@@ -19,6 +19,7 @@ import enterprises.legitimate.rabbitears.api.models.SignInResult
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.UnlockRequest
 import java.io.File
+import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -167,14 +168,25 @@ class AppModel(
         return check.copy(allowed = true).also { checked = it }
     }
 
-    private fun nameServer(name: String?) {
+    private fun nameServer(name: String?, zone: String? = null) {
         serverName = name?.takeIf { it.isNotBlank() }
         store.serverName = serverName
+        store.serverZone = zone
     }
 
-    /** Best effort: a server out of reach keeps the name last stored. */
+    /**
+     * The zone station days and hours are in: the server's, else, when it names none, this
+     * device's.
+     */
+    val serverZone: ZoneId
+        get() =
+            store.serverZone?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+                ?: ZoneId.systemDefault()
+
+    /** Best effort: a server out of reach keeps the name and zone last stored. */
     private suspend fun refreshName(api: Api) {
-        runCatching { api.call { system.getHealth() } }.onSuccess { nameServer(it.serverName) }
+        runCatching { api.call { system.getHealth() } }
+            .onSuccess { nameServer(it.serverName, it.timeZone) }
     }
 
     /**

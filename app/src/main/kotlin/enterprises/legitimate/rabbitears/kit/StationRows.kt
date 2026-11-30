@@ -20,8 +20,8 @@ import java.util.Locale
 
 /**
  * Stations and their programs from the replica, as getStation, listStations and listStationSchedule
- * answer them for one profile. Days and time ranges are read in [ZoneId] zone, this device's, where
- * the server reads its own.
+ * answer them for one profile. Days and time ranges are read in [ZoneId] zone, the server's, as it
+ * reads them.
  */
 object StationRows {
     /**

@@ -8,6 +8,7 @@ import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.kit.AppModel.Phase
 import java.io.IOException
 import java.nio.file.Files
+import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -578,6 +579,24 @@ class AppModelTest {
         app.signIn("192.168.1.30", "a@example.com", "pw")
         assertNull(store.serverName)
         assertEquals("Rabbit Ears", app.placeName("192.168.1.30"))
+    }
+
+    @Test
+    fun theServersZoneIsKeptAndTheDevicesStandsInOnlyWithoutOne() = runBlocking {
+        stored(Json.me())
+        server.on(
+            "GET /health",
+            body = health("Home").removeSuffix("}") + ""","timeZone":"Asia/Tokyo"}""",
+        )
+        app.restore()
+        assertEquals(ZoneId.of("Asia/Tokyo"), app.serverZone)
+        server.on("GET /health", 503)
+        val again = AppModel(store, "Pixel 9", server.http)
+        again.restore()
+        assertEquals("kept across launches", ZoneId.of("Asia/Tokyo"), again.serverZone)
+        server.on("GET /health", body = health("Home"))
+        again.restore()
+        assertEquals(ZoneId.systemDefault(), again.serverZone)
     }
 
     @Test

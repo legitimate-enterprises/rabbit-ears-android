@@ -841,7 +841,12 @@ private fun StationMini(player: MusicPlayer, tuner: StationTuner) {
                 )
                 Text(
                     song?.let { "${it.artistName} · ${tuner.station.name}" }
-                        ?: Stations.caption(tuner.onAir, PlaylistKind.music).first(),
+                        ?: Stations.caption(
+                                tuner.onAir,
+                                PlaylistKind.music,
+                                LocalNav.current.app.serverZone,
+                            )
+                            .first(),
                     fontSize = 12.sp,
                     color = Palette.secondary,
                     maxLines = 1,
@@ -910,7 +915,12 @@ private fun StationNowPlaying(player: MusicPlayer, tuner: StationTuner) {
                 if (song == null) {
                     StationIdentity(name, art, big = true, imageUrl = tuner.station.imageUrl)
                     Text(
-                        Stations.caption(tuner.onAir, PlaylistKind.music).first(),
+                        Stations.caption(
+                                tuner.onAir,
+                                PlaylistKind.music,
+                                LocalNav.current.app.serverZone,
+                            )
+                            .first(),
                         Modifier.fillMaxWidth(),
                         color = Palette.secondary,
                         textAlign = TextAlign.Center,
