@@ -97,7 +97,7 @@ auth="Authorization: Bearer fake-access-token"
 expected="POST https://oauth2.googleapis.com/token
 POST $api/androidpublisher/v3/$app $auth {}
 POST $api/upload/androidpublisher/v3/$app/e1/bundles?uploadType=media ${auth}Content-Type: application/octet-stream @app/build/outputs/bundle/release/app-release.aab
-PUT $api/androidpublisher/v3/$app/e1/tracks/qa $auth {\"releases\":[{\"versionCodes\":[\"7\"],\"status\":\"completed\"}]}
+PUT $api/androidpublisher/v3/$app/e1/tracks/internal $auth {\"releases\":[{\"versionCodes\":[\"7\"],\"status\":\"completed\"}]}
 POST $api/androidpublisher/v3/$app/e1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW $auth"
 [ "$(cat "$tmp/log")" = "$expected" ] || fail "requests were:
 $(cat "$tmp/log")"

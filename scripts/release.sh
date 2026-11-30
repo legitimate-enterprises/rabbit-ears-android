@@ -25,9 +25,9 @@ done
 [ -n "${RUNNER_TEMP:-}" ] || die "RUNNER_TEMP is not set; this runs only in a GitHub Actions job"
 
 # Play knows the app by its applicationId, fixed for good by the first
-# upload. "qa" is the Play Developer API's name for Internal testing.
+# upload. "internal" is the Play Developer API's name for Internal testing.
 package=enterprises.legitimate.rabbitears
-track=qa
+track=internal
 bundle=app/build/outputs/bundle/release/app-release.aab
 edits="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$package/edits"
 uploads="https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/$package/edits"
