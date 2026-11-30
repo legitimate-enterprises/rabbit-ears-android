@@ -23,11 +23,13 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -433,18 +435,17 @@ class SyncEndToEndTest {
                 api.call { stations.listStations(limit = 200, offset = offset ?: 0) }
                     .let { it.items to it.nextOffset }
             }
-            assertTrue(
-                "the made station has programs",
-                listed.single { it.id == made.id }.onAir.next != null,
-            )
+            val next = listed.single { it.id == made.id }.onAir.next
+            assertNotNull("the made station has programs", next)
             assertEquals(listed.map(::station), model.stations.map(::station))
-            val today = LocalDate.now()
+            // A movie station starts on the hour, so late in the evening its first is tomorrow's.
+            val day = next!!.startsAt.atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
             val schedule = pages { offset ->
-                api.call { stations.listStationSchedule(made.id, today, 200, offset ?: 0) }
+                api.call { stations.listStationSchedule(made.id, day, 200, offset ?: 0) }
                     .let { it.items to it.nextOffset }
             }
             assertTrue(schedule.isNotEmpty())
-            assertEquals(schedule.map(::program), model.schedule(made.id, today)?.map(::program))
+            assertEquals(schedule.map(::program), model.schedule(made.id, day)?.map(::program))
             app.signOut()
         } finally {
             directory.deleteRecursively()
