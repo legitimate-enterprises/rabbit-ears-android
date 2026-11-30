@@ -124,6 +124,34 @@ class StationsOfflineTest {
             )
         }
 
+    /** Create and add: the entry goes on the made station's own playlist behind its creation. */
+    @Test
+    fun aTitleAddedToAStationMadeOfflineWaitsInTheQueueBehindIt() = runBlocking {
+        fixture
+            .v1 { db ->
+                db.account(1, "Avery")
+                db.item(20, "movie", "Dune", rating = "PG-13")
+            }
+            .close()
+        val app = launch()
+        val session = app.sync!!
+        val profile = app.activeProfile!!.id
+        val made =
+            StationsModel(app.api!!, session.replica, session.queue, profile)
+                .create("Movie Night", PlaylistKind.movies)!!
+        val playlists = PlaylistsModel(app.api!!, session.replica, session.queue, profile)
+
+        assertTrue(playlists.error, playlists.add(uid(20), made.playlistId))
+        assertEquals(listOf(uid(20)), playlists.entries(made.playlistId)?.map { it.itemId })
+        assertEquals(
+            listOf("createStation", "addPlaylistEntry"),
+            session.replica.read { db ->
+                db.rows("SELECT operation_id FROM queue.action ORDER BY seq") { it.getText(0) }
+            },
+        )
+        assertTrue(server.calls.none { "playlists" in it.route })
+    }
+
     @Test
     fun aColdStartWithNoServerShowsTheOccasionsInSeason() = runBlocking {
         fixture
