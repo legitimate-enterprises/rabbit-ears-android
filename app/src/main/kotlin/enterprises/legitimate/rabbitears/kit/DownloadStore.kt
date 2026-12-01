@@ -79,14 +79,19 @@ data class StoredTitle(
         get() = if (sizeBytes <= 0) 0.0 else minOf(1.0, receivedBytes.toDouble() / sizeBytes)
 }
 
-/** One profile's downloads settings on this device; [keep] is keep-after-watched by library. */
+/**
+ * One profile's downloads settings on this device; [keep] is keep-after-watched by library, and a
+ * null [quality] defers to [DeviceDownloadSettings.quality].
+ */
 @Serializable
 data class ProfileDownloadSettings(
     val preferLocal: Boolean = true,
     val keep: Map<String, Boolean> = emptyMap(),
     val dontAskBig: Boolean = false,
+    val quality: DownloadQuality? = null,
 )
 
+/** [quality] is the default of a profile with none of its own. */
 @Serializable
 data class DeviceDownloadSettings(
     val wifiOnly: Boolean = true,
@@ -200,6 +205,9 @@ class DownloadStore(
         get() = state.device
 
     fun settings(profileId: String) = state.profiles[profileId] ?: ProfileDownloadSettings()
+
+    /** The quality a download asks with first for [profileId]. */
+    fun quality(profileId: String) = settings(profileId).quality ?: device.quality
 
     fun setDevice(settings: DeviceDownloadSettings) = update { it.copy(device = settings) }
 

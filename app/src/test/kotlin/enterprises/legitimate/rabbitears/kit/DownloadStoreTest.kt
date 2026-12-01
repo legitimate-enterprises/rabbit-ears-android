@@ -311,6 +311,34 @@ class DownloadStoreTest {
     }
 
     @Test
+    fun qualityIsTheProfilesThenThisDevicesThenOriginal() {
+        assertEquals(DownloadQuality.original, store.quality("1"))
+        store.setDevice(store.device.copy(quality = DownloadQuality._1080p))
+        assertEquals("a profile with none of its own", DownloadQuality._1080p, store.quality("1"))
+        store.setSettings("1", store.settings("1").copy(quality = DownloadQuality._720p))
+        store.setSettings("2", store.settings("2").copy(quality = DownloadQuality.original))
+        assertEquals(DownloadQuality._720p, store.quality("1"))
+        assertEquals(DownloadQuality.original, store.quality("2"))
+        assertEquals(DownloadQuality._1080p, store.quality("3"))
+        assertEquals("the device's is left as it was", DownloadQuality._1080p, store.device.quality)
+        store.flush()
+        val again = DownloadStore(dir)
+        assertEquals(DownloadQuality._720p, again.quality("1"))
+        assertEquals(DownloadQuality.original, again.quality("2"))
+    }
+
+    @Test
+    fun aStateWrittenBeforeProfileQualityReadsTheDevicesForEveryProfile() {
+        val old = Files.createTempDirectory("downloads").toFile()
+        File(old, "state.json")
+            .writeText("""{"profiles":{"1":{"preferLocal":false}},"device":{"quality":"1080p"}}""")
+        val store = DownloadStore(old)
+        assertEquals(DownloadQuality._1080p, store.quality("1"))
+        assertEquals(DownloadQuality._1080p, store.quality("2"))
+        assertFalse(store.settings("1").preferLocal)
+    }
+
+    @Test
     fun changesAreWrittenByTheWriterAndSeveralShareOneWrite() {
         val queued = mutableListOf<Runnable>()
         val store = DownloadStore(dir, writer = { queued += it })

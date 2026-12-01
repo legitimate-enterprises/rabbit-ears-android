@@ -120,7 +120,7 @@ private fun label(quality: DownloadQuality) =
     }
 
 /**
- * Asks the quality, with this device's default picked, then what the request holds; a big one is
+ * Asks the quality, with the profile's default picked, then what the request holds; a big one is
  * confirmed with its count and size, and may stop asking for the profile.
  */
 @Composable
@@ -131,7 +131,7 @@ fun DownloadDialog(ask: DownloadAsk, onDone: () -> Unit) {
     val profileId = nav.catalog.profileId
     val scope = rememberCoroutineScope()
     val choices = if (ask.music) MUSIC_QUALITIES else VIDEO_QUALITIES
-    val default = downloads.store.device.quality
+    val default = downloads.store.quality(profileId)
     var quality by remember {
         mutableStateOf(
             if (default in choices) default
@@ -354,7 +354,9 @@ fun DownloadsPreferences() {
     Text("Quality", style = MaterialTheme.typography.titleMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         VIDEO_QUALITIES.forEach { q ->
-            Chip(label(q), device.quality == q) { store.setDevice(device.copy(quality = q)) }
+            Chip(label(q), store.quality(profileId) == q) {
+                store.setSettings(profileId, settings.copy(quality = q))
+            }
         }
     }
     Text("Room on this phone", style = MaterialTheme.typography.titleMedium)
