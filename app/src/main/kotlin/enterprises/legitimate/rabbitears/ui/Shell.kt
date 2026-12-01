@@ -395,7 +395,9 @@ private fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp,
             is Route.Video -> VideoScreen(route.id)
             is Route.Station -> StationScreen(route.id)
             is Route.StationEditor -> StationEditor(route.stationId)
-            Route.Preferences -> Preferences()
+            is Route.Preferences -> Preferences(route.section)
+            Route.Password -> ChangePassword()
+            Route.Pin -> ChangePin()
             Route.Friends -> Friends()
             else ->
                 if (LocalNav.current.catalog.unavailable) LibraryUnavailable()

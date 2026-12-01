@@ -324,15 +324,19 @@ private fun StatusBadge(icon: Int, label: String, tint: Color = Palette.accent) 
 
 private val ALLOWANCES = listOf(2L, 5L, 10L, 25L, 50L, 100L).map { it * 1024 * 1024 * 1024 }
 
+/**
+ * Downloads' page: [profileName]'s own settings, then this device's, which every profile on it
+ * shares, then the profile's downloads.
+ */
 @Composable
-fun DownloadsPreferences() {
+fun DownloadsPreferences(profileName: String) {
     val nav = LocalNav.current
     val downloads = nav.downloads ?: return
     val store = downloads.store
     val profileId = nav.catalog.profileId
     val settings = store.settings(profileId)
     val device = store.device
-    Text("Downloads", style = MaterialTheme.typography.titleLarge)
+    Heading("For $profileName")
     Toggle(
         "Play downloads",
         "Plays what is on this phone even when your server is reachable.",
@@ -347,10 +351,7 @@ fun DownloadsPreferences() {
     ) {
         store.setSettings(profileId, settings.copy(dontAskBig = !it))
     }
-    Toggle("Wi-Fi only", "Downloads only on Wi-Fi.", device.wifiOnly) {
-        store.setDevice(device.copy(wifiOnly = it))
-        downloads.schedule()
-    }
+    KeepAfterWatched(profileId)
     Text("Quality", style = MaterialTheme.typography.titleMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         VIDEO_QUALITIES.forEach { q ->
@@ -358,6 +359,11 @@ fun DownloadsPreferences() {
                 store.setSettings(profileId, settings.copy(quality = q))
             }
         }
+    }
+    Heading("On this phone, for every profile")
+    Toggle("Wi-Fi only", "Downloads only on Wi-Fi.", device.wifiOnly) {
+        store.setDevice(device.copy(wifiOnly = it))
+        downloads.schedule()
     }
     Text("Room on this phone", style = MaterialTheme.typography.titleMedium)
     Text(
@@ -376,7 +382,6 @@ fun DownloadsPreferences() {
             }
         }
     }
-    KeepAfterWatched(profileId)
     store.requests(profileId).forEach { RequestRow(it) }
 }
 

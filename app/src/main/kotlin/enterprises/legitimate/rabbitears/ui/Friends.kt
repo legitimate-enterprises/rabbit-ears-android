@@ -58,33 +58,30 @@ private fun FriendsLoad(model: FriendsModel) {
     LaunchedEffect(model, LocalNav.current.app.live.household) { model.load() }
 }
 
-/** Preferences' Friends group, for an adult only: the friend count and requests received. */
+/** Preferences' Friends row, for an adult only: the friend count and requests received. */
 @Composable
 fun FriendsEntry() {
     val nav = LocalNav.current
     val model = nav.friends
     FriendsLoad(model)
-    Text("Friends", style = MaterialTheme.typography.titleLarge)
-    Row(
-        Modifier.fillMaxWidth().clickable { nav.open(Route.Friends) },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    LinkRow(
+        PreferenceSection.Friends.title,
+        Format.plural(model.friends.size, "friend"),
+        {
+            if (model.badge > 0)
+                Text(
+                    "${model.badge}",
+                    Modifier.background(Palette.accent, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .semantics {
+                            contentDescription = Format.plural(model.badge, "friend request")
+                        },
+                    color = Palette.onAccent,
+                    fontWeight = FontWeight.Bold,
+                )
+        },
     ) {
-        Column(Modifier.weight(1f)) {
-            Text("Friends", style = MaterialTheme.typography.titleMedium)
-            Text(Format.plural(model.friends.size, "friend"), color = Palette.secondary)
-        }
-        if (model.badge > 0)
-            Text(
-                "${model.badge}",
-                Modifier.background(Palette.accent, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                    .semantics {
-                        contentDescription = Format.plural(model.badge, "friend request")
-                    },
-                color = Palette.onAccent,
-                fontWeight = FontWeight.Bold,
-            )
+        nav.open(PreferenceSection.Friends.route)
     }
 }
 

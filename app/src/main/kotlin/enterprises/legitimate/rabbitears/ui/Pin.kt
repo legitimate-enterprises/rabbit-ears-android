@@ -1,10 +1,9 @@
 package enterprises.legitimate.rabbitears.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,20 +13,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import enterprises.legitimate.rabbitears.api.models.Account
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.setOwnPin
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
-/** Preferences' PIN: sets the active adult's own four-digit PIN, or removes the one they have. */
+/** Account's PIN page: sets the active adult's own four-digit PIN, or removes the one they have. */
 @Composable
-fun ChangePin(profile: Account, close: () -> Unit) {
-    val app = LocalNav.current.app
+fun ChangePin() {
+    val nav = LocalNav.current
+    val app = nav.app
+    val profile = app.activeProfile ?: return
     val scope = rememberCoroutineScope()
     var pin by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
@@ -39,50 +39,45 @@ fun ChangePin(profile: Account, close: () -> Unit) {
         scope.launch {
             try {
                 app.setOwnPin(pin)
-                close()
+                nav.back()
             } catch (e: AppError) {
                 error = e.message
             }
         }
     }
 
-    AlertDialog(
-        close,
-        { TextButton({ save(pin) }, enabled = valid) { Text("Save") } },
-        dismissButton = { TextButton(close) { Text("Cancel") } },
-        title = { Text(if (profile.hasPin) "Change your PIN" else "Set a PIN") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "Four digits, asked for when switching to ${profile.name} on any device.",
-                    color = Palette.secondary,
-                )
-                val digits = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
-                OutlinedTextField(
-                    pin,
-                    { pin = it.take(4) },
-                    Modifier.fillMaxWidth(),
-                    label = { Text("PIN") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = digits,
-                )
-                OutlinedTextField(
-                    confirmation,
-                    { confirmation = it.take(4) },
-                    Modifier.fillMaxWidth(),
-                    label = { Text("Confirm PIN") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = digits,
-                    isError = mismatch,
-                    supportingText = if (mismatch) ({ Text("PINs don't match.") }) else null,
-                )
-                error?.let { Text(it, color = Palette.accent) }
-                if (profile.hasPin)
-                    TextButton({ save(null) }) { Text("Remove PIN", color = Palette.accent) }
-            }
-        },
-        containerColor = Palette.raised,
-    )
+    FormPage(if (profile.hasPin) "Change your PIN" else "Set a PIN") {
+        Text(
+            "Four digits, asked for when switching to ${profile.name} on any device.",
+            color = Palette.secondary,
+        )
+        val digits = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+        OutlinedTextField(
+            pin,
+            { pin = it.take(4) },
+            Modifier.fillMaxWidth(),
+            label = { Text("PIN") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = digits,
+        )
+        OutlinedTextField(
+            confirmation,
+            { confirmation = it.take(4) },
+            Modifier.fillMaxWidth(),
+            label = { Text("Confirm PIN") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = digits,
+            isError = mismatch,
+            supportingText = if (mismatch) ({ Text("PINs don't match.") }) else null,
+        )
+        error?.let { Text(it, color = Palette.accent) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (profile.hasPin)
+                TextButton({ save(null) }) { Text("Remove PIN", color = Palette.accent) }
+            Spacer(Modifier.weight(1f))
+            Pill("Save", { save(pin) }, primary = true, enabled = valid)
+        }
+    }
 }

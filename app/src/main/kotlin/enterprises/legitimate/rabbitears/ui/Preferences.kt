@@ -5,14 +5,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -28,16 +34,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import enterprises.legitimate.rabbitears.api.models.Account
+import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.HomeRowSetting
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.kit.AppError
+import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.HomeRows
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.adminUrl
@@ -45,109 +53,347 @@ import enterprises.legitimate.rabbitears.kit.visiting
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
+/** Preferences' sections, in the order the list shows them. */
+enum class PreferenceSection(val title: String) {
+    Browsing("Browsing"),
+    Playback("Playback"),
+    Downloads("Downloads"),
+    ThisPhone("This phone"),
+    Friends("Friends"),
+    Account("Account");
+
+    /** Friends is a route of its own; the rest are pages of Preferences. */
+    val route: Route
+        get() = if (this == Friends) Route.Friends else Route.Preferences(this)
+
+    companion object {
+        /**
+         * A kid has no This phone, Friends or Account; Downloads shows where the device keeps them.
+         */
+        fun shown(kid: Boolean, downloads: Boolean) = entries.filter {
+            when (it) {
+                Browsing,
+                Playback -> true
+                Downloads -> downloads
+                ThisPhone,
+                Friends,
+                Account -> !kid
+            }
+        }
+    }
+}
+
+/** Account's rows, in the order the page shows them. */
+enum class AccountRow(val title: String) {
+    Password("Password"),
+    Pin("PIN"),
+    Leave("Leave this household"),
+    Admin("Admin"),
+    Delete("Delete account");
+
+    companion object {
+        /** A visiting adult may leave in place of setting a PIN; only an admin has Admin. */
+        fun shown(visiting: Boolean, admin: Boolean) =
+            listOfNotNull(Password, if (visiting) Leave else Pin, Admin.takeIf { admin }, Delete)
+
+        fun summary(rows: List<AccountRow>) = rows.joinToString(", ") { it.title }
+    }
+}
+
+/** A profile that never chose has Autoplay on and each skip at the server's default, 10. */
+internal fun playbackSummary(autoplay: Boolean?, forward: SkipSeconds?, back: SkipSeconds?) =
+    "Autoplay ${if (autoplay != false) "on" else "off"} · " +
+        "${(forward ?: SkipSeconds._10).value} s ahead, ${(back ?: SkipSeconds._10).value} s back"
+
+/** [homeRows] counts the rows shown; a kid has no Hide kids' content. */
+internal fun browsingSummary(kid: Boolean, hidden: Boolean, homeRows: Int) =
+    listOfNotNull(
+            if (kid) null else if (hidden) "Kids’ content hidden" else "Kids’ content shown",
+            Format.plural(homeRows, "Home row"),
+        )
+        .joinToString(" · ")
+
+/** The list of sections, or one section's page. */
 @Composable
-fun Preferences() {
+fun Preferences(section: PreferenceSection?) {
+    when (section) {
+        null -> Sections()
+        PreferenceSection.Browsing -> BrowsingPage()
+        PreferenceSection.Playback -> PlaybackPage()
+        PreferenceSection.Downloads -> DownloadsPage()
+        PreferenceSection.ThisPhone -> ThisPhonePage()
+        PreferenceSection.Friends -> Friends()
+        PreferenceSection.Account -> AccountPage()
+    }
+}
+
+/** The message of what [block] threw, or null once it succeeds. */
+private suspend fun failure(block: suspend () -> Unit): String? = runCatching {
+    block()
+}
+    .exceptionOrNull()
+    ?.let { AppError.from(it).message }
+
+@Composable
+private fun Page(title: String, error: String?, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        BackBar("Back")
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+        error?.let { Text(it, color = Palette.accent) }
+        content()
+    }
+}
+
+@Composable
+private fun Sections() {
     val nav = LocalNav.current
     val app = nav.app
     val profile = app.activeProfile ?: return
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
-    var changingPassword by remember { mutableStateOf(false) }
-    var changingPin by remember { mutableStateOf(false) }
-    val uri = LocalUriHandler.current
-    if (changingPassword) ChangePassword { changingPassword = false }
-    if (changingPin) ChangePin(profile) { changingPin = false }
-    val save = { who: Account, color: String?, hide: Boolean? ->
-        scope.launch {
-            error =
-                runCatching { app.setPreferences(who, color, hide) }
-                    .exceptionOrNull()
-                    ?.let { AppError.from(it).message }
-            // What is hidden changes what the catalog and YouTube list.
-            if (hide != null && error == null) {
-                nav.catalog.hideKids(hide)
-                nav.youtube.loadChannels()
+    val open = { s: PreferenceSection -> nav.open(s.route) }
+    Page("Preferences", error) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Avatar(profile, 56.dp)
+            Column {
+                Text(profile.name, style = MaterialTheme.typography.titleMedium)
+                Text("Color", color = Palette.secondary)
             }
         }
-        Unit
+        Swatches(profile.color) {
+            scope.launch { error = failure { app.setPreferences(profile, it, null) } }
+        }
+        Column {
+            PreferenceSection.shown(app.isKid, nav.downloads != null).forEach { s ->
+                when (s) {
+                    PreferenceSection.Browsing -> {
+                        val rows = nav.homeRows
+                        LaunchedEffect(rows, app.live.household) { rows.load() }
+                        LinkRow(
+                            s.title,
+                            browsingSummary(
+                                app.isKid,
+                                profile.hideKidsContent == true,
+                                rows.rows.count { it.enabled },
+                            ),
+                        ) {
+                            open(s)
+                        }
+                    }
+                    PreferenceSection.Playback ->
+                        LinkRow(
+                            s.title,
+                            playbackSummary(
+                                profile.autoplay,
+                                profile.skipForwardSeconds,
+                                profile.skipBackSeconds,
+                            ),
+                        ) {
+                            open(s)
+                        }
+                    PreferenceSection.Downloads ->
+                        nav.downloads?.store?.let { store ->
+                            val titles =
+                                store.requests(profile.id).flatMap { it.titles }.distinct().size
+                            LinkRow(
+                                s.title,
+                                "${Format.plural(titles, "title")} · " +
+                                    "${Format.bytes(store.usedBytes)} of " +
+                                    Format.bytes(store.device.allowanceBytes),
+                            ) {
+                                open(s)
+                            }
+                        }
+                    PreferenceSection.ThisPhone ->
+                        LinkRow(
+                            s.title,
+                            "Remember profile ${if (app.profileMemory.remember) "on" else "off"}",
+                        ) {
+                            open(s)
+                        }
+                    PreferenceSection.Friends -> FriendsEntry()
+                    PreferenceSection.Account ->
+                        LinkRow(
+                            s.title,
+                            AccountRow.summary(
+                                AccountRow.shown(app.visiting, app.adminUrl != null),
+                            ),
+                        ) {
+                            open(s)
+                        }
+                }
+            }
+        }
     }
+}
+
+/** A row that opens a page or a link: its [title], a [detail] under it, and [trailing] after. */
+@Composable
+internal fun LinkRow(
+    title: String,
+    detail: String?,
+    trailing: @Composable RowScope.() -> Unit = {},
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            detail?.let { Text(it, color = Palette.secondary) }
+        }
+        trailing()
+    }
+    HorizontalDivider(color = Palette.divider)
+}
+
+/** A group's heading within a section's page. */
+@Composable
+internal fun Heading(text: String) {
+    Text(text, color = Palette.accent, style = MaterialTheme.typography.titleSmall)
+}
+
+@Composable
+private fun BrowsingPage() {
+    val nav = LocalNav.current
+    val app = nav.app
+    val profile = app.activeProfile ?: return
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf<String?>(null) }
+    Page(PreferenceSection.Browsing.title, error) {
+        if (!app.isKid)
+            Toggle(
+                "Hide kids’ content",
+                "Leaves kids’ movies, shows and channels out of what you browse.",
+                profile.hideKidsContent == true,
+            ) { hide ->
+                scope.launch {
+                    error = failure { app.setPreferences(profile, null, hide) }
+                    // What is hidden changes what the catalog and YouTube list.
+                    if (error == null) {
+                        nav.catalog.hideKids(hide)
+                        nav.youtube.loadChannels()
+                    }
+                }
+            }
+        HomeRowsPreferences()
+    }
+}
+
+@Composable
+private fun PlaybackPage() {
+    val app = LocalNav.current.app
+    val profile = app.activeProfile ?: return
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf<String?>(null) }
+    Page(PreferenceSection.Playback.title, error) {
+        Toggle(
+            "Autoplay",
+            "Plays what’s up next 10 seconds after a title ends.",
+            profile.autoplay != false,
+        ) {
+            scope.launch { error = failure { app.setPreferences(profile, autoplay = it) } }
+        }
+        SkipPicker("Skip forward", profile.skipForwardSeconds) {
+            scope.launch { error = failure { app.setPreferences(profile, skipForward = it) } }
+        }
+        SkipPicker("Skip back", profile.skipBackSeconds) {
+            scope.launch { error = failure { app.setPreferences(profile, skipBack = it) } }
+        }
+    }
+}
+
+@Composable
+private fun DownloadsPage() {
+    val nav = LocalNav.current
+    val app = nav.app
+    val profile = app.activeProfile ?: return
     // The downloads listed here are brought up to what the server now says.
     val reload: suspend () -> Unit = {
         nav.downloads?.takeIf { !app.offline }?.sync(nav.catalog.api, profile.id)
     }
     Refreshable(reload) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        Page(PreferenceSection.Downloads.title, null) { DownloadsPreferences(profile.name) }
+    }
+}
+
+@Composable
+private fun ThisPhonePage() {
+    val app = LocalNav.current.app
+    val memory = app.profileMemory
+    Page(PreferenceSection.ThisPhone.title, null) {
+        Toggle(
+            "Remember profile",
+            "Opens this phone as the profile last watching, without Who’s watching.",
+            memory.remember,
         ) {
-            BackBar("Back")
-            Text("Preferences", style = MaterialTheme.typography.headlineMedium)
-            error?.let { Text(it, color = Palette.accent) }
-            Text("Color", style = MaterialTheme.typography.titleMedium)
-            Swatches(profile.color) { save(profile, it, null) }
+            app.rememberProfiles(memory.copy(remember = it))
+        }
+        if (memory.remember)
             Toggle(
-                "Autoplay",
-                "Plays what’s up next 10 seconds after a title ends.",
-                profile.autoplay != false,
+                "Skip PIN",
+                "Opens a remembered profile that has a PIN without asking for it.",
+                memory.skipPin,
             ) {
-                scope.launch {
-                    error =
-                        runCatching { app.setPreferences(profile, autoplay = it) }
-                            .exceptionOrNull()
-                            ?.let { e -> AppError.from(e).message }
-                }
+                app.rememberProfiles(memory.copy(skipPin = it))
             }
-            SkipPicker("Skip forward", profile.skipForwardSeconds) {
-                scope.launch {
-                    error =
-                        runCatching { app.setPreferences(profile, skipForward = it) }
-                            .exceptionOrNull()
-                            ?.let { e -> AppError.from(e).message }
+    }
+}
+
+@Composable
+private fun AccountPage() {
+    val nav = LocalNav.current
+    val app = nav.app
+    val profile = app.activeProfile ?: return
+    val uri = LocalUriHandler.current
+    var error by remember { mutableStateOf<String?>(null) }
+    val admin = app.adminUrl
+    val chevron: @Composable RowScope.() -> Unit = {
+        Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Palette.secondary)
+    }
+    Page(PreferenceSection.Account.title, error) {
+        Column {
+            AccountRow.shown(app.visiting, admin != null).forEach { row ->
+                when (row) {
+                    AccountRow.Password ->
+                        LinkRow(row.title, null, chevron) { nav.open(Route.Password) }
+                    AccountRow.Pin ->
+                        LinkRow(
+                            row.title,
+                            "Four digits, asked for when switching to ${profile.name} on any " +
+                                "device.",
+                            chevron,
+                        ) {
+                            nav.open(Route.Pin)
+                        }
+                    AccountRow.Leave -> LeaveHousehold { error = it }
+                    AccountRow.Admin ->
+                        LinkRow(
+                            row.title,
+                            null,
+                            {
+                                Icon(
+                                    painterResource(R.drawable.ic_open_in_new),
+                                    "Opens in the browser",
+                                    tint = Palette.secondary,
+                                )
+                            },
+                        ) {
+                            admin?.let(uri::openUri)
+                        }
+                    AccountRow.Delete -> Column(Modifier.padding(top = 16.dp)) { DeleteAccount() }
                 }
-            }
-            SkipPicker("Skip back", profile.skipBackSeconds) {
-                scope.launch {
-                    error =
-                        runCatching { app.setPreferences(profile, skipBack = it) }
-                            .exceptionOrNull()
-                            ?.let { e -> AppError.from(e).message }
-                }
-            }
-            HomeRowsPreferences()
-            if (!app.isKid) {
-                Toggle(
-                    "Hide kids’ content",
-                    "Leaves kids’ movies, shows and channels out of what you browse.",
-                    profile.hideKidsContent == true,
-                ) {
-                    save(profile, null, it)
-                }
-                val memory = app.profileMemory
-                Toggle(
-                    "Remember profile",
-                    "Opens this phone as the profile last watching, without Who’s watching.",
-                    memory.remember,
-                ) {
-                    app.rememberProfiles(memory.copy(remember = it))
-                }
-                if (memory.remember)
-                    Toggle(
-                        "Skip PIN",
-                        "Opens a remembered profile that has a PIN without asking for it.",
-                        memory.skipPin,
-                    ) {
-                        app.rememberProfiles(memory.copy(skipPin = it))
-                    }
-            }
-            DownloadsPreferences()
-            if (!app.isKid) {
-                Text("Account", style = MaterialTheme.typography.titleLarge)
-                Pill("Password", { changingPassword = true })
-                if (app.visiting) LeaveHousehold { error = it }
-                else Pill("PIN", { changingPin = true })
-                app.adminUrl?.let { admin -> Pill("Admin", { uri.openUri(admin) }) }
-                DeleteAccount()
-                FriendsEntry()
             }
         }
     }
@@ -174,7 +420,7 @@ private fun HomeRowsPreferences() {
             if (model.rows.indexOfFirst { it.kind == row.kind } != from)
                 scope.launch { model.save() }
         }
-    Text("Home", style = MaterialTheme.typography.titleMedium)
+    Heading("Home")
     model.error?.let { Text(it, color = Palette.accent) }
     Column {
         model.rows.forEachIndexed { index, row ->

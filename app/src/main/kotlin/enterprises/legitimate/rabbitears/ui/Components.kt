@@ -451,7 +451,7 @@ fun ProfileButton(named: Boolean = false) {
             if (!nav.app.isKid)
                 MenuAction("Preferences") {
                     open = false
-                    nav.open(Route.Preferences)
+                    nav.open(Route.Preferences())
                 }
             MenuAction("Sign out") {
                 open = false

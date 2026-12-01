@@ -72,7 +72,13 @@ sealed interface Route {
 
     data class StationEditor(val stationId: String? = null) : Route
 
-    data object Preferences : Route
+    /** Preferences' list of sections, or with [section] that section's page. */
+    data class Preferences(val section: PreferenceSection? = null) : Route
+
+    /** Account's Password and PIN pages. */
+    data object Password : Route
+
+    data object Pin : Route
 
     data object Friends : Route
 
