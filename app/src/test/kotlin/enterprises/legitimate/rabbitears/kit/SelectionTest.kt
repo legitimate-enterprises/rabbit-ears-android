@@ -50,6 +50,20 @@ class SelectionTest {
     }
 
     @Test
+    fun selectIsOfferedOnlyWhileNotSelectingAndMusicOnlyToAdults() {
+        val selection = Selection()
+        assertTrue(selection.offers(SelectKind.Movie, adult = true))
+        assertTrue(selection.offers(SelectKind.Video, adult = false))
+        assertTrue(selection.offers(SelectKind.Album, adult = true))
+        assertFalse(selection.offers(SelectKind.Song, adult = false))
+        assertFalse(selection.offers(null, adult = true))
+        selection.begin()
+        assertFalse(selection.offers(SelectKind.Movie, adult = true))
+        selection.end()
+        assertTrue(selection.offers(SelectKind.Movie, adult = true))
+    }
+
+    @Test
     fun nothingFromYouTubeGoesInAPlaylistAndMusicIsNeverWatched() {
         assertNull(SelectKind.Channel.playlistKind)
         assertNull(SelectKind.Video.playlistKind)

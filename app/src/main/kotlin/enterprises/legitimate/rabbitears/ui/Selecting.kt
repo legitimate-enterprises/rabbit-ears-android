@@ -62,13 +62,11 @@ fun Modifier.pick(
         )
 }
 
+/** The header's Select; the selection bar's Done and Back end what it begins. */
 @Composable
-fun SelectToggle(selection: Selection, kind: SelectKind?) {
-    val adult = !LocalNav.current.app.isKid
-    if (kind == null || !kind.watches && !adult) return
-    TextButton({ if (selection.active) selection.end() else selection.begin() }) {
-        Text(if (selection.active) "Done" else "Select", color = Palette.text)
-    }
+fun SelectButton(selection: Selection, kind: SelectKind?) {
+    if (!selection.offers(kind, adult = !LocalNav.current.app.isKid)) return
+    TextButton({ selection.begin() }) { Text("Select", color = Palette.accent) }
 }
 
 /**

@@ -37,6 +37,10 @@ class Selection {
 
     fun allPicked(shown: List<String>) = shown.isNotEmpty() && shown.all { it in picked }
 
+    /** Whether a screen of [kind] shows Select: never while selecting, and music only to adults. */
+    fun offers(kind: SelectKind?, adult: Boolean) =
+        !active && kind != null && (kind.watches || adult)
+
     fun end() {
         active = false
         picked = emptyList()

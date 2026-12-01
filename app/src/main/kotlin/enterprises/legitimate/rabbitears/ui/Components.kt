@@ -379,9 +379,9 @@ fun WideTile(
 }
 
 /**
- * The page header: title and count, then on a phone Search and the profile; with a rail, a search
- * pill stands in and the profile sits on the rail. The count drops under the title when the actions
- * leave it no room beside it.
+ * The page header: title and count, the page's own [actions], then on a phone Search and the
+ * profile; with a rail, a search pill stands in and the profile sits on the rail. The count drops
+ * under the title when the actions leave it no room beside it.
  */
 @Composable
 fun Header(
@@ -389,6 +389,7 @@ fun Header(
     count: String? = null,
     /** Where Search goes. */
     search: Route = Route.Search,
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     val nav = LocalNav.current
     val compact = LocalWidth.current == WidthClass.Compact
@@ -406,6 +407,7 @@ fun Header(
                 Text(it, Modifier.padding(bottom = 6.dp), color = Palette.dim, maxLines = 1)
             }
         }
+        actions()
         if (compact) {
             IconAction(R.drawable.ic_search, "Search", { nav.open(search) })
             ProfileButton()

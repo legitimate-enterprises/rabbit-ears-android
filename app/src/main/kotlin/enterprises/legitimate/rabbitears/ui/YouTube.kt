@@ -180,24 +180,20 @@ fun YouTubeTab() {
         ) {
             row {
                 Column {
-                    Header("YouTube", count, search = Route.YouTubeSearch)
+                    Header("YouTube", count, search = Route.YouTubeSearch) {
+                        SelectButton(selection, selectKind)
+                    }
                     ViewTabs(
                         YouTubeView.entries,
                         view,
                         { it.label },
-                        trailing =
-                            if (Wide) null
-                            else
-                                ({
-                                    PhoneControls(controls)
-                                    SelectToggle(selection, selectKind)
-                                }),
+                        trailing = if (Wide) null else ({ PhoneControls(controls) }),
                     ) {
                         view = it
                     }
                 }
             }
-            if (wide) row { WideControls(controls) { SelectToggle(selection, selectKind) } }
+            if (wide) row { WideControls(controls) }
             model.error?.let { row { Text(it, color = Palette.accent) } }
             val none =
                 when {

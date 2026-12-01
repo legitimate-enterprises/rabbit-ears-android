@@ -126,7 +126,9 @@ fun Grid(kind: ItemKind) {
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
-                    Header(if (tv) "TV" else "Movies", count)
+                    Header(if (tv) "TV" else "Movies", count) {
+                        SelectButton(selection, selectKind)
+                    }
                     ViewTabs(
                         views,
                         view,
@@ -138,20 +140,14 @@ fun Grid(kind: ItemKind) {
                         },
                         trailing =
                             if (wide) null
-                            else
-                                ({
-                                    if (view == GridView.Titles) PhoneControls(controls)
-                                    SelectToggle(selection, selectKind)
-                                }),
+                            else ({ if (view == GridView.Titles) PhoneControls(controls) }),
                     ) {
                         view = it
                     }
                 }
             }
             if (view == GridView.Titles && wide)
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    WideControls(controls) { SelectToggle(selection, selectKind) }
-                }
+                item(span = { GridItemSpan(maxLineSpan) }) { WideControls(controls) }
             if (view == GridView.Playlists) {
                 playlistCells(type, nav) { creating = true }
                 item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.height(8.dp)) }

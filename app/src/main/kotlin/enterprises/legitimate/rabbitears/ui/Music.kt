@@ -190,7 +190,7 @@ fun MusicTab() {
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
-                        Header("Music", count)
+                        Header("Music", count) { SelectButton(selection, selectKind) }
                         ViewTabs(
                             MusicView.entries.filter {
                                 it != MusicView.Playlists ||
@@ -199,21 +199,14 @@ fun MusicTab() {
                             view,
                             { it.label },
                             trailing =
-                                if (wide) null
-                                else
-                                    ({
-                                        controls?.let { PhoneControls(it) }
-                                        SelectToggle(selection, selectKind)
-                                    }),
+                                if (wide) null else ({ controls?.let { PhoneControls(it) } }),
                         ) {
                             view = it
                         }
                     }
                 }
                 if (wide && controls != null)
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        WideControls(controls) { SelectToggle(selection, selectKind) }
-                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) { WideControls(controls) }
                 library.error?.let {
                     item(span = { GridItemSpan(maxLineSpan) }) { Text(it, color = Palette.accent) }
                 }

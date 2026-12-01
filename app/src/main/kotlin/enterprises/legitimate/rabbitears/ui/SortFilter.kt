@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -364,11 +363,11 @@ private fun CheckGlyph(on: Boolean) {
 
 /**
  * The row under the view tabs at 600dp and wider: the filters as check tags, Clear while any is on,
- * then Sort at the end and [trailing] after it. Narrower, all but the first toggle and the pick
- * fold into a Filter menu and Sort becomes an icon; under 600dp of content every filter folds.
+ * then Sort at the end. Narrower, all but the first toggle and the pick fold into a Filter menu and
+ * Sort becomes an icon; under 600dp of content every filter folds.
  */
 @Composable
-fun WideControls(controls: Controls, trailing: @Composable RowScope.() -> Unit = {}) {
+fun WideControls(controls: Controls) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val full = maxWidth >= 900.dp
         val inline = if (full) controls.toggles else controls.toggles.take(1)
@@ -390,7 +389,6 @@ fun WideControls(controls: Controls, trailing: @Composable RowScope.() -> Unit =
             controls.sorts
                 .firstOrNull { it.on }
                 ?.let { SortMenu(controls.sorts, it, labelled = labelled, icon = !full) }
-            trailing()
         }
     }
 }
