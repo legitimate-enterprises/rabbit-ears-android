@@ -152,8 +152,8 @@ object MusicRows {
         count(db, profile, filter, albumsFrom())
 
     /**
-     * With an album and no sort, in disc then track order. "popular" reads plays the replica does
-     * not hold, and is not served here.
+     * With an album and no sort, in disc then track order. "popular" counts the plays of the
+     * profiles the replica holds, not the server's every profile, with the server's tie-break.
      */
     fun songs(db: SQLiteConnection, profile: String, filter: Filter): Pair<List<MusicSong>, Int?> {
         val track =
@@ -166,6 +166,9 @@ object MusicRows {
                         "COLLATE NOCASE, ${sortKey("al")}, al.id, $track",
                 "album" to "${sortKey("al")}, al.id, $track",
                 "added" to "s.added_at DESC, s.id DESC",
+                "popular" to
+                    "(SELECT COALESCE(SUM(w.play_count), 0) FROM watch_state w " +
+                        "WHERE w.item_id = s.id) DESC, ${sortKey("s")}, s.id",
             )[filter.sort] ?: if (filter.albumId != null) track else "${sortKey("s")}, s.id"
         val rows =
             page(

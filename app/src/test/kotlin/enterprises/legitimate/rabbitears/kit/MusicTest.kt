@@ -469,6 +469,49 @@ class MusicModelTest {
             assertEquals(listOf("Alternative"), beatles.artist.genres.map { it.name })
         }
 
+    /** Nude played twice by Avery and three times by Kit, Weird Fishes four times by Avery. */
+    private suspend fun played() = library { db ->
+        db.watch(3, profile = 1, plays = 2)
+        db.watch(3, profile = 3, plays = 3)
+        db.watch(2, profile = 1, plays = 4)
+    }
+
+    @Test
+    fun anArtistOpensWithPopularByThePlaysHeldHereWhenTheServerIsOut() = runBlocking {
+        server.before = { throw IOException("no route to host") }
+        val model = model(played())
+        val detail = model.artist(uid(40))
+        assertNotNull("the page opens from the replica", detail)
+        assertEquals(
+            "most played by every profile held here, then by title, five at most",
+            ids(3, 2, 1, 4, 7),
+            detail!!.popular.map { it.id },
+        )
+        assertEquals(ids(50, 51, 54), detail.albums.map { it.id })
+        assertNull("a fallen-back Popular is no error", model.error)
+    }
+
+    @Test
+    fun aServerSlowerThanTheWaitLeavesPopularToThePlaysHeldHere() = runBlocking {
+        server.before = { if (it == "GET /music/songs") Thread.sleep(2_000) }
+        server.on("GET /music/songs", body = Json.page(MusicJson.song("7")))
+        val model = MusicModel(server.api(), played(), uid(1), popularWaitMs = 100)
+        val started = System.nanoTime()
+        val detail = model.artist(uid(40))!!
+        val waitedMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue("waited $waitedMs ms", waitedMs < 1_500)
+        assertEquals(ids(3, 2, 1, 4, 7), detail.popular.map { it.id })
+    }
+
+    @Test
+    fun anArtistWithNoSongsHasNoPopularWhereverItIsRanked() = runBlocking {
+        server.on("GET /music/songs", body = Json.page())
+        val replica = library { db -> db.artist(43, "Silent") }
+        assertEquals(emptyList<MusicSong>(), model(replica).artist(uid(43))!!.popular)
+        server.before = { throw IOException("no route to host") }
+        assertEquals(emptyList<MusicSong>(), model(replica).artist(uid(43))!!.popular)
+    }
+
     @Test
     fun albumsSortPageAndFilterAsTheServerDoes() = runBlocking {
         val replica = library()

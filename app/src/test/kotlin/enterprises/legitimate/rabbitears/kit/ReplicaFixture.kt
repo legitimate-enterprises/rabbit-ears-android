@@ -267,14 +267,16 @@ fun SQLiteConnection.watch(
     watched: Boolean = false,
     played: String? = null,
     edition: Int? = null,
+    plays: Int = 0,
 ) =
     execute(
         "INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, " +
-            "last_played_at, changed_at, edition_id) VALUES (?, ?, ?, ?, 0, ?, ?, ?)",
+            "last_played_at, changed_at, edition_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         idBytes(profile),
         idBytes(item),
         position,
         watched,
+        plays,
         played?.let(::ms),
         ms("2026-01-01T00:00:00Z"),
         edition?.let(::idBytes),

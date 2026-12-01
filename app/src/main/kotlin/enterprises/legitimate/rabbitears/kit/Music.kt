@@ -14,6 +14,10 @@ import enterprises.legitimate.rabbitears.api.models.Verdict
 import enterprises.legitimate.rabbitears.kit.MusicRows.Filter
 import java.math.BigDecimal
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Artist: the header, Popular (the five most played) and the albums, newest first. */
 data class ArtistDetail(
@@ -49,7 +53,13 @@ enum class SongSort(val label: String, val api: MusicSongSort) {
  * the profile's plays asks the server. The Music tab's lists load once per profile and genre, and
  * the songs once per sort too, and are kept.
  */
-class MusicModel(val api: Api, val replica: Replica, val profileId: String) {
+class MusicModel(
+    val api: Api,
+    val replica: Replica,
+    val profileId: String,
+    /** How long an artist page waits on the server's Popular before ranking by plays held here. */
+    private val popularWaitMs: Long = POPULAR_WAIT_MS,
+) {
     var albums by mutableStateOf<List<MusicAlbum>?>(null)
         private set
 
@@ -161,27 +171,50 @@ class MusicModel(val api: Api, val replica: Replica, val profileId: String) {
         .sortedBy { it.name }
 
     /**
-     * Popular, the most played across every profile, is online only: plays are not in the replica.
+     * Popular is the server's most played across every profile. A server that has not answered
+     * within [popularWaitMs] leaves it to the plays the replica holds, ranked the same way, so the
+     * page opens offline and never reorders once shown.
      */
     suspend fun artist(id: String): ArtistDetail? {
-        val (artist, albums) =
+        val (artist, albums, played) =
             read { db, me ->
-                found(MusicRows.artists(db, me, Filter(id = id)).first) to
+                Triple(
+                    found(MusicRows.artists(db, me, Filter(id = id)).first),
                     MusicRows.albums(
                             db,
                             me,
                             Filter(artistId = id, sort = "year", limit = Filter.ALL),
                         )
-                        .first
+                        .first,
+                    MusicRows.songs(
+                            db,
+                            me,
+                            Filter(artistId = id, sort = "popular", limit = POPULAR),
+                        )
+                        .first,
+                )
             } ?: return null
-        val popular =
-            call {
-                api.call {
-                        music.listMusicSongs(artistId = id, sort = MusicSongSort.popular, limit = 5)
-                    }
-                    .items
-            } ?: return null
-        return ArtistDetail(artist, popular, albums)
+        return ArtistDetail(artist, served(id) ?: played, albums)
+    }
+
+    /** The server's Popular, or null once [popularWaitMs] passes or the call fails. */
+    private suspend fun served(artistId: String): List<MusicSong>? {
+        // Its own scope: a blocking call ignores cancellation, so the wait must not join it.
+        val fetch =
+            CoroutineScope(Dispatchers.IO).async {
+                runCatching {
+                    api.call {
+                            music.listMusicSongs(
+                                artistId = artistId,
+                                sort = MusicSongSort.popular,
+                                limit = POPULAR,
+                            )
+                        }
+                        .items
+                }
+                    .getOrNull()
+            }
+        return withTimeoutOrNull(popularWaitMs) { fetch.await() }
     }
 
     suspend fun album(id: String): AlbumDetail? = read { db, me ->
@@ -215,6 +248,8 @@ class MusicModel(val api: Api, val replica: Replica, val profileId: String) {
 
     companion object {
         const val PAGE = 200
+        const val POPULAR_WAIT_MS = 2_000L
+        const val POPULAR = 5
 
         fun sorted(albums: List<MusicAlbum>, sort: AlbumSort): List<MusicAlbum> =
             when (sort) {
