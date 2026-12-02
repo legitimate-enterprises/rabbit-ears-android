@@ -173,12 +173,13 @@ private fun Browse(app: AppModel) {
     val scope = rememberCoroutineScope()
     // Back online, what the profile downloaded is brought up to date.
     LaunchedEffect(nav, app.offline) { if (!app.offline) downloads.sync(api, profile.id) }
-    LaunchedEffect(nav, downloads.store.state) { nav.readPlayable() }
+    // Both read the replica, so again once the first snapshot or a library change lands.
+    LaunchedEffect(nav, downloads.store.state, app.live.library) { nav.readPlayable() }
     val onDevice =
         downloads.store.state.titles.values
             .filter { it.state == TitleState.OnDevice }
             .map { it.itemId }
-    LaunchedEffect(nav, app.offline, onDevice) {
+    LaunchedEffect(nav, app.offline, onDevice, app.live.library) {
         if (!app.offline) downloads.store.keepArt(api, session.replica)
     }
     // The catalog reads the replica again on each commit to what it shows, the first snapshot's

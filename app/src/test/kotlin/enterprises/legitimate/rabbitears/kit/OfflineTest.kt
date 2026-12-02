@@ -157,6 +157,17 @@ class OfflineTest {
     }
 
     @Test
+    fun withNoReplicaYetNothingIsPlayableAndTheArtStays() = runBlocking {
+        library()
+        val held = store.art(address("sev")).apply { parentFile!!.mkdirs() }
+        held.writeText("sev")
+        replica.close()
+        assertEquals(emptySet<String>(), offline.playableIds())
+        store.keepArt(server.api(), replica)
+        assertTrue(held.exists())
+    }
+
+    @Test
     fun aLocalCopyPlaysWithNoSessionAndQueuesWhereItWasLeft() = runBlocking {
         library()
         val model = player(2)

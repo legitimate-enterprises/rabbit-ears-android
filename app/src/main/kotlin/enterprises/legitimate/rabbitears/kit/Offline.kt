@@ -51,7 +51,11 @@ class OfflineLibrary(
     suspend fun playableIds(): Set<String> {
         val titles = onDevice(store, profileId)
         if (titles.isEmpty()) return emptySet()
-        return replica.read { held(it, titles) }
+        return try {
+            replica.read { held(it, titles) }
+        } catch (e: Replica.Failure.Empty) {
+            emptySet()
+        }
     }
 
     companion object {
@@ -97,15 +101,20 @@ class OfflineLibrary(
  */
 suspend fun DownloadStore.keepArt(api: Api, replica: Replica) {
     val wanted =
-        state.requests
-            .map { it.profileId }
-            .distinct()
-            .flatMap { profile ->
-                val titles = OfflineLibrary.onDevice(this, profile)
-                if (titles.isEmpty()) emptyList()
-                else replica.read { OfflineLibrary.art(it, profile, titles) }
-            }
-            .toSet()
+        try {
+            state.requests
+                .map { it.profileId }
+                .distinct()
+                .flatMap { profile ->
+                    val titles = OfflineLibrary.onDevice(this, profile)
+                    if (titles.isEmpty()) emptyList()
+                    else replica.read { OfflineLibrary.art(it, profile, titles) }
+                }
+                .toSet()
+        } catch (e: Replica.Failure.Empty) {
+            // No replica says what is needed, so nothing is dropped.
+            return
+        }
     withContext(Dispatchers.IO) {
         for (path in wanted) {
             val file = art(path)
