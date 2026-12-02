@@ -24,7 +24,6 @@ android {
                 .toInt()
         // M.m is the owner's to set, here alone; scripts/cut-release.sh reads it from this line.
         versionName = "1.0.$versionCode"
-        // The server release the app is built against, as openapi.yaml's info.version states it.
         val apiVersion =
             providers
                 .fileContents(rootProject.layout.projectDirectory.file("openapi.yaml"))
@@ -37,8 +36,8 @@ android {
         buildConfigField("String", "API_VERSION", "\"$apiVersion\"")
     }
 
-    // The upload key reaches the build only from the release job's environment, through
-    // scripts/release.sh; everywhere else the release bundle is built unsigned.
+    // The upload key reaches the build only through scripts/release.sh in the release job;
+    // everywhere else the release bundle is unsigned.
     val uploadKeystore = providers.environmentVariable("ANDROID_UPLOAD_KEYSTORE_FILE").orNull
     if (uploadKeystore != null) {
         signingConfigs.create("upload") {

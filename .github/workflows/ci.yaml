@@ -1,14 +1,12 @@
 name: ci
 
 # Each job is one `make` target on a GitHub-hosted macOS runner, where `make
-# deps` finds Homebrew. Lint starts when style is green, the build and the
-# unit tests when lint is, and the end-to-end test when the unit tests are.
+# deps` finds Homebrew.
 #
 # `branches` is spelled out: a bare `push:` also matches tags.
 #
-# One run at a time for a branch, so a burst of pushes does not queue macOS
-# jobs behind each other. A push that arrives while another waits takes its
-# place.
+# One run at a time per branch, so a burst of pushes does not stack macOS
+# jobs; a push that arrives while another waits takes its place.
 on:
   push:
     branches: ['**']

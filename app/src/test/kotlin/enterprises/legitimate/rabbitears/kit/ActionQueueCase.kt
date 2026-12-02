@@ -128,7 +128,7 @@ abstract class ActionQueueCase {
     fun firstBody(): JsonObject? = sent().firstOrNull()?.get("body")?.jsonObject
 
     companion object {
-        /** 1800000000.123 s, a time with milliseconds. */
+        /** A time with milliseconds. */
         val NOW: Instant = Instant.ofEpochMilli(1_800_000_000_123)
 
         fun decode(text: String): SyncActionBatch =

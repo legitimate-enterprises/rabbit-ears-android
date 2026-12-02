@@ -189,8 +189,8 @@ private fun Browse(app: AppModel) {
     LaunchedEffect(nav, live.watched) {
         if (live.watched > 0) nav.catalog.heard(Replica.Group.Watched)
     }
-    // Browsing downloads, the server is asked again now and then.
     LaunchedEffect(nav, app.offline) { nav.downloadedFilter.offline(app.offline) }
+    // Browsing downloads, the server is asked again now and then.
     LaunchedEffect(app.offline) {
         while (app.offline) {
             delay(RECONNECT_MS)

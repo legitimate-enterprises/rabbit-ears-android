@@ -464,7 +464,7 @@ internal fun Toggle(
     }
 }
 
-/** A profile that predates skip amounts has the server's default, 10. */
+/** A profile that never chose has the server's default, 10. */
 @Composable
 private fun SkipPicker(title: String, chosen: SkipSeconds?, onPick: (SkipSeconds) -> Unit) {
     Text(title, style = MaterialTheme.typography.titleMedium)

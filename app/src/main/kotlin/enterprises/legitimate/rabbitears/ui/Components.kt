@@ -387,7 +387,6 @@ fun WideTile(
 fun Header(
     title: String,
     count: String? = null,
-    /** Where Search goes. */
     search: Route = Route.Search,
     actions: @Composable RowScope.() -> Unit = {},
 ) {

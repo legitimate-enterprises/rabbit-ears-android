@@ -618,7 +618,6 @@ internal fun SQLiteStatement.bindAll(args: List<Any?>) {
     }
 }
 
-/** Runs one statement to its end. */
 internal fun SQLiteConnection.execute(sql: String, vararg args: Any?) =
     prepare(sql).use { s ->
         s.bindAll(args.toList())

@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Runs release.sh in a scratch copy of the stack against fakes of gradlew
-# and curl: its CI and secret guards, the signed assertion Google verifies,
-# the order and shape of the Play Developer API calls, that no credential
-# reaches a process's arguments, and that the keystore does not outlive it;
-# and the tag cut-release.sh --check lets release.yaml ship.
+# Tests release.sh in a scratch copy against fakes of gradlew and curl, and
+# cut-release.sh --check in a scratch repository.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"
@@ -26,8 +23,7 @@ echo bundle-bytes > app/build/outputs/bundle/release/app-release.aab
 EOF
 
 # Logs "<method> <url> <headers read from files> <body>" and answers as
-# Google would, refusing a call that has no timeouts; FAKE_FAIL names a URL
-# fragment to refuse.
+# Google would, refusing a call without timeouts or with FAKE_FAIL in its URL.
 cat > "$tmp/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 case " $* " in *" --connect-timeout 30 --max-time 1800 "*) ;; *) echo "curl without timeouts: $*" >&2; exit 98 ;; esac
@@ -130,7 +126,7 @@ out="$(release CI=true "${secrets[@]}" FAKE_GRADLE_FAIL=1)" && fail "a failed bu
 
 echo "release.sh: all checks passed"
 
-# cut-release.sh --check, which release.yaml runs on the tag: v<M.m>.<commit count of HEAD>, nothing else.
+# cut-release.sh --check passes v<M.m>.<commit count of HEAD> and nothing else.
 mkdir -p "$tmp/repo/scripts" "$tmp/repo/app"
 cp "$here/cut-release.sh" "$tmp/repo/scripts/"
 # shellcheck disable=SC2016 # $versionCode is Kotlin's, not the shell's

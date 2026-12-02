@@ -86,7 +86,6 @@ class CatalogModel(
         loaded = true
     }
 
-    /** [load], for a pull to refresh. */
     suspend fun reload() = load()
 
     /**

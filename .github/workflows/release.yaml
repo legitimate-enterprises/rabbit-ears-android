@@ -1,9 +1,8 @@
 name: release
 
-# A `v<version>` tag, which `make deploy` pushes, sends the App
-# Bundle to Google Play's Internal testing track and keeps it as the run's
-# artifact, for the first upload, which only Play Console takes. Play takes a
-# versionCode once only, so a run that committed cannot be run again.
+# A `v<version>` tag, which `make deploy` pushes, sends the App Bundle to
+# Google Play's Internal testing track. Play takes a versionCode once only, so
+# a run that committed cannot be run again.
 on:
   push:
     tags: ['v*']
@@ -33,7 +32,8 @@ jobs:
           ANDROID_UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
           ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
           GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
-      # Also when Play refused it, as it refuses an app's first upload.
+      # Also when Play refused it, as it refuses an app's first upload, which
+      # only Play Console takes.
       - if: always()
         uses: actions/upload-artifact@v7
         with:

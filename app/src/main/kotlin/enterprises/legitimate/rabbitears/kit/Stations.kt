@@ -200,8 +200,8 @@ class StationsModel(
     }
 
     /**
-     * The programs that overlap [date] in this device's zone, by start; null when the station is
-     * not the profile's to see or could not be read.
+     * The programs that overlap [date] in the server's zone, by start; null when the station is not
+     * the profile's to see or could not be read.
      */
     suspend fun schedule(id: String, date: LocalDate): List<StationProgram>? {
         val zone = zone()

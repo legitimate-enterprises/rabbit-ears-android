@@ -341,7 +341,7 @@ class YouTubeTest {
     private val channelWatchState =
         "PUT /profiles/${uid(1)}/youtube/channels/${uid(60)}/watch-state"
 
-    /** More videos than an action may name go to the server at once, as before. */
+    /** More videos than an action may name, so marking the channel goes to the server at once. */
     private suspend fun bigChannel() = library { db ->
         for (number in 1000 until 1000 + ActionQueue.TOUCHED_LIMIT + 1) db.video(
             number,

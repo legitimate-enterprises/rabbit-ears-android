@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# Writes, from a snapshot the server at openapi.yaml's version builds of its
-# seeded test fixture (household 201 of internal/replica's twoHouseholds):
-# app/src/test/resources/replica/snapshot.sqlite.gz, that file as served;
-# views.txt, every row of each of its views as the server's SQLite answers
-# it; v1.sql, the projection's tables, views and indexes as it declares
-# them; sample.sql, its rows; and kit/ReplicaShipped.kt, each table and view
-# with its columns, which a launch holds the replica to. Run it whenever the
-# sync schema changes. Needs Go and sqlite3.
+# Regenerates app/src/test/resources/replica/ and kit/ReplicaShipped.kt, the
+# schema a launch holds the replica to, from the snapshot the server at
+# openapi.yaml's version builds of its seeded test fixture (household 201 of
+# internal/replica's twoHouseholds). Run it whenever the sync schema changes.
+# Needs Go and sqlite3.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 server="$("$here/scripts/server-source.sh")"

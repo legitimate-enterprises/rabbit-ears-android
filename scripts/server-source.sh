@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Prints the folder that holds the server's source at the version
-# openapi.yaml states: a shallow clone of that release's tag under build/,
-# made once. With RABBIT_EARS_SERVER_SRC set to a checkout of the server's
-# repository it prints that instead, for work on both at once.
+# Prints the folder of the server's source at openapi.yaml's version: a
+# shallow clone of that tag under build/, or RABBIT_EARS_SERVER_SRC when set.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
-# Builds the release App Bundle signed with the upload key and sends it to
-# Google Play's Internal testing track; promotion to closed testing and
-# production is done by hand in Play Console. CI only: it is what a release
-# job for a `v<version>` tag runs, with these in its environment:
+# Builds the App Bundle signed with the upload key and sends it to Google
+# Play's Internal testing track. CI only, with these in its environment:
 #
 #   ANDROID_UPLOAD_KEYSTORE           the upload keystore, PKCS12, base64; key alias "upload"
 #   ANDROID_UPLOAD_KEYSTORE_PASSWORD  its password, which is also the key's
 #   GOOGLE_PLAY_SERVICE_ACCOUNT_KEY   the service account's JSON key, base64
 #   RUNNER_TEMP                       a directory the job's runner empties at its end
-#
-# Play takes a versionCode once only, so a run that committed cannot be run
-# again; the next release is the next version.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -63,7 +58,6 @@ token="$(call --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:jwt-b
     --data-urlencode assertion@<(printf '%s' "$assertion.$signature") \
     https://oauth2.googleapis.com/token | jq -er .access_token)"
 
-# The keystore is removed when the script exits, however it exits.
 keystore="$RUNNER_TEMP/upload.keystore"
 trap 'rm -f "$keystore"' EXIT
 (umask 077 && printf '%s' "$ANDROID_UPLOAD_KEYSTORE" | base64 --decode > "$keystore") ||

@@ -59,7 +59,7 @@ sealed interface Route {
 
     data class Collection(val id: String) : Route
 
-    /** An occasion in season; carries it whole, as its screen shows its name and colours. */
+    /** An occasion in season; carries it whole, as its screen shows its name and colors. */
     data class Occasion(val occasion: enterprises.legitimate.rabbitears.api.models.ActiveOccasion) :
         Route
 

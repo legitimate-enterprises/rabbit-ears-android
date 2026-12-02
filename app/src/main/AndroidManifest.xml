@@ -14,7 +14,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Home servers are reached by plain http on the LAN, as the other clients do. -->
+    <!-- Home servers are reached by plain http on the LAN. -->
     <application
         android:name=".RabbitEarsApp"
         android:usesCleartextTraffic="true"

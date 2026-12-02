@@ -30,8 +30,8 @@ data class ServerEndpoint(val base: String) {
 
     /**
      * Runs a local check through [api], which is signed in, unless the address is already local or,
-     * when not [force]d, the last check still stands: made on [path] within 10 minutes, whatever it
-     * found. A check that fails for any reason means away from home.
+     * when not [force]d, the last check still stands: made on [path] within [HomeLink.STANDING_MS],
+     * whatever it found. A check that fails for any reason means away from home.
      */
     suspend fun confirmHome(
         api: Api,

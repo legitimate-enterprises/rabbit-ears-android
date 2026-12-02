@@ -389,9 +389,9 @@ class StationsModelTest {
     }
 
     /**
-     * The days and ranges are read on this device's clock: at 01:00 UTC on Sunday, a Saturday 22:00
-     * to 02:00 range is open in UTC, and it is still 20:00 on Saturday, inside no range, in New
-     * York. The server reads its own zone instead.
+     * The days and ranges are read in the zone the model is given, the server's: at 01:00 UTC on
+     * Sunday, a Saturday 22:00 to 02:00 range is open in UTC, and it is still 20:00 on Saturday,
+     * inside no range, in New York.
      */
     @Test
     fun theDevicesZoneDecidesWhetherAStationIsBetweenProgramsOrOffSchedule() = runBlocking {

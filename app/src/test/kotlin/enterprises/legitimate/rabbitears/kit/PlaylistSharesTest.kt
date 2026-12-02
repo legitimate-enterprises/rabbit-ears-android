@@ -36,7 +36,7 @@ class PlaylistSharesTest {
         """{"playlistId":"$mix","householdId":"${uid(id)}","name":"$name","access":"$access",""" +
             """"createdAt":"${Json.T}"}"""
 
-    /** The optional fields, left out when null as a server before them would. */
+    /** The optional fields, left out when null. */
     private fun extra(householdId: Int?, color: String?) =
         listOfNotNull(
                 householdId?.let { ""","householdId":"${uid(it)}"""" },

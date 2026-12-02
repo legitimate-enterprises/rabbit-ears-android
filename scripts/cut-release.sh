@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Tags a release. The version is M.m.N: M.m as app/build.gradle.kts states it
-# on origin/main, N the commit count of origin/main. There is no bump to
-# choose here: the tag is v<version>, cut on origin/main once ci is green
-# there, and pushing it starts release.yaml. `make deploy` runs this with
-# --yes.
+# Tags origin/main v<M.m.N> once ci is green there; pushing the tag starts
+# release.yaml. AGENTS.md defines the version.
 #
 # Usage: cut-release.sh                  the version and whether it can be tagged
 #        cut-release.sh --yes            tag and push it
@@ -83,9 +80,8 @@ esac
 tag="${state##* }"
 [ -n "$confirmed" ] || { echo "to tag $tag, run: make deploy"; exit 0; }
 
-# A tag is a promise that its commit passed ci, so the check comes before
-# the tag exists; release.yaml asserts it again and never waits, because a
-# release job waiting on ci would hold a runner ci needs.
+# A tag promises that its commit passed ci, so the check comes before the tag
+# exists.
 sha="$(git rev-parse origin/main)"
 echo "tagging origin/main at ${sha:0:8}: $(git log -1 --format=%s "$sha")"
 command -v gh >/dev/null 2>&1 || die "gh is required to verify ci before tagging (brew install gh)"

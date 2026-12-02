@@ -18,7 +18,7 @@ val PlaylistShareAccess.label: String
 /**
  * A row of the share sheet's Profiles section: [subtitle] names the profile's labeling household
  * only when the owner is in several, and says Kid for a kid. A null access is Not shared; a null
- * [color], from a server before it, draws the initial on a neutral circle.
+ * [color] draws the initial on a neutral circle.
  */
 class ShareProfile(
     val profileId: String,

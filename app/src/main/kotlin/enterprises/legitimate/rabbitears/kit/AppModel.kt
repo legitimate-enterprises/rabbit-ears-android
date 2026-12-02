@@ -64,7 +64,6 @@ class AppModel(
     var api by mutableStateOf<Api?>(null)
         private set
 
-    /** The signed-in server's replica and its sync engine. */
     var sync: SyncSession? = null
         private set
 
@@ -628,7 +627,6 @@ class AppModel(
         sync = SyncSession.open(directory, endpoint, token, http, live, ::signOut)
     }
 
-    /** Ends the open session, if any, as [SyncSession.end]. */
     private suspend fun end(wipe: Boolean) {
         val ending = sync ?: return
         sync = null

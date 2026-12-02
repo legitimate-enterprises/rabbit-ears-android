@@ -13,7 +13,6 @@ val Collection.caption: String
 /** The movie collections the active profile may see, TMDB's and read-only. */
 class CollectionsModel(
     val replica: Replica,
-    /** The active profile, whose view of each collection is read. */
     val profileId: String,
 ) {
     var collections by mutableStateOf<List<Collection>>(emptyList())

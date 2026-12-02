@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Builds the server at the version openapi.yaml states, runs it on a fresh
-# database over that server's fixtures, made when missing, and runs
-# DownloadsEndToEndTest and SyncEndToEndTest against it.
-# RABBIT_EARS_E2E_PORT picks the port; the server goes when this does.
+# Runs DownloadsEndToEndTest and SyncEndToEndTest against a fresh server at
+# openapi.yaml's version, over that server's fixtures. RABBIT_EARS_E2E_PORT
+# picks the port.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 server="$("$here/scripts/server-source.sh")"
