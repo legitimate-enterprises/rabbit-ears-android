@@ -536,7 +536,7 @@ private fun UpNextHeader(player: MusicPlayer, big: Boolean) {
     }
 }
 
-/** The phone's floating card above the bottom bar, as MusicAndroid draws it. */
+/** The phone's floating card above the bottom bar. */
 @Composable
 fun MiniPlayer(player: MusicPlayer) {
     player.station?.let {
@@ -587,7 +587,7 @@ private fun PlayPause(player: MusicPlayer) {
     )
 }
 
-/** The tablet's bar under the content, as MovieSyncAndroidTablet draws it. */
+/** The tablet's bar under the content. */
 @Composable
 fun NowPlayingBar(player: MusicPlayer) {
     player.station?.let {
@@ -661,7 +661,7 @@ fun NowPlayingBar(player: MusicPlayer) {
     }
 }
 
-/** The expanded Music tab's right-hand pane: now playing and Up next, as MusicAndroidTablet. */
+/** The expanded Music tab's right-hand pane: now playing and Up next. */
 @Composable
 fun NowPlayingPane(player: MusicPlayer, modifier: Modifier) {
     val song = player.current ?: return

@@ -255,7 +255,7 @@ class StationsModel(
 
     /**
      * What is on changes when a program starts or ends, which commits nothing; the soonest such
-     * moment among [read] moves the stations count once, so every board showing them reads them
+     * moment among [read] moves the stations count once, so every screen showing them reads them
      * again.
      */
     private fun wake(read: List<Station>) {

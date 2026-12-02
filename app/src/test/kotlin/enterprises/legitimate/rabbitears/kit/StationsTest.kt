@@ -803,7 +803,7 @@ class StationsModelWriteTest {
     }
 
     /**
-     * Nothing is written when a program starts or ends, so a load wakes the boards once at the
+     * Nothing is written when a program starts or ends, so a load wakes the screens once at the
      * soonest such moment among what it read.
      */
     @Test

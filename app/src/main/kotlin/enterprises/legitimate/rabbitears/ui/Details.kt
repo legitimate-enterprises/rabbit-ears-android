@@ -450,7 +450,7 @@ private fun <T> Choice(
  */
 @Composable
 private fun Movie(item: Item, editions: List<Edition>) {
-    // Poster beside the text needs the room of an expanded window, as the tablet board draws it.
+    // Poster beside the text needs the room of an expanded window.
     val wide = LocalWidth.current == WidthClass.Expanded
     val nav = LocalNav.current
     val c = nav.catalog.catalog

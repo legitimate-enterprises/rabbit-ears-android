@@ -394,7 +394,7 @@ private fun PlayShuffle(
     }
 }
 
-/** Header art beside its text, as the Artist and Album boards draw it. */
+/** Header art beside its text, for an artist or an album. */
 @Composable
 private fun MusicHeader(art: @Composable () -> Unit, text: @Composable () -> Unit) {
     Row(

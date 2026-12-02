@@ -84,7 +84,7 @@ import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-/** The boards' pill buttons: goldenrod for the main action, tonal for the rest. */
+/** Pill buttons: goldenrod for the main action, tonal for the rest. */
 @Composable
 fun Pill(
     text: String,
@@ -267,7 +267,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 /** The way from a strip to the whole list it shows part of; [name] is what it lists. */
 class SeeAll(val name: String, val open: () -> Unit)
 
-/** A titled horizontal strip of tiles, bleeding off the trailing edge as the boards draw it. */
+/** A titled horizontal strip of tiles, bleeding off the trailing edge. */
 @Composable
 fun <T> Strip(
     title: String,

@@ -68,7 +68,7 @@ fun ChangePassword() {
     }
 }
 
-/** A form pushed over Account: Back alone above its [title], as the boards draw it. */
+/** A form pushed over Account: Back alone above its [title]. */
 @Composable
 internal fun FormPage(title: String, content: @Composable ColumnScope.() -> Unit) {
     val nav = LocalNav.current

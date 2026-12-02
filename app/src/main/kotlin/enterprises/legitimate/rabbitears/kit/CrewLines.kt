@@ -3,8 +3,8 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.models.ItemCredits
 
 /**
- * The Details lines the boards draw from credits: who directed and who wrote, named as a movie
- * names them ("Director", "Writers") or as an episode does ("Directed by", "Written by").
+ * The Details lines drawn from credits: who directed and who wrote, named as a movie names them
+ * ("Director", "Writers") or as an episode does ("Directed by", "Written by").
  */
 fun crewLines(credits: ItemCredits, episode: Boolean): List<Pair<String, String>> {
     fun names(jobs: Set<String>) = credits.crew.filter { it.job in jobs }.map { it.name }.distinct()

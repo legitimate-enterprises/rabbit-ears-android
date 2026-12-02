@@ -173,7 +173,7 @@ class YouTubeModel(
 fun YouTubeVideo.resumeProgress(): Double? =
     durationMs?.takeIf { it > 0 && positionMs > 0 }?.let { minOf(1.0, positionMs.toDouble() / it) }
 
-/** When a video came out, as the boards say it: `today`, `3 days ago`, `last month`. */
+/** When a video came out: `today`, `3 days ago`, `last month`. */
 fun Format.published(day: LocalDate, today: LocalDate = LocalDate.now()): String {
     val days = ChronoUnit.DAYS.between(day, today)
     fun ago(count: Long, unit: String) = if (count == 1L) "last $unit" else "$count ${unit}s ago"

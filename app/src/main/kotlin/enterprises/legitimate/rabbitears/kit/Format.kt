@@ -6,7 +6,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** The short strings the boards use for times, counts and dates. */
+/** The short strings shown for times, counts and dates. */
 object Format {
     fun runtime(minutes: Int): String {
         val (hours, rest) = minutes / 60 to minutes % 60

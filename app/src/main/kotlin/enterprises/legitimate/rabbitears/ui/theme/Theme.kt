@@ -12,7 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Design tokens from the Android boards; every client shares one dark palette. */
+/** Design tokens; every client shares one dark palette. */
 object Palette {
     val ground = Color(0xFF1C1C1E)
     val raised = Color(0xFF2A2A2D)

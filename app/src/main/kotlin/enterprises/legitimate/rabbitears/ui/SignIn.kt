@@ -397,8 +397,8 @@ internal fun NotEncryptedDialog(at: ServerCheck, cancel: () -> Unit, connect: ()
 }
 
 /**
- * The sign-in boards' column: the place's name under the logo, marked when [plain] http reaches it,
- * then [content].
+ * The sign-in screens' column: the place's name under the logo, marked when [plain] http reaches
+ * it, then [content].
  */
 @Composable
 internal fun AccountPage(

@@ -6,7 +6,7 @@ import javax.net.ssl.SSLException
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
 
-/** What went wrong, in the words the account boards use. */
+/** What went wrong, in the words shown on screen. */
 open class AppError(override val message: String) : Exception(message) {
     /** An error about the server typed, which shows under its field. */
     val aboutServer: Boolean
