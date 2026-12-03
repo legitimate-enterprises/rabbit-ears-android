@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,7 +45,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
-import enterprises.legitimate.rabbitears.api.models.IncomingFriendRequest
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.FriendCard
 import enterprises.legitimate.rabbitears.kit.FriendsModel
@@ -58,7 +58,9 @@ private fun FriendsLoad(model: FriendsModel) {
     LaunchedEffect(model, LocalNav.current.app.live.household) { model.load() }
 }
 
-/** Preferences' Friends row, for an adult only: the friend count and requests received. */
+/**
+ * Preferences' Friends row, for an adult only: the friend count, and requests and offers received.
+ */
 @Composable
 fun FriendsEntry() {
     val nav = LocalNav.current
@@ -73,9 +75,7 @@ fun FriendsEntry() {
                     "${model.badge}",
                     Modifier.background(Palette.accent, RoundedCornerShape(10.dp))
                         .padding(horizontal = 8.dp, vertical = 2.dp)
-                        .semantics {
-                            contentDescription = Format.plural(model.badge, "friend request")
-                        },
+                        .semantics { contentDescription = "${model.badge} to answer" },
                     color = Palette.onAccent,
                     fontWeight = FontWeight.Bold,
                 )
@@ -86,8 +86,8 @@ fun FriendsEntry() {
 }
 
 /**
- * Requests received, the friends, and the requests sent, collapsed. A sent row never says what
- * became of it; it only goes once withdrawn, accepted or expired.
+ * Requests and profile offers received, the friends, and the requests and offers sent, collapsed. A
+ * sent row never says what became of it; it only goes once withdrawn, accepted or expired.
  */
 @Composable
 fun Friends() {
@@ -95,8 +95,11 @@ fun Friends() {
     val model = nav.friends
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<FriendCard?>(null) }
     var showSent by remember { mutableStateOf(false) }
+    var showOffersSent by remember { mutableStateOf(false) }
     FriendsLoad(model)
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { BackBar("Back") }
@@ -108,6 +111,18 @@ fun Friends() {
                     style = MaterialTheme.typography.headlineMedium,
                 )
                 Pill("Add Friend", { adding = true }, primary = true)
+                if (model.offerable.isNotEmpty())
+                    Box {
+                        IconButton({ more = true }) {
+                            Icon(painterResource(R.drawable.ic_more), "More for Friends")
+                        }
+                        DropdownMenu(more, { more = false }) {
+                            MenuAction("Share a Profile…") {
+                                more = false
+                                sharing = true
+                            }
+                        }
+                    }
             }
         }
         model.notice?.let { item { Text(it, color = Palette.secondary) } }
@@ -115,8 +130,30 @@ fun Friends() {
         if (model.received.isNotEmpty()) {
             item { SectionTitle("Requests") }
             items(model.received, key = { it.id }) { request ->
-                RequestRow(request, !nav.app.offline) { accept ->
+                RequestRow(
+                    request.fromName,
+                    request.fromColor,
+                    request.fromName,
+                    "Wants to be friends",
+                    !nav.app.offline,
+                ) { accept ->
                     scope.launch { if (accept) model.accept(request) else model.decline(request) }
+                }
+            }
+        }
+        if (model.offersReceived.isNotEmpty()) {
+            item { SectionTitle("Offers") }
+            items(model.offersReceived, key = { it.id }) { offer ->
+                RequestRow(
+                    offer.fromName,
+                    offer.fromColor,
+                    offer.profileName,
+                    "${offer.fromName} offers to share ${offer.profileName} with your household",
+                    !nav.app.offline,
+                ) { accept ->
+                    scope.launch {
+                        if (accept) model.acceptOffer(offer) else model.declineOffer(offer)
+                    }
                 }
             }
         }
@@ -140,22 +177,29 @@ fun Friends() {
             }
             if (showSent)
                 items(model.sent, key = { it.id }) { request ->
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(request.email, style = MaterialTheme.typography.titleMedium)
-                            Text(FriendsModel.sentLine(request), color = Palette.secondary)
-                        }
-                        TextButton({ scope.launch { model.withdraw(request) } }) {
-                            Text("Withdraw", color = Palette.accent)
-                        }
+                    SentRow(request.email, FriendsModel.sentLine(request)) {
+                        scope.launch { model.withdraw(request) }
+                    }
+                }
+        }
+        if (model.offersSent.isNotEmpty()) {
+            item {
+                Text(
+                    "Offers sent (${model.offersSent.size})",
+                    Modifier.fillMaxWidth().clickable { showOffersSent = !showOffersSent },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            if (showOffersSent)
+                items(model.offersSent, key = { it.id }) { offer ->
+                    SentRow(offer.email, FriendsModel.sentLine(offer)) {
+                        scope.launch { model.withdrawOffer(offer) }
                     }
                 }
         }
     }
     if (adding) AddFriend(model) { adding = false }
+    if (sharing) ShareProfile(model) { sharing = false }
     removing?.let { friend ->
         AlertDialog(
             { removing = null },
@@ -182,10 +226,15 @@ fun Friends() {
     }
 }
 
-/** A request received, by the sender's name and color alone; [answer] is true for Accept. */
+/**
+ * A request or offer received, under its sender's initial and color; [answer] is true for Accept.
+ */
 @Composable
 private fun RequestRow(
-    request: IncomingFriendRequest,
+    fromName: String,
+    fromColor: String,
+    title: String,
+    line: String,
     canAccept: Boolean,
     answer: (Boolean) -> Unit,
 ) {
@@ -199,21 +248,10 @@ private fun RequestRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                Modifier.size(40.dp)
-                    .background(Color(ProfileColors.argb(request.fromColor)), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    request.fromName.take(1).uppercase(),
-                    color = Color.White,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            Initial(fromName, fromColor)
             Column {
-                Text(request.fromName, style = MaterialTheme.typography.titleMedium)
-                Text("Wants to be friends", color = Palette.secondary)
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(line, color = Palette.secondary)
             }
         }
         Row(
@@ -233,6 +271,32 @@ private fun RequestRow(
 }
 
 @Composable
+private fun SentRow(email: String, line: String, withdraw: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(email, style = MaterialTheme.typography.titleMedium)
+            Text(line, color = Palette.secondary)
+        }
+        TextButton(withdraw) { Text("Withdraw", color = Palette.accent) }
+    }
+}
+
+@Composable
+private fun Initial(name: String, color: String) {
+    Box(
+        Modifier.size(40.dp).background(Color(ProfileColors.argb(color)), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            name.take(1).uppercase(),
+            color = Color.White,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
 private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(
@@ -242,17 +306,7 @@ private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            Modifier.size(40.dp).background(Color(ProfileColors.argb(friend.color)), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                friend.name.take(1).uppercase(),
-                color = Color.White,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+        Initial(friend.name, friend.color)
         Column(Modifier.weight(1f)) {
             Text(friend.name, style = MaterialTheme.typography.titleMedium)
             friend.household?.let { Text(it, color = Palette.secondary) }
@@ -272,10 +326,58 @@ private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
 }
 
 /** Asks for an email and sends a request; whoever holds the email, it closes with one notice. */
+@Composable
+private fun AddFriend(model: FriendsModel, close: () -> Unit) =
+    EmailSheet(
+        "Add Friend",
+        "Friends can share playlists and watch together with you. They don't join your household.",
+        "Send Request",
+        true,
+        model::send,
+        close,
+    )
+
+/** Asks for a profile of the household and an email, and offers it as [AddFriend] asks. */
+@Composable
+private fun ShareProfile(model: FriendsModel, close: () -> Unit) {
+    var picked by remember { mutableStateOf(model.offerable.singleOrNull()) }
+    val name = picked?.name
+    EmailSheet(
+        "Share a Profile",
+        "Offer ${name ?: "a profile"} to an adult in another household by their email. Once " +
+            "they accept, ${name ?: "it"} appears in Who's watching there with the same watch " +
+            "history, playlists and limits, and the adults there can change " +
+            "${name?.let { "$it's" } ?: "its"} settings as you can.",
+        "Send Offer",
+        picked != null,
+        { email -> picked?.let { model.offer(it, email) } },
+        close,
+    ) {
+        Column(Modifier.selectableGroup()) {
+            model.offerable.forEach { profile ->
+                ChoiceRow(profile.name, null, picked == profile, { picked = profile }) {
+                    Initial(profile.name, profile.color)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * An email field under [above], sending once the email is shaped like one and [ready]; [send]
+ * answers null to close, else the line under the field.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddFriend(model: FriendsModel, close: () -> Unit) {
-    val nav = LocalNav.current
+private fun EmailSheet(
+    title: String,
+    note: String,
+    confirm: String,
+    ready: Boolean,
+    send: suspend (String) -> String?,
+    close: () -> Unit,
+    above: @Composable () -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -285,7 +387,8 @@ private fun AddFriend(model: FriendsModel, close: () -> Unit) {
             Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Add Friend", style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            above()
             OutlinedTextField(
                 email,
                 {
@@ -305,26 +408,22 @@ private fun AddFriend(model: FriendsModel, close: () -> Unit) {
                 isError = error != null,
                 supportingText = error?.let { { Text(it) } },
             )
-            Text(
-                "Friends can share playlists and watch together with you. They don't join your " +
-                    "household.",
-                color = Palette.secondary,
-            )
+            Text(note, color = Palette.secondary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Cancel", close, Modifier.weight(1f))
                 Pill(
-                    "Send Request",
+                    confirm,
                     {
                         busy = true
                         scope.launch {
-                            error = model.send(email)
+                            error = send(email)
                             busy = false
                             if (error == null) close()
                         }
                     },
                     Modifier.weight(1f),
                     primary = true,
-                    enabled = FriendsModel.isEmail(email) && !busy,
+                    enabled = ready && FriendsModel.isEmail(email) && !busy,
                 )
             }
         }

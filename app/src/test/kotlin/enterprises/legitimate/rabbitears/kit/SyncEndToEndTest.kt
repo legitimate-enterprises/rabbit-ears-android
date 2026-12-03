@@ -395,6 +395,46 @@ class SyncEndToEndTest {
         }
     }
 
+    /** An offer sent from the Friends screen reads from the replica as the server lists it. */
+    @Test
+    fun offersReadFromTheReplicaAreWhatTheServerLists() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-offers").toFile()
+        try {
+            val app = AppModel(MemoryCredentialStore(), "e2e offers", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            waitOutTheLockedPass(session)
+            session.engine.catchUp()
+            val api = app.api!!
+
+            val model =
+                FriendsModel(api, session.replica, session.queue, session.engine, profile, true)
+            model.load()
+            assertTrue("the adult may offer themself", model.offerable.any { it.id == profile })
+            assertNull(
+                model.offer(model.offerable.first(), "e2e-${System.nanoTime()}@example.test"),
+            )
+            model.load()
+
+            val offers = api.call { profiles.listProfileOffers() }
+            assertTrue(offers.outgoing.isNotEmpty())
+            assertEquals(offers.outgoing, model.offersSent)
+            assertEquals(offers.incoming, model.offersReceived)
+
+            for (offer in model.offersSent) model.withdrawOffer(offer)
+            assertEquals(ActionQueue.Flush.Done, session.queue.flush())
+            assertTrue(api.call { profiles.listProfileOffers() }.outgoing.isEmpty())
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     /**
      * A station made through the queue, given the scanned movie and scheduled by the server, reads
      * from the replica as the server lists it to the same profile, with its day's schedule.

@@ -30,8 +30,8 @@ import kotlinx.serialization.Contextual
 
 /**
  * @param profileId
- * @param toProfileId A linked adult.
- * @param id On createProfileOffer: the new offer's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409.
+ * @param email
+ * @param id The new offer's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409.
  */
 @Serializable
 
@@ -40,11 +40,10 @@ data class ProfileOfferInput (
     @SerialName(value = "profileId")
     val profileId: kotlin.String,
 
-    /* A linked adult. */
-    @SerialName(value = "toProfileId")
-    val toProfileId: kotlin.String,
+    @SerialName(value = "email")
+    val email: kotlin.String,
 
-    /* On createProfileOffer: the new offer's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
+    /* The new offer's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
     @SerialName(value = "id")
     val id: kotlin.String? = null
 

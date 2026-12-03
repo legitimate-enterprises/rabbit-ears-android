@@ -34,26 +34,21 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * An adult's offer of a profile of their household to an adult linked with them. It names what neither side may otherwise read.
+ * An offer of a profile of the device household, as it was sent. It reads the same whoever holds the email, so it says nothing of them.
  *
  * @param id
  * @param profileId
  * @param profileName
  * @param profileKind
- * @param householdId The offering household.
- * @param householdName
  * @param fromProfileId The adult who offered.
  * @param fromName
- * @param toProfileId The adult offered to.
- * @param toName
+ * @param email As the sender wrote it, less surrounding space.
  * @param createdAt
- * @param modifiedAt
- * @param createdBy The profile that created it; absent when none did, as for what the server made, or when that profile is gone.
- * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone.
+ * @param expiresAt
  */
 @Serializable
 
-data class ProfileOffer (
+data class OutgoingProfileOffer (
 
     @SerialName(value = "id")
     val id: kotlin.String,
@@ -67,13 +62,6 @@ data class ProfileOffer (
     @Contextual @SerialName(value = "profileKind")
     val profileKind: AccountKind,
 
-    /* The offering household. */
-    @SerialName(value = "householdId")
-    val householdId: kotlin.String,
-
-    @SerialName(value = "householdName")
-    val householdName: kotlin.String,
-
     /* The adult who offered. */
     @SerialName(value = "fromProfileId")
     val fromProfileId: kotlin.String,
@@ -81,26 +69,15 @@ data class ProfileOffer (
     @SerialName(value = "fromName")
     val fromName: kotlin.String,
 
-    /* The adult offered to. */
-    @SerialName(value = "toProfileId")
-    val toProfileId: kotlin.String,
-
-    @SerialName(value = "toName")
-    val toName: kotlin.String,
+    /* As the sender wrote it, less surrounding space. */
+    @SerialName(value = "email")
+    val email: kotlin.String,
 
     @Contextual @SerialName(value = "createdAt")
     val createdAt: java.time.OffsetDateTime,
 
-    @Contextual @SerialName(value = "modifiedAt")
-    val modifiedAt: java.time.OffsetDateTime,
-
-    /* The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
-    @SerialName(value = "createdBy")
-    val createdBy: kotlin.String? = null,
-
-    /* The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
-    @SerialName(value = "modifiedBy")
-    val modifiedBy: kotlin.String? = null
+    @Contextual @SerialName(value = "expiresAt")
+    val expiresAt: java.time.OffsetDateTime
 
 ) {
 

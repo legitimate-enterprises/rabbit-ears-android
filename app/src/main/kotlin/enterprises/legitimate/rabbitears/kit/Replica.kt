@@ -475,6 +475,8 @@ class Replica(val directory: File) {
                         "friend_request",
                         "friend_request_in",
                         "friend_request_decline",
+                        "profile_offer_in",
+                        "profile_offer_decline",
                     ),
                 Group.Favorites to listOf("favorite"),
             )

@@ -23,27 +23,28 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
-import enterprises.legitimate.rabbitears.api.models.ProfileOffer
+import enterprises.legitimate.rabbitears.api.models.IncomingProfileOffer
+import enterprises.legitimate.rabbitears.api.models.OutgoingProfileOffer
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * @param incoming Made to the active adult.
+ * @param incoming To the active adult, those they declined left out.
  * @param outgoing Of the device household's profiles; empty for an adult only present there.
  */
 @Serializable
 
 data class ProfileOfferList (
 
-    /* Made to the active adult. */
+    /* To the active adult, those they declined left out. */
     @SerialName(value = "incoming")
-    val incoming: kotlin.collections.List<ProfileOffer>,
+    val incoming: kotlin.collections.List<IncomingProfileOffer>,
 
     /* Of the device household's profiles; empty for an adult only present there. */
     @SerialName(value = "outgoing")
-    val outgoing: kotlin.collections.List<ProfileOffer>
+    val outgoing: kotlin.collections.List<OutgoingProfileOffer>
 
 ) {
 

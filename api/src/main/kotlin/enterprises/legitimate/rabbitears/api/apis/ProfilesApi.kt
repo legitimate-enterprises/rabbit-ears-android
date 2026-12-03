@@ -50,10 +50,10 @@ import enterprises.legitimate.rabbitears.api.models.MakeAdultInput
 import enterprises.legitimate.rabbitears.api.models.MusicRecentKind
 import enterprises.legitimate.rabbitears.api.models.MusicRecentPage
 import enterprises.legitimate.rabbitears.api.models.OutgoingFriendRequest
+import enterprises.legitimate.rabbitears.api.models.OutgoingProfileOffer
 import enterprises.legitimate.rabbitears.api.models.PinRequest
 import enterprises.legitimate.rabbitears.api.models.PlayInput
 import enterprises.legitimate.rabbitears.api.models.ProfileInput
-import enterprises.legitimate.rabbitears.api.models.ProfileOffer
 import enterprises.legitimate.rabbitears.api.models.ProfileOfferInput
 import enterprises.legitimate.rabbitears.api.models.ProfileOfferList
 import enterprises.legitimate.rabbitears.api.models.ProfilePreferences
@@ -165,7 +165,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * POST /household/offers/{offerId}/accept
-     * The adult offered to accepts: the profile joins their own household, and the offer goes. Only they accept (403); an offer they do not list is 404. A link no longer holding on this TV is 403; a profile no longer to be had, as one revoked, is 409.
+     * The adult offered to accepts: the profile joins their own household, and the offer goes. An offer the active adult received and lists is the only one they accept (404); a profile no longer to be had, as one revoked or in their household already, is 409. Kids get 403.
      * 
      * @param offerId 
      * @return void
@@ -196,7 +196,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * POST /household/offers/{offerId}/accept
-     * The adult offered to accepts: the profile joins their own household, and the offer goes. Only they accept (403); an offer they do not list is 404. A link no longer holding on this TV is 403; a profile no longer to be had, as one revoked, is 409.
+     * The adult offered to accepts: the profile joins their own household, and the offer goes. An offer the active adult received and lists is the only one they accept (404); a profile no longer to be had, as one revoked or in their household already, is 409. Kids get 403.
      * 
      * @param offerId 
      * @return ApiResponse<Unit?>
@@ -520,80 +520,6 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.POST,
             path = "/profiles",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-            body = localVariableBody
-        )
-    }
-
-    /**
-     * POST /household/offers
-     * Offers a profile of the device household to a linked adult, for their own household.
-     * An adult of the device household, not only present there, offers any profile of it: a kid in it, themself, or another adult whose own household it is; once the other adult accepts, the kid stands in their household too, or the adult is present there. The two must be linked by an admin, on a TV by a link set for TVs (403). A profile not in the household is 404; an adult only present in it, or a kid as the active profile, is 403. A profile already in the other adult&#39;s own household, a pending or revoked one, or a second offer of a profile to one adult is 409.
-     * @param profileOfferInput 
-     * @return ProfileOffer
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     * @throws UnsupportedOperationException If the API returns an informational or redirection response
-     * @throws ClientException If the API returns a client error response
-     * @throws ServerException If the API returns a server error response
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun createProfileOffer(profileOfferInput: ProfileOfferInput) : ProfileOffer {
-        val localVarResponse = createProfileOfferWithHttpInfo(profileOfferInput = profileOfferInput)
-
-        return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as ProfileOffer
-            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
-            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
-            ResponseType.ClientError -> {
-                val localVarError = localVarResponse as ClientError<*>
-                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
-            }
-            ResponseType.ServerError -> {
-                val localVarError = localVarResponse as ServerError<*>
-                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
-            }
-        }
-    }
-
-    /**
-     * POST /household/offers
-     * Offers a profile of the device household to a linked adult, for their own household.
-     * An adult of the device household, not only present there, offers any profile of it: a kid in it, themself, or another adult whose own household it is; once the other adult accepts, the kid stands in their household too, or the adult is present there. The two must be linked by an admin, on a TV by a link set for TVs (403). A profile not in the household is 404; an adult only present in it, or a kid as the active profile, is 403. A profile already in the other adult&#39;s own household, a pending or revoked one, or a second offer of a profile to one adult is 409.
-     * @param profileOfferInput 
-     * @return ApiResponse<ProfileOffer?>
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class)
-    fun createProfileOfferWithHttpInfo(profileOfferInput: ProfileOfferInput) : ApiResponse<ProfileOffer?> {
-        val localVariableConfig = createProfileOfferRequestConfig(profileOfferInput = profileOfferInput)
-
-        return request<ProfileOfferInput, ProfileOffer>(
-            localVariableConfig
-        )
-    }
-
-    /**
-     * To obtain the request config of the operation createProfileOffer
-     *
-     * @param profileOfferInput 
-     * @return RequestConfig
-     */
-    fun createProfileOfferRequestConfig(profileOfferInput: ProfileOfferInput) : RequestConfig<ProfileOfferInput> {
-        val localVariableBody = profileOfferInput
-        val localVariableQuery: MultiValueMap = mutableMapOf()
-        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
-        localVariableHeaders["Content-Type"] = "application/json"
-        localVariableHeaders["Accept"] = "application/json"
-
-        return RequestConfig(
-            method = RequestMethod.POST,
-            path = "/household/offers",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -969,7 +895,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * DELETE /household/offers/{offerId}
-     * The adult offered to declines, or an adult of the offering household, not only present there, withdraws. An offer the active profile does not list is 404.
+     * An adult of the offering household, not only present there, withdraws an offer, or the adult offered to declines it. A declined offer leaves the decliner&#39;s list only: nothing the offering household reads of it changes. An offer the active adult does not list is 404. Kids get 403.
      * 
      * @param offerId 
      * @return void
@@ -1000,7 +926,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * DELETE /household/offers/{offerId}
-     * The adult offered to declines, or an adult of the offering household, not only present there, withdraws. An offer the active profile does not list is 404.
+     * An adult of the offering household, not only present there, withdraws an offer, or the adult offered to declines it. A declined offer leaves the decliner&#39;s list only: nothing the offering household reads of it changes. An offer the active adult does not list is 404. Kids get 403.
      * 
      * @param offerId 
      * @return ApiResponse<Unit?>
@@ -1513,7 +1439,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/avatar
      * An adult&#39;s Gravatar picture, which Account.avatarUrl points at.
-     * The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, or an adult linked with the active profile; it answers while the device is locked, for Who&#39;s watching.
+     * The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, or one the active profile sees; it answers while the device is locked, for Who&#39;s watching.
      * @param profileId 
      * @return java.io.File
      * @throws IllegalStateException If the request is not correctly configured
@@ -1545,7 +1471,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/avatar
      * An adult&#39;s Gravatar picture, which Account.avatarUrl points at.
-     * The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, or an adult linked with the active profile; it answers while the device is locked, for Who&#39;s watching.
+     * The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, or one the active profile sees; it answers while the device is locked, for Who&#39;s watching.
      * @param profileId 
      * @return ApiResponse<java.io.File?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -2312,92 +2238,8 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     }
 
     /**
-     * GET /household/linked-adults
-     * The adults an admin linked the active adult with, by name, whom they may offer profiles to. On a TV, only the links set for TVs. Kids get 403. &#x60;email&#x60; and &#x60;householdId&#x60; are left out.
-     * 
-     * @param limit  (optional, default to 50)
-     * @param offset  (optional, default to 0)
-     * @return AccountPage
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     * @throws UnsupportedOperationException If the API returns an informational or redirection response
-     * @throws ClientException If the API returns a client error response
-     * @throws ServerException If the API returns a server error response
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listLinkedAdults(limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : AccountPage {
-        val localVarResponse = listLinkedAdultsWithHttpInfo(limit = limit, offset = offset)
-
-        return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as AccountPage
-            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
-            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
-            ResponseType.ClientError -> {
-                val localVarError = localVarResponse as ClientError<*>
-                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
-            }
-            ResponseType.ServerError -> {
-                val localVarError = localVarResponse as ServerError<*>
-                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
-            }
-        }
-    }
-
-    /**
-     * GET /household/linked-adults
-     * The adults an admin linked the active adult with, by name, whom they may offer profiles to. On a TV, only the links set for TVs. Kids get 403. &#x60;email&#x60; and &#x60;householdId&#x60; are left out.
-     * 
-     * @param limit  (optional, default to 50)
-     * @param offset  (optional, default to 0)
-     * @return ApiResponse<AccountPage?>
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class)
-    fun listLinkedAdultsWithHttpInfo(limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<AccountPage?> {
-        val localVariableConfig = listLinkedAdultsRequestConfig(limit = limit, offset = offset)
-
-        return request<Unit, AccountPage>(
-            localVariableConfig
-        )
-    }
-
-    /**
-     * To obtain the request config of the operation listLinkedAdults
-     *
-     * @param limit  (optional, default to 50)
-     * @param offset  (optional, default to 0)
-     * @return RequestConfig
-     */
-    fun listLinkedAdultsRequestConfig(limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
-        val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
-            .apply {
-                if (limit != null) {
-                    put("limit", listOf(limit.toString()))
-                }
-                if (offset != null) {
-                    put("offset", listOf(offset.toString()))
-                }
-            }
-        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
-        localVariableHeaders["Accept"] = "application/json"
-
-        return RequestConfig(
-            method = RequestMethod.GET,
-            path = "/household/linked-adults",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-            body = localVariableBody
-        )
-    }
-
-    /**
      * GET /household/offers
-     * The offers made to the active adult, and, to an adult of the device household who is not only present there, the offers of its profiles. Newest first. Kids get 403.
+     * The profile offers the active adult received and has not declined, and, to an adult of the device household who is not only present there, the offers of its profiles, newest first, until each expires. Kids get 403.
      * 
      * @return ProfileOfferList
      * @throws IllegalStateException If the request is not correctly configured
@@ -2428,7 +2270,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * GET /household/offers
-     * The offers made to the active adult, and, to an adult of the device household who is not only present there, the offers of its profiles. Newest first. Kids get 403.
+     * The profile offers the active adult received and has not declined, and, to an adult of the device household who is not only present there, the offers of its profiles, newest first, until each expires. Kids get 403.
      * 
      * @return ApiResponse<ProfileOfferList?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -3641,6 +3483,80 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.POST,
             path = "/friend-requests",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /household/offers
+     * Offers a profile of the device household to whoever holds an email, for their own household; the answer says nothing of them.
+     * An adult of the device household, not only present there, offers any profile of it: a kid in it, themself, or another adult whose own household it is; once the adult who holds the email accepts, the kid stands in their household too, or the adult is present there. The adult who holds the email, unless it is the sender, receives the offer. The answer, and all the offering household can later read of the offer, is the same whoever holds the email: no one, an adult who has not answered or has declined, a pending or revoked adult, the sender themself, or an adult whose household holds the profile already. The offer stays as sent among the household&#39;s until it expires, 30 days on, or an adult of the household withdraws it; it goes early only when accepted. A second offer of a profile to an email while one is listed answers that one. Emails compare as sign-in compares them, ignoring case and surrounding space. A profile not in the household is 404; an adult only present in it, or a kid as the active profile, is 403; a pending or revoked profile is 409. More than 20 offers from one adult within a day answer 429.
+     * @param profileOfferInput 
+     * @return OutgoingProfileOffer
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun sendProfileOffer(profileOfferInput: ProfileOfferInput) : OutgoingProfileOffer {
+        val localVarResponse = sendProfileOfferWithHttpInfo(profileOfferInput = profileOfferInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as OutgoingProfileOffer
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /household/offers
+     * Offers a profile of the device household to whoever holds an email, for their own household; the answer says nothing of them.
+     * An adult of the device household, not only present there, offers any profile of it: a kid in it, themself, or another adult whose own household it is; once the adult who holds the email accepts, the kid stands in their household too, or the adult is present there. The adult who holds the email, unless it is the sender, receives the offer. The answer, and all the offering household can later read of the offer, is the same whoever holds the email: no one, an adult who has not answered or has declined, a pending or revoked adult, the sender themself, or an adult whose household holds the profile already. The offer stays as sent among the household&#39;s until it expires, 30 days on, or an adult of the household withdraws it; it goes early only when accepted. A second offer of a profile to an email while one is listed answers that one. Emails compare as sign-in compares them, ignoring case and surrounding space. A profile not in the household is 404; an adult only present in it, or a kid as the active profile, is 403; a pending or revoked profile is 409. More than 20 offers from one adult within a day answer 429.
+     * @param profileOfferInput 
+     * @return ApiResponse<OutgoingProfileOffer?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun sendProfileOfferWithHttpInfo(profileOfferInput: ProfileOfferInput) : ApiResponse<OutgoingProfileOffer?> {
+        val localVariableConfig = sendProfileOfferRequestConfig(profileOfferInput = profileOfferInput)
+
+        return request<ProfileOfferInput, OutgoingProfileOffer>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation sendProfileOffer
+     *
+     * @param profileOfferInput 
+     * @return RequestConfig
+     */
+    fun sendProfileOfferRequestConfig(profileOfferInput: ProfileOfferInput) : RequestConfig<ProfileOfferInput> {
+        val localVariableBody = profileOfferInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/household/offers",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

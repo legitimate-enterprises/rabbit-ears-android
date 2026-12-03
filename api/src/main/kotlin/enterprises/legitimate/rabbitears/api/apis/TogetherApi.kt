@@ -299,7 +299,7 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /watch-together
      * Open Watch togethers the active profile finds, newest first, for Join on a details screen.
-     * Those of the device household, and those opened by someone the active profile sees (an adult an admin linked them with, on a TV only by a link set for TVs; a member of another household of a shared kid), that are still waiting or that the active profile is in, and have not ended. Others answer 404 throughout Watch together. Only titles the active profile may see count: a kid is never told of one on a title their filters keep from them. A details screen asks with its &#x60;itemId&#x60; when it opens and every 5 seconds while shown; a waiting one hosted by someone else shows \&quot;Join &lt;host name&gt; · m:ss\&quot; from &#x60;joinMsLeft&#x60;. 
+     * Those of the device household, and those opened by someone the active profile sees (off a TV, a friend; a member of another household of a shared kid), that are still waiting or that the active profile is in, and have not ended. Others answer 404 throughout Watch together. Only titles the active profile may see count: a kid is never told of one on a title their filters keep from them. A details screen asks with its &#x60;itemId&#x60; when it opens and every 5 seconds while shown; a waiting one hosted by someone else shows \&quot;Join &lt;host name&gt; · m:ss\&quot; from &#x60;joinMsLeft&#x60;. 
      * @param itemId  (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -333,7 +333,7 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /watch-together
      * Open Watch togethers the active profile finds, newest first, for Join on a details screen.
-     * Those of the device household, and those opened by someone the active profile sees (an adult an admin linked them with, on a TV only by a link set for TVs; a member of another household of a shared kid), that are still waiting or that the active profile is in, and have not ended. Others answer 404 throughout Watch together. Only titles the active profile may see count: a kid is never told of one on a title their filters keep from them. A details screen asks with its &#x60;itemId&#x60; when it opens and every 5 seconds while shown; a waiting one hosted by someone else shows \&quot;Join &lt;host name&gt; · m:ss\&quot; from &#x60;joinMsLeft&#x60;. 
+     * Those of the device household, and those opened by someone the active profile sees (off a TV, a friend; a member of another household of a shared kid), that are still waiting or that the active profile is in, and have not ended. Others answer 404 throughout Watch together. Only titles the active profile may see count: a kid is never told of one on a title their filters keep from them. A details screen asks with its &#x60;itemId&#x60; when it opens and every 5 seconds while shown; a waiting one hosted by someone else shows \&quot;Join &lt;host name&gt; · m:ss\&quot; from &#x60;joinMsLeft&#x60;. 
      * @param itemId  (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
