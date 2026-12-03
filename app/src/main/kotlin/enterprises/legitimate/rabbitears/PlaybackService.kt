@@ -2,38 +2,61 @@ package enterprises.legitimate.rabbitears
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Build
+import android.os.Process
 import androidx.annotation.OptIn
 import androidx.compose.runtime.snapshotFlow
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import enterprises.legitimate.rabbitears.kit.Api
+import enterprises.legitimate.rabbitears.kit.AppModel
+import enterprises.legitimate.rabbitears.kit.AutoLibrary
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
+import enterprises.legitimate.rabbitears.kit.StationsModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
  * Keeps music playing with the app in the background and gives the system its notification and lock
- * screen controls. Previous, next, play, pause and stop go to the music player, which owns the
- * queue and the server's sessions; seeking goes straight to ExoPlayer. On a music station the
- * system offers Stop alone.
+ * screen controls, and Android Auto its library. Previous, next, play, pause and stop go to the
+ * music player, which owns the queue and the server's sessions; seeking goes straight to ExoPlayer.
+ * On a music station the system offers Stop alone.
  */
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
     private var watch: Job? = null
+
+    /** A car's pick being started, which Play waits for so it does not resume the old queue. */
+    private var starting: Job? = null
+
+    /** The tree of the profile it was built for, kept while that profile browses. */
+    private var library: Pair<List<Any>, AutoLibrary>? = null
+
+    private val app
+        get() = application as RabbitEarsApp
 
     override fun onCreate() {
         super.onCreate()
         running = true
-        val app = application as RabbitEarsApp
+        val app = app
         val music = { block: suspend MusicPlayer.() -> Unit ->
             app.music?.let { app.scope.launch { it.block() } }
             Unit
@@ -53,7 +76,10 @@ class PlaybackService : MediaSessionService() {
 
                 override fun isCommandAvailable(command: Int) = availableCommands.contains(command)
 
-                override fun play() = music { resume() }
+                override fun play() = music {
+                    starting?.join()
+                    resume()
+                }
 
                 override fun pause() = music { pause() }
 
@@ -67,21 +93,43 @@ class PlaybackService : MediaSessionService() {
 
                 // Stop ends the song or station, empties the queue and takes the notification away.
                 override fun stop() = music { stop() }
+
+                // A controller's items are the browse tree's, which play through the music player;
+                // none ever becomes ExoPlayer's own item.
+                override fun setMediaItem(mediaItem: MediaItem) = start(mediaItem)
+
+                override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) =
+                    start(mediaItem)
+
+                override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) =
+                    start(mediaItem)
+
+                override fun setMediaItems(mediaItems: MutableList<MediaItem>) =
+                    start(mediaItems.firstOrNull())
+
+                override fun setMediaItems(
+                    mediaItems: MutableList<MediaItem>,
+                    resetPosition: Boolean,
+                ) = start(mediaItems.firstOrNull())
+
+                override fun setMediaItems(
+                    mediaItems: MutableList<MediaItem>,
+                    startIndex: Int,
+                    startPositionMs: Long,
+                ) = start(mediaItems.getOrNull(startIndex))
             }
-        // Album art is behind the device token, which changes with each sign-in.
-        val art = DataSource.Factory {
-            DefaultHttpDataSource.Factory()
-                .setDefaultRequestProperties(
-                    Api.clientHeaders +
-                        app.app.api
-                            ?.token
-                            ?.let { mapOf("Authorization" to "Bearer $it") }
-                            .orEmpty(),
+        // Album art is behind the device token, which changes with each sign-in and goes only to
+        // the signed-in server.
+        val art =
+            ResolvingDataSource.Factory(
+                DefaultHttpDataSource.Factory().setDefaultRequestProperties(Api.clientHeaders),
+            ) { spec ->
+                spec.withAdditionalHeaders(
+                    app.app.api?.authorization(spec.uri.toString()).orEmpty(),
                 )
-                .createDataSource()
-        }
+            }
         session =
-            MediaSession.Builder(this, player)
+            MediaLibrarySession.Builder(this, player, Callback())
                 .setSessionActivity(
                     PendingIntent.getActivity(
                         this,
@@ -89,22 +137,6 @@ class PlaybackService : MediaSessionService() {
                         Intent(this, MainActivity::class.java),
                         PendingIntent.FLAG_IMMUTABLE,
                     ),
-                )
-                .setCallback(
-                    object : MediaSession.Callback {
-                        override fun onConnect(
-                            session: MediaSession,
-                            controller: MediaSession.ControllerInfo,
-                        ): MediaSession.ConnectionResult {
-                            val station = app.music?.station != null
-                            if (!station || !session.isMediaNotificationController(controller))
-                                return super.onConnect(session, controller)
-                            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                                .setAvailablePlayerCommands(STATION_COMMANDS)
-                                .setMediaButtonPreferences(listOf(STOP))
-                                .build()
-                        }
-                    },
                 )
                 .setBitmapLoader(
                     CacheBitmapLoader(
@@ -115,6 +147,116 @@ class PlaybackService : MediaSessionService() {
         watch = app.scope.launch { snapshotFlow { app.music?.station != null }.collect(::offer) }
     }
 
+    private inner class Callback : MediaLibrarySession.Callback {
+        /**
+         * Only this app, the system's own controllers (the notification, the lock screen, System
+         * UI) and Android Auto connect: any other app could load what it liked.
+         */
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val allowed =
+                controller.uid == Process.myUid() ||
+                    controller.isTrusted ||
+                    session.isMediaNotificationController(controller) ||
+                    session.isAutoCompanionController(controller) ||
+                    session.isAutomotiveController(controller) ||
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.P &&
+                        controller.packageName ==
+                            MediaSession.ControllerInfo.LEGACY_CONTROLLER_PACKAGE_NAME
+            if (!allowed) return MediaSession.ConnectionResult.reject()
+            val station = app.music?.station != null
+            if (!station || !session.isMediaNotificationController(controller))
+                return super.onConnect(session, controller)
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                .setAvailablePlayerCommands(STATION_COMMANDS)
+                .setMediaButtonPreferences(listOf(STOP))
+                .build()
+        }
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(
+                LibraryResult.ofItem(item(AutoLibrary.Node(AutoLibrary.ROOT, "Music")), params),
+            )
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val answer = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+            app.scope.launch {
+                val nodes = runCatching { library()?.children(parentId) }.getOrNull().orEmpty()
+                val shown = nodes.drop(page * pageSize).take(pageSize)
+                answer.set(LibraryResult.ofItemList(shown.map(::item), params))
+            }
+            return answer
+        }
+
+        /** The items pass through as they are: only [start] reads them, by id. */
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(mediaItems)
+    }
+
+    /** Plays a node of the browse tree; an item of anything else is ignored. */
+    private fun start(item: MediaItem?) {
+        val id = item?.mediaId ?: return
+        val library = library() ?: return
+        val model = app.app
+        val api = model.api ?: return
+        val profileId = model.activeProfile?.id ?: return
+        val player = app.music(api, profileId)
+        starting = app.scope.launch { runCatching { library.play(id, player) } }
+    }
+
+    /**
+     * The browse tree of the profile browsing now; null signed out, at Who's watching or before the
+     * replica opens. A cold start by the car restores no session, so it browses nothing.
+     */
+    private fun library(): AutoLibrary? {
+        val model = app.app
+        val sync = model.sync
+        val api = model.api
+        val profile = model.activeProfile
+        if (
+            sync == null || api == null || profile == null || model.phase != AppModel.Phase.Browsing
+        )
+            return null
+        val key = listOf(sync, api, profile.id)
+        library?.let { (built, tree) -> if (built == key) return tree }
+        val stations =
+            StationsModel(api, sync.replica, sync.queue, profile.id, zone = { model.serverZone })
+        return AutoLibrary(sync.replica, profile.id, stations).also { library = key to it }
+    }
+
+    private fun item(node: AutoLibrary.Node): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(node.id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(node.title)
+                    .setSubtitle(node.subtitle)
+                    .setIsBrowsable(!node.playable)
+                    .setIsPlayable(node.playable)
+                    .setMediaType(
+                        if (node.playable) MediaMetadata.MEDIA_TYPE_MUSIC
+                        else MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
+                    )
+                    .build(),
+            )
+            .build()
+
     /**
      * The notification controller's commands are what the notification, the lock screen and other
      * system controls offer, so tuning in or out of a station swaps them.
@@ -124,7 +266,7 @@ class PlaybackService : MediaSessionService() {
         session.mediaNotificationControllerInfo?.let {
             session.setAvailableCommands(
                 it,
-                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS,
+                MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS,
                 if (station) STATION_COMMANDS
                 else MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
             )

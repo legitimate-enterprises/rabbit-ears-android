@@ -535,7 +535,7 @@ class PlayerModel(
 
     /** A station's next program is another file; a session keeps the one it started on. */
     private suspend fun loadMedia(fileId: String) {
-        if (media?.file?.id == fileId) return
+        if (media?.id == fileId) return
         media = null
         val file = runCatching { api.call { media.getMediaFile(fileId) } }.getOrNull() ?: return
         if (stream?.mediaFileId == fileId) media = MediaSummary(file)
@@ -621,12 +621,14 @@ class PlayerModel(
             runCatching {
                 if (finished) queue.recordPlay(itemId, copy.editionId, profileId, Instant.now())
                 else
-                    queue.putWatchState(
+                // At most one position per title waits in the queue: the latest.
+                queue.putWatchState(
                         offline?.watched(itemId) == true,
                         positionMs,
                         copy.editionId,
                         itemId,
                         profileId,
+                        replacing = true,
                     )
             }
         }

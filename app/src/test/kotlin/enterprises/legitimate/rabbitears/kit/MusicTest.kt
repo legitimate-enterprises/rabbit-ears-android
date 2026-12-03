@@ -434,6 +434,11 @@ class MusicModelTest {
             ids(51, 50, 54, 52),
             MusicModel.sorted(kid.albums!!, AlbumSort.Added).map { it.id },
         )
+        assertEquals(
+            "reversed, the undated still last",
+            ids(52, 51, 50, 54),
+            MusicModel.sorted(kid.albums!!, AlbumSort.Year, reversed = true).map { it.id },
+        )
         assertEquals(4, kid.albumTotal)
         kid.loadArtists()
         assertEquals(
@@ -627,23 +632,6 @@ class MusicModelTest {
         model.loadArtists()
         model.loadSongs()
         assertEquals(listOf(5, 3, 7), listOf(model.albumTotal, model.artistTotal, model.songTotal))
-    }
-
-    @Test
-    fun lettersFileUnderTheSortNameAToZThenHash() = runBlocking {
-        val replica = library { db ->
-            db.artist(43, "4 Non Blondes")
-            db.artist(44, "abba")
-        }
-        val artists = rows(replica) { db, me -> MusicRows.letters(db, me, "artist") }
-        assertEquals(listOf("A", "B", "G", "R", "#"), artists.map { it.letter })
-        assertEquals(listOf(1, 1, 1, 1, 1), artists.map { it.count })
-        assertEquals(
-            "Rude holds only an explicit song",
-            listOf("A", "I", "O", "U"),
-            rows(replica, profile = 3) { db, me -> MusicRows.letters(db, me, "album") }
-                .map { it.letter },
-        )
     }
 
     @Test

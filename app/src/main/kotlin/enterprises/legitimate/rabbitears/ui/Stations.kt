@@ -70,6 +70,7 @@ import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.SmartDraft
 import enterprises.legitimate.rabbitears.kit.StationForm
+import enterprises.legitimate.rabbitears.kit.StationTuner
 import enterprises.legitimate.rabbitears.kit.Stations
 import enterprises.legitimate.rabbitears.kit.isEditable
 import enterprises.legitimate.rabbitears.kit.title
@@ -252,7 +253,9 @@ fun LazyGridScope.stationCells(kind: PlaylistKind, nav: Navigator, wide: Boolean
 fun tuneIn(nav: Navigator, app: RabbitEarsApp, station: Station) {
     if (station.kind != PlaylistKind.music) return nav.open(Route.Tune(station))
     val music = nav.music ?: return
-    app.scope.launch { music.tune(station) }
+    val tuner =
+        StationTuner(music.api, station, music.scope, { nav.stations.get(station.id)?.onAir })
+    app.scope.launch { music.tune(station, tuner) }
     nav.open(Route.NowPlaying())
 }
 

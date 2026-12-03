@@ -58,6 +58,17 @@ data class ServerEndpoint(val base: String) {
     val encrypted: Boolean
         get() = base.startsWith("https://")
 
+    /** Whether [url] has this server's scheme, host and port. */
+    fun serves(url: String): Boolean {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return false
+        val own = URI(base)
+        fun port(of: URI) =
+            of.port.takeIf { it != -1 } ?: if (of.scheme.equals("https", true)) 443 else 80
+        return uri.scheme.equals(own.scheme, true) &&
+            uri.host.equals(own.host, true) &&
+            port(uri) == port(own)
+    }
+
     /**
      * Whether only a local network reaches the address: localhost, mDNS `.local`, RFC 1918,
      * link-local or IPv6 unique local. A server found by NSD is local whatever this says.

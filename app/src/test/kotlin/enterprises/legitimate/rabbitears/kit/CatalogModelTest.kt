@@ -2,6 +2,7 @@ package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.ItemKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.SearchResult
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import kotlinx.coroutines.awaitCancellation
@@ -125,6 +126,25 @@ class CatalogModelTest {
             listOf(2, 1, 3).map(::uid),
             model.catalog.grid(ItemKind.movie, sort = GridSort.Title).map { it.id },
         )
+    }
+
+    @Test
+    fun aReversedGridKeepsTitlesLackingTheSortValueLast() = runBlocking {
+        val replica = fixture.v1 { db ->
+            db.account(1, "Avery")
+            db.item(1, "movie", "Tots")
+            db.item(2, "movie", "Paddington", year = 2014)
+            db.item(3, "movie", "Dune", year = 2021)
+            db.watch(2, profile = 1, played = "2026-02-01T00:00:00Z")
+            db.watch(3, profile = 1, played = "2026-01-01T00:00:00Z")
+        }
+        val c = loaded(replica, 1).catalog
+        fun order(sort: GridSort, reversed: Boolean) =
+            c.grid(ItemKind.movie, sort = sort, reversed = reversed).map { it.id }
+        assertEquals(listOf(3, 2, 1).map(::uid), order(GridSort.Year, false))
+        assertEquals(listOf(2, 3, 1).map(::uid), order(GridSort.Year, true))
+        assertEquals(listOf(2, 3, 1).map(::uid), order(GridSort.LastWatched, false))
+        assertEquals(listOf(3, 2, 1).map(::uid), order(GridSort.LastWatched, true))
     }
 
     @Test
@@ -415,29 +435,44 @@ class CatalogModelTest {
 
     private fun ids(vararg n: Int) = n.map(::uid)
 
-    private fun flagged(on: Boolean, override: Boolean?) =
-        Json.item("\"${uid(20)}\"", "movie", "Dune").dropLast(1) +
-            ""","kidsContent":$on""" +
-            (override?.let { ""","kidsContentOverride":$it""" } ?: "") +
-            "}"
+    @Test
+    fun aTitlesEditionsAreReadFromTheReplica() = runBlocking {
+        val replica = household { db ->
+            db.edition(120, of = 20)
+            db.file(140, edition = 120)
+            db.edition(121, of = 20, tag = "Director's Cut")
+            db.file(141, edition = 121)
+        }
+        val model = loaded(replica, 1)
+
+        assertEquals(
+            listOf("Standard" to true, "Director's Cut" to false),
+            model.editions(uid(20)).map { it.name to it.isDefault },
+        )
+        assertEquals(emptyList<String>(), model.editions(uid(1)).map { it.id })
+        assertTrue("no server call", server.calls.isEmpty())
+    }
 
     @Test
-    fun kidsContentIsOverriddenAndGivenBackToTheRating() = runBlocking {
-        val model = loaded(household(), 1)
-        server.on("PUT /items/${uid(20)}/kids-content", body = flagged(true, true))
+    fun kidsContentIsOverriddenAndGivenBackToTheRatingThroughTheQueue() = runBlocking {
+        val replica = household()
+        val model = loaded(replica, 1)
         model.setKidsContent(model.catalog.item(uid(20))!!, true)
-        assertTrue(
-            server.called("PUT /items/${uid(20)}/kids-content").single().body.contains("true"),
-        )
         assertEquals(true, model.catalog.item(uid(20))?.kidsContent)
         assertEquals(true, model.catalog.item(uid(20))?.kidsContentOverride)
 
-        server.on("DELETE /items/${uid(20)}/kids-content", 204)
-        server.on("GET /items/${uid(20)}", body = flagged(false, null))
         model.useRating(uid(20))
         assertEquals(false, model.catalog.item(uid(20))?.kidsContent)
         assertNull(model.catalog.item(uid(20))?.kidsContentOverride)
         assertNull(model.error)
+        assertTrue("queued, not sent", server.calls.isEmpty())
+        assertEquals(
+            listOf(
+                "setKidsContent PUT /items/${uid(20)}/kids-content",
+                "clearKidsContent DELETE /items/${uid(20)}/kids-content",
+            ),
+            queued(replica),
+        )
     }
 
     @Test
@@ -494,11 +529,68 @@ class CatalogModelTest {
             """"fileModifiedAt":"${Json.T}","createdAt":"${Json.T}","modifiedAt":"${Json.T}","chapters":[],"tracks":[]}"""
 
     @Test
+    fun theLibrariesKeepWatchedNamesAreReadFromTheReplicaByNameWithoutMusic() = runBlocking {
+        val replica = household { db ->
+            db.library(50, "tv")
+            db.library(51, "music")
+            db.library(52, "movies")
+            db.library(53, "youtube")
+        }
+
+        assertEquals(
+            listOf(
+                "Movies" to LibraryKind.movies,
+                "Tv" to LibraryKind.tv,
+                "Youtube" to LibraryKind.youtube,
+            ),
+            model(replica, 1).videoLibraries().map { it.name to it.kind },
+        )
+        assertEquals(uid(52), model(replica, 1).videoLibraries().first().id)
+        assertTrue("no server call", server.calls.isEmpty())
+    }
+
+    @Test
     fun aNamedFileIsReadItselfAndNoneReadsTheItemsFirst() = runBlocking {
         val model = model(fixture.open(), 1)
         server.on("GET /media-files/2", body = file("2", "Extended"))
         server.on("GET /media-files", body = Json.page(file("1", "Standard")))
-        assertEquals("2", model.media("1", "2")?.file?.id)
-        assertEquals("1", model.media("1")?.file?.id)
+        assertEquals("2", model.media("1", "2")?.id)
+        assertEquals("1", model.media("1")?.id)
+    }
+
+    @Test
+    fun aTitlesTracksAreReadFromTheReplicaTheLargestFileFirst() = runBlocking {
+        val replica = household { db ->
+            db.edition(120, of = 20)
+            db.file(140, edition = 120)
+            db.file(141, edition = 120)
+            db.execute(
+                "UPDATE media_file SET size_bytes = 5000, bitrate = 38000000 WHERE id = ${sqlId(141)}",
+            )
+            db.execute(
+                "INSERT INTO track (id, media_file_id, stream_index, kind, codec, is_default, " +
+                    "is_forced, width, height, hdr_format) VALUES " +
+                    "(${sqlId(1)}, ${sqlId(141)}, 0, 'video', 'hevc', 1, 0, 3840, 2160, 'hdr10')",
+            )
+            db.execute(
+                "INSERT INTO track (id, media_file_id, stream_index, kind, codec, language, " +
+                    "is_default, is_forced, channels) VALUES " +
+                    "(${sqlId(2)}, ${sqlId(141)}, 1, 'audio', 'eac3', 'en', 1, 0, 6), " +
+                    "(${sqlId(3)}, ${sqlId(141)}, 2, 'subtitle', 'subrip', 'es', 0, 1, NULL)",
+            )
+            db.execute(
+                "INSERT INTO chapter VALUES (${sqlId(4)}, ${sqlId(141)}, 0, 0, 60000, 'Opening')",
+            )
+        }
+        val media = model(replica, 1).media(uid(20))!!
+
+        assertEquals(uid(141), media.id)
+        assertEquals("4K HDR10 · HEVC · 38 Mb/s", media.videoLine)
+        assertEquals("English · 5.1", media.label(media.defaultAudio!!))
+        assertEquals("Spanish (forced)", media.subtitleLine)
+        assertEquals("5.0 KB", media.fileLine)
+        assertEquals(uid(140), model(replica, 1).media(uid(20), uid(140))?.id)
+        assertNull("past Kit's ceiling", model(replica, 3).media(uid(20)))
+        assertTrue("no server call", server.calls.isEmpty())
     }
 }

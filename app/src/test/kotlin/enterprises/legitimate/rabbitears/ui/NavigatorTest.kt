@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.ui
 
+import androidx.compose.runtime.mutableStateOf
 import enterprises.legitimate.rabbitears.kit.ActionQueue
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.CatalogModel
@@ -35,6 +36,40 @@ class NavigatorTest {
         assertEquals(listOf(Route.Search, Route.Details("3")), nav.stack.toList())
         nav.back()
         assertEquals(listOf<Route>(Route.Search), nav.stack.toList())
+    }
+
+    @Test
+    fun eachTabKeepsItsOwnScreensAndTappingItAgainClearsThem() {
+        val nav = Navigator(app, catalog("1"))
+        nav.select(Tab.Movies)
+        nav.open(Route.Details("2"))
+        nav.select(Tab.Music)
+        assertEquals(emptyList<Route>(), nav.stack.toList())
+        nav.open(Route.Search)
+
+        nav.select(Tab.Movies)
+        assertEquals(listOf<Route>(Route.Details("2")), nav.stack.toList())
+        nav.select(Tab.Movies)
+        assertEquals(emptyList<Route>(), nav.stack.toList())
+        nav.select(Tab.Music)
+        assertEquals(listOf<Route>(Route.Search), nav.stack.toList())
+
+        nav.home()
+        assertEquals(Tab.Home, nav.tab)
+        nav.select(Tab.Music)
+        assertEquals(
+            "a library gone takes every tab's screens",
+            emptyList<Route>(),
+            nav.stack.toList(),
+        )
+    }
+
+    @Test
+    fun theShownTabLivesInTheStateItIsGivenSoANewNavigatorOpensOnIt() {
+        val saved = mutableStateOf(Tab.Home)
+        Navigator(app, catalog("1"), tab = saved).select(Tab.Music)
+        assertEquals(Tab.Music, saved.value)
+        assertEquals(Tab.Music, Navigator(app, catalog("2"), tab = saved).tab)
     }
 
     /** The server offers a kid Watch together only on titles the kid may see. */

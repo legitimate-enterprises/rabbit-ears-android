@@ -6,12 +6,12 @@ import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.Collection
 import enterprises.legitimate.rabbitears.api.models.Credit
+import enterprises.legitimate.rabbitears.api.models.Edition
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemCredits
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.ItemRelated
-import enterprises.legitimate.rabbitears.api.models.KidsContentBatchInput
-import enterprises.legitimate.rabbitears.api.models.KidsContentInput
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.Person
 import enterprises.legitimate.rabbitears.api.models.RelatedCollection
 import enterprises.legitimate.rabbitears.api.models.SearchResult
@@ -138,17 +138,15 @@ class CatalogModel(
         heard(Replica.Group.Watched)
     }
 
+    /** Marks a selection of movies and shows as kids' content, or not. */
     suspend fun setKidsContent(items: List<Item>, on: Boolean) {
         try {
-            api.call { this.items.setKidsContents(KidsContentBatchInput(items.map { it.id }, on)) }
-            catalog =
-                items.fold(catalog) { c, it ->
-                    c.with(it.copy(kidsContent = on, kidsContentOverride = on))
-                }
+            queue.setKidsContents(on, items.map { it.id }, profileId)
             error = null
         } catch (e: Exception) {
             error = AppError.from(e, AppError.SignedOut).message
         }
+        heard(Replica.Group.Library)
     }
 
     /**
@@ -276,19 +274,63 @@ class CatalogModel(
     }
         .getOrNull()
 
-    /**
-     * The tracks of [fileId], else of the item's first media file, for the details lines; null when
-     * there is none.
-     */
-    suspend fun media(id: String, fileId: String? = null): MediaSummary? = runCatching {
-        if (fileId != null) MediaSummary(api.call { media.getMediaFile(fileId) })
-        else
-            api.call { media.listMediaFiles(id, limit = 1) }
-                .items
-                .firstOrNull()
-                ?.let(::MediaSummary)
+    /** The title's editions that have files, default first; none when the replica lacks it. */
+    suspend fun editions(id: String): List<Edition> = runCatching {
+        replica.read { Editions.of(ReplicaRows.id(id), it) }
     }
         .getOrNull()
+        .orEmpty()
+
+    /** The movies, TV and YouTube libraries, as the replica holds them, by name. */
+    suspend fun videoLibraries(): List<VideoLibrary> = runCatching {
+        replica.read { db ->
+            db.rows(
+                    "SELECT id, name, kind FROM library WHERE kind != 'music' " +
+                        "ORDER BY name, id",
+                ) {
+                    val kind = LibraryKind.entries.firstOrNull { k -> k.value == it.getText(2) }
+                    kind?.let { k -> VideoLibrary(Uid.text(it.getBlob(0)), it.getText(1), k) }
+                }
+                .filterNotNull()
+        }
+    }
+        .getOrNull()
+        .orEmpty()
+
+    /**
+     * The tracks of [fileId], else of the item's first media file as listMediaFiles orders them,
+     * largest first, for the details lines; null when there is none. The server is asked only when
+     * the replica cannot be read.
+     */
+    suspend fun media(id: String, fileId: String? = null): MediaSummary? = runCatching {
+        replica.read { db ->
+            val file =
+                fileId?.let(ReplicaRows::id)
+                    ?: db.rows(
+                            "SELECT f.id FROM item_file x " +
+                                "JOIN media_file f ON f.id = x.media_file_id " +
+                                "WHERE x.item_id = ? AND x.item_id $SEEN_BY " +
+                                "ORDER BY f.size_bytes DESC, f.id LIMIT 1",
+                            ReplicaRows.id(id),
+                            ReplicaRows.id(profileId),
+                        ) {
+                            it.getBlob(0)
+                        }
+                        .firstOrNull()
+            file?.let { MediaSummary.read(it, db) }
+        }
+    }
+        .getOrElse {
+            runCatching {
+                if (fileId != null) MediaSummary(api.call { media.getMediaFile(fileId) })
+                else
+                    api.call { media.listMediaFiles(id, limit = 1) }
+                        .items
+                        .firstOrNull()
+                        ?.let(::MediaSummary)
+            }
+                .getOrNull()
+        }
 
     /**
      * How play would go on this device now, from the snapshot the player sends; null when it cannot
@@ -322,22 +364,19 @@ class CatalogModel(
     }
 
     /** Overrides whether a movie or show is kids' content. */
-    suspend fun setKidsContent(item: Item, on: Boolean) {
-        try {
-            catalog = catalog.with(api.call { items.setKidsContent(item.id, KidsContentInput(on)) })
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-        }
-    }
+    suspend fun setKidsContent(item: Item, on: Boolean) = setKids(item.id, on)
 
     /** Drops the override, so the rating decides again. */
-    suspend fun useRating(id: String) {
+    suspend fun useRating(id: String) = setKids(id, null)
+
+    private suspend fun setKids(id: String, on: Boolean?) {
         try {
-            api.call { items.clearKidsContent(id) }
-            catalog = catalog.with(api.call { items.getItem(id) })
+            queue.setKidsContent(on, id, profileId)
+            error = null
         } catch (e: Exception) {
             error = AppError.from(e, AppError.SignedOut).message
         }
+        heard(Replica.Group.Library)
     }
 
     companion object {
@@ -529,3 +568,5 @@ class CatalogModel(
         }
     }
 }
+
+data class VideoLibrary(val id: String, val name: String, val kind: LibraryKind)

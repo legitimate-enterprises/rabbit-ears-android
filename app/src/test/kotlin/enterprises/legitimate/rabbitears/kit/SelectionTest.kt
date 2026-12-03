@@ -86,9 +86,16 @@ class SelectionTest {
         return CatalogModel(server.api(), replica, queue, uid(1)).also { it.load() }
     }
 
+    /** The queued body of the one [operation] waiting. */
+    private suspend fun queued(replica: Replica, operation: String) = replica.read { db ->
+        db.rows("SELECT body FROM queue.action WHERE operation_id = ?", operation) {
+                it.getBlob(0).decodeToString()
+            }
+            .single()
+    }
+
     @Test
     fun markingASelectionIsOneActionAndMarksAShowsEpisodes() = runBlocking {
-        server.on("PUT /items/kids-content/batch", 204)
         val model = catalog()
         val picked = listOf(model.catalog.item(uid(10))!!, model.catalog.item(uid(1))!!)
         model.setWatched(true, picked)
@@ -101,7 +108,7 @@ class SelectionTest {
         assertTrue(model.catalog.isWatched(uid(1)))
 
         model.setKidsContent(picked, false)
-        val kids = server.called("PUT /items/kids-content/batch").single().body
+        val kids = queued(model.replica, "setKidsContents")
         assertTrue(
             kids,
             kids.contains(""""itemIds":["${uid(10)}","${uid(1)}"]""") &&
@@ -123,10 +130,9 @@ class SelectionTest {
         )
     }
 
-    /** Marking is queued, a channel as each of its videos; for kids goes in one request. */
+    /** Marking is queued, a channel as each of its videos; for kids is one queued action. */
     @Test
-    fun youTubeSelectionsMarkThroughTheQueueAndSetForKidsInOneRequest() = runBlocking {
-        server.on("PUT /items/kids-content/batch", 204)
+    fun youTubeSelectionsMarkThroughTheQueueAndSetForKidsInOneAction() = runBlocking {
         val replica = fixture.v1 { db ->
             db.account(1, "Avery")
             db.library(4, "youtube")
@@ -146,13 +152,10 @@ class SelectionTest {
         assertTrue(model.setWatched(listOf(uid(60), uid(72)), true))
         assertTrue(model.setForKids(listOf(uid(60)), true))
         assertTrue(server.called("PUT /profiles/${uid(1)}/watch-state/batch").isEmpty())
-        val body = replica.read { db ->
-            db.rows("SELECT body FROM queue.action WHERE operation_id = 'putWatchStates'") {
-                    it.getBlob(0).decodeToString()
-                }
-                .single()
-        }
+        val body = queued(replica, "putWatchStates")
         assertTrue(body, body.contains("""["${uid(70)}","${uid(71)}","${uid(72)}"]"""))
-        assertTrue(server.called("PUT /items/kids-content/batch").single().body.contains("true"))
+        val kids = queued(replica, "setKidsContents")
+        assertTrue(kids, kids.contains(""""itemIds":["${uid(60)}"]""") && kids.contains("true"))
+        assertTrue(server.calls.isEmpty())
     }
 }

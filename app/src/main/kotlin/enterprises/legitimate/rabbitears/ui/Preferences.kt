@@ -67,19 +67,8 @@ enum class PreferenceSection(val title: String) {
         get() = if (this == Friends) Route.Friends else Route.Preferences(this)
 
     companion object {
-        /**
-         * A kid has no This phone, Friends or Account; Downloads shows where the device keeps them.
-         */
-        fun shown(kid: Boolean, downloads: Boolean) = entries.filter {
-            when (it) {
-                Browsing,
-                Playback -> true
-                Downloads -> downloads
-                ThisPhone,
-                Friends,
-                Account -> !kid
-            }
-        }
+        /** Downloads shows where the device keeps them. */
+        fun shown(downloads: Boolean) = entries.filter { it != Downloads || downloads }
     }
 }
 
@@ -105,13 +94,10 @@ internal fun playbackSummary(autoplay: Boolean?, forward: SkipSeconds?, back: Sk
     "Autoplay ${if (autoplay != false) "on" else "off"} · " +
         "${(forward ?: SkipSeconds._10).value} s ahead, ${(back ?: SkipSeconds._10).value} s back"
 
-/** [homeRows] counts the rows shown; a kid has no Hide kids' content. */
-internal fun browsingSummary(kid: Boolean, hidden: Boolean, homeRows: Int) =
-    listOfNotNull(
-            if (kid) null else if (hidden) "Kids’ content hidden" else "Kids’ content shown",
-            Format.plural(homeRows, "Home row"),
-        )
-        .joinToString(" · ")
+/** [homeRows] counts the rows shown. */
+internal fun browsingSummary(hidden: Boolean, homeRows: Int) =
+    "${if (hidden) "Kids’ content hidden" else "Kids’ content shown"} · " +
+        Format.plural(homeRows, "Home row")
 
 /** The list of sections, or one section's page. */
 @Composable
@@ -170,7 +156,7 @@ private fun Sections() {
             scope.launch { error = failure { app.setPreferences(profile, it, null) } }
         }
         Column {
-            PreferenceSection.shown(app.isKid, nav.downloads != null).forEach { s ->
+            PreferenceSection.shown(nav.downloads != null).forEach { s ->
                 when (s) {
                     PreferenceSection.Browsing -> {
                         val rows = nav.homeRows
@@ -178,7 +164,6 @@ private fun Sections() {
                         LinkRow(
                             s.title,
                             browsingSummary(
-                                app.isKid,
                                 profile.hideKidsContent == true,
                                 rows.rows.count { it.enabled },
                             ),
@@ -330,7 +315,8 @@ private fun DownloadsPage() {
 
 @Composable
 private fun ThisPhonePage() {
-    val app = LocalNav.current.app
+    val nav = LocalNav.current
+    val app = nav.app
     val memory = app.profileMemory
     Page(PreferenceSection.ThisPhone.title, null) {
         Toggle(
@@ -348,6 +334,8 @@ private fun ThisPhonePage() {
             ) {
                 app.rememberProfiles(memory.copy(skipPin = it))
             }
+        if (!app.isKid)
+            LinkRow("Link a TV", "Sign in a TV with the code it shows.") { nav.open(Route.LinkTV) }
     }
 }
 
@@ -420,7 +408,7 @@ private fun HomeRowsPreferences() {
             if (model.rows.indexOfFirst { it.kind == row.kind } != from)
                 scope.launch { model.save() }
         }
-    Heading("Home")
+    Heading("Home rows")
     model.error?.let { Text(it, color = Palette.accent) }
     Column {
         model.rows.forEachIndexed { index, row ->
@@ -436,6 +424,7 @@ private fun HomeRowsPreferences() {
             }
         }
     }
+    Text("Drag to reorder. Continue watching is always first.", color = Palette.secondary)
 }
 
 @Composable

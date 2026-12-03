@@ -101,6 +101,17 @@ class OfflineTest {
         db.rows("SELECT operation_id FROM queue.action ORDER BY seq") { it.getText(0) }
     }
 
+    private suspend fun queuedFor(item: Int) = replica.read { db ->
+        db.rows(
+            "SELECT operation_id || ' ' || path || ' ' || " +
+                "COALESCE(json_extract(CAST(body AS TEXT), '$.positionMs'), 'null') " +
+                "FROM queue.action WHERE path LIKE ? ORDER BY seq",
+            "%/${uid(item)}",
+        ) {
+            it.getText(0)
+        }
+    }
+
     private suspend fun watched(item: Int) = replica.read { db ->
         db.rows(
                 "SELECT position_ms, watched FROM watch_state WHERE account_id = ? AND item_id = ?",
@@ -181,6 +192,33 @@ class OfflineTest {
         assertTrue(server.calls.isEmpty())
         assertEquals(listOf("putWatchState"), queued())
         assertEquals(40_000L to false, watched(2))
+    }
+
+    @Test
+    fun eachNewPositionReplacesTheOneStillQueuedSoTheLastOneAtPauseIsSent() = runBlocking {
+        library()
+        queue.putWatchState(true, item = uid(101), profileId = me)
+        val model = player(2)
+        val output = model.output as PlayerModelTest.Output
+        model.start(0)
+        for (ms in listOf(10_000L, 20_000L, 30_000L)) {
+            output.positionMs = ms
+            model.tick()
+        }
+        output.positionMs = 35_000
+        model.reportPosition()
+        model.stop()
+
+        assertEquals(
+            listOf("putWatchState /profiles/$me/watch-state/${uid(101)} null"),
+            queuedFor(101),
+        )
+        assertEquals(
+            "one position pending for the title: the last",
+            listOf("putWatchState /profiles/$me/watch-state/${uid(2)} 35000"),
+            queuedFor(2),
+        )
+        assertEquals(35_000L to false, watched(2))
     }
 
     @Test

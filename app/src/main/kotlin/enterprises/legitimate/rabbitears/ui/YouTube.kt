@@ -98,20 +98,24 @@ fun YouTubeTab() {
     var sort by rememberStored("youtube.videoSort", VideoSort.Newest)
     var channelSort by rememberStored("youtube.channelSort", ChannelSort.Title)
     val list = "youtube.${view.name}"
+    val reversed = rememberReversed(list)
     val filters = nav.filtersOf(list)
     var revision by remember { mutableIntStateOf(0) }
     val selection = remember { Selection() }
     val selectKind = if (view == YouTubeView.Channels) SelectKind.Channel else SelectKind.Video
     LaunchedEffect(view) { selection.end() }
     val watched = nav.app.live.watched
-    LaunchedEffect(model, revision, watched, channelSort) { model.loadChannels(channelSort) }
+    LaunchedEffect(model, revision, watched, channelSort, reversed.value) {
+        model.loadChannels(channelSort, reversed.value)
+    }
     // A failed read is null, so the list keeps what it showed.
     val loaded =
-        rememberLoaded(view, sort, filters, revision, watched) {
+        rememberLoaded(view, sort, reversed.value, filters, revision, watched) {
             if (view != YouTubeView.Videos) return@rememberLoaded null
             model
                 .videos(
                     sort,
+                    reversed.value,
                     unwatched = ListFilter.Unwatched in filters.on,
                     inProgress = ListFilter.InProgress in filters.on,
                     channelId = filters.pick,
@@ -131,7 +135,7 @@ fun YouTubeTab() {
         model.channels?.filter { ListFilter.Unwatched !in filters.on || it.unwatchedCount > 0 }
     val reload: suspend () -> Unit = {
         coroutineScope {
-            launch { model.loadChannels(channelSort) }
+            launch { model.loadChannels(channelSort, reversed.value) }
             launch { loaded.reload() }
         }
     }
@@ -145,6 +149,7 @@ fun YouTubeTab() {
                 listOf(ListFilter.Unwatched),
                 "Show ${Format.plural(channels?.size ?: 0, "channel")}",
                 downloaded = false,
+                reverse = reversed,
             )
         else
             nav.controls(
@@ -154,6 +159,7 @@ fun YouTubeTab() {
                 "Show ${Format.plural(videos?.size ?: 0, "video")}",
                 pickName = "Channel",
                 options = model.channels.orEmpty().map { it.id to it.title },
+                reverse = reversed,
             )
     val filtered = controls.active > 0
     // shortcut: the videos shown are one page, so a filtered count is at most a page's; count
@@ -538,10 +544,9 @@ fun VideoScreen(id: String) {
                     SectionTitle("Details", Modifier.padding(bottom = 6.dp))
                     val key = if (Wide) 74.dp else 92.dp
                     media
-                        ?.file
-                        ?.chapters
-                        ?.takeIf { it.isNotEmpty() }
-                        ?.let { KeyValue("Chapters", key) { Text("${it.size}") } }
+                        ?.chapterCount
+                        ?.takeIf { it > 0 }
+                        ?.let { KeyValue("Chapters", key) { Text("$it") } }
                     media
                         ?.takeIf { it.subtitles.isNotEmpty() }
                         ?.let { KeyValue("Subtitles", key) { Text(it.subtitleLine) } }

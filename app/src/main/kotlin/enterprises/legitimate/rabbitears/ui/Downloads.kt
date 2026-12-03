@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,9 +26,9 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -49,7 +47,6 @@ import androidx.core.content.ContextCompat
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
-import enterprises.legitimate.rabbitears.api.models.Library
 import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.DownloadPlan
@@ -57,7 +54,7 @@ import enterprises.legitimate.rabbitears.kit.DownloadRequest
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.StatusMark
 import enterprises.legitimate.rabbitears.kit.TitleState
-import enterprises.legitimate.rabbitears.kit.pages
+import enterprises.legitimate.rabbitears.kit.VideoLibrary
 import enterprises.legitimate.rabbitears.kit.statusMarks
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -141,9 +138,8 @@ fun DownloadDialog(ask: DownloadAsk, onDone: () -> Unit) {
     var plan by remember { mutableStateOf<DownloadPlan?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var dontAsk by remember { mutableStateOf(false) }
     val notify = notificationAsker()
-    val add = { p: DownloadPlan ->
+    val add = { p: DownloadPlan, dontAsk: Boolean ->
         notify()
         downloads.add(p, dontAsk)
         onDone()
@@ -152,27 +148,19 @@ fun DownloadDialog(ask: DownloadAsk, onDone: () -> Unit) {
     if (big != null) {
         AlertDialog(
             onDone,
-            { TextButton({ add(big) }) { Text("Download") } },
+            {
+                FlowRow(horizontalArrangement = Arrangement.End) {
+                    TextButton({ add(big, true) }) { Text("Download, don't ask again") }
+                    TextButton({ add(big, false) }) { Text("Download") }
+                }
+            },
             dismissButton = { TextButton(onDone) { Text("Cancel") } },
             title = { Text("This is a lot") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        "${Format.plural(big.count, "title")}, about ${Format.bytes(big.bytes)}.",
-                        color = Palette.secondary,
-                    )
-                    Row(
-                        Modifier.fillMaxWidth().clickable { dontAsk = !dontAsk },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            dontAsk,
-                            null,
-                            colors = CheckboxDefaults.colors(checkedColor = Palette.accent),
-                        )
-                        Text("Don’t ask again")
-                    }
-                }
+                Text(
+                    "${Format.plural(big.count, "title")}, about ${Format.bytes(big.bytes)}.",
+                    color = Palette.secondary,
+                )
             },
             containerColor = Palette.raised,
         )
@@ -191,7 +179,7 @@ fun DownloadDialog(ask: DownloadAsk, onDone: () -> Unit) {
                             when {
                                 p.count == 0 -> error = "Nothing here can be downloaded now."
                                 p.big -> plan = p
-                                else -> add(p)
+                                else -> add(p, false)
                             }
                         } catch (e: Exception) {
                             error = AppError.from(e, AppError.SignedOut).message
@@ -382,7 +370,11 @@ fun DownloadsPreferences(profileName: String) {
             }
         }
     }
-    store.requests(profileId).forEach { RequestRow(it) }
+    val requests = store.requests(profileId)
+    Heading("Downloaded · ${requests.size}")
+    if (requests.isEmpty())
+        Text("Nothing downloaded. Download is in a title’s More menu.", color = Palette.secondary)
+    requests.forEach { RequestRow(it) }
 }
 
 /** One switch per movies, TV and YouTube library; music always keeps. */
@@ -390,22 +382,12 @@ fun DownloadsPreferences(profileName: String) {
 private fun KeepAfterWatched(profileId: String) {
     val nav = LocalNav.current
     val store = nav.downloads?.store ?: return
-    var libraries by remember { mutableStateOf<List<Library>>(emptyList()) }
-    LaunchedEffect(nav) {
-        if (nav.app.offline) return@LaunchedEffect
-        libraries =
-            runCatching {
-                    pages { o ->
-                        nav.catalog.api
-                            .call { this.libraries.listLibraries(PAGE, o ?: 0) }
-                            .let { it.items to it.nextOffset }
-                    }
-                }
-                .getOrDefault(emptyList())
-                .filter { it.kind != LibraryKind.music }
-    }
+    val libraries by
+        produceState(emptyList<VideoLibrary>(), nav.app.live.library) {
+            value = nav.catalog.videoLibraries()
+        }
     if (libraries.isEmpty()) return
-    Text("Keep after watched", style = MaterialTheme.typography.titleMedium)
+    Text("Keep watched", style = MaterialTheme.typography.titleMedium)
     libraries.forEach { library ->
         val settings = store.settings(profileId)
         val keeps = settings.keep[library.id] ?: (library.kind == LibraryKind.movies)
@@ -413,6 +395,7 @@ private fun KeepAfterWatched(profileId: String) {
             store.setSettings(profileId, settings.copy(keep = settings.keep + (library.id to it)))
         }
     }
+    Text("Off removes a title once watched.", color = Palette.secondary)
 }
 
 /** A request with its size and where its titles stand, removable, its failures retried. */
@@ -458,5 +441,4 @@ private fun RequestRow(request: DownloadRequest) {
     }
 }
 
-private const val PAGE = 200
 private const val PERCENT = 100

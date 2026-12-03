@@ -264,7 +264,7 @@ class MusicPlayer(
     }
 
     /** Tunes in to a music station at its live position; the queue stays as it is. */
-    suspend fun tune(station: Station, tuner: StationTuner = StationTuner(api, station, scope)) {
+    suspend fun tune(station: Station, tuner: StationTuner) {
         this.station?.cancel()
         this.station = tuner
         tuneIn()

@@ -20,15 +20,7 @@ class PreferencesTest {
     fun anAdultSeesEverySectionInTheBoardsOrder() {
         assertEquals(
             listOf(Browsing, Playback, Downloads, ThisPhone, Friends, Account),
-            PreferenceSection.shown(kid = false, downloads = true),
-        )
-    }
-
-    @Test
-    fun aKidHasNoThisPhoneFriendsOrAccount() {
-        assertEquals(
-            listOf(Browsing, Playback, Downloads),
-            PreferenceSection.shown(kid = true, downloads = true),
+            PreferenceSection.shown(downloads = true),
         )
     }
 
@@ -36,7 +28,7 @@ class PreferencesTest {
     fun downloadsShowsOnlyWhereTheDeviceKeepsThem() {
         assertEquals(
             listOf(Browsing, Playback, ThisPhone, Friends, Account),
-            PreferenceSection.shown(kid = false, downloads = false),
+            PreferenceSection.shown(downloads = false),
         )
     }
 
@@ -91,15 +83,14 @@ class PreferencesTest {
     }
 
     @Test
-    fun browsingSummaryLeavesKidsContentOutForAKid() {
+    fun browsingSummarizesKidsContentAndHomeRows() {
         assertEquals(
             "Kids’ content hidden · 4 Home rows",
-            browsingSummary(kid = false, hidden = true, homeRows = 4),
+            browsingSummary(hidden = true, homeRows = 4),
         )
         assertEquals(
             "Kids’ content shown · 1 Home row",
-            browsingSummary(kid = false, hidden = false, homeRows = 1),
+            browsingSummary(hidden = false, homeRows = 1),
         )
-        assertEquals("2 Home rows", browsingSummary(kid = true, hidden = false, homeRows = 2))
     }
 }

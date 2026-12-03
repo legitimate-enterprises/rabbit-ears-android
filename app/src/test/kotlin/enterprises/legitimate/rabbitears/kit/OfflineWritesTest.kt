@@ -3,6 +3,7 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.SyncActionBatch
 import java.io.IOException
 import java.nio.file.Files
@@ -173,5 +174,70 @@ class OfflineWritesTest {
         assertEquals(listOf("deleteFriend DELETE /friends/${uid(10)}"), reconnect(app))
         model.load()
         assertEquals("the replica keeps the removal", listOf("Cy"), model.friends.map { it.name })
+    }
+
+    @Test
+    fun kidsContentMarksShowAtOnceAndWaitInTheQueueUntilTheServerIsBack() = runBlocking {
+        val app = offline { db ->
+            db.item(20, "movie", "Dune", rating = "PG-13")
+            db.item(21, "movie", "Arrival", rating = "PG-13")
+            db.item(22, "movie", "Up", rating = "G")
+            db.library(4, "youtube")
+            db.channel(30, "Crafts")
+        }
+        val session = app.sync!!
+        val catalog = CatalogModel(app.api!!, session.replica, session.queue, uid(1))
+        catalog.load()
+        val youtube = YouTubeModel(app.api!!, session.replica, session.queue, uid(1))
+
+        catalog.setKidsContent(catalog.catalog.item(uid(20))!!, true)
+        catalog.setKidsContent(listOf(catalog.catalog.item(uid(21))!!), true)
+        catalog.useRating(uid(22))
+        assertTrue(youtube.setForKids(uid(30), true))
+
+        assertNull(catalog.error)
+        assertEquals(true, catalog.catalog.item(uid(20))!!.kidsContent)
+        assertEquals(true, catalog.catalog.item(uid(21))!!.kidsContent)
+        assertNull(catalog.catalog.item(uid(22))!!.kidsContentOverride)
+        assertEquals(listOf(4L), queued(session))
+        assertEquals(
+            listOf(
+                "setKidsContent PUT /items/${uid(20)}/kids-content",
+                "setKidsContents PUT /items/kids-content/batch",
+                "clearKidsContent DELETE /items/${uid(22)}/kids-content",
+                "setYouTubeChannelForKids PUT /youtube/channels/${uid(30)}/for-kids",
+            ),
+            reconnect(app),
+        )
+    }
+
+    @Test
+    fun profilePreferencesShowAtOnceFromTheReplicaAndWaitInTheQueue() = runBlocking {
+        val app = offline {}
+        val avery = app.activeProfile!!
+
+        app.setPreferences(avery, color = "#2e6b5b", autoplay = false)
+        app.setPreferences(app.activeProfile!!, hideKidsContent = true)
+        app.setPreferences(app.activeProfile!!, skipForward = SkipSeconds._30)
+
+        val now = app.activeProfile!!
+        assertEquals("#2E6B5B", now.color)
+        assertEquals(false, now.autoplay)
+        assertEquals(true, now.hideKidsContent)
+        assertEquals(SkipSeconds._30, now.skipForwardSeconds)
+        assertEquals(listOf(3L), queued(app.sync!!))
+        assertEquals(
+            List(3) { "setProfilePreferences PUT /profiles/${uid(1)}/preferences" },
+            reconnect(app),
+        )
+        val bodies = synchronized(sent) { sent.flatMap { b -> b.actions.map { "${it.body}" } } }
+        for ((body, set) in
+            bodies.zip(
+                listOf(
+                    """"color":"#2E6B5B","hideKidsContent":null,"autoplay":false""",
+                    """"hideKidsContent":true""",
+                    """"skipForwardSeconds":30""",
+                ),
+            )) assertTrue(body, set in body)
     }
 }

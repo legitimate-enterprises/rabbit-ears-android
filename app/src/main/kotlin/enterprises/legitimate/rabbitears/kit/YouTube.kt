@@ -4,9 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
-import enterprises.legitimate.rabbitears.api.models.KidsContentBatchInput
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannel
-import enterprises.legitimate.rabbitears.api.models.YouTubeChannelForKidsInput
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannelSort
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideoSort
@@ -49,6 +47,7 @@ class YouTubeModel(
     /** shortcut: one page of 200 videos per view; page on scroll once channels keep more. */
     suspend fun videos(
         sort: VideoSort,
+        reversed: Boolean = false,
         unwatched: Boolean = false,
         inProgress: Boolean = false,
         channelId: String? = null,
@@ -62,6 +61,7 @@ class YouTubeModel(
                     unwatched = unwatched,
                     inProgress = inProgress,
                     sort = sort.api.value,
+                    reversed = reversed,
                     limit = limit,
                 ),
             )
@@ -81,9 +81,11 @@ class YouTubeModel(
             .orEmpty()
     }
 
-    suspend fun loadChannels(sort: ChannelSort = ChannelSort.Title) {
+    suspend fun loadChannels(sort: ChannelSort = ChannelSort.Title, reversed: Boolean = false) {
         channels =
-            read { db, me -> YouTubeRows.channels(db, me, sort = sort.api.value) } ?: channels
+            read { db, me ->
+                YouTubeRows.channels(db, me, sort = sort.api.value, reversed = reversed)
+            } ?: channels
     }
 
     suspend fun channel(id: String): ChannelDetail? = read { db, me ->
@@ -112,9 +114,7 @@ class YouTubeModel(
 
     /** Whether the channel is for kids, any adult's to set; false when it was refused. */
     suspend fun setForKids(channelId: String, forKids: Boolean): Boolean = call {
-        api.call {
-            youtube.setYouTubeChannelForKids(channelId, YouTubeChannelForKidsInput(forKids))
-        }
+        queue.setYouTubeChannelForKids(forKids, channelId, profileId)
     }
 
     /** Marks a selection of channels and videos, queued; a channel marks each video. */
@@ -122,9 +122,9 @@ class YouTubeModel(
         queue.putWatchStates(watched, ids, profileId, replica)
     }
 
-    /** Marks a selection of channels for kids, or not, in one request. */
+    /** Marks a selection of channels for kids, or not, queued. */
     suspend fun setForKids(ids: List<String>, forKids: Boolean): Boolean = call {
-        api.call { items.setKidsContents(KidsContentBatchInput(ids, forKids)) }
+        queue.setKidsContents(forKids, ids, profileId)
     }
 
     /** Mark all watched, or unwatched, on Channel, queued. */

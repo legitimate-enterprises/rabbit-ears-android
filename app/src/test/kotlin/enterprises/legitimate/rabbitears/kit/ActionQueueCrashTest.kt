@@ -113,10 +113,13 @@ class ActionQueueCrashTest : ActionQueueCase() {
     fun aCreateAnsweredConflictOnItsOwnIdIsNotTold() = runBlocking {
         val replica = replica()
         val queue = queue(replica)
-        for ((operation, create) in creates) queue.act(operation, uid(1), emptyList(), create) {
-            _,
-            _ ->
-        }
+        for ((operation, create) in creates) queue.act(
+            operation,
+            uid(1),
+            emptyList(),
+            create,
+            apply = { _, _ -> },
+        )
         replay = {
             answer(it, rejecting = creates.associate { (operation, _) -> operation to "conflict" })
         }
@@ -136,7 +139,7 @@ class ActionQueueCrashTest : ActionQueueCase() {
     fun anotherRefusalOfACreateAndAConflictOnAnythingElseAreTold() = runBlocking {
         val replica = replica()
         val queue = queue(replica)
-        queue.act("createPlaylist", uid(1), emptyList(), creates[0].second) { _, _ -> }
+        queue.act("createPlaylist", uid(1), emptyList(), creates[0].second, apply = { _, _ -> })
         queue.act(
             "replacePlaylist",
             uid(1),
@@ -148,8 +151,8 @@ class ActionQueueCrashTest : ActionQueueCase() {
                     PlaylistInput("Late", PlaylistKind.movies),
                 )
             },
-        ) { _, _ ->
-        }
+            apply = { _, _ -> },
+        )
         val codes = mapOf("createPlaylist" to "forbidden", "replacePlaylist" to "conflict")
         replay = { answer(it, rejecting = codes) }
 

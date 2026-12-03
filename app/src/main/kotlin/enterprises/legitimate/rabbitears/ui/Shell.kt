@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -45,11 +47,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -98,10 +102,11 @@ fun Root(app: AppModel) {
         BoxWithConstraints {
             CompositionLocalProvider(LocalWidth provides WidthClass.of(maxWidth.value.toInt())) {
                 when (app.phase) {
-                    Phase.Starting -> Unit
+                    Phase.Starting -> Splash()
                     Phase.Unreachable ->
                         Unreachable(
                             app.lastServer,
+                            app.needsLibrary,
                             { scope.launch { app.restore() } },
                             { scope.launch { app.signOut() } },
                         )
@@ -130,14 +135,49 @@ private fun LibraryUnavailable() {
     }
 }
 
+/** From launch until the session opens; the line shows only once that takes more than a moment. */
 @Composable
-private fun Unreachable(server: String, retry: () -> Unit, signOut: () -> Unit) {
+private fun Splash() {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(1_000)
+        slow = true
+    }
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(painterResource(R.drawable.ic_logo), null, Modifier.size(64.dp), tint = Palette.accent)
+        CircularProgressIndicator(color = Palette.accent)
+        Text(
+            "Updating your library…",
+            Modifier.alpha(if (slow) 1f else 0f),
+            color = Palette.secondary,
+        )
+    }
+}
+
+/** [needsLibrary]: no library to open offline until the server sends one. */
+@Composable
+private fun Unreachable(
+    server: String,
+    needsLibrary: Boolean,
+    retry: () -> Unit,
+    signOut: () -> Unit,
+) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Can't reach the server", style = MaterialTheme.typography.headlineMedium)
+        if (needsLibrary)
+            Text(
+                "Your library needs an update, and the server can't be reached.",
+                color = Palette.secondary,
+                textAlign = TextAlign.Center,
+            )
+        else Text("Can't reach the server", style = MaterialTheme.typography.headlineMedium)
         val endpoint = ServerEndpoint.parse(server)
         Text(endpoint?.typed ?: server, color = Palette.secondary)
         if (endpoint?.encrypted == false) NotEncryptedTag()
@@ -154,6 +194,8 @@ private fun Browse(app: AppModel) {
     val session = app.sync ?: return
     val process = LocalContext.current.applicationContext as RabbitEarsApp
     val downloads = process.downloads
+    // The tab shown outlives the process and a profile switch; the screens over it do neither.
+    val tab = rememberSaveable { mutableStateOf(Tab.Home) }
     val nav =
         remember(api, profile.id, session) {
             val offline =
@@ -167,7 +209,7 @@ private fun Browse(app: AppModel) {
                     offline,
                     profile.hideKidsContent == true,
                 )
-            Navigator(app, catalog, process.music(api, profile.id), downloads)
+            Navigator(app, catalog, process.music(api, profile.id), downloads, tab)
         }
     val artwork = remember(api) { ArtworkStore(api, downloads.store::art) { app.offline } }
     val scope = rememberCoroutineScope()
@@ -240,21 +282,13 @@ private fun Browse(app: AppModel) {
 
 @Composable
 fun Shell(nav: Navigator) {
-    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    val tab = nav.tab
     val shown = nav.app.librarySections
     val tabs = Tab.entries.filter { it.section == null || it.section in shown }
     // A tab whose library the server lacks goes away, and its screens with it.
     val staying = LibrarySection.stay(tab.section, shown)
-    LaunchedEffect(shown) {
-        if (tab.section != staying) {
-            tab = Tab.Home
-            nav.home()
-        }
-    }
-    val select = { t: Tab ->
-        tab = t
-        nav.home()
-    }
+    LaunchedEffect(shown) { if (tab.section != staying) nav.home() }
+    val select = nav::select
     BackHandler(nav.stack.isNotEmpty()) { nav.back() }
     val route = nav.stack.lastOrNull()
     val music = nav.music
@@ -400,6 +434,7 @@ private fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp,
             Route.Password -> ChangePassword()
             Route.Pin -> ChangePin()
             Route.Friends -> Friends()
+            Route.LinkTV -> LinkTV()
             else ->
                 if (LocalNav.current.catalog.unavailable) LibraryUnavailable()
                 else

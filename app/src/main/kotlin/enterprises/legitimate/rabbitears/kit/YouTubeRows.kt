@@ -20,12 +20,14 @@ object YouTubeRows {
 
     /**
      * Channels with videos, by title, `latest` (newest video first) or `best` (a title starting
-     * with the query first); with an id, that one, with videos or none. Binds ?1 me, ?2 id, ?3 q.
+     * with the query first), any of them [reversed]; with an id, that one, with videos or none.
+     * Binds ?1 me, ?2 id, ?3 q.
      */
     fun channels(
         db: SQLiteConnection,
         profile: String,
         sort: String? = null,
+        reversed: Boolean = false,
         id: String? = null,
         query: String? = null,
         audience: Audience = Audience.Browse,
@@ -35,7 +37,7 @@ object YouTubeRows {
             mapOf(
                 "latest" to "last IS NULL, last DESC, $title",
                 "best" to "instr(lower(c.parsed_title), lower(?3)) != 1, $title",
-            )
+            )[sort] ?: title
         return db.rows(
                 "SELECT c.id, c.library_id, c.parsed_title, c.added_at, COALESCE(c.kids_content, 0) AS for_kids, " +
                     "${ReplicaRows.art("poster_url", "c.id", "?1")} AS poster_url, " +
@@ -50,7 +52,7 @@ object YouTubeRows {
                     "AND c.id IN (SELECT item_id FROM ${audience.view} WHERE account_id = ?1) " +
                     "AND (?2 IS NULL AND EXISTS (SELECT 1 FROM item v WHERE v.parent_id = c.id) OR c.id = ?2) " +
                     "AND (?3 IS NULL OR instr(lower(c.parsed_title), lower(?3)) > 0) " +
-                    "ORDER BY ${by[sort] ?: title}",
+                    "ORDER BY ${if (reversed) ReplicaRows.reversed(by) else by}",
                 ReplicaRows.id(profile),
                 id?.let(ReplicaRows::id),
                 query,
@@ -88,6 +90,7 @@ object YouTubeRows {
         val onDevice: Set<String>? = null,
         val query: String? = null,
         val sort: String? = null,
+        val reversed: Boolean = false,
         val limit: Int = 100,
         val offset: Int = 0,
         val audience: Audience = Audience.Browse,
@@ -99,7 +102,7 @@ object YouTubeRows {
         profile: String,
         filter: VideoFilter,
     ): Pair<List<YouTubeVideo>, Int?> {
-        val newest = "COALESCE(m.published_at, 0) DESC, v.added_at DESC, v.id DESC"
+        val newest = "m.published_at IS NULL, m.published_at DESC, v.added_at DESC, v.id DESC"
         val by =
             mapOf(
                 "oldest" to "m.published_at IS NULL, m.published_at, v.added_at, v.id",
@@ -125,7 +128,9 @@ object YouTubeRows {
                         "COALESCE(w.position_ms, 0) AS position_ms, w.last_played_at, " +
                         "(SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(uf.missing_at) FROM item_file ux " +
                         "JOIN media_file uf ON uf.id = ux.media_file_id WHERE ux.item_id = v.id) AS unavailable " +
-                        "${videosFrom(filter)} ORDER BY $by LIMIT ?9 OFFSET ?10",
+                        "${videosFrom(filter)} " +
+                        "ORDER BY ${if (filter.reversed) ReplicaRows.reversed(by) else by} " +
+                        "LIMIT ?9 OFFSET ?10",
                     *arguments(profile, filter),
                     filter.limit + 1,
                     filter.offset,

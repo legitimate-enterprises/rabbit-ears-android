@@ -166,7 +166,7 @@ class PlaylistsModel(
 
     private val me by lazy { ReplicaRows.id(profileId) }
 
-    fun shares(playlistId: String) = PlaylistSharesModel(api, queue, profileId, playlistId)
+    fun shares(playlistId: String) = PlaylistSharesModel(api, replica, queue, profileId, playlistId)
 
     fun of(kind: PlaylistKind) = playlists.filter { it.kind == kind }
 

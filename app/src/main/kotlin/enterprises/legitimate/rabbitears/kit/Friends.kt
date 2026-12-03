@@ -98,7 +98,7 @@ class FriendsModel(
                             Uid.text(it.getBlob(0)),
                             Uid.text(from),
                             it.getText(2),
-                            color(from, if (it.isNull(3)) null else it.getText(3)),
+                            ProfileColors.shown(from, if (it.isNull(3)) null else it.getText(3)),
                             ReplicaRows.instant(it.getLong(4)),
                             ReplicaRows.instant(it.getLong(5)),
                         )
@@ -128,7 +128,7 @@ class FriendsModel(
                         FriendCard(
                             Uid.text(id),
                             it.getText(1),
-                            color(id, if (it.isNull(2)) null else it.getText(2)),
+                            ProfileColors.shown(id, if (it.isNull(2)) null else it.getText(2)),
                             if (it.isNull(3)) null else it.getText(3),
                         )
                     },
@@ -261,14 +261,6 @@ class FriendsModel(
         private const val INVALID_EMAIL = "Enter a valid email address."
 
         private fun newId() = ClientErrors.uuid7(System.currentTimeMillis())
-
-        /**
-         * The stored color, else the palette color the id's last byte picks, as the server shows
-         * it.
-         */
-        private fun color(id: ByteArray, color: String?) =
-            color
-                ?: ProfileColors.PALETTE[(id.last().toInt() and 0xFF) % ProfileColors.PALETTE.size]
 
         /** Whether [text] is shaped like an email; nothing else about it is checked. */
         fun isEmail(text: String) = EMAIL.matches(text.trim())

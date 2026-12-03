@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,13 +70,15 @@ class OneOf(val name: String, val value: String?, val options: List<Option>)
 
 /**
  * A list's sort and filters, which the phone opens in sheets and a wider window lays out in a row.
- * [show] is the Filter sheet's button, `Show 38 movies`; [clear] turns every filter off.
+ * [show] is the Filter sheet's button, `Show 38 movies`; [clear] turns every filter off. [reverse]
+ * runs whichever sort backwards.
  */
 class Controls(
     val sorts: List<Option>,
     val toggles: List<Option>,
     val pick: OneOf?,
     val show: String,
+    val reverse: Option?,
     val clear: () -> Unit,
 ) {
     val active: Int
@@ -101,6 +104,7 @@ fun Navigator.controls(
     downloaded: Boolean = true,
     pickName: String = "Genre",
     options: List<Pair<String, String>> = emptyList(),
+    reverse: MutableState<Boolean>? = null,
 ): Controls {
     val filters = filtersOf(list)
     val update = { change: (Filters) -> Filters -> listFilters[list] = change(filtersOf(list)) }
@@ -132,6 +136,7 @@ fun Navigator.controls(
             ),
         pick,
         show,
+        reverse?.let { r -> Option("Reverse order", r.value) { r.value = !r.value } },
     ) {
         listFilters[list] = Filters()
         if (keeps && downloadedFilter.on) downloadedFilter.toggle()
@@ -232,6 +237,7 @@ private fun SortSheet(controls: Controls, onDone: () -> Unit) =
                 Check(it.on)
             }
         }
+        controls.reverse?.let { SheetRow(it.label, it.choose) { Check(it.on) } }
     }
 
 @Composable
@@ -388,7 +394,15 @@ fun WideControls(controls: Controls) {
             Spacer(Modifier.weight(1f))
             controls.sorts
                 .firstOrNull { it.on }
-                ?.let { SortMenu(controls.sorts, it, labelled = labelled, icon = !full) }
+                ?.let {
+                    SortMenu(
+                        controls.sorts,
+                        it,
+                        controls.reverse,
+                        labelled = labelled,
+                        icon = !full,
+                    )
+                }
         }
     }
 }
@@ -504,7 +518,13 @@ private fun onOff(on: Boolean) = if (on) "on" else "off"
 
 /** `Sort: Recently added`, without `Sort:` when not [labelled], or an icon alone. */
 @Composable
-private fun SortMenu(sorts: List<Option>, sort: Option, labelled: Boolean, icon: Boolean) {
+private fun SortMenu(
+    sorts: List<Option>,
+    sort: Option,
+    reverse: Option?,
+    labelled: Boolean,
+    icon: Boolean,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         if (icon) IconAction(R.drawable.ic_swap_vert, "Sort: ${sort.label}", { open = true })
@@ -526,7 +546,7 @@ private fun SortMenu(sorts: List<Option>, sort: Option, labelled: Boolean, icon:
                 )
             }
         DropdownMenu(open, { open = false }) {
-            sorts.forEach {
+            (sorts + listOfNotNull(reverse)).forEach {
                 Checked(it.label, it.on) {
                     it.choose()
                     open = false

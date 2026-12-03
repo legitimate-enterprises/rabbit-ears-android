@@ -1,17 +1,41 @@
 package enterprises.legitimate.rabbitears.kit
 
+import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.Chapter
 import enterprises.legitimate.rabbitears.api.models.HdrFormat
 import enterprises.legitimate.rabbitears.api.models.MediaFile
 import enterprises.legitimate.rabbitears.api.models.Track
 import enterprises.legitimate.rabbitears.api.models.TrackKind
 
-/** What the details screens say about one media file's tracks. */
-class MediaSummary(val file: MediaFile) {
-    val video: Track? = file.tracks.firstOrNull { it.kind == TrackKind.video }
-    val audio: List<Track> = file.tracks.filter { it.kind == TrackKind.audio }
-    val subtitles: List<Track> = file.tracks.filter { it.kind == TrackKind.subtitle }
+/**
+ * What the details screens say about one media file's tracks. [name], the file's base name, comes
+ * only from the server's answer; the replica holds none.
+ */
+class MediaSummary(
+    val id: String,
+    tracks: List<Track>,
+    chapters: List<Chapter>,
+    private val bitrate: Long?,
+    private val sizeBytes: Long,
+    private val name: String?,
+) {
+    constructor(
+        file: MediaFile,
+    ) : this(
+        file.id,
+        file.tracks,
+        file.chapters,
+        file.bitrate,
+        file.sizeBytes,
+        file.path.substringAfterLast('/'),
+    )
+
+    val video: Track? = tracks.firstOrNull { it.kind == TrackKind.video }
+    val audio: List<Track> = tracks.filter { it.kind == TrackKind.audio }
+    val subtitles: List<Track> = tracks.filter { it.kind == TrackKind.subtitle }
     val defaultAudio: Track? = audio.firstOrNull { it.isDefault } ?: audio.firstOrNull()
-    val chapters = Chapters(file.chapters)
+    val chapters = Chapters(chapters)
+    val chapterCount = chapters.size
 
     /** The `4K` and `HDR` tags beside the title. */
     val tags: List<String>
@@ -33,7 +57,7 @@ class MediaSummary(val file: MediaFile) {
             return listOfNotNull(
                     quality,
                     video.codec.uppercase(),
-                    file.bitrate?.let(Format::bitrate),
+                    bitrate?.let(Format::bitrate),
                 )
                 .joinToString(" · ")
         }
@@ -76,7 +100,7 @@ class MediaSummary(val file: MediaFile) {
         code?.lowercase()?.split('-', '_')?.first() in setOf("en", "eng")
 
     val fileLine: String
-        get() = "${file.path.substringAfterLast('/')} · ${Format.bytes(file.sizeBytes)}"
+        get() = listOfNotNull(name, Format.bytes(sizeBytes)).joinToString(" · ")
 
     /** `English · 5.1` for audio; `English SDH` or `English (forced)` for subtitles. */
     fun label(track: Track): String {
@@ -91,6 +115,61 @@ class MediaSummary(val file: MediaFile) {
     }
 
     companion object {
+        /** getMediaFile as the replica holds it; null for a file it does not hold. */
+        internal fun read(id: ByteArray, db: SQLiteConnection): MediaSummary? {
+            val (size, bitrate) =
+                db.rows("SELECT size_bytes, bitrate FROM media_file WHERE id = ?", id) {
+                        it.getLong(0) to if (it.isNull(1)) null else it.getLong(1)
+                    }
+                    .firstOrNull() ?: return null
+            val tracks =
+                db.rows("SELECT * FROM track WHERE media_file_id = ? ORDER BY stream_index", id) {
+                        it.row()
+                    }
+                    .mapNotNull(::track)
+            val chapters =
+                db.rows("SELECT * FROM chapter WHERE media_file_id = ? ORDER BY position", id) {
+                    Chapter(
+                        Uid.text(it.getBlob(0)),
+                        it.getLong(2).toInt(),
+                        it.getLong(3),
+                        it.getLong(4),
+                        if (it.isNull(5)) null else it.getText(5),
+                    )
+                }
+            return MediaSummary(Uid.text(id), tracks, chapters, bitrate, size, null)
+        }
+
+        private fun track(row: Map<String, Any?>): Track? {
+            val kind = TrackKind.entries.firstOrNull { it.value == row["kind"] } ?: return null
+            fun int(column: String) = (row[column] as Long?)?.toInt()
+            return Track(
+                id = Uid.text(row["id"] as ByteArray),
+                streamIndex = (row["stream_index"] as Long).toInt(),
+                kind = kind,
+                codec = row["codec"] as String? ?: "",
+                isDefault = row["is_default"] == 1L,
+                isForced = row["is_forced"] == 1L,
+                profile = row["profile"] as String?,
+                level = int("level"),
+                language = row["language"] as String?,
+                title = row["title"] as String?,
+                bitrate = row["bitrate"] as Long?,
+                width = int("width"),
+                height = int("height"),
+                frameRate = (row["frame_rate"] as Number?)?.toDouble(),
+                bitDepth = int("bit_depth"),
+                pixelFormat = row["pixel_format"] as String?,
+                colorPrimaries = row["color_primaries"] as String?,
+                colorTransfer = row["color_transfer"] as String?,
+                hdrFormat = HdrFormat.entries.firstOrNull { it.value == row["hdr_format"] },
+                channels = int("channels"),
+                channelLayout = row["channel_layout"] as String?,
+                sampleRate = int("sample_rate"),
+                subtitleIsText = (row["subtitle_is_text"] as Long?)?.let { it != 0L },
+            )
+        }
+
         val HDR_NAMES =
             mapOf(
                 HdrFormat.hdr10 to "HDR10",

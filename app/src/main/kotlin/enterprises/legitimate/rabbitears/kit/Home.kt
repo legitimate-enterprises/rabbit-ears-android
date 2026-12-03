@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.Home
 import enterprises.legitimate.rabbitears.api.models.HomeRow
+import enterprises.legitimate.rabbitears.api.models.HomeRowKind
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -34,16 +35,29 @@ class HomeModel(
     /** Counts loads, so only the latest one's rows land. */
     private var loads = 0
 
-    /** A server that fails or refuses leaves the kept rows, and is no error to the viewer. */
-    suspend fun load() {
+    /** The cause of the last load whose answer landed. */
+    private var landedFor: HomeCause? = null
+
+    /**
+     * Loads again for [cause]: a change of watch states alone since the last answer that landed
+     * asks for the watch rows alone, any other change for Home whole.
+     */
+    suspend fun refresh(cause: HomeCause) {
+        val last = landedFor
+        val watchedAlone =
+            last != null &&
+                last.watched != cause.watched &&
+                last.copy(watched = cause.watched) == cause
+        if (if (watchedAlone) reloadWatchRows() else load()) landedFor = cause
+    }
+
+    /**
+     * A server that fails or refuses leaves the kept rows, and is no error to the viewer. True once
+     * the server's answer shows.
+     */
+    suspend fun load(): Boolean {
         val mine = ++loads
-        val kept =
-            withContext(Dispatchers.IO) {
-                replica.kept(key)?.let {
-                    runCatching { json.decodeFromString(Home.serializer(), it.decodeToString()) }
-                        .getOrNull()
-                }
-            }
+        val kept = kept()
         if (kept != null) show(mine, kept)
         val fresh =
             try {
@@ -52,19 +66,58 @@ class HomeModel(
                 throw e
             } catch (e: Exception) {
                 if (mine == loads) loaded = true
-                return
+                return false
             }
-        withContext(Dispatchers.IO) {
-            replica.keep(json.encodeToString(Home.serializer(), fresh).toByteArray(), key)
-        }
-        show(mine, fresh)
+        keep(fresh)
+        return show(mine, fresh)
     }
 
-    private suspend fun show(mine: Int, home: Home) {
+    /**
+     * Asks the server again for [WATCH_ROWS] alone and puts them in place of those kept: replaced,
+     * added in the server's order of kinds, or gone when the answer has none. With nothing kept, a
+     * whole [load].
+     */
+    private suspend fun reloadWatchRows(): Boolean {
+        val kept = kept() ?: return load()
+        val mine = ++loads
+        val fresh =
+            try {
+                api.call { profiles.getHome(profileId, today(), WATCH_ROWS) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return false
+            }
+        val place = { kind: HomeRowKind -> HomeRowKind.entries.indexOf(kind) }
+        val patched = kept.rows.filter { it.kind !in WATCH_ROWS }.toMutableList()
+        for (row in fresh.rows.filter { it.kind in WATCH_ROWS }) {
+            val at = patched.indexOfFirst { place(it.kind) > place(row.kind) }
+            patched.add(if (at == -1) patched.size else at, row)
+        }
+        val home = kept.copy(rows = patched)
+        keep(home)
+        return show(mine, home)
+    }
+
+    private suspend fun kept(): Home? =
+        withContext(Dispatchers.IO) {
+            replica.kept(key)?.let {
+                runCatching { json.decodeFromString(Home.serializer(), it.decodeToString()) }
+                    .getOrNull()
+            }
+        }
+
+    private suspend fun keep(home: Home) =
+        withContext(Dispatchers.IO) {
+            replica.keep(json.encodeToString(Home.serializer(), home).toByteArray(), key)
+        }
+
+    private suspend fun show(mine: Int, home: Home): Boolean {
         val shown = local(home)
-        if (mine != loads) return
+        if (mine != loads) return false
         rows = shown
         loaded = true
+        return true
     }
 
     /**
@@ -149,5 +202,12 @@ class HomeModel(
 
     private companion object {
         val json = DownloadStore.json
+
+        /** The rows a watch-state change moves. */
+        val WATCH_ROWS =
+            listOf(HomeRowKind.continue_watching, HomeRowKind.next_up, HomeRowKind.on_now)
     }
 }
+
+/** What Home loads again for: the replica's watch states, and the [rest] of what it follows. */
+data class HomeCause(val watched: Int, val rest: List<Any?>)

@@ -144,6 +144,15 @@ class YouTubeTest {
             model.videos(sort).map { it.id },
         )
         assertEquals(
+            "reversed, the unpublished still last",
+            ids(74, 71, 73, 70, 72),
+            model.videos(VideoSort.Newest, reversed = true).map { it.id },
+        )
+        assertEquals(
+            ids(72, 70, 74, 71, 73),
+            model.videos(VideoSort.Title, reversed = true).map { it.id },
+        )
+        assertEquals(
             ids(70, 72),
             model.videos(VideoSort.Oldest, unwatched = true, channelId = uid(60)).map { it.id },
         )
@@ -224,6 +233,21 @@ class YouTubeTest {
     }
 
     @Test
+    fun channelsByLatestReversedKeepThoseWithNoPublishedVideoLast() = runBlocking {
+        val model =
+            model(
+                library { db ->
+                    db.channel(64, "Drafts")
+                    db.video(75, "Draft", channel = 64)
+                },
+            )
+        model.loadChannels(ChannelSort.Latest)
+        assertEquals(ids(60, 61, 63, 64), model.channels!!.map { it.id })
+        model.loadChannels(ChannelSort.Latest, reversed = true)
+        assertEquals(ids(63, 61, 60, 64), model.channels!!.map { it.id })
+    }
+
+    @Test
     fun channelsWithVideosCountTheProfilesUnwatched() = runBlocking {
         val model = model(library())
         model.loadChannels()
@@ -249,6 +273,8 @@ class YouTubeTest {
         assertEquals(true, channels[0].forKids)
         model.loadChannels(ChannelSort.Latest)
         assertEquals(ids(60, 61, 63), model.channels!!.map { it.id })
+        model.loadChannels(ChannelSort.Title, reversed = true)
+        assertEquals(ids(60, 63, 61), model.channels!!.map { it.id })
         assertEquals(
             listOf("3 videos", "2 unwatched", "Last video today"),
             Format.channelParts(channels[2], LocalDate.of(2026, 11, 14)),
@@ -391,17 +417,23 @@ class YouTubeTest {
     }
 
     @Test
-    fun forKidsIsSetOnTheChannel() = runBlocking {
-        val model = model(library())
-        val channel =
-            """{"id":"${uid(60)}","libraryId":"${uid(4)}","title":"Workbench Weekly","videoCount":3,""" +
-                """"unwatchedCount":2,"addedAt":"${Json.T}","forKids":true}"""
-        server.on("PUT /youtube/channels/${uid(60)}/for-kids", body = channel)
+    fun forKidsIsSetOnTheChannelThroughTheQueue() = runBlocking {
+        val replica = library()
+        val model = model(replica)
         assertTrue(model.setForKids(uid(60), true))
-        assertTrue(server.calls.single().body.contains(""""forKids":true"""))
-        server.error("PUT /youtube/channels/${uid(60)}/for-kids", 403, "forbidden")
-        assertFalse(model.setForKids(uid(60), false))
-        assertEquals("forbidden", model.error)
+        assertTrue("queued, not sent", server.calls.isEmpty())
+        assertEquals(
+            listOf(1L),
+            replica.read { db ->
+                db.rows("SELECT kids_content FROM item WHERE id = ${sqlId(60)}") { it.getLong(0) }
+            },
+        )
+        assertEquals(
+            listOf("setYouTubeChannelForKids"),
+            replica.read { db ->
+                db.rows("SELECT operation_id FROM queue.action") { it.getText(0) }
+            },
+        )
     }
 
     private fun video(id: String) =

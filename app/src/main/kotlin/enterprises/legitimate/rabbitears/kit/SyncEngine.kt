@@ -13,12 +13,16 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -55,6 +59,7 @@ class SyncEngine(
     /** A pass outlives the call that started it, for every call that joined it. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pass: Deferred<Unit>? = null
+    private val adopting = Mutex()
     private val wakers = ConcurrentHashMap.newKeySet<Channel<Unit>>()
 
     /**
@@ -85,6 +90,15 @@ class SyncEngine(
     suspend fun reset() {
         if (!replica.isEmpty) replica.write { it.execute("DELETE FROM sync_state") }
         catchUp()
+    }
+
+    /**
+     * Ends every pass for good, waiting out a snapshot's adoption already begun but not a request:
+     * once it returns, nothing more is written to the replica's directory.
+     */
+    suspend fun stop() {
+        scope.cancel()
+        adopting.withLock {}
     }
 
     /** Ends a failure's wait at once, as when the network returns. */
@@ -197,15 +211,18 @@ class SyncEngine(
     /** Downloads a snapshot into the replica's directory and adopts it, its search index built. */
     private suspend fun adopt(schema: Long) {
         val download = api.call { sync.getSyncSnapshot(schema.toInt()) }
-        val file = replica.partFile()
-        try {
-            replica.directory.mkdirs()
-            Files.move(download.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        } catch (e: Exception) {
-            download.delete()
-            throw e
+        adopting.withLock {
+            val file = replica.partFile()
+            try {
+                currentCoroutineContext().ensureActive()
+                replica.directory.mkdirs()
+                Files.move(download.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } catch (e: Exception) {
+                download.delete()
+                throw e
+            }
+            replica.adopt(file, ReplicaSearch::build)
         }
-        replica.adopt(file, ReplicaSearch::build)
     }
 
     /**

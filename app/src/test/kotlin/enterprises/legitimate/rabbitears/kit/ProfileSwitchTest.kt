@@ -1,0 +1,172 @@
+package enterprises.legitimate.rabbitears.kit
+
+import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.kit.AppModel.Phase
+import java.io.IOException
+import java.nio.file.Files
+import kotlinx.coroutines.runBlocking
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Avery, an adult, and Sam, a kid, over a replica on disk: which profile this device may switch to
+ * without a server, and what the server is told once it is back.
+ */
+class ProfileSwitchTest {
+    private val fixture = ReplicaFixture()
+    private val server = FakeServer()
+    private val store = MemoryCredentialStore()
+    private val downloads = DownloadStore(Files.createTempDirectory("downloads").toFile())
+
+    @After
+    fun tearDown() = runBlocking {
+        fixture.remove()
+        downloads.wipe()
+    }
+
+    /** The household as the server last answered it: neither profile has a PIN. */
+    private fun me(active: Int = 1) =
+        Json.me(1, Json.account("\"1\"", "Avery"), Json.account("\"3\"", "Sam", kind = "kid"))
+            .replace("\"1\"", "\"${uid(1)}\"")
+            .replace("\"3\"", "\"${uid(3)}\"")
+            .replace("\"activeProfileId\":1", "\"activeProfileId\":\"${uid(active)}\"")
+
+    /** Avery's app restored offline over a replica of [rows], switched to Who's watching. */
+    private suspend fun whoIsWatchingOffline(rows: (SQLiteConnection) -> Unit): AppModel {
+        fixture
+            .v1 { db ->
+                db.account(1, "Avery")
+                db.item(20, "movie", "Dune", rating = "PG")
+                rows(db)
+            }
+            .close()
+        fixture.keepMe(me())
+        store.server = "https://192.168.1.20"
+        store.token = "t1"
+        server.before = { throw IOException("connection refused") }
+        val app =
+            AppModel(store, "Pixel 9", server.http, downloads, replicaDirectory = fixture.directory)
+        app.restore()
+        assertEquals(Phase.Browsing, app.phase)
+        assertTrue(app.offline)
+        app.switchProfile()
+        return app
+    }
+
+    private fun AppModel.sam() = profiles.single { it.id == uid(3) }
+
+    private fun SQLiteConnection.pin(profile: Int, has: Boolean) =
+        execute("UPDATE account SET has_pin = ? WHERE id = ?", has, idBytes(profile))
+
+    /** The server back, with [active] its active profile, accepting every replayed action. */
+    private fun serverBack(active: Int = 1) {
+        server.on("GET /me", body = me(active))
+        server.on("POST /profiles/${uid(3)}/unlock", 204)
+        server.on("POST /me/lock", 204)
+        server.respond = { request ->
+            when {
+                request.url.encodedPath.endsWith("/sync/actions") ->
+                    ActionQueueCase.answer(
+                        ActionQueueCase.decode(
+                            Buffer().also { request.body!!.writeTo(it) }.readUtf8(),
+                        ),
+                    )
+                request.url.encodedPath.endsWith("/sync/changes") -> 200 to SyncFixture.diff(1)
+                else -> null
+            }
+        }
+        server.before = {}
+    }
+
+    private fun routes(vararg kept: String) =
+        synchronized(server.calls) { server.calls.map { it.route }.filter { it in kept } }
+
+    @Test
+    fun offlineAProfileTheReplicaLaterGaveAPinIsRefusedThoughTheKeptHouseholdHasNone() =
+        runBlocking {
+            val app = whoIsWatchingOffline { db ->
+                db.account(3, "Sam", kind = "kid")
+                db.pin(3, true)
+            }
+            assertFalse(app.sam().hasPin)
+
+            val refused = runCatching { app.choose(app.sam()) }.exceptionOrNull()
+
+            assertEquals(AppError.PinNeedsServer, refused)
+            assertEquals(Phase.ChoosingProfile, app.phase)
+        }
+
+    @Test
+    fun offlineAProfileTheReplicaLacksIsTakenToHaveAPin() = runBlocking {
+        val app = whoIsWatchingOffline {}
+
+        val refused = runCatching { app.choose(app.sam()) }.exceptionOrNull()
+
+        assertEquals(AppError.PinNeedsServer, refused)
+    }
+
+    @Test
+    fun offlineAProfileTheReplicaSaysHasNoPinIsSwitchedTo() = runBlocking {
+        val app = whoIsWatchingOffline { db -> db.account(3, "Sam", kind = "kid") }
+
+        app.choose(app.sam())
+
+        assertEquals(Phase.Browsing, app.phase)
+        assertEquals(uid(3), app.activeProfile?.id)
+    }
+
+    @Test
+    fun backOnlineTheProfileChosenOfflineIsUnlockedAfterTheQueueIsSent() = runBlocking {
+        val app = whoIsWatchingOffline { db -> db.account(3, "Sam", kind = "kid") }
+        val session = app.sync!!
+        app.choose(app.sam())
+        FavoritesModel(session.replica, session.queue, uid(3)).set(uid(20), true)
+        serverBack(active = 1)
+
+        app.reconnect()
+
+        assertFalse(app.offline)
+        assertEquals(Phase.Browsing, app.phase)
+        assertEquals(uid(3), app.activeProfile?.id)
+        assertEquals(
+            listOf("POST /sync/actions", "POST /profiles/${uid(3)}/unlock"),
+            routes("POST /sync/actions", "POST /profiles/${uid(3)}/unlock").distinct(),
+        )
+    }
+
+    @Test
+    fun backOnlineAProfileTheServerNoLongerUnlocksReturnsToWhoIsWatching() = runBlocking {
+        val app = whoIsWatchingOffline { db -> db.account(3, "Sam", kind = "kid") }
+        app.choose(app.sam())
+        serverBack(active = 1)
+        server.error("POST /profiles/${uid(3)}/unlock", 403, "forbidden")
+
+        app.reconnect()
+
+        assertFalse(app.offline)
+        assertEquals(Phase.ChoosingProfile, app.phase)
+    }
+
+    @Test
+    fun switchingAwayOnlineSendsTheQueueBeforeTheDeviceLocks() = runBlocking {
+        val app = whoIsWatchingOffline { db -> db.account(3, "Sam", kind = "kid") }
+        app.choose(app.sam())
+        serverBack(active = 1)
+        app.reconnect()
+        val session = app.sync!!
+        session.engine.catchUp()
+        server.calls.clear()
+        FavoritesModel(session.replica, session.queue, uid(3)).set(uid(20), false)
+
+        app.switchProfile()
+
+        assertEquals(
+            listOf("POST /sync/actions", "POST /me/lock"),
+            routes("POST /sync/actions", "POST /me/lock").distinct(),
+        )
+    }
+}

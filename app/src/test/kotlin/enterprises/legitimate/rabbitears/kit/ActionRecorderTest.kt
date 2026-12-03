@@ -72,7 +72,13 @@ class ActionRecorderTest : ActionQueueCase() {
             runCatching { call(real, at) }
             val sent = server.calls.last()
             val url = urls.last()
-            queue.act(operation, uid(2), listOf(touchedRow("account", uid(2))), call) { _, _ -> }
+            queue.act(
+                operation,
+                uid(2),
+                listOf(touchedRow("account", uid(2))),
+                call,
+                apply = { _, _ -> },
+            )
 
             val row = replica.read { db ->
                 db.rows(

@@ -55,6 +55,7 @@ fun Grid(kind: ItemKind) {
     val tv = kind == ItemKind.show
     val list = "grid.${kind.name}"
     var sort by rememberStored("$list.sort", GridSort.RecentlyAdded)
+    val reversed = rememberReversed(list)
     val filters = nav.filtersOf(list)
     val downloadedOnly = nav.downloadedFilter.on
     val playable = rememberPlayable(downloadedOnly)
@@ -84,7 +85,7 @@ fun Grid(kind: ItemKind) {
             GridView.Stations,
         )
     val starred = nav.favorites.of(if (tv) FavoriteKind.show else FavoriteKind.movie).toSet()
-    val titles = c.grid(kind, filters, sort, starred, playable)
+    val titles = c.grid(kind, filters, sort, starred, playable, reversed.value)
     val noun = if (tv) "show" else "movie"
     val controls =
         nav.controls(
@@ -98,6 +99,7 @@ fun Grid(kind: ItemKind) {
             ),
             "Show ${Format.plural(titles.size, noun)}",
             options = c.genres(kind).map { it.id to it.name },
+            reverse = reversed,
         )
     val wide = LocalWidth.current != WidthClass.Compact
     val count =
@@ -193,6 +195,16 @@ fun Grid(kind: ItemKind) {
             Modifier.align(Alignment.BottomCenter),
         ) {}
     }
+}
+
+/** Whether [list] runs its sort backwards, kept per profile as its sort is. */
+@Composable
+fun rememberReversed(list: String): MutableState<Boolean> {
+    val prefs = LocalContext.current.getSharedPreferences("browse", Context.MODE_PRIVATE)
+    val key = "${LocalNav.current.catalog.profileId}.$list.reversed"
+    val state = remember(key) { mutableStateOf(prefs.getBoolean(key, false)) }
+    LaunchedEffect(key, state.value) { prefs.edit { putBoolean(key, state.value) } }
+    return state
 }
 
 /** A sort the active profile keeps on this device under [list], so it outlasts the app. */

@@ -2,6 +2,9 @@ package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.SyncActionBatch
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -162,6 +165,24 @@ class SyncSessionTest {
     }
 
     @Test
+    fun aSignOutDuringTheFirstSnapshotLeavesNoReplicaBehind() = runBlocking {
+        val downloading = CompletableDeferred<Unit>()
+        server.before = {
+            if (it == "GET /sync/snapshot") {
+                downloading.complete(Unit)
+                Thread.sleep(500)
+            }
+        }
+        app.signIn("192.168.1.20", "a@example.com", "x")
+        downloading.await()
+
+        app.signOut()
+        delay(1_000)
+
+        assertFalse(fixture.directory.exists())
+    }
+
+    @Test
     fun aSignOutWaitsOutAQueueTheServerDoesNotAnswerForThreeSecondsAtMost() = runBlocking {
         val sync = synced()
         sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
@@ -173,6 +194,74 @@ class SyncSessionTest {
 
         assertTrue("$waited ms", waited in SyncSession.LAST_FLUSH..SyncSession.LAST_FLUSH + 2_000)
         assertFalse(fixture.directory.exists())
+    }
+
+    @Test
+    fun anEndWaitsForTheQueuesRequestInFlight() = runBlocking {
+        val sync = synced()
+        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        val sending = CompletableDeferred<Unit>()
+        val answered = AtomicBoolean(false)
+        server.before = {
+            if (it == "POST /sync/actions") {
+                sending.complete(Unit)
+                Thread.sleep(500)
+                answered.set(true)
+            }
+        }
+        launch(Dispatchers.Default) { runCatching { sync.queue.flush() } }
+        sending.await()
+
+        sync.end(wipe = false)
+
+        assertTrue("the request in flight ended first", answered.get())
+    }
+
+    @Test
+    fun aSignInDuringASignOutWaitsForItsWipe() = runBlocking {
+        val sync = synced()
+        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        val sending = CompletableDeferred<Unit>()
+        server.before = {
+            if (it == "POST /sync/actions") {
+                sending.complete(Unit)
+                Thread.sleep(1_000)
+            }
+        }
+        val signingOut = launch(Dispatchers.Default) { app.signOut() }
+        sending.await()
+
+        app.signIn("192.168.1.20", "a@example.com", "x")
+        signingOut.join()
+
+        val next = app.sync!!
+        next.engine.catchUp()
+        assertFalse("the next session's snapshot stays", next.replica.isEmpty)
+        assertTrue(fixture.directory.exists())
+    }
+
+    @Test
+    fun aDoorbellAnsweredAfterASignOutLeavesTheNextSessionSignedIn() = runBlocking {
+        val sync = synced()
+        server.error("GET /sync/version", 401, "unauthorized")
+        val ringing = CompletableDeferred<Unit>()
+        val answer = CountDownLatch(1)
+        server.before = {
+            if (it == "GET /sync/version") {
+                ringing.complete(Unit)
+                answer.await()
+            }
+        }
+        sync.follow()
+        ringing.await()
+        app.signOut()
+        app.signIn("192.168.1.20", "a@example.com", "x")
+
+        answer.countDown()
+        delay(500)
+
+        assertTrue(app.phase != AppModel.Phase.SignedOut)
+        assertTrue(fixture.directory.exists())
     }
 
     @Test

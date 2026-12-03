@@ -191,6 +191,7 @@ class Catalog(
         favorites: Set<String> = emptySet(),
         /** When set, keeps only the titles in it: [OfflineLibrary.playableIds]. */
         downloaded: Set<String>? = null,
+        reversed: Boolean = false,
     ): List<Item> {
         val on = filters.on
         val genre = filters.pick
@@ -204,11 +205,20 @@ class Catalog(
             .filter { ListFilter.Favorites !in on || it.id in favorites }
             .filter { ListFilter.Kids !in on || it.kidsContent == true }
             .sortedWith(
-                when (sort) {
-                    GridSort.RecentlyAdded -> compareByDescending { it.addedAt }
-                    GridSort.Title -> compareBy(String.CASE_INSENSITIVE_ORDER) { sortTitle(it) }
-                    GridSort.Year -> compareByDescending { year(it) ?: 0 }
-                    GridSort.LastWatched -> compareByDescending { lastWatched(it) ?: EPOCH }
+                ReplicaRows.ordered(
+                    when (sort) {
+                        GridSort.RecentlyAdded -> compareByDescending { it.addedAt }
+                        GridSort.Title -> compareBy(String.CASE_INSENSITIVE_ORDER) { sortTitle(it) }
+                        GridSort.Year -> compareByDescending { year(it) ?: 0 }
+                        GridSort.LastWatched -> compareByDescending { lastWatched(it) ?: EPOCH }
+                    },
+                    reversed,
+                ) {
+                    when (sort) {
+                        GridSort.Year -> year(it) == null
+                        GridSort.LastWatched -> lastWatched(it) == null
+                        else -> false
+                    }
                 },
             )
     }

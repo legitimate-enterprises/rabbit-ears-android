@@ -230,25 +230,6 @@ class WatchActionsTest : ActionQueueCase() {
     }
 
     @Test
-    fun forgettingKeepsAStateChangedLater() = runBlocking {
-        val replica = library { db ->
-            store(20, listOf(1, 0, 1, 1, now, 7))(db)
-            store(12, listOf(1, 0, 1, 1, now + 1, null))(db)
-        }
-        val queue = queue(replica)
-        queue.deleteWatchState(uid(20), uid(1))
-        queue.deleteWatchState(uid(12), uid(1))
-        assertNull(state(replica, 20))
-        assertNotNull(state(replica, 12))
-        assertRoutes(replica)
-        queue.flush()
-        assertEquals(
-            "/profiles/${uid(1)}/watch-state/${uid(20)}?at=2027-01-15T08%3A00%3A00.123Z",
-            sent().first().text("path"),
-        )
-    }
-
-    @Test
     fun aDismissForgetsOnlyWhereToResumeUnlessTheStateIsLaterOrNotInProgress() = runBlocking {
         val earlier = now - 60_000
         val replica = library { db ->

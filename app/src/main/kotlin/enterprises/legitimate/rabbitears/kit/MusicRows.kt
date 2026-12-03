@@ -4,13 +4,14 @@ import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicArtist
-import enterprises.legitimate.rabbitears.api.models.MusicLetterCount
+import enterprises.legitimate.rabbitears.api.models.MusicRecent
+import enterprises.legitimate.rabbitears.api.models.MusicRecentKind
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 
 /**
- * The music listings as the server's item.Repo pages them (Artists, Albums, Songs, Letters) over
- * the replica's music views, for one profile: what profile_item lets it hear, counted clean while
- * it is a kid.
+ * The music listings as the server's item.Repo pages them (Artists, Albums, Songs) over the
+ * replica's music views, for one profile: what profile_item lets it hear, counted clean while it is
+ * a kid.
  */
 object MusicRows {
     /** item.MusicFilter: null is no constraint, and [sort] null is the listing's default. */
@@ -152,6 +153,52 @@ object MusicRows {
         count(db, profile, filter, albumsFrom())
 
     /**
+     * listRecentlyPlayedMusic's albums and music playlists. The server ranks by playback sessions,
+     * which the replica lacks, so a song's last play in watch_state stands in for its album; a
+     * music playlist of the profile's own counts for itself. A kid gets albums only.
+     */
+    fun recent(db: SQLiteConnection, profile: String, limit: Int): List<MusicRecent> {
+        val me = ReplicaRows.id(profile)
+        val kid =
+            db.rows("SELECT kind FROM account WHERE id = ?", me) { it.getText(0) }.firstOrNull() ==
+                "kid"
+        val albums =
+            "SELECT 'album' AS kind, s.parent_id AS id, MAX(w.last_played_at) AS at " +
+                "FROM watch_state w JOIN item s ON s.id = w.item_id " +
+                "WHERE w.account_id = ?1 AND s.kind = 'song' AND w.last_played_at IS NOT NULL " +
+                "AND s.parent_id IN (SELECT item_id FROM profile_item WHERE account_id = ?1) " +
+                "GROUP BY s.parent_id"
+        val playlists =
+            "SELECT 'playlist' AS kind, id, last_played_at AS at FROM playlist WHERE account_id = ?1 " +
+                "AND kind = 'music' AND NOT station_owned AND last_played_at IS NOT NULL"
+        val rows =
+            db.rows(
+                "SELECT * FROM (${if (kid) albums else "$albums UNION ALL $playlists"}) " +
+                    "ORDER BY at DESC, id LIMIT ?2",
+                me,
+                limit,
+            ) {
+                it.row()
+            }
+        val played =
+            rows.filter { it["kind"] == "album" }.map { Uid.text(it["id"] as ByteArray) }.toSet()
+        val found =
+            albums(db, profile, Filter(limit = Filter.ALL, onDevice = played)).first.associateBy {
+                it.id
+            }
+        return rows.mapNotNull { row ->
+            val id = row["id"] as ByteArray
+            val at = ReplicaRows.instant(row["at"] as Long)
+            if (row["kind"] == "album")
+                found[Uid.text(id)]?.let { MusicRecent(MusicRecentKind.album, at, album = it) }
+            else
+                PlaylistRows.playlist(db, me, id)?.let {
+                    MusicRecent(MusicRecentKind.playlist, at, playlist = it)
+                }
+        }
+    }
+
+    /**
      * With an album and no sort, in disc then track order. "popular" counts the plays of the
      * profiles the replica holds, not the server's every profile, with the server's tie-break.
      */
@@ -214,18 +261,6 @@ object MusicRows {
 
     fun countSongs(db: SQLiteConnection, profile: String, filter: Filter) =
         count(db, profile, filter, songsFrom())
-
-    /** How many albums or artists ([kind]) the profile hears under each letter, A to Z then #. */
-    fun letters(db: SQLiteConnection, profile: String, kind: String): List<MusicLetterCount> =
-        db.rows(
-                "SELECT ${letterOf("i")} AS letter, COUNT(*) AS n FROM item i WHERE i.kind = ? " +
-                    "AND i.id IN (SELECT item_id FROM profile_item WHERE account_id = ?) GROUP BY letter",
-                kind,
-                ReplicaRows.id(profile),
-            ) {
-                MusicLetterCount(it.getText(0), it.getLong(1).toInt())
-            }
-            .sortedWith(compareBy({ it.letter == "#" }, { it.letter }))
 
     /**
      * The genres the profile hears something of in a music library, as listGenres answers each

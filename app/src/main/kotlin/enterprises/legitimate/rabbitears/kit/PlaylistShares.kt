@@ -3,6 +3,7 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.AccountKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistHouseholdShare
 import enterprises.legitimate.rabbitears.api.models.PlaylistShare
@@ -37,11 +38,12 @@ class ShareProfile(
 
 /**
  * The owner's view of who has one playlist: the [households] they are in and the [profiles] they
- * can share with, each with its access, as the server lists them. Each change is queued, so what
- * shows is the change made here until the next load.
+ * can share with, as the server lists them, each with its access, as the replica holds it. Each
+ * change is queued, so what shows is the change made here until the next load.
  */
 class PlaylistSharesModel(
     val api: Api,
+    private val replica: Replica,
     val queue: ActionQueue,
     val profileId: String,
     val playlistId: String,
@@ -96,13 +98,17 @@ class PlaylistSharesModel(
                     }
         }
 
+    /** The shares first, so they show even when the server cannot say who else may have it. */
     suspend fun load() = write {
+        replica.read { db ->
+            householdShares = householdShares(db)
+            shares = shares(db)
+        }
+        households = api.call { playlists.listShareHouseholds(profileId) }.items
         candidates = pages { o ->
             api.call { playlists.listShareCandidates(profileId, limit = PAGE, offset = o ?: 0) }
                 .let { it.items to it.nextOffset }
         }
-        households = api.call { playlists.listShareHouseholds(profileId) }.items
-        reload()
     }
 
     /** Shares, replaces or, with a null [access], stops sharing, as [household] has it now. */
@@ -152,30 +158,64 @@ class PlaylistSharesModel(
                 )
     }
 
-    private suspend fun reload() {
-        shares = pages { o ->
-            api.call {
-                    playlists.listPlaylistShares(
-                        profileId,
+    private fun householdShares(db: SQLiteConnection) =
+        db.rows(
+                "SELECT s.household_id, h.name, s.access, s.created_at " +
+                    "FROM playlist_household_share s JOIN household h ON h.id = s.household_id " +
+                    "WHERE s.playlist_id = ? ORDER BY h.name COLLATE NOCASE, h.id",
+                ReplicaRows.id(playlistId),
+            ) {
+                access(it.getText(2))?.let { access ->
+                    PlaylistHouseholdShare(
                         playlistId,
-                        limit = PAGE,
-                        offset = o ?: 0,
+                        Uid.text(it.getBlob(0)),
+                        it.getText(1),
+                        access,
+                        ReplicaRows.instant(it.getLong(3)),
                     )
                 }
-                .let { it.items to it.nextOffset }
-        }
-        householdShares = pages { o ->
-            api.call {
-                    playlists.listPlaylistHouseholdShares(
-                        profileId,
+            }
+            .filterNotNull()
+
+    /**
+     * Each profile's household is the server's label: one it shares with the owner, the owner's own
+     * first, else its own.
+     */
+    private fun shares(db: SQLiteConnection) =
+        db.rows(
+                "SELECT s.account_id, c.name, c.kind, c.color, s.access, s.created_at, " +
+                    "COALESCE((SELECT m.household_id FROM membership m " +
+                    "JOIN membership mine ON mine.household_id = m.household_id " +
+                    "AND mine.account_id = ?2 " +
+                    "JOIN household mh ON mh.id = m.household_id WHERE m.account_id = c.id " +
+                    "ORDER BY m.household_id IS NOT " +
+                    "(SELECT household_id FROM account WHERE id = ?2), " +
+                    "mh.created_at, m.household_id LIMIT 1), c.household_id) " +
+                    "FROM playlist_share s JOIN account_card c ON c.id = s.account_id " +
+                    "WHERE s.playlist_id = ?1 ORDER BY c.name COLLATE NOCASE, c.id",
+                ReplicaRows.id(playlistId),
+                ReplicaRows.id(profileId),
+            ) {
+                val id = it.getBlob(0)
+                val access = access(it.getText(4))
+                val kind = AccountKind.entries.firstOrNull { k -> k.value == it.getText(2) }
+                if (access == null || kind == null) null
+                else
+                    PlaylistShare(
                         playlistId,
-                        limit = PAGE,
-                        offset = o ?: 0,
+                        Uid.text(id),
+                        it.getText(1),
+                        kind,
+                        access,
+                        ReplicaRows.instant(it.getLong(5)),
+                        ProfileColors.shown(id, if (it.isNull(3)) null else it.getText(3)),
+                        if (it.isNull(6)) null else Uid.text(it.getBlob(6)),
                     )
-                }
-                .let { it.items to it.nextOffset }
-        }
-    }
+            }
+            .filterNotNull()
+
+    private fun access(value: String) =
+        PlaylistShareAccess.entries.firstOrNull { it.value == value }
 
     private suspend fun write(block: suspend () -> Unit): Boolean =
         try {

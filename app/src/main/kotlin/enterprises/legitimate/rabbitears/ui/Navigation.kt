@@ -1,11 +1,13 @@
 package enterprises.legitimate.rabbitears.ui
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.CatalogModel
 import enterprises.legitimate.rabbitears.kit.CollectionsModel
@@ -82,6 +84,9 @@ sealed interface Route {
 
     data object Friends : Route
 
+    /** This phone's Link a TV. */
+    data object LinkTV : Route
+
     /** Tuned in to a movies or TV station; a music station plays in the music player. */
     data class Tune(val station: enterprises.legitimate.rabbitears.api.models.Station) : Route
 
@@ -90,13 +95,15 @@ sealed interface Route {
 
 /**
  * The browsing state of one profile: its catalog, music, YouTube, playlists, collections and
- * stations, and the screens pushed over the tabs. [music] is the process's player.
+ * stations, and the screens pushed over the tabs. [music] is the process's player. [tab] holds the
+ * tab shown, so a holder that outlives this navigator opens the next one on it.
  */
 class Navigator(
     val app: AppModel,
     val catalog: CatalogModel,
     val music: MusicPlayer? = null,
     val downloads: Downloads? = null,
+    tab: MutableState<Tab> = mutableStateOf(Tab.Home),
 ) {
     private val offline = catalog.offline
     val downloadedFilter = DownloadedFilter()
@@ -116,7 +123,15 @@ class Navigator(
     /** Whether [itemId] plays now: from the server, or from this device while the server is out. */
     fun canPlay(itemId: String) = !app.offline || playable()?.contains(itemId) == true
 
-    val stack = mutableStateListOf<Route>()
+    var tab by tab
+        private set
+
+    private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
+
+    /** The screens over the shown tab's own, kept while another tab shows. */
+    val stack: SnapshotStateList<Route>
+        get() = stacks.getValue(tab)
+
     val musicLibrary by lazy { MusicModel(catalog.api, catalog.replica, catalog.profileId) }
     val youtube by lazy {
         YouTubeModel(catalog.api, catalog.replica, catalog.queue, catalog.profileId)
@@ -174,7 +189,16 @@ class Navigator(
         stack.removeLastOrNull()
     }
 
-    fun home() = stack.clear()
+    /** Shows [to] as it was left; the tab already shown goes back to its own screen. */
+    fun select(to: Tab) {
+        if (to == tab) stack.clear() else tab = to
+    }
+
+    /** Home, with every tab's screens gone, as when a tab's library goes away. */
+    fun home() {
+        stacks.values.forEach { it.clear() }
+        tab = Tab.Home
+    }
 
     fun play(
         itemId: String,

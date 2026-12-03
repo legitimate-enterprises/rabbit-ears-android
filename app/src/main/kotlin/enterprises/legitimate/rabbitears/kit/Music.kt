@@ -251,20 +251,28 @@ class MusicModel(
         const val POPULAR_WAIT_MS = 2_000L
         const val POPULAR = 5
 
-        fun sorted(albums: List<MusicAlbum>, sort: AlbumSort): List<MusicAlbum> =
-            when (sort) {
-                AlbumSort.Title ->
-                    albums.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-                AlbumSort.Artist ->
-                    albums.sortedWith(
-                        compareBy<MusicAlbum, String>(String.CASE_INSENSITIVE_ORDER) {
-                                it.artistName
-                            }
-                            .thenBy { it.year ?: 0 },
-                    )
-                AlbumSort.Year -> albums.sortedByDescending { it.year ?: 0 }
-                AlbumSort.Added -> albums.sortedByDescending { it.addedAt }
-            }
+        fun sorted(
+            albums: List<MusicAlbum>,
+            sort: AlbumSort,
+            reversed: Boolean = false,
+        ): List<MusicAlbum> =
+            albums.sortedWith(
+                ReplicaRows.ordered(
+                    when (sort) {
+                        AlbumSort.Title -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+                        AlbumSort.Artist ->
+                            compareBy<MusicAlbum, String>(String.CASE_INSENSITIVE_ORDER) {
+                                    it.artistName
+                                }
+                                .thenBy { it.year ?: 0 }
+                        AlbumSort.Year -> compareByDescending { it.year ?: 0 }
+                        AlbumSort.Added -> compareByDescending { it.addedAt }
+                    },
+                    reversed,
+                ) {
+                    sort == AlbumSort.Year && it.year == null
+                },
+            )
     }
 }
 

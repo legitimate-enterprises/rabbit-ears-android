@@ -8,6 +8,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,12 +76,22 @@ private constructor(
     /**
      * Stops syncing and closes the replica, keeping its files for the next session. [wipe], for a
      * replica no longer this device's, first gives the queue [LAST_FLUSH] to reach the server, then
-     * deletes the replica and whatever is still unsent.
+     * deletes the replica and whatever is still unsent. The queue's work ends before it returns,
+     * waited for [LAST_FLUSH] at most.
      */
     suspend fun end(wipe: Boolean) {
         scope.cancel()
+        // A snapshot adopted after the wipe would write the replica back.
+        engine.stop()
+        // The last flush and the request still in flight share the one wait; one unanswered by
+        // then meets the closed replica, which takes no write.
+        val stopped =
+            withTimeoutOrNull(LAST_FLUSH) {
+                if (wipe && !replica.isEmpty) queue.flush()
+                queue.stop().join()
+            }
+        if (stopped == null) queue.stop()
         if (!wipe) return replica.close()
-        if (!replica.isEmpty) withTimeoutOrNull(LAST_FLUSH) { queue.flush() }
         runCatching { replica.wipe() }
     }
 
@@ -167,8 +179,12 @@ private constructor(
                                 ActionQueue.Flush.Unsupported -> throw Unsent()
                             }
                     },
-                    // Signing out ends the loop it runs in, which must not cut it short.
-                    signOut = { withContext(NonCancellable) { signOut() } },
+                    // Signing out ends the loop it runs in, which must not cut it short. A loop its
+                    // session's end already cancelled would sign out the next session instead.
+                    signOut = {
+                        if (currentCoroutineContext().isActive)
+                            withContext(NonCancellable) { signOut() }
+                    },
                 )
             woken = engine
             return SyncSession(replica, queue, engine, live)

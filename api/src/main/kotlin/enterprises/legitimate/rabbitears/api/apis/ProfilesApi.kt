@@ -36,11 +36,13 @@ import enterprises.legitimate.rabbitears.api.models.CeilingSuggestion
 import enterprises.legitimate.rabbitears.api.models.DeviceHouseholdInput
 import enterprises.legitimate.rabbitears.api.models.DeviceLinkPage
 import enterprises.legitimate.rabbitears.api.models.Error
+import enterprises.legitimate.rabbitears.api.models.Favorite
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.FavoritePage
 import enterprises.legitimate.rabbitears.api.models.FriendRequestInput
 import enterprises.legitimate.rabbitears.api.models.FriendRequestList
 import enterprises.legitimate.rabbitears.api.models.Home
+import enterprises.legitimate.rabbitears.api.models.HomeRowKind
 import enterprises.legitimate.rabbitears.api.models.HouseholdAdultInput
 import enterprises.legitimate.rabbitears.api.models.HouseholdInvite
 import enterprises.legitimate.rabbitears.api.models.JoinCodeResendInput
@@ -1275,11 +1277,88 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     }
 
     /**
+     * GET /profiles/{profileId}/favorites/{itemId}
+     * One of the profile&#39;s favorites; not found when the item is no favorite or is one listFavorites leaves out.
+     * 
+     * @param profileId 
+     * @param itemId 
+     * @return Favorite
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getFavorite(profileId: kotlin.String, itemId: kotlin.String) : Favorite {
+        val localVarResponse = getFavoriteWithHttpInfo(profileId = profileId, itemId = itemId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as Favorite
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /profiles/{profileId}/favorites/{itemId}
+     * One of the profile&#39;s favorites; not found when the item is no favorite or is one listFavorites leaves out.
+     * 
+     * @param profileId 
+     * @param itemId 
+     * @return ApiResponse<Favorite?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getFavoriteWithHttpInfo(profileId: kotlin.String, itemId: kotlin.String) : ApiResponse<Favorite?> {
+        val localVariableConfig = getFavoriteRequestConfig(profileId = profileId, itemId = itemId)
+
+        return request<Unit, Favorite>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getFavorite
+     *
+     * @param profileId 
+     * @param itemId 
+     * @return RequestConfig
+     */
+    fun getFavoriteRequestConfig(profileId: kotlin.String, itemId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/profiles/{profileId}/favorites/{itemId}".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())).replace("{"+"itemId"+"}", encodeURIComponent(itemId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * GET /profiles/{profileId}/home
      * The profile&#39;s Home rows, in the order Home shows them.
      * Every row is one HomeRowKind. continue_watching is first; the rest follow in the order of the profile&#39;s Account.homeRows, which leaves out those it turns off, and is by default the order below. A row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names,   most recently played show first, then by Item.sortTitle. One   every file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. At most   12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids). 
      * @param profileId 
      * @param date The calendar day where the client is, which decides the occasions.
+     * @param rows Only rows of these kinds, as &#x60;rows&#x3D;next_up&#x60;; repeated for more than one. Absent is every row. The rows named come in the same order and by the same rules; occasion rows only when occasion is named. A client refreshes continue_watching, next_up and on_now this way after a watch-state change. (optional)
      * @return Home
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -1289,8 +1368,8 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getHome(profileId: kotlin.String, date: java.time.LocalDate) : Home {
-        val localVarResponse = getHomeWithHttpInfo(profileId = profileId, date = date)
+    fun getHome(profileId: kotlin.String, date: java.time.LocalDate, rows: kotlin.collections.List<HomeRowKind>? = null) : Home {
+        val localVarResponse = getHomeWithHttpInfo(profileId = profileId, date = date, rows = rows)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as Home
@@ -1313,14 +1392,15 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * Every row is one HomeRowKind. continue_watching is first; the rest follow in the order of the profile&#39;s Account.homeRows, which leaves out those it turns off, and is by default the order below. A row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names,   most recently played show first, then by Item.sortTitle. One   every file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. At most   12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids). 
      * @param profileId 
      * @param date The calendar day where the client is, which decides the occasions.
+     * @param rows Only rows of these kinds, as &#x60;rows&#x3D;next_up&#x60;; repeated for more than one. Absent is every row. The rows named come in the same order and by the same rules; occasion rows only when occasion is named. A client refreshes continue_watching, next_up and on_now this way after a watch-state change. (optional)
      * @return ApiResponse<Home?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getHomeWithHttpInfo(profileId: kotlin.String, date: java.time.LocalDate) : ApiResponse<Home?> {
-        val localVariableConfig = getHomeRequestConfig(profileId = profileId, date = date)
+    fun getHomeWithHttpInfo(profileId: kotlin.String, date: java.time.LocalDate, rows: kotlin.collections.List<HomeRowKind>?) : ApiResponse<Home?> {
+        val localVariableConfig = getHomeRequestConfig(profileId = profileId, date = date, rows = rows)
 
         return request<Unit, Home>(
             localVariableConfig
@@ -1332,13 +1412,17 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      *
      * @param profileId 
      * @param date The calendar day where the client is, which decides the occasions.
+     * @param rows Only rows of these kinds, as &#x60;rows&#x3D;next_up&#x60;; repeated for more than one. Absent is every row. The rows named come in the same order and by the same rules; occasion rows only when occasion is named. A client refreshes continue_watching, next_up and on_now this way after a watch-state change. (optional)
      * @return RequestConfig
      */
-    fun getHomeRequestConfig(profileId: kotlin.String, date: java.time.LocalDate) : RequestConfig<Unit> {
+    fun getHomeRequestConfig(profileId: kotlin.String, date: java.time.LocalDate, rows: kotlin.collections.List<HomeRowKind>?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
                 put("date", listOf(parseDateToQueryString<java.time.LocalDate>(date)))
+                if (rows != null) {
+                    put("rows", toMultiValue(rows.toList(), "multi"))
+                }
             }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
@@ -1668,7 +1752,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/occasions
      * The active occasions in season on a day, nearest its anchor first.
-     * An active occasion is listed when the day falls in its window for some year&#39;s anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each response picks each occasion&#39;s headline afresh, at random from its phrases.
+     * An active occasion is listed when the day falls in its window for some year&#39;s anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each occasion&#39;s headline is one of its phrases, the same for the profile throughout each six-hour UTC window from midnight, and picked again for the next.
      * @param profileId 
      * @param date The calendar day where the client is.
      * @param itemId Only occasions with this movie or show among the members the profile can list. (optional)
@@ -1702,7 +1786,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/occasions
      * The active occasions in season on a day, nearest its anchor first.
-     * An active occasion is listed when the day falls in its window for some year&#39;s anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each response picks each occasion&#39;s headline afresh, at random from its phrases.
+     * An active occasion is listed when the day falls in its window for some year&#39;s anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each occasion&#39;s headline is one of its phrases, the same for the profile throughout each six-hour UTC window from midnight, and picked again for the next.
      * @param profileId 
      * @param date The calendar day where the client is.
      * @param itemId Only occasions with this movie or show among the members the profile can list. (optional)

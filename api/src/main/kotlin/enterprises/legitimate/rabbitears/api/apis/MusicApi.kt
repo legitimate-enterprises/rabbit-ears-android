@@ -33,11 +33,8 @@ import enterprises.legitimate.rabbitears.api.models.MusicAlbumPage
 import enterprises.legitimate.rabbitears.api.models.MusicAlbumSort
 import enterprises.legitimate.rabbitears.api.models.MusicArtist
 import enterprises.legitimate.rabbitears.api.models.MusicArtistPage
-import enterprises.legitimate.rabbitears.api.models.MusicLetterCountList
-import enterprises.legitimate.rabbitears.api.models.MusicLetterGroup
 import enterprises.legitimate.rabbitears.api.models.MusicRecentKind
 import enterprises.legitimate.rabbitears.api.models.MusicRecentPage
-import enterprises.legitimate.rabbitears.api.models.MusicSearchResult
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.MusicSongPage
 import enterprises.legitimate.rabbitears.api.models.MusicSongSort
@@ -294,7 +291,7 @@ open class MusicApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @param libraryId One Music library; absent spans every Music library. (optional)
      * @param artistId Only albums whose album artist this is. (optional)
      * @param genreId  (optional)
-     * @param letter Only those filed under this letter of &#x60;listMusicLetters&#x60;. (optional)
+     * @param letter Only those whose sort name, a leading \&quot;The \&quot; ignored, starts with this letter, or with anything but A to Z for &#x60;#&#x60;. (optional)
      * @param q Case-insensitive substring of the title. (optional)
      * @param sort  (optional)
      * @param limit  (optional, default to 50)
@@ -333,7 +330,7 @@ open class MusicApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @param libraryId One Music library; absent spans every Music library. (optional)
      * @param artistId Only albums whose album artist this is. (optional)
      * @param genreId  (optional)
-     * @param letter Only those filed under this letter of &#x60;listMusicLetters&#x60;. (optional)
+     * @param letter Only those whose sort name, a leading \&quot;The \&quot; ignored, starts with this letter, or with anything but A to Z for &#x60;#&#x60;. (optional)
      * @param q Case-insensitive substring of the title. (optional)
      * @param sort  (optional)
      * @param limit  (optional, default to 50)
@@ -358,7 +355,7 @@ open class MusicApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @param libraryId One Music library; absent spans every Music library. (optional)
      * @param artistId Only albums whose album artist this is. (optional)
      * @param genreId  (optional)
-     * @param letter Only those filed under this letter of &#x60;listMusicLetters&#x60;. (optional)
+     * @param letter Only those whose sort name, a leading \&quot;The \&quot; ignored, starts with this letter, or with anything but A to Z for &#x60;#&#x60;. (optional)
      * @param q Case-insensitive substring of the title. (optional)
      * @param sort  (optional)
      * @param limit  (optional, default to 50)
@@ -413,7 +410,7 @@ open class MusicApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * An artist&#39;s image is its posterUrl. While a kid is active an artist with no song but explicit ones is left out, and its counts leave out explicit songs and the albums holding only them. 
      * @param libraryId One Music library; absent spans every Music library. (optional)
      * @param genreId  (optional)
-     * @param letter Only those filed under this letter of &#x60;listMusicLetters&#x60;. (optional)
+     * @param letter Only those whose sort name, a leading \&quot;The \&quot; ignored, starts with this letter, or with anything but A to Z for &#x60;#&#x60;. (optional)
      * @param q Case-insensitive substring of the name. (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -450,7 +447,7 @@ open class MusicApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * An artist&#39;s image is its posterUrl. While a kid is active an artist with no song but explicit ones is left out, and its counts leave out explicit songs and the albums holding only them. 
      * @param libraryId One Music library; absent spans every Music library. (optional)
      * @param genreId  (optional)
-     * @param letter Only those filed under this letter of &#x60;listMusicLetters&#x60;. (optional)
+     * @param letter Only those whose sort name, a leading \&quot;The \&quot; ignored, starts with this letter, or with anything but A to Z for &#x60;#&#x60;. (optional)
      * @param q Case-insensitive substring of the name. (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -473,7 +470,7 @@ open class MusicApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      *
      * @param libraryId One Music library; absent spans every Music library. (optional)
      * @param genreId  (optional)
-     * @param letter Only those filed under this letter of &#x60;listMusicLetters&#x60;. (optional)
+     * @param letter Only those whose sort name, a leading \&quot;The \&quot; ignored, starts with this letter, or with anything but A to Z for &#x60;#&#x60;. (optional)
      * @param q Case-insensitive substring of the name. (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -508,88 +505,6 @@ open class MusicApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/music/artists",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-            body = localVariableBody
-        )
-    }
-
-    /**
-     * GET /music/letters
-     * How many albums or artists file under each letter, for CarPlay&#39;s index letters and letter rows.
-     * Letters are A to Z by the first letter of the sort name (a leading \&quot;The \&quot; ignored), then &#x60;#&#x60; for anything else; letters with nothing under them are absent. The counts&#39; sum is the whole list&#39;s length, as the active profile sees it. 
-     * @param of 
-     * @param libraryId One Music library; absent spans every Music library. (optional)
-     * @return MusicLetterCountList
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     * @throws UnsupportedOperationException If the API returns an informational or redirection response
-     * @throws ClientException If the API returns a client error response
-     * @throws ServerException If the API returns a server error response
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listMusicLetters(of: MusicLetterGroup, libraryId: kotlin.String? = null) : MusicLetterCountList {
-        val localVarResponse = listMusicLettersWithHttpInfo(of = of, libraryId = libraryId)
-
-        return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as MusicLetterCountList
-            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
-            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
-            ResponseType.ClientError -> {
-                val localVarError = localVarResponse as ClientError<*>
-                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
-            }
-            ResponseType.ServerError -> {
-                val localVarError = localVarResponse as ServerError<*>
-                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
-            }
-        }
-    }
-
-    /**
-     * GET /music/letters
-     * How many albums or artists file under each letter, for CarPlay&#39;s index letters and letter rows.
-     * Letters are A to Z by the first letter of the sort name (a leading \&quot;The \&quot; ignored), then &#x60;#&#x60; for anything else; letters with nothing under them are absent. The counts&#39; sum is the whole list&#39;s length, as the active profile sees it. 
-     * @param of 
-     * @param libraryId One Music library; absent spans every Music library. (optional)
-     * @return ApiResponse<MusicLetterCountList?>
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class)
-    fun listMusicLettersWithHttpInfo(of: MusicLetterGroup, libraryId: kotlin.String?) : ApiResponse<MusicLetterCountList?> {
-        val localVariableConfig = listMusicLettersRequestConfig(of = of, libraryId = libraryId)
-
-        return request<Unit, MusicLetterCountList>(
-            localVariableConfig
-        )
-    }
-
-    /**
-     * To obtain the request config of the operation listMusicLetters
-     *
-     * @param of 
-     * @param libraryId One Music library; absent spans every Music library. (optional)
-     * @return RequestConfig
-     */
-    fun listMusicLettersRequestConfig(of: MusicLetterGroup, libraryId: kotlin.String?) : RequestConfig<Unit> {
-        val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
-            .apply {
-                if (libraryId != null) {
-                    put("libraryId", listOf(libraryId.toString()))
-                }
-                put("of", listOf(of.toString()))
-            }
-        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
-        localVariableHeaders["Accept"] = "application/json"
-
-        return RequestConfig(
-            method = RequestMethod.GET,
-            path = "/music/letters",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -803,94 +718,6 @@ open class MusicApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/profiles/{profileId}/music/recently-played".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-            body = localVariableBody
-        )
-    }
-
-    /**
-     * GET /music/search
-     * Artists, albums and songs matching a query, for search results and Siri.
-     * Each list holds at most &#x60;limit&#x60; matches, best first, as the music lists filter them for the active profile.
-     * @param q Case-insensitive substring of a name or title.
-     * @param libraryId  (optional)
-     * @param limit  (optional, default to 20)
-     * @return MusicSearchResult
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     * @throws UnsupportedOperationException If the API returns an informational or redirection response
-     * @throws ClientException If the API returns a client error response
-     * @throws ServerException If the API returns a server error response
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun searchMusic(q: kotlin.String, libraryId: kotlin.String? = null, limit: kotlin.Int? = 20) : MusicSearchResult {
-        val localVarResponse = searchMusicWithHttpInfo(q = q, libraryId = libraryId, limit = limit)
-
-        return when (localVarResponse.responseType) {
-            ResponseType.Success -> (localVarResponse as Success<*>).data as MusicSearchResult
-            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
-            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
-            ResponseType.ClientError -> {
-                val localVarError = localVarResponse as ClientError<*>
-                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
-            }
-            ResponseType.ServerError -> {
-                val localVarError = localVarResponse as ServerError<*>
-                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
-            }
-        }
-    }
-
-    /**
-     * GET /music/search
-     * Artists, albums and songs matching a query, for search results and Siri.
-     * Each list holds at most &#x60;limit&#x60; matches, best first, as the music lists filter them for the active profile.
-     * @param q Case-insensitive substring of a name or title.
-     * @param libraryId  (optional)
-     * @param limit  (optional, default to 20)
-     * @return ApiResponse<MusicSearchResult?>
-     * @throws IllegalStateException If the request is not correctly configured
-     * @throws IOException Rethrows the OkHttp execute method exception
-     */
-    @Suppress("UNCHECKED_CAST")
-    @Throws(IllegalStateException::class, IOException::class)
-    fun searchMusicWithHttpInfo(q: kotlin.String, libraryId: kotlin.String?, limit: kotlin.Int?) : ApiResponse<MusicSearchResult?> {
-        val localVariableConfig = searchMusicRequestConfig(q = q, libraryId = libraryId, limit = limit)
-
-        return request<Unit, MusicSearchResult>(
-            localVariableConfig
-        )
-    }
-
-    /**
-     * To obtain the request config of the operation searchMusic
-     *
-     * @param q Case-insensitive substring of a name or title.
-     * @param libraryId  (optional)
-     * @param limit  (optional, default to 20)
-     * @return RequestConfig
-     */
-    fun searchMusicRequestConfig(q: kotlin.String, libraryId: kotlin.String?, limit: kotlin.Int?) : RequestConfig<Unit> {
-        val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
-            .apply {
-                put("q", listOf(q.toString()))
-                if (libraryId != null) {
-                    put("libraryId", listOf(libraryId.toString()))
-                }
-                if (limit != null) {
-                    put("limit", listOf(limit.toString()))
-                }
-            }
-        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
-        localVariableHeaders["Accept"] = "application/json"
-
-        return RequestConfig(
-            method = RequestMethod.GET,
-            path = "/music/search",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

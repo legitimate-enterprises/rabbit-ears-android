@@ -21,6 +21,27 @@ class ReplicaRowsTest {
     @After fun tearDown() = runBlocking { fixture.remove() }
 
     @Test
+    fun anOrderRunsBackwardsTermByTermWithRowsLackingAValueStillLast() {
+        assertEquals(
+            "dur IS NULL, dur, v.id DESC",
+            ReplicaRows.reversed("dur IS NULL, dur DESC, v.id"),
+        )
+        assertEquals(
+            "COALESCE(m.published_at, 0), v.parsed_title COLLATE NOCASE DESC",
+            ReplicaRows.reversed("COALESCE(m.published_at, 0) DESC, v.parsed_title COLLATE NOCASE"),
+        )
+    }
+
+    @Test
+    fun anInMemoryOrderRunsBackwardsWithRowsLackingAValueStillLast() {
+        val years = listOf(1999, null, 2024, 1980)
+        fun order(reversed: Boolean) =
+            ReplicaRows.ordered(compareByDescending<Int?> { it ?: 0 }, reversed) { it == null }
+        assertEquals(listOf(2024, 1999, 1980, null), years.sortedWith(order(false)))
+        assertEquals(listOf(1980, 1999, 2024, null), years.sortedWith(order(true)))
+    }
+
+    @Test
     fun theV1SchemaRunsOnTheBundledSqliteAndEveryViewReads() {
         ReplicaFixture.driver.open(":memory:").use { db ->
             db.script(resource("v1.sql"))

@@ -5,12 +5,16 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** Who has a playlist is read from the server; each change is queued and shows at once. */
+/**
+ * Who has a playlist is read from the replica, who it may go to from the server; each change is
+ * queued and shows at once.
+ */
 class PlaylistSharesTest {
     private lateinit var synced: SyncedReplica
     private lateinit var model: PlaylistSharesModel
@@ -32,10 +36,6 @@ class PlaylistSharesTest {
     private fun household(id: Int, name: String, profiles: Int = 2) =
         """{"id":"${uid(id)}","name":"$name","profiles":$profiles}"""
 
-    private fun householdShare(id: Int, name: String, access: String = "read") =
-        """{"playlistId":"$mix","householdId":"${uid(id)}","name":"$name","access":"$access",""" +
-            """"createdAt":"${Json.T}"}"""
-
     /** The optional fields, left out when null. */
     private fun extra(householdId: Int?, color: String?) =
         listOfNotNull(
@@ -43,17 +43,6 @@ class PlaylistSharesTest {
                 color?.let { ""","color":"$it"""" },
             )
             .joinToString("")
-
-    private fun share(
-        id: Int,
-        name: String,
-        kind: String = "adult",
-        access: String = "read",
-        householdId: Int? = null,
-        color: String? = null,
-    ) =
-        """{"playlistId":"$mix","profileId":"${uid(id)}","name":"$name","kind":"$kind",""" +
-            """"access":"$access","createdAt":"${Json.T}"${extra(householdId, color)}}"""
 
     private fun candidate(
         id: Int,
@@ -68,9 +57,7 @@ class PlaylistSharesTest {
 
     private fun answer(
         households: List<String> = listOf(household(1, "Home")),
-        householdShares: List<String> = emptyList(),
         candidates: List<String> = emptyList(),
-        shares: List<String> = emptyList(),
     ) {
         val server = synced.server
         server.on(
@@ -78,36 +65,41 @@ class PlaylistSharesTest {
             body = """{"items":[${households.joinToString(",")}]}""",
         )
         server.on(
-            "GET /profiles/$me/playlists/$mix/household-shares",
-            body = Json.page(*householdShares.toTypedArray()),
-        )
-        server.on(
             "GET /profiles/$me/share-candidates",
             body = Json.page(*candidates.toTypedArray()),
         )
-        server.on(
-            "GET /profiles/$me/playlists/$mix/shares",
-            body = Json.page(*shares.toTypedArray()),
-        )
     }
+
+    /** Ana's write share, and Ola's, a kid of Cabin, for read; Cabin's own share is for write. */
+    private suspend fun shared() =
+        synced.replica.write { db ->
+            db.execute(
+                "INSERT INTO household(id, name, created_at) VALUES (?, 'Cabin', 0)",
+                idBytes(2),
+            )
+            db.householdShare(3, 2, "write")
+            db.card(4, "Ana")
+            db.card(9, "Ola", household = 2)
+            db.execute(
+                "UPDATE account_card SET kind = 'kid', color = '#2E6B5B' WHERE id = ?",
+                idBytes(9),
+            )
+            db.share(3, 4, "write")
+            db.share(3, 9, "read")
+        }
 
     private fun profile(id: Int) = model.profiles.single { it.profileId == uid(id) }
 
     @Test
     fun namesTheHouseholdByIdOnlyWhenTheOwnerIsInSeveral() = runBlocking {
+        shared()
         answer(
             households = listOf(household(1, "Home", 4), household(2, "Cabin", 1)),
-            householdShares = listOf(householdShare(2, "Cabin", "write")),
             candidates =
                 listOf(
                     candidate(4, "Ana", "Home", color = "#6B3A2E"),
                     candidate(5, "Max", "Cabin", "kid", householdId = 2),
                     candidate(6, "Zed", "Home", householdId = 7),
-                ),
-            shares =
-                listOf(
-                    share(4, "Ana", access = "write"),
-                    share(9, "Ola", "kid", householdId = 2, color = "#2E6B5B"),
                 ),
         )
         assertTrue(model.load())
@@ -127,6 +119,23 @@ class PlaylistSharesTest {
         assertEquals(
             listOf(null, PlaylistShareAccess.read, PlaylistShareAccess.write),
             profile(4).choices,
+        )
+    }
+
+    @Test
+    fun theSharesShowFromTheReplicaThoughTheServerCannotSayWhoElse() = runBlocking {
+        shared()
+
+        assertFalse(model.load())
+
+        assertEquals(
+            listOf(PlaylistShareAccess.write, PlaylistShareAccess.read),
+            model.profiles.map { it.access },
+        )
+        assertEquals(listOf("", "Kid"), model.profiles.map { it.subtitle })
+        assertEquals(
+            listOf("GET /profiles/$me/share-households"),
+            synced.server.calls.map { it.route }.distinct(),
         )
     }
 

@@ -218,6 +218,50 @@ class HomeModelTest {
     }
 
     @Test
+    fun aChangeOfWatchStatesAloneAsksForTheWatchRowsAloneAndPatchesThemIn() = runBlocking {
+        val replica = household()
+        answer(1, home(row("continue_watching", entry(20)), row("recently_added", entry(21))))
+        val model = model(replica)
+        model.refresh(HomeCause(watched = 0, rest = listOf("a")))
+        assertNull(server.calls.last().query?.takeIf { "rows=" in it })
+
+        answer(1, home(row("continue_watching", entry(22)), row("next_up", entry(20))))
+        model.refresh(HomeCause(watched = 1, rest = listOf("a")))
+
+        val query = server.calls.last().query.orEmpty()
+        assertEquals(
+            listOf("rows=continue_watching", "rows=next_up", "rows=on_now"),
+            query.split('&').filter { it.startsWith("rows=") },
+        )
+        val patched =
+            listOf(
+                HomeRowKind.continue_watching to listOf(uid(22)),
+                HomeRowKind.next_up to listOf(uid(20)),
+                HomeRowKind.recently_added to listOf(uid(21)),
+            )
+        assertEquals(patched, shown(model))
+        server.before = { throw IOException("connection refused") }
+        val next = model(replica)
+        next.load()
+        assertEquals("the patched answer is kept", patched, shown(next))
+    }
+
+    @Test
+    fun anyOtherChangeLoadsHomeWhole() = runBlocking {
+        val replica = household()
+        answer(1, home(row("recently_added", entry(21))))
+        val model = model(replica)
+        model.refresh(HomeCause(watched = 0, rest = listOf("a")))
+        model.refresh(HomeCause(watched = 1, rest = listOf("b")))
+        assertEquals(
+            listOf(null, null),
+            server.called("GET /profiles/${uid(1)}/home").map { call ->
+                call.query?.split('&')?.firstOrNull { it.startsWith("rows=") }
+            },
+        )
+    }
+
+    @Test
     fun aFailedOrRefusedRequestKeepsTheKeptAnswer() = runBlocking {
         val replica = household()
         keep(replica, home(row("recently_added", entry(20))))

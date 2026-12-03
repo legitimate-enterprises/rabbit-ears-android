@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -89,7 +90,8 @@ class ActionQueue(
      * throws nothing is queued. An action touching more than [TOUCHED_LIMIT] rows cannot be queued:
      * it is made on the server at once, after what is queued, and [apply] is not run; a catch-up
      * brings the rows it wrote. While the queue cannot be sent it throws [AppError.Unreachable] and
-     * nothing is made.
+     * nothing is made. [replacing] first drops the queued actions of the same operation and path,
+     * which this one supersedes; one already in flight is answered as before.
      */
     suspend fun act(
         operationId: String,
@@ -97,6 +99,7 @@ class ActionQueue(
         touched: List<SyncTouched>,
         call: Api.(at: OffsetDateTime) -> Unit,
         apply: (db: SQLiteConnection, atMs: Long) -> Unit,
+        replacing: Boolean = false,
     ) {
         val ms = now().toEpochMilli()
         val at = OffsetDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneOffset.UTC)
@@ -115,6 +118,16 @@ class ActionQueue(
         val uuid = UUID.randomUUID().toString()
         replica.write { db ->
             apply(db, ms)
+            if (replacing) {
+                val same = "operation_id = ? AND path = ?"
+                db.execute(
+                    "DELETE FROM queue.action_touch WHERE action IN " +
+                        "(SELECT seq FROM queue.action WHERE $same)",
+                    operationId,
+                    recorded.path,
+                )
+                db.execute("DELETE FROM queue.action WHERE $same", operationId, recorded.path)
+            }
             db.execute(
                 "INSERT INTO queue.action(uuid, operation_id, method, path, body, profile_id, at) " +
                     "VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -160,6 +173,12 @@ class ActionQueue(
             }
         return task.await()
     }
+
+    /**
+     * Ends every drain and scheduled flush for good, at once; the job ends once a request in flight
+     * is answered, its answer unrecorded.
+     */
+    fun stop(): Job = scope.coroutineContext.job.also { it.cancel() }
 
     /** The first action of a burst starts the wait; the rest ride on it. */
     private fun schedule() =

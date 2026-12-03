@@ -32,7 +32,14 @@ class HeldTuner(server: FakeServer, station: Station, scope: CoroutineScope) {
     val waits = Channel<Long>(Channel.UNLIMITED)
     val wake = Channel<Unit>()
     val tuner =
-        StationTuner(server.api(), station, scope, { Instant.parse("2025-01-03T20:20:00Z") }) {
+        StationTuner(
+            server.api(),
+            station,
+            scope,
+            // The replica's stand-in: what getStation answers.
+            { server.api().call { stations.getStation(station.id) }.onAir },
+            { Instant.parse("2025-01-03T20:20:00Z") },
+        ) {
             waits.send(it)
             wake.receive()
         }

@@ -80,6 +80,7 @@ fun MusicTab() {
     var sort by rememberStored("music.albumSort", AlbumSort.Title)
     var songSort by rememberStored("music.songSort", SongSort.Title)
     val list = "music.${view.name}"
+    val reversed = rememberReversed(list)
     val genre = nav.filtersOf(list).pick
     val on = nav.filtersOf(list).on
     val downloadedOnly = nav.downloadedFilter.on
@@ -120,11 +121,14 @@ fun MusicTab() {
         if (ListFilter.Favorites in on) nav.favorites.of(kind).toSet() else null
     val albums =
         library.albums
-            ?.let { MusicModel.sorted(it, sort) }
+            ?.let { MusicModel.sorted(it, sort, reversed.value) }
             ?.filter { playable.has(it.id) && starred(FavoriteKind.album).has(it.id) }
     val artists = library.artists?.filter { starred(FavoriteKind.artist).has(it.id) }
     val songs =
-        library.songs?.filter { playable.has(it.id) && starred(FavoriteKind.song).has(it.id) }
+        // No song sort leaves a row without its value, so the whole list runs backwards.
+        library.songs
+            ?.let { if (reversed.value) it.asReversed() else it }
+            ?.filter { playable.has(it.id) && starred(FavoriteKind.song).has(it.id) }
     val playlists = nav.playlists.of(PlaylistKind.music)
     val options = genres.map { it.id to it.name }
     fun controls(noun: String, shown: Int?, sorts: List<Option>, downloaded: Boolean = true) =
@@ -135,6 +139,7 @@ fun MusicTab() {
             "Show ${Format.plural(shown ?: 0, noun)}",
             downloaded,
             options = options,
+            reverse = reversed.takeIf { sorts.isNotEmpty() },
         )
     val controls =
         when (view) {

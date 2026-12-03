@@ -4,7 +4,6 @@ import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 import enterprises.legitimate.rabbitears.api.models.Me
-import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.kit.AppModel.Phase
 import java.io.IOException
 import java.nio.file.Files
@@ -167,6 +166,23 @@ class AppModelTest {
         assertNull(store.token)
     }
 
+    @Test
+    fun anUnreachableServerSaysTheLibraryNeedsAnUpdateOnlyWhileTheReplicaHasNone() = runBlocking {
+        store.server = "http://192.168.1.20:8477"
+        store.token = "t1"
+        server.on("GET /me", 503, "")
+        val app = { AppModel(store, "Pixel 9", server.http, replicaDirectory = replica.directory) }
+
+        val empty = app().also { it.restore() }
+        assertEquals(Phase.Unreachable, empty.phase)
+        assertTrue(empty.needsLibrary)
+
+        replica.v1 {}.close()
+        val held = app().also { it.restore() }
+        assertEquals(Phase.Unreachable, held.phase)
+        assertFalse(held.needsLibrary)
+    }
+
     /** A proxy or auth layer in front of the server may answer 401 with a body of its own. */
     @Test
     fun restoringOrReconnectingPastA401TheServerDidNotSendKeepsTheSessionAndEveryDownload() =
@@ -240,60 +256,6 @@ class AppModelTest {
         app.reload()
         catalog.hideKids(app.activeProfile?.hideKidsContent == true)
         assertFalse(catalog.hideKidsContent)
-    }
-
-    @Test
-    fun preferencesAreSavedAndTheProfileIsReadAgain() = runBlocking {
-        server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()}}""")
-        server.on("POST /me/lock", 204)
-        server.on("POST /profiles/1/unlock", 204)
-        app.signIn("192.168.1.20", "a@example.com", "pw")
-        app.choose(app.profiles.single())
-
-        val helga = Json.account("1", "Helga", color = "#2E6B5B")
-        server.on("PUT /profiles/1/preferences", body = helga)
-        server.on("GET /me", body = Json.me(1, helga))
-        app.setPreferences(app.activeProfile!!, color = "#2E6B5B", hideKidsContent = true)
-        val body = server.called("PUT /profiles/1/preferences").single().body
-        assertTrue(
-            body,
-            body.contains(""""color":"#2E6B5B"""") && body.contains(""""hideKidsContent":true"""),
-        )
-        assertEquals("#2E6B5B", app.activeProfile?.color)
-        assertEquals("#2E6B5B", app.profiles.single().color)
-        app.setPreferences(app.activeProfile!!, autoplay = false)
-        assertTrue(
-            server
-                .called("PUT /profiles/1/preferences")
-                .last()
-                .body
-                .contains(""""autoplay":false"""),
-        )
-        val skips =
-            Json.account("1", "Helga").dropLast(1) +
-                ""","skipForwardSeconds":30,"skipBackSeconds":20}"""
-        server.on("GET /me", body = Json.me(1, skips))
-        app.setPreferences(
-            app.activeProfile!!,
-            skipForward = SkipSeconds._30,
-            skipBack = SkipSeconds._20,
-        )
-        assertTrue(
-            server
-                .called("PUT /profiles/1/preferences")
-                .last()
-                .body
-                .contains(""""skipForwardSeconds":30,"skipBackSeconds":20"""),
-        )
-        assertEquals(SkipSeconds._30, app.activeProfile?.skipForwardSeconds)
-        assertEquals(SkipSeconds._20, app.activeProfile?.skipBackSeconds)
-
-        server.error("PUT /profiles/1/preferences", 400, "bad_request", "Pick one of the colors.")
-        val error = runCatching {
-            app.setPreferences(app.activeProfile!!, color = "#000000")
-        }
-            .exceptionOrNull()
-        assertEquals("Pick one of the colors.", error?.message)
     }
 
     @Test

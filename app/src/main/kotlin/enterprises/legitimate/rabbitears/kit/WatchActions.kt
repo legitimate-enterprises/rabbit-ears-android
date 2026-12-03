@@ -34,6 +34,7 @@ suspend fun ActionQueue.putWatchState(
     edition: String? = null,
     item: String,
     profileId: String,
+    replacing: Boolean = false,
 ) =
     act(
         "putWatchState",
@@ -65,6 +66,7 @@ suspend fun ActionQueue.putWatchState(
                 edition?.let(::id),
             )
         },
+        replacing = replacing,
     )
 
 /**
@@ -92,23 +94,6 @@ suspend fun ActionQueue.putWatchStates(
         )
     }
 }
-
-/** deleteWatchState: forgets the item's state unless it changed later. */
-suspend fun ActionQueue.deleteWatchState(item: String, profileId: String) =
-    act(
-        "deleteWatchState",
-        profileId,
-        listOf(ActionQueue.watchKey(profileId, item)),
-        call = { at -> profiles.deleteWatchState(profileId, item, at) },
-        apply = { db, at ->
-            db.execute(
-                "DELETE FROM watch_state WHERE account_id = ? AND item_id = ? AND changed_at <= ?",
-                id(profileId),
-                id(item),
-                at,
-            )
-        },
-    )
 
 /**
  * dismissWatchState: takes the item out of progress, keeping watched, plays and the cut, unless its

@@ -41,6 +41,7 @@ import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.Format
+import enterprises.legitimate.rabbitears.kit.HomeCause
 import enterprises.legitimate.rabbitears.kit.OccasionShelf
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.placeholderKind
@@ -237,7 +238,7 @@ fun Home() {
 /**
  * Asks the server for Home when it appears, the app returns to the foreground, the device's
  * calendar date turns, the profile's Hide kids' content changes, and the live counts of what its
- * rows hold move.
+ * rows hold move; for the watch rows alone when only the watch states moved.
  */
 @Composable
 private fun HomeLoad(nav: Navigator) {
@@ -248,18 +249,20 @@ private fun HomeLoad(nav: Navigator) {
         today = LocalDate.now()
     }
     val live = nav.app.live
-    LaunchedEffect(
-        nav,
-        starts,
-        today,
-        live.watched,
-        live.library,
-        live.stations,
-        live.household,
-        nav.catalog.hideKidsContent,
-    ) {
-        nav.home.load()
-    }
+    val cause =
+        HomeCause(
+            live.watched,
+            listOf(
+                nav,
+                starts,
+                today,
+                live.library,
+                live.stations,
+                live.household,
+                nav.catalog.hideKidsContent,
+            ),
+        )
+    LaunchedEffect(cause) { nav.home.refresh(cause) }
     LaunchedEffect(today) {
         val midnight = today.plusDays(1).atStartOfDay(ZonedDateTime.now().zone)
         delay(maxOf(1_000L, Duration.between(ZonedDateTime.now(), midnight).toMillis()))

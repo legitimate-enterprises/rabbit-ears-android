@@ -1196,7 +1196,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * POST /setup
      * First run. Creates the only admin, names the server, signs this device in.
-     * 
+     * Only from the server&#39;s own network, as Health.setupFromHere tells; from elsewhere 403.
      * @param setupRequest 
      * @return SignInResult
      * @throws IllegalStateException If the request is not correctly configured
@@ -1228,7 +1228,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * POST /setup
      * First run. Creates the only admin, names the server, signs this device in.
-     * 
+     * Only from the server&#39;s own network, as Health.setupFromHere tells; from elsewhere 403.
      * @param setupRequest 
      * @return ApiResponse<SignInResult?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -1412,7 +1412,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * GET /auth/sso/{providerId}/start
      * Sends the browser to the provider to sign in with the authorization code flow and PKCE.
-     * The redirect URI sent to the provider is this server&#39;s &#x60;/api/v2/auth/sso/callback&#x60; at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent &#x60;X-Forwarded-Proto: https&#x60;. A request naming the host of the server&#39;s &#x60;publicUrl&#x60; has that address&#39;s scheme instead. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with &#x60;#sso_error&#x3D;provider_error&#x60;. When too many sign-ins are in flight, the one closest to expiring is dropped.
+     * The redirect URI sent to the provider is this server&#39;s &#x60;/api/v2/auth/sso/callback&#x60; at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent &#x60;X-Forwarded-Proto: https&#x60;. A request naming the host of the server&#39;s &#x60;publicUrl&#x60; has that address&#39;s scheme instead. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with &#x60;#sso_error&#x3D;provider_error&#x60;. While 10 sign-ins from the source address (an IPv6 source counts by its /64), or too many from all, are in flight, it answers 429 and drops none.
      * @param providerId 
      * @param returnTo  (optional, default to SsoReturnTo.viewer)
      * @return void
@@ -1444,7 +1444,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * GET /auth/sso/{providerId}/start
      * Sends the browser to the provider to sign in with the authorization code flow and PKCE.
-     * The redirect URI sent to the provider is this server&#39;s &#x60;/api/v2/auth/sso/callback&#x60; at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent &#x60;X-Forwarded-Proto: https&#x60;. A request naming the host of the server&#39;s &#x60;publicUrl&#x60; has that address&#39;s scheme instead. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with &#x60;#sso_error&#x3D;provider_error&#x60;. When too many sign-ins are in flight, the one closest to expiring is dropped.
+     * The redirect URI sent to the provider is this server&#39;s &#x60;/api/v2/auth/sso/callback&#x60; at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent &#x60;X-Forwarded-Proto: https&#x60;. A request naming the host of the server&#39;s &#x60;publicUrl&#x60; has that address&#39;s scheme instead. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with &#x60;#sso_error&#x3D;provider_error&#x60;. While 10 sign-ins from the source address (an IPv6 source counts by its /64), or too many from all, are in flight, it answers 429 and drops none.
      * @param providerId 
      * @param returnTo  (optional, default to SsoReturnTo.viewer)
      * @return ApiResponse<Unit?>

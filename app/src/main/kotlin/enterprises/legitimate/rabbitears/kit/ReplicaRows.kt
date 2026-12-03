@@ -175,6 +175,42 @@ object ReplicaRows {
     fun instant(ms: Long): OffsetDateTime =
         OffsetDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneOffset.UTC)
 
+    /**
+     * An ORDER BY list run backwards: every term flips but an `… IS NULL` one, so the rows lacking
+     * that value stay last. Each list ends on an id, so the reversal is whole and pages as the
+     * forward order does.
+     */
+    fun reversed(order: String): String {
+        val terms = mutableListOf<String>()
+        var term = StringBuilder()
+        var depth = 0
+        for (c in order) {
+            if (c == ',' && depth == 0) {
+                terms += term.toString()
+                term = StringBuilder()
+                continue
+            }
+            if (c == '(') depth++ else if (c == ')') depth--
+            term.append(c)
+        }
+        terms += term.toString()
+        return terms.joinToString(", ") {
+            val t = it.trim()
+            when {
+                t.endsWith(" IS NULL") -> t
+                t.endsWith(" DESC") -> t.removeSuffix(" DESC")
+                else -> "$t DESC"
+            }
+        }
+    }
+
+    /**
+     * [order] run forward or backwards, as [reversed] runs an ORDER BY: the rows [lacks] holds
+     * last.
+     */
+    fun <T> ordered(order: Comparator<T>, reversed: Boolean, lacks: (T) -> Boolean): Comparator<T> =
+        compareBy(lacks).then(if (reversed) order.reversed() else order)
+
     /** An id as the replica stores it. */
     fun id(text: String): ByteArray =
         Uid.bytes(text) ?: throw IllegalArgumentException("Not an id: $text")

@@ -83,26 +83,32 @@ import kotlinx.coroutines.launch
 @Composable
 fun Details(id: String) {
     val nav = LocalNav.current
-    // A search can find a title the catalog has not loaded yet; ask the server for it.
-    // Null until the server answers, then the item or why not.
+    val known = nav.catalog.catalog.item(id)
+    // A search can find a title the catalog has not loaded yet; only that one is asked of the
+    // server. Null until the server answers, then the item or why not.
     val answer by
-        produceState<Result<Item>?>(null, id) {
-            value = runCatching { nav.catalog.api.call { items.getItem(id) } }
+        produceState<Result<Item>?>(null, id, known == null) {
+            if (known == null) value = runCatching { nav.catalog.api.call { items.getItem(id) } }
+        }
+    val editions by
+        produceState(emptyList<Edition>(), id, nav.app.live.library) {
+            value = nav.catalog.editions(id)
         }
     val fetched = answer?.getOrNull()
     val item =
-        nav.catalog.catalog.item(id)
+        known
             ?: fetched
             ?: return Column {
                 BackBar("Back")
                 if (answer != null) Text("Not available", color = Palette.dim)
             }
+    val cuts = editions.ifEmpty { fetched?.editions.orEmpty() }
     Refreshable(nav.catalog::reload) {
         when (item.kind) {
-            ItemKind.movie -> Movie(item, fetched?.editions.orEmpty())
+            ItemKind.movie -> Movie(item, cuts)
             ItemKind.show -> Show(item)
             ItemKind.season -> Season(item)
-            ItemKind.episode -> Episode(item, fetched?.editions.orEmpty())
+            ItemKind.episode -> Episode(item, cuts)
         }
     }
 }
@@ -390,9 +396,8 @@ private fun DetailLines(
         if (!episode && tracks.size > 1)
             KeyValue("Audio", key) {
                 val current = tracks.firstOrNull { it.id == audio } ?: media.defaultAudio
-                Choice(current?.let(media::label).orEmpty(), tracks, media::label) {
-                    onAudio(it.id)
-                }
+                val name = current?.let(media::label).orEmpty()
+                Choice(name, tracks, media::label, "Audio track, $name") { onAudio(it.id) }
             }
         else media.defaultAudio?.let { KeyValue("Audio", key) { Text(media.label(it)) } }
         if (media.subtitles.isNotEmpty()) KeyValue("Subtitles", key) { Text(media.subtitleLine) }

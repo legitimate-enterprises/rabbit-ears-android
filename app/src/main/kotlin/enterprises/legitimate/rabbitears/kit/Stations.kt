@@ -387,12 +387,13 @@ class StationForm(private val station: Station? = null, kind: PlaylistKind = Pla
  * Tunes in to one station and keeps it tuned: what is on plays at its live position, and when it
  * ends, or off the air when the next program is due, [tune]'s cue runs so the player asks again. A
  * live stream plays on through programs and idents, so there only what is on is read. Both players
- * share it.
+ * share it. [read] is what is on as the replica holds it, null when the station cannot be read.
  */
 class StationTuner(
     private val api: Api,
     val station: Station,
     private val scope: CoroutineScope,
+    private val read: suspend () -> StationOnAir?,
     private val clock: () -> Instant = Instant::now,
     private val sleep: suspend (Long) -> Unit = { delay(it) },
 ) {
@@ -433,9 +434,7 @@ class StationTuner(
                 }
                 // The refusal says only when; the station says whether between programs or off.
                 onAir =
-                    runCatching { api.call { stations.getStation(station.id) }.onAir }
-                        .getOrNull()
-                        ?.takeIf { it.status != StationStatus.on_air }
+                    runCatching { read() }.getOrNull()?.takeIf { it.status != StationStatus.on_air }
                         ?: StationOnAir(StationStatus.off_schedule, emptyList())
                 error.resumesAt?.let { at(it, cue) }
                 return null
@@ -451,10 +450,9 @@ class StationTuner(
      */
     private fun follow(time: OffsetDateTime? = onAir.now?.endsAt ?: onAir.next?.startsAt) {
         at(time ?: return) {
-            val read = runCatching { api.call { stations.getStation(station.id) }.onAir }
-            read.onSuccess { onAir = it }
-            if (read.isSuccess) follow()
-            else follow(clock().plusSeconds(60).atOffset(ZoneOffset.UTC))
+            val read = runCatching { read() }.getOrNull()
+            read?.let { onAir = it }
+            if (read != null) follow() else follow(clock().plusSeconds(60).atOffset(ZoneOffset.UTC))
         }
     }
 

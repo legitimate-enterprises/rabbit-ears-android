@@ -71,6 +71,11 @@ class Api(
             }
             .build()
 
+    /** The device token's header for [url], which only this server's own origin is given. */
+    fun authorization(url: String): Map<String, String> =
+        if (token != null && endpoint.serves(url)) mapOf("Authorization" to "Bearer $token")
+        else emptyMap()
+
     val auth by lazy { AuthApi(endpoint.api, http) }
     val collections by lazy { CollectionsApi(endpoint.api, http) }
     val downloads by lazy { DownloadsApi(endpoint.api, http) }

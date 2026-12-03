@@ -23,6 +23,8 @@ import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 
 /** The signed-in state of this device: which server, which household, which profile is watching. */
@@ -66,6 +68,15 @@ class AppModel(
 
     var sync: SyncSession? = null
         private set
+
+    /** Held while a session ends or opens: both use the one replica directory. */
+    private val turnover = Mutex()
+
+    /**
+     * Whether the replica waits for a snapshot, as after an update drops one this build can't read.
+     */
+    val needsLibrary: Boolean
+        get() = sync?.replica?.isEmpty == true
 
     /**
      * The sections the server has a library for: every one until it has answered, and from the last
@@ -294,7 +305,7 @@ class AppModel(
      * replica's snapshot, browses the household as the downloads last kept it: the remembered
      * profile, unless [asksPin], else Who's watching. False leaves nothing to show.
      */
-    private fun browseOffline(api: Api): Boolean {
+    private suspend fun browseOffline(api: Api): Boolean {
         val replica = sync?.replica ?: return false
         if (!hasDownloads() && replica.isEmpty) return false
         val me =
@@ -335,9 +346,9 @@ class AppModel(
     }
 
     /**
-     * While browsing offline, asks the server again. Reached, it carries on as the profile browsing
-     * when the server still has it active and unlocked, else at Who's watching; the server's
-     * unauthorized signs out.
+     * While browsing offline, asks the server again. Reached, it carries on as the profile
+     * browsing, which the server unlocks when it was chosen offline; one the household lost or the
+     * server will not unlock goes to Who's watching. The server's unauthorized signs out.
      */
     suspend fun reconnect() {
         val api = api ?: return
@@ -349,12 +360,24 @@ class AppModel(
                 if (ApiError.from(e)?.code == "unauthorized") signOut()
                 return
             }
-        val browsing = activeProfile
-        if (browsing != null && fresh.activeProfileId == browsing.id && fresh.locked != true) {
-            offline = false
-            me = fresh.also(::heard)
-            activeProfile = known(browsing.id) ?: browsing
-        } else enter(api, fresh)
+        val browsing =
+            activeProfile?.let { active ->
+                fresh.profiles.firstOrNull {
+                    it.id == active.id && !it.pending && it.revokedAt == null
+                }
+            } ?: return enter(api, fresh)
+        if (fresh.activeProfileId != browsing.id || fresh.locked == true) {
+            try {
+                unlockOnServer(api, browsing, null)
+            } catch (e: Exception) {
+                // Still out of reach, the next reconnect tries again.
+                if (AppError.from(e, AppError.SignedOut) != AppError.Unreachable) enter(api, fresh)
+                return
+            }
+        }
+        offline = false
+        me = fresh.copy(activeProfileId = browsing.id, locked = false).also(::heard)
+        activeProfile = browsing
     }
 
     suspend fun signIn(server: String, email: String, password: String) {
@@ -470,7 +493,7 @@ class AppModel(
     suspend fun choose(profile: Account, pin: String? = null) {
         if (offline) {
             // With no server to check it, a PIN is never taken on trust.
-            if (profile.hasPin) throw AppError.PinNeedsServer
+            if (hasPin(profile)) throw AppError.PinNeedsServer
             activeProfile = profile
             phase = Phase.Browsing
             return
@@ -489,14 +512,44 @@ class AppModel(
         // unlock would undo it.
         locking?.await()
         try {
-            api.call { profiles.unlockProfile(profile.id, UnlockRequest(pin)) }
+            unlockOnServer(api, profile, pin)
         } catch (e: Exception) {
             if (ApiError.from(e)?.code == "forbidden") throw AppError.WrongPin
             // Out of reach, a profile without a PIN is switched to on this device alone.
             val failure = AppError.from(e, AppError.SignedOut)
-            if (failure != AppError.Unreachable || profile.hasPin) throw failure
+            if (failure != AppError.Unreachable || hasPin(profile)) throw failure
         }
         me = me?.copy(activeProfileId = profile.id, locked = false)?.also(::keep)
+    }
+
+    /**
+     * Sends the queue, then makes [profile] the server's active one: the server refuses a PIN
+     * profile's queued actions once another is active or the device is locked.
+     */
+    private suspend fun unlockOnServer(api: Api, profile: Account, pin: String?) {
+        if (flushQueue() == ActionQueue.Flush.Offline) throw AppError.Unreachable
+        api.call { profiles.unlockProfile(profile.id, UnlockRequest(pin)) }
+    }
+
+    /** Sends what waits in the queue; null without a replica to send it against. */
+    private suspend fun flushQueue(): ActionQueue.Flush? =
+        sync?.takeIf { !it.replica.isEmpty }?.queue?.flush()
+
+    /**
+     * Whether [profile] has a PIN as the replica, kept current by sync, says; one it lacks has a
+     * PIN. Without a replica, as the household was last read.
+     */
+    private suspend fun hasPin(profile: Account): Boolean {
+        val replica = sync?.replica?.takeIf { !it.isEmpty } ?: return profile.hasPin
+        return runCatching {
+            replica.read { db ->
+                db.rows("SELECT has_pin FROM account WHERE id = ?", ReplicaRows.id(profile.id)) {
+                        it.isNull(0) || it.getLong(0) != 0L
+                    }
+                    .firstOrNull()
+            }
+        }
+            .getOrNull() ?: true
     }
 
     suspend fun switchProfile() {
@@ -520,6 +573,8 @@ class AppModel(
         val sent = CompletableDeferred<Unit>()
         locking = sent
         try {
+            // A PIN profile's queued actions are refused once the device is locked.
+            flushQueue()
             runCatching { api.call { profiles.lockDevice() } }
                 .onSuccess { me = me?.copy(locked = true) }
         } finally {
@@ -531,8 +586,9 @@ class AppModel(
     private var locking: CompletableDeferred<Unit>? = null
 
     /**
-     * Saves a profile's color, its Autoplay, its skip amounts or, for an adult's own, whether kids'
-     * content is hidden, then reads the household again so every avatar shows it.
+     * Saves a profile's color, as the server's uppercase hex, its Autoplay, its skip amounts or,
+     * for an adult's own, whether kids' content is hidden: here at once, offline too, and queued.
+     * Then reads the household again so every avatar shows it.
      */
     suspend fun setPreferences(
         profile: Account,
@@ -542,19 +598,22 @@ class AppModel(
         skipForward: SkipSeconds? = null,
         skipBack: SkipSeconds? = null,
     ) {
-        val api = signedIn()
+        val queue = sync?.queue ?: throw AppError.SignedOut
         try {
-            api.call {
-                profiles.setProfilePreferences(
-                    profile.id,
-                    ProfilePreferences(color, hideKidsContent, autoplay, skipForward, skipBack),
-                )
-            }
-            me = api.call { auth.getMe() }.also(::heard)
-            activeProfile = activeProfile?.let { active -> known(active.id) ?: active }
+            queue.setProfilePreferences(
+                ProfilePreferences(
+                    color?.uppercase(),
+                    hideKidsContent,
+                    autoplay,
+                    skipForward,
+                    skipBack,
+                ),
+                profile.id,
+            )
         } catch (e: Exception) {
             throw AppError.from(e, AppError.SignedOut)
         }
+        reload()
     }
 
     private fun recallSections() {
@@ -591,10 +650,71 @@ class AppModel(
         }
     }
 
-    /** Reads the household again after a change made elsewhere; a server that fails keeps it. */
+    /**
+     * Reads the household again after a change made elsewhere; a server that fails, or none
+     * offline, keeps it. Each profile's own settings are then the replica's, which hold this
+     * device's unsent changes.
+     */
     suspend fun reload() {
-        runCatching { signedIn().call { auth.getMe() } }.onSuccess { me = it.also(::keep) }
+        if (!offline) runCatching { signedIn().call { auth.getMe() } }.onSuccess { me = it }
+        me = me?.let { settled(it) }?.also(::keep)
         activeProfile = activeProfile?.let { active -> known(active.id) ?: active }
+    }
+
+    /**
+     * [me] with each profile's color, Autoplay, skip amounts and an adult's Hide kids' content as
+     * the replica's account rows hold them; a profile with no row, or no replica, keeps the
+     * server's.
+     */
+    private suspend fun settled(me: Me): Me {
+        class Settings(
+            val color: String?,
+            val hide: Boolean,
+            val autoplay: Boolean,
+            val forward: Long?,
+            val back: Long?,
+        )
+        val replica = sync?.replica?.takeIf { !it.isEmpty } ?: return me
+        val rows =
+            runCatching {
+                replica.read { db ->
+                    (listOf(me.account) + me.profiles)
+                        .mapNotNull { profile ->
+                            val id = Uid.bytes(profile.id) ?: return@mapNotNull null
+                            db.rows(
+                                    "SELECT color, hide_kids_content, no_autoplay, " +
+                                        "skip_forward_seconds, skip_back_seconds " +
+                                        "FROM account WHERE id = ?",
+                                    id,
+                                ) {
+                                    Settings(
+                                        if (it.isNull(0)) null else it.getText(0),
+                                        !it.isNull(1) && it.getLong(1) != 0L,
+                                        it.isNull(2) || it.getLong(2) == 0L,
+                                        if (it.isNull(3)) null else it.getLong(3),
+                                        if (it.isNull(4)) null else it.getLong(4),
+                                    )
+                                }
+                                .firstOrNull()
+                                ?.let { profile.id to it }
+                        }
+                        .toMap()
+                }
+            }
+                .getOrNull() ?: return me
+        fun skip(seconds: Long?) = SkipSeconds.entries.firstOrNull { it.value.toLong() == seconds }
+        fun settle(profile: Account): Account {
+            val row = rows[profile.id] ?: return profile
+            return profile.copy(
+                color = row.color?.takeIf { it.isNotEmpty() } ?: profile.color,
+                autoplay = row.autoplay,
+                skipForwardSeconds = skip(row.forward) ?: profile.skipForwardSeconds,
+                skipBackSeconds = skip(row.back) ?: profile.skipBackSeconds,
+                hideKidsContent =
+                    if (profile.kind == AccountKind.adult) row.hide else profile.hideKidsContent,
+            )
+        }
+        return me.copy(account = settle(me.account), profiles = me.profiles.map(::settle))
     }
 
     private fun known(id: String): Account? = me?.let { me ->
@@ -622,12 +742,17 @@ class AppModel(
      */
     private suspend fun connect(endpoint: ServerEndpoint, token: String, fresh: Boolean) {
         val directory = replicaDirectory ?: return
-        end(wipe = fresh)
-        if (fresh) Replica(directory).wipe()
-        sync = SyncSession.open(directory, endpoint, token, http, live, ::signOut)
+        turnover.withLock {
+            ending(wipe = fresh)
+            if (fresh) Replica(directory).wipe()
+            sync = SyncSession.open(directory, endpoint, token, http, live, ::signOut)
+        }
     }
 
-    private suspend fun end(wipe: Boolean) {
+    private suspend fun end(wipe: Boolean) = turnover.withLock { ending(wipe) }
+
+    /** Under [turnover]. */
+    private suspend fun ending(wipe: Boolean) {
         val ending = sync ?: return
         sync = null
         ending.end(wipe)
@@ -692,7 +817,8 @@ class AppModel(
      * Whether continuing as [profile] asks its PIN: on a locked device, since the server unlocks a
      * PIN profile only with it, or with Skip PIN off.
      */
-    private fun asksPin(profile: Account) = profile.hasPin && (locked || !profileMemory.skipPin)
+    private suspend fun asksPin(profile: Account) =
+        hasPin(profile) && (locked || !profileMemory.skipPin)
 
     /** The server answered device_locked, so another profile must be picked. */
     private fun lockedOut() {

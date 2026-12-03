@@ -36,6 +36,7 @@ import kotlinx.serialization.encoding.Encoder
 /**
  * @param deviceName
  * @param platform
+ * @param fromHomeNetwork The device asked from the server's own network. False is a device on the internet, which clients warn of before approving.
  * @param createdAt When the device asked.
  * @param modifiedAt
  * @param expiresAt
@@ -49,6 +50,10 @@ data class DeviceLinkPreview (
 
     @Contextual @SerialName(value = "platform")
     val platform: Platform,
+
+    /* The device asked from the server's own network. False is a device on the internet, which clients warn of before approving. */
+    @SerialName(value = "fromHomeNetwork")
+    val fromHomeNetwork: kotlin.Boolean,
 
     /* When the device asked. */
     @Contextual @SerialName(value = "createdAt")

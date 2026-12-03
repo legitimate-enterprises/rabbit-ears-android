@@ -14,7 +14,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Home servers are reached by plain http on the LAN. -->
+    <!-- Home servers are reached by plain http on the LAN. Android Auto browses the library;
+         it offers no voice search. -->
     <application
         android:name=".RabbitEarsApp"
         android:usesCleartextTraffic="true"
@@ -24,7 +25,8 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.RabbitEars">
+        android:theme="@style/Theme.RabbitEars"
+        tools:ignore="MissingIntentFilterForMediaSearch">
         <!-- Compose redraws for each change listed, so a rotation, a fold, a display switch or the
              night-time theme schedule never recreates the activity and ends the video playing. -->
         <activity
@@ -37,7 +39,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- System UI, the lock screen and headsets bind to the media session as any app may. -->
+        <!-- System UI, the lock screen, headsets and Android Auto bind to the media session;
+             PlaybackService turns away any other app. -->
         <service
             android:name=".PlaybackService"
             android:exported="true"
@@ -45,8 +48,13 @@
             tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"

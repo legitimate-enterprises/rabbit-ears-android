@@ -36,6 +36,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param status
  * @param version Server SemVer.
  * @param setupRequired True until first run has created the admin.
+ * @param setupFromHere With setupRequired, whether this request came from the server's own network, from which alone setup is taken; absent once set up.
  * @param serverName Set at first run.
  * @param publicUrl The address the server is reached at from outside its network: a scheme and host, with a port unless it is the scheme's own, and no path. RABBIT_EARS_URL sets it at start-up; absent when that is unset.
  * @param timeZone The IANA name of the time zone the server keeps local time in: station schedules and days, and scan hours. A client draws those, from the API or its replica, in this zone rather than the device's. Absent when the server's zone has no name, as when /etc/localtime is a copy rather than a link.
@@ -54,6 +55,10 @@ data class Health (
     /* True until first run has created the admin. */
     @SerialName(value = "setupRequired")
     val setupRequired: kotlin.Boolean,
+
+    /* With setupRequired, whether this request came from the server's own network, from which alone setup is taken; absent once set up. */
+    @SerialName(value = "setupFromHere")
+    val setupFromHere: kotlin.Boolean? = null,
 
     /* Set at first run. */
     @SerialName(value = "serverName")

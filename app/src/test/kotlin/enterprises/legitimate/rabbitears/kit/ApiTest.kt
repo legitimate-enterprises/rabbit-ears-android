@@ -105,4 +105,29 @@ class ApiTest {
             Api.clientHeaders = emptyMap()
         }
     }
+
+    @Test
+    fun theTokenGoesOnlyToTheSignedInServersOwnOrigin() {
+        val api = Api(ServerEndpoint("https://media.example.com"), "secret")
+        val bearer = mapOf("Authorization" to "Bearer secret")
+        assertEquals(bearer, api.authorization("https://media.example.com/api/v2/artwork/a.jpg"))
+        assertEquals(bearer, api.authorization("HTTPS://Media.Example.com:443/a.jpg"))
+        for (other in
+            listOf(
+                "https://attacker.example/x",
+                "http://media.example.com/a.jpg",
+                "https://media.example.com:8443/a.jpg",
+                "https://media.example.com.attacker.example/a.jpg",
+                "file:///data/a.jpg",
+                "not a url",
+            )) assertEquals(other, emptyMap<String, String>(), api.authorization(other))
+        val local = Api(ServerEndpoint("http://192.168.1.4:8477"), "secret")
+        assertEquals(bearer, local.authorization("http://192.168.1.4:8477/a.jpg"))
+        assertEquals(emptyMap<String, String>(), local.authorization("http://192.168.1.4/a.jpg"))
+        assertEquals(
+            emptyMap<String, String>(),
+            Api(ServerEndpoint("https://media.example.com"), null)
+                .authorization("https://media.example.com/a.jpg"),
+        )
+    }
 }

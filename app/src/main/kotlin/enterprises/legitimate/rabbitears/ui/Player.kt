@@ -1082,7 +1082,9 @@ private fun StationPlayerScreen(station: Station) {
     val scope = rememberCoroutineScope()
     val output = remember { ExoOutput(context) }
     val capabilities = remember { SystemCapabilities(context) }
-    val tuner = remember { StationTuner(nav.catalog.api, station, scope) }
+    val tuner = remember {
+        StationTuner(nav.catalog.api, station, scope, { nav.stations.get(station.id)?.onAir })
+    }
     val model = remember {
         PlayerModel(
             nav.catalog.api,

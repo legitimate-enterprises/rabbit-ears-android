@@ -1,5 +1,7 @@
 @~/.agents/instructions/agents.md
 @./README.md
+@./memory.md
+@../rabbit-ears/AGENTS.md
 
 - Red-green: write the failing test first, then the minimum code. Unit and
   end-to-end tests are both first class. Judge coverage by the defects
