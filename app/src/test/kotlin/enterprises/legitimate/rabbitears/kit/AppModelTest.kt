@@ -485,7 +485,7 @@ class AppModelTest {
     }
 
     private fun health(name: String?) =
-        """{"status":"ok","version":"1.0.0","setupRequired":false""" +
+        """{"status":"ok","version":"1.0.0","setupRequired":false,"passwordReset":false""" +
             (name?.let { ""","serverName":"$it"""" } ?: "") +
             "}"
 

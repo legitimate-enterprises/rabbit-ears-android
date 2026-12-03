@@ -39,6 +39,8 @@ import enterprises.legitimate.rabbitears.api.models.JoinPreview
 import enterprises.legitimate.rabbitears.api.models.Me
 import enterprises.legitimate.rabbitears.api.models.PasswordChange
 import enterprises.legitimate.rabbitears.api.models.PasswordConfirmation
+import enterprises.legitimate.rabbitears.api.models.PasswordResetInput
+import enterprises.legitimate.rabbitears.api.models.PasswordResetRequest
 import enterprises.legitimate.rabbitears.api.models.SetupRequest
 import enterprises.legitimate.rabbitears.api.models.SignInRequest
 import enterprises.legitimate.rabbitears.api.models.SignInResult
@@ -1186,6 +1188,155 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/device-links/{linkId}".replace("{"+"linkId"+"}", encodeURIComponent(linkId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = false,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /auth/password-resets
+     * Mails a link that sets a new password to the adult who holds an email.
+     * Answers 202 alike whether or not an account holds the email, and mails nothing when none does, or when it is a kid&#39;s, a pending or a revoked adult&#39;s. The link, &#x60;&lt;publicUrl&gt;/reset/&lt;token&gt;&#x60;, works once and for an hour; mailing another invalidates the one before. 409 while the server sends no email (Health.passwordReset is false). Every request counts toward the limit of &#x60;signIn&#x60; from its source, and ten for one email within ten minutes answer 429 for it.
+     * @param passwordResetRequest 
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun requestPasswordReset(passwordResetRequest: PasswordResetRequest) : Unit {
+        val localVarResponse = requestPasswordResetWithHttpInfo(passwordResetRequest = passwordResetRequest)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /auth/password-resets
+     * Mails a link that sets a new password to the adult who holds an email.
+     * Answers 202 alike whether or not an account holds the email, and mails nothing when none does, or when it is a kid&#39;s, a pending or a revoked adult&#39;s. The link, &#x60;&lt;publicUrl&gt;/reset/&lt;token&gt;&#x60;, works once and for an hour; mailing another invalidates the one before. 409 while the server sends no email (Health.passwordReset is false). Every request counts toward the limit of &#x60;signIn&#x60; from its source, and ten for one email within ten minutes answer 429 for it.
+     * @param passwordResetRequest 
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun requestPasswordResetWithHttpInfo(passwordResetRequest: PasswordResetRequest) : ApiResponse<Unit?> {
+        val localVariableConfig = requestPasswordResetRequestConfig(passwordResetRequest = passwordResetRequest)
+
+        return request<PasswordResetRequest, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation requestPasswordReset
+     *
+     * @param passwordResetRequest 
+     * @return RequestConfig
+     */
+    fun requestPasswordResetRequestConfig(passwordResetRequest: PasswordResetRequest) : RequestConfig<PasswordResetRequest> {
+        val localVariableBody = passwordResetRequest
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/auth/password-resets",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = false,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /auth/password-resets/{token}
+     * Sets the new password a reset link was mailed for and signs this device in.
+     * Every other device of the adult is signed out. A token that is not usable (used, expired or replaced) answers 404 and counts toward the limit of &#x60;signIn&#x60;, as &#x60;acceptJoin&#x60;&#39;s do.
+     * @param token 
+     * @param passwordResetInput 
+     * @return SignInResult
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun resetPassword(token: kotlin.String, passwordResetInput: PasswordResetInput) : SignInResult {
+        val localVarResponse = resetPasswordWithHttpInfo(token = token, passwordResetInput = passwordResetInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as SignInResult
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /auth/password-resets/{token}
+     * Sets the new password a reset link was mailed for and signs this device in.
+     * Every other device of the adult is signed out. A token that is not usable (used, expired or replaced) answers 404 and counts toward the limit of &#x60;signIn&#x60;, as &#x60;acceptJoin&#x60;&#39;s do.
+     * @param token 
+     * @param passwordResetInput 
+     * @return ApiResponse<SignInResult?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun resetPasswordWithHttpInfo(token: kotlin.String, passwordResetInput: PasswordResetInput) : ApiResponse<SignInResult?> {
+        val localVariableConfig = resetPasswordRequestConfig(token = token, passwordResetInput = passwordResetInput)
+
+        return request<PasswordResetInput, SignInResult>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation resetPassword
+     *
+     * @param token 
+     * @param passwordResetInput 
+     * @return RequestConfig
+     */
+    fun resetPasswordRequestConfig(token: kotlin.String, passwordResetInput: PasswordResetInput) : RequestConfig<PasswordResetInput> {
+        val localVariableBody = passwordResetInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/auth/password-resets/{token}".replace("{"+"token"+"}", encodeURIComponent(token.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = false,

@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.EmailSettings
 import enterprises.legitimate.rabbitears.api.models.HardwareFacts
 import enterprises.legitimate.rabbitears.api.models.MetadataSources
 import enterprises.legitimate.rabbitears.api.models.StorageFacts
@@ -32,7 +33,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * Server settings. Only serverName, tasksPaused, gravatar, the read-ahead, the transcode limit and cache cap, the metadata source and mode, and the write-only TMDB key are editable. 
+ * Server settings. Only serverName, tasksPaused, gravatar, the read-ahead, the transcode limit and cache cap, the metadata source and mode, the write-only TMDB key and email are editable. 
  *
  * @param serverName
  * @param tasksPaused Pause all. While true, scheduled and file-change task runs wait; running tasks finish and Run now still runs.
@@ -45,6 +46,7 @@ import kotlinx.serialization.Contextual
  * @param maxTranscodes Simultaneous video transcodes. It starts at 3. Lowering it stops none running; new ones wait until fewer run than it allows.
  * @param transcodeCacheCapBytes Bytes the transcode cache holds before the segments of sessions not converting are deleted, oldest first; the same value as storage.transcodeCacheCapBytes. It starts at 20 GB, 20000000000 bytes.
  * @param readAheadSeconds How far past the newest segment a player fetched a converted or remuxed stream is prepared before its encoder pauses, and the forward buffer players are asked to hold (PlaybackStream.bufferGoalSeconds). It starts at 300. A station's stream, which lists only what airs next, and a download's conversion, which runs to its end, do not follow it.
+ * @param email
  * @param publicUrl The server's public address, as on Health; RABBIT_EARS_URL sets it at start-up.
  * @param gravatar Always present. Whether adults with a Gravatar show it as their picture (Account.avatarUrl). The server fetches and caches each picture; clients never contact gravatar.com.
  */
@@ -91,6 +93,9 @@ data class Settings (
     /* How far past the newest segment a player fetched a converted or remuxed stream is prepared before its encoder pauses, and the forward buffer players are asked to hold (PlaybackStream.bufferGoalSeconds). It starts at 300. A station's stream, which lists only what airs next, and a download's conversion, which runs to its end, do not follow it. */
     @SerialName(value = "readAheadSeconds")
     val readAheadSeconds: kotlin.Int,
+
+    @SerialName(value = "email")
+    val email: EmailSettings,
 
     /* The server's public address, as on Health; RABBIT_EARS_URL sets it at start-up. */
     @Contextual @SerialName(value = "publicUrl")

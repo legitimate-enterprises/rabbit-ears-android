@@ -32,6 +32,10 @@ import enterprises.legitimate.rabbitears.api.models.AccountIdentityPage
 import enterprises.legitimate.rabbitears.api.models.AccountInput
 import enterprises.legitimate.rabbitears.api.models.AccountKind
 import enterprises.legitimate.rabbitears.api.models.AccountPage
+import enterprises.legitimate.rabbitears.api.models.ApiKey
+import enterprises.legitimate.rabbitears.api.models.ApiKeyInput
+import enterprises.legitimate.rabbitears.api.models.ApiKeyPage
+import enterprises.legitimate.rabbitears.api.models.ApiKeySecret
 import enterprises.legitimate.rabbitears.api.models.Attention
 import enterprises.legitimate.rabbitears.api.models.Conversion
 import enterprises.legitimate.rabbitears.api.models.ConversionPage
@@ -487,6 +491,80 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.POST,
             path = "/accounts",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /api-keys
+     * Makes a key that acts as the calling admin; its secret is shown only here.
+     * 
+     * @param apiKeyInput 
+     * @return ApiKeySecret
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun createApiKey(apiKeyInput: ApiKeyInput) : ApiKeySecret {
+        val localVarResponse = createApiKeyWithHttpInfo(apiKeyInput = apiKeyInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ApiKeySecret
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /api-keys
+     * Makes a key that acts as the calling admin; its secret is shown only here.
+     * 
+     * @param apiKeyInput 
+     * @return ApiResponse<ApiKeySecret?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun createApiKeyWithHttpInfo(apiKeyInput: ApiKeyInput) : ApiResponse<ApiKeySecret?> {
+        val localVariableConfig = createApiKeyRequestConfig(apiKeyInput = apiKeyInput)
+
+        return request<ApiKeyInput, ApiKeySecret>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation createApiKey
+     *
+     * @param apiKeyInput 
+     * @return RequestConfig
+     */
+    fun createApiKeyRequestConfig(apiKeyInput: ApiKeyInput) : RequestConfig<ApiKeyInput> {
+        val localVariableBody = apiKeyInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/api-keys",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -1372,6 +1450,77 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.DELETE,
             path = "/accounts/{accountId}/identities/{identityId}".replace("{"+"accountId"+"}", encodeURIComponent(accountId.toString())).replace("{"+"identityId"+"}", encodeURIComponent(identityId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * DELETE /api-keys/{apiKeyId}
+     * Removes a key, live or expired; its secret stops working at once.
+     * 
+     * @param apiKeyId 
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun deleteApiKey(apiKeyId: kotlin.String) : Unit {
+        val localVarResponse = deleteApiKeyWithHttpInfo(apiKeyId = apiKeyId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * DELETE /api-keys/{apiKeyId}
+     * Removes a key, live or expired; its secret stops working at once.
+     * 
+     * @param apiKeyId 
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun deleteApiKeyWithHttpInfo(apiKeyId: kotlin.String) : ApiResponse<Unit?> {
+        val localVariableConfig = deleteApiKeyRequestConfig(apiKeyId = apiKeyId)
+
+        return request<Unit, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation deleteApiKey
+     *
+     * @param apiKeyId 
+     * @return RequestConfig
+     */
+    fun deleteApiKeyRequestConfig(apiKeyId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.DELETE,
+            path = "/api-keys/{apiKeyId}".replace("{"+"apiKeyId"+"}", encodeURIComponent(apiKeyId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -2621,6 +2770,79 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/accounts/{accountId}".replace("{"+"accountId"+"}", encodeURIComponent(accountId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /api-keys/{apiKeyId}
+     * 
+     * 
+     * @param apiKeyId 
+     * @return ApiKey
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getApiKey(apiKeyId: kotlin.String) : ApiKey {
+        val localVarResponse = getApiKeyWithHttpInfo(apiKeyId = apiKeyId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ApiKey
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api-keys/{apiKeyId}
+     * 
+     * 
+     * @param apiKeyId 
+     * @return ApiResponse<ApiKey?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getApiKeyWithHttpInfo(apiKeyId: kotlin.String) : ApiResponse<ApiKey?> {
+        val localVariableConfig = getApiKeyRequestConfig(apiKeyId = apiKeyId)
+
+        return request<Unit, ApiKey>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getApiKey
+     *
+     * @param apiKeyId 
+     * @return RequestConfig
+     */
+    fun getApiKeyRequestConfig(apiKeyId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api-keys/{apiKeyId}".replace("{"+"apiKeyId"+"}", encodeURIComponent(apiKeyId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -3901,6 +4123,90 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/admin/stations",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /api-keys
+     * Every admin&#39;s keys, newest first, expired ones too.
+     * 
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return ApiKeyPage
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listApiKeys(limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : ApiKeyPage {
+        val localVarResponse = listApiKeysWithHttpInfo(limit = limit, offset = offset)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ApiKeyPage
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /api-keys
+     * Every admin&#39;s keys, newest first, expired ones too.
+     * 
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return ApiResponse<ApiKeyPage?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listApiKeysWithHttpInfo(limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<ApiKeyPage?> {
+        val localVariableConfig = listApiKeysRequestConfig(limit = limit, offset = offset)
+
+        return request<Unit, ApiKeyPage>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listApiKeys
+     *
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return RequestConfig
+     */
+    fun listApiKeysRequestConfig(limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (offset != null) {
+                    put("offset", listOf(offset.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/api-keys",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -6820,6 +7126,147 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.DELETE,
             path = "/join-codes/{joinCodeId}".replace("{"+"joinCodeId"+"}", encodeURIComponent(joinCodeId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /api-keys/{apiKeyId}/rotate
+     * Gives a key a new secret, shown only here; the old one stops working at once.
+     * Name, access and expiry stay as they are. An expired key answers 409.
+     * @param apiKeyId 
+     * @return ApiKeySecret
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun rotateApiKey(apiKeyId: kotlin.String) : ApiKeySecret {
+        val localVarResponse = rotateApiKeyWithHttpInfo(apiKeyId = apiKeyId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as ApiKeySecret
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /api-keys/{apiKeyId}/rotate
+     * Gives a key a new secret, shown only here; the old one stops working at once.
+     * Name, access and expiry stay as they are. An expired key answers 409.
+     * @param apiKeyId 
+     * @return ApiResponse<ApiKeySecret?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun rotateApiKeyWithHttpInfo(apiKeyId: kotlin.String) : ApiResponse<ApiKeySecret?> {
+        val localVariableConfig = rotateApiKeyRequestConfig(apiKeyId = apiKeyId)
+
+        return request<Unit, ApiKeySecret>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation rotateApiKey
+     *
+     * @param apiKeyId 
+     * @return RequestConfig
+     */
+    fun rotateApiKeyRequestConfig(apiKeyId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/api-keys/{apiKeyId}/rotate".replace("{"+"apiKeyId"+"}", encodeURIComponent(apiKeyId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /settings/email/test
+     * Sends one message to the calling admin&#39;s own email through the saved mail server, on or off.
+     * Sent before answering. 409 when the mail server or From is not saved, when the admin has no email, or when sending fails; the message then says what the mail server or TLS answered.
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun sendTestEmail() : Unit {
+        val localVarResponse = sendTestEmailWithHttpInfo()
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /settings/email/test
+     * Sends one message to the calling admin&#39;s own email through the saved mail server, on or off.
+     * Sent before answering. 409 when the mail server or From is not saved, when the admin has no email, or when sending fails; the message then says what the mail server or TLS answered.
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun sendTestEmailWithHttpInfo() : ApiResponse<Unit?> {
+        val localVariableConfig = sendTestEmailRequestConfig()
+
+        return request<Unit, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation sendTestEmail
+     *
+     * @return RequestConfig
+     */
+    fun sendTestEmailRequestConfig() : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/settings/email/test",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

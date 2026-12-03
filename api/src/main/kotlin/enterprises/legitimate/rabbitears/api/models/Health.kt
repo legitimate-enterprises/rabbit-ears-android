@@ -36,6 +36,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param status
  * @param version Server SemVer.
  * @param setupRequired True until first run has created the admin.
+ * @param passwordReset Whether requestPasswordReset mails links: the server sends email and has a publicUrl to link to.
  * @param setupFromHere With setupRequired, whether this request came from the server's own network, from which alone setup is taken; absent once set up.
  * @param serverName Set at first run.
  * @param publicUrl The address the server is reached at from outside its network: a scheme and host, with a port unless it is the scheme's own, and no path. RABBIT_EARS_URL sets it at start-up; absent when that is unset.
@@ -55,6 +56,10 @@ data class Health (
     /* True until first run has created the admin. */
     @SerialName(value = "setupRequired")
     val setupRequired: kotlin.Boolean,
+
+    /* Whether requestPasswordReset mails links: the server sends email and has a publicUrl to link to. */
+    @SerialName(value = "passwordReset")
+    val passwordReset: kotlin.Boolean,
 
     /* With setupRequired, whether this request came from the server's own network, from which alone setup is taken; absent once set up. */
     @SerialName(value = "setupFromHere")

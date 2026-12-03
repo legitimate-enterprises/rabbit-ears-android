@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.EmailSettingsInput
 import enterprises.legitimate.rabbitears.api.models.MetadataMode
 import enterprises.legitimate.rabbitears.api.models.MetadataSource
 
@@ -44,6 +45,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param tmdbKey The TMDB API key. Absent leaves the key as it is, an empty string removes it, anything else replaces it once TMDB accepts it; a key TMDB rejects is a bad_request on tmdbKey. While TMDB cannot be reached the key is stored unchecked. It is never returned; see MetadataSources.tmdbConfigured. 
  * @param metadataSource Absent keeps the setting. Saving or removing tmdbKey never changes it.
  * @param metadataMode Absent keeps the setting.
+ * @param email
  */
 @Serializable
 
@@ -82,7 +84,10 @@ data class SettingsInput (
 
     /* Absent keeps the setting. */
     @Contextual @SerialName(value = "metadataMode")
-    val metadataMode: MetadataMode? = null
+    val metadataMode: MetadataMode? = null,
+
+    @SerialName(value = "email")
+    val email: EmailSettingsInput? = null
 
 ) {
 

@@ -23,7 +23,7 @@ class ServerCheckTest {
     private val asked = mutableListOf<String>()
 
     private fun health(name: String? = "Home Media", public: String? = null) =
-        """{"status":"ok","version":"1.0.0","setupRequired":false""" +
+        """{"status":"ok","version":"1.0.0","setupRequired":false,"passwordReset":false""" +
             (name?.let { ""","serverName":"$it"""" } ?: "") +
             (public?.let { ""","publicUrl":"$it"""" } ?: "") +
             "}"

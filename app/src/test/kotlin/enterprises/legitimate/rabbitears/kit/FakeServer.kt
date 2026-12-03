@@ -28,7 +28,9 @@ class FakeServer(base: OkHttpClient = OkHttpClient()) {
     /** A sign-in checks the address first, so a server's health answers unless a test says. */
     private val routes =
         mutableMapOf(
-            "GET /health" to (200 to """{"status":"ok","version":"1.0.0","setupRequired":false}"""),
+            "GET /health" to
+                (200 to
+                    """{"status":"ok","version":"1.0.0","setupRequired":false,"passwordReset":false}"""),
         )
     val calls = mutableListOf<Call>()
 
