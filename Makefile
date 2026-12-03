@@ -93,8 +93,8 @@ format: ## ktfmt in place
 lint: drift ## Android lint and API client drift
 	$(GRADLE) :app:lintDebug
 
-release: ## CI only: the App Bundle signed with the upload key, sent to Google Play's Internal testing track
-	scripts/release.sh
+release: ## CI only: build signed release binaries and send the App Bundle to Google Play
+	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh
 
 deploy: ## Tag origin/main v<version> once CI is green there, and push the tag
 	scripts/cut-release.sh --yes

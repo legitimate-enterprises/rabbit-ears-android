@@ -18,8 +18,23 @@ cat > "$tmp/stack/gradlew" <<'EOF'
 [ "$(cat "$ANDROID_UPLOAD_KEYSTORE_FILE")" = keystore-bytes ] || { echo "gradlew: wrong keystore" >&2; exit 1; }
 [ "$(stat -f %Lp "$ANDROID_UPLOAD_KEYSTORE_FILE")" = 600 ] || { echo "gradlew: keystore readable by others" >&2; exit 1; }
 [ -z "${FAKE_GRADLE_FAIL:-}" ] || { echo "gradlew: build failed" >&2; exit 1; }
-mkdir -p app/build/outputs/bundle/release
+[ "${*: -2}" = ':app:bundleRelease :app:assembleRelease' ] ||
+    { echo "gradlew: expected both release builds" >&2; exit 1; }
+mkdir -p app/build/outputs/bundle/release app/build/outputs/apk/release
 echo bundle-bytes > app/build/outputs/bundle/release/app-release.aab
+echo apk-bytes > app/build/outputs/apk/release/app-release.apk
+EOF
+
+cat > "$tmp/bin/apksigner" <<'EOF'
+#!/usr/bin/env bash
+[ "$1" = verify ] && [ "$(cat "$2")" = apk-bytes ] && [ -z "${FAKE_UNSIGNED:-}" ]
+EOF
+cat > "$tmp/bin/aapt" <<'EOF'
+#!/usr/bin/env bash
+[ "$1 $2" = 'dump badging' ] && [ "$(cat "$3")" = apk-bytes ] || exit 1
+if [ -n "${FAKE_DEBUGGABLE:-}" ]; then
+    echo application-debuggable
+fi
 EOF
 
 # Logs "<method> <url> <headers read from files> <body>" and answers as
@@ -54,7 +69,7 @@ case "$url" in
 esac
 printf '%s\n%s' "$answer" "$code"
 EOF
-chmod +x "$tmp/stack/gradlew" "$tmp/bin/curl"
+chmod +x "$tmp/stack/gradlew" "$tmp/bin/"*
 
 account="$(jq -nc --rawfile key "$tmp/key.pem" '{client_email: "ci@example.iam.gserviceaccount.com", private_key: $key}')"
 secrets=(
@@ -65,8 +80,11 @@ secrets=(
 release() {
     rm -f "$tmp/log"
     env -u CI -u ANDROID_UPLOAD_KEYSTORE -u ANDROID_UPLOAD_KEYSTORE_PASSWORD -u GOOGLE_PLAY_SERVICE_ACCOUNT_KEY \
-        PATH="$tmp/bin:$PATH" FAKE_DIR="$tmp" RUNNER_TEMP="$tmp/runner" "$@" "$tmp/stack/scripts/release.sh" 2>&1
+        PATH="$tmp/bin:$PATH" FAKE_DIR="$tmp" RUNNER_TEMP="$tmp/runner" \
+        ANDROID_BUILD_TOOLS="$tmp/bin" "$@" "$tmp/stack/scripts/release.sh" 2>&1
 }
+
+apk="$tmp/stack/build/rabbit-ears-release.apk"
 
 out="$(release "${secrets[@]}")" && fail "ran outside CI"
 [[ "$out" == *"CI only"* ]] || fail "outside CI: $out"
@@ -86,6 +104,7 @@ out="$(release CI=true "${secrets[@]}" GOOGLE_PLAY_SERVICE_ACCOUNT_KEY=bm90IGpzb
 out="$(release CI=true "${secrets[@]}")" || fail "release: $out"
 [[ "$out" == *"versionCode 7 is on Google Play's Internal testing track"* ]] || fail "release said: $out"
 [ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived the release"
+[ "$(cat "$apk")" = apk-bytes ] || fail "the verified APK was not staged"
 
 api=https://androidpublisher.googleapis.com
 app=applications/enterprises.legitimate.rabbitears/edits
@@ -118,11 +137,22 @@ printf '%s' "$claims" | b64url_decode | jq -e '.iss == "ci@example.iam.gservicea
 out="$(release CI=true "${secrets[@]}" FAKE_FAIL=:commit)" && fail "a refused commit passed"
 [[ "$out" == *"answered HTTP 403: "*"The caller does not have permission"* ]] || fail "refused commit: $out"
 [ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived a failed release"
+[ "$(cat "$apk")" = apk-bytes ] || fail "the Play refusal withheld the APK"
+
+out="$(release CI=true "${secrets[@]}" FAKE_FAIL=/token)" && fail "a refused token passed"
+[ "$(cat "$apk")" = apk-bytes ] || fail "the token refusal withheld the APK"
+
+for fault in FAKE_UNSIGNED FAKE_DEBUGGABLE; do
+    out="$(release CI=true "${secrets[@]}" "$fault=1")" && fail "$fault passed"
+    [ ! -e "$apk" ] || fail "$fault left an APK ready to publish"
+    [ ! -e "$tmp/log" ] || fail "$fault reached Google"
+done
 
 out="$(release CI=true "${secrets[@]}" FAKE_GRADLE_FAIL=1)" && fail "a failed build passed"
 [[ "$out" == *"gradlew: build failed"* ]] || fail "failed build: $out"
 [ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived a failed build"
-[ "$(cat "$tmp/log")" = "POST https://oauth2.googleapis.com/token" ] || fail "a failed build reached Google: $(cat "$tmp/log")"
+[ ! -e "$tmp/log" ] || fail "a failed build reached Google"
+[ ! -e "$apk" ] || fail "a failed build left an APK ready to publish"
 
 echo "release.sh: all checks passed"
 

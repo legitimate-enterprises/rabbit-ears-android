@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Builds the App Bundle signed with the upload key and sends it to Google
-# Play's Internal testing track. CI only, with these in its environment:
+# Builds the App Bundle and APK signed with the upload key, then sends the
+# bundle to Google Play's Internal testing track. CI only:
 #
 #   ANDROID_UPLOAD_KEYSTORE           the upload keystore, PKCS12, base64; key alias "upload"
 #   ANDROID_UPLOAD_KEYSTORE_PASSWORD  its password, which is also the key's
 #   GOOGLE_PLAY_SERVICE_ACCOUNT_KEY   the service account's JSON key, base64
 #   RUNNER_TEMP                       a directory the job's runner empties at its end
+#   ANDROID_BUILD_TOOLS               directory containing apksigner and aapt
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,6 +19,7 @@ for var in ANDROID_UPLOAD_KEYSTORE ANDROID_UPLOAD_KEYSTORE_PASSWORD GOOGLE_PLAY_
 done
 [ -z "$missing" ] || die "repository secrets not set:$missing"
 [ -n "${RUNNER_TEMP:-}" ] || die "RUNNER_TEMP is not set; this runs only in a GitHub Actions job"
+[ -n "${ANDROID_BUILD_TOOLS:-}" ] || die "ANDROID_BUILD_TOOLS is not set; run through make release"
 
 # Play knows the app by its applicationId, fixed for good by the first
 # upload. "internal" is the Play Developer API's name for Internal testing.
@@ -26,6 +28,25 @@ track=internal
 bundle=app/build/outputs/bundle/release/app-release.aab
 edits="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$package/edits"
 uploads="https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/$package/edits"
+
+apk=app/build/outputs/apk/release/app-release.apk
+release_apk=build/rabbit-ears-release.apk
+rm -f "$release_apk"
+keystore="$RUNNER_TEMP/upload.keystore"
+trap 'rm -f "$keystore"' EXIT
+(umask 077 && printf '%s' "$ANDROID_UPLOAD_KEYSTORE" | base64 --decode > "$keystore") ||
+    die "ANDROID_UPLOAD_KEYSTORE is not base64"
+# No daemon or configuration cache entry outlives the build that read the password.
+ANDROID_UPLOAD_KEYSTORE_FILE="$keystore" \
+    ./gradlew --quiet --no-daemon --no-configuration-cache :app:bundleRelease :app:assembleRelease
+rm -f "$keystore"
+
+"$ANDROID_BUILD_TOOLS/apksigner" verify "$apk"
+badging="$("$ANDROID_BUILD_TOOLS/aapt" dump badging "$apk")"
+[[ "$badging" != *application-debuggable* ]] || die "release APK has debugging enabled"
+# GitHub can publish the verified APK even if Play rejects the bundle.
+mkdir -p build
+mv "$apk" "$release_apk"
 
 b64url() { openssl base64 -A | tr '/+' '_-' | tr -d '='; }
 
@@ -43,7 +64,6 @@ call() {
 }
 auth() { printf 'Authorization: Bearer %s\n' "$token"; }
 
-# The access token comes before the build: a bad key stops the run before it builds.
 account="$(printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_KEY" | base64 --decode 2>/dev/null)" || true
 email="$(printf '%s' "$account" | jq -er .client_email 2>/dev/null)" ||
     die "GOOGLE_PLAY_SERVICE_ACCOUNT_KEY is not a base64 service account JSON key"
@@ -57,15 +77,6 @@ signature="$(printf '%s' "$assertion" |
 token="$(call --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer \
     --data-urlencode assertion@<(printf '%s' "$assertion.$signature") \
     https://oauth2.googleapis.com/token | jq -er .access_token)"
-
-keystore="$RUNNER_TEMP/upload.keystore"
-trap 'rm -f "$keystore"' EXIT
-(umask 077 && printf '%s' "$ANDROID_UPLOAD_KEYSTORE" | base64 --decode > "$keystore") ||
-    die "ANDROID_UPLOAD_KEYSTORE is not base64"
-# No daemon or configuration cache entry outlives the build that read the password.
-ANDROID_UPLOAD_KEYSTORE_FILE="$keystore" \
-    ./gradlew --quiet --no-daemon --no-configuration-cache :app:bundleRelease
-rm -f "$keystore"
 
 edit="$(call -H @<(auth) --json '{}' "$edits" | jq -er .id)"
 code="$(call -H @<(auth) -H 'Content-Type: application/octet-stream' --data-binary @"$bundle" \

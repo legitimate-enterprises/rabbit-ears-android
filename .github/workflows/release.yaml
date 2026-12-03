@@ -1,8 +1,7 @@
 name: release
 
-# A `v<version>` tag, which `make deploy` pushes, sends the App Bundle to
-# Google Play's Internal testing track. Play takes a versionCode once only, so
-# a run that committed cannot be run again.
+# Play takes a versionCode once only, so a rerun after commit can only
+# recover the GitHub Release or the workflow artifact.
 on:
   push:
     tags: ['v*']
@@ -16,11 +15,12 @@ jobs:
     runs-on: macos-latest
     permissions:
       actions: read
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: ./.github/actions/verify-release-preconditions
         with:
           github-token: ${{ github.token }}
@@ -32,6 +32,19 @@ jobs:
           ANDROID_UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
           ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
           GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
+      - name: Publish APK to GitHub Release
+        if: ${{ !cancelled() && hashFiles('build/rabbit-ears-release.apk') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=build/rabbit-ears-release.apk
+          if assets="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')"; then
+            if ! grep -Fxq "${apk##*/}" <<< "$assets"; then
+              gh release upload "$GITHUB_REF_NAME" "$apk"
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "$apk"
+          fi
       # Also when Play refused it, as it refuses an app's first upload, which
       # only Play Console takes.
       - if: always()
