@@ -72,6 +72,16 @@ ktfmt { kotlinLangStyle() }
 // println reaches the console under --quiet, so a run that executed nothing
 // cannot pass for a green one.
 tasks.withType<Test>().configureEach {
+    afterTest(
+        KotlinClosure2<TestDescriptor, TestResult, Unit>(
+            { test, result ->
+                if (result.resultType == TestResult.ResultType.FAILURE) {
+                    println("FAILED ${test.className}.${test.name}")
+                    println(result.exception?.stackTraceToString())
+                }
+            },
+        ),
+    )
     afterSuite(
         KotlinClosure2<TestDescriptor, TestResult, Unit>(
             { suite, result ->
