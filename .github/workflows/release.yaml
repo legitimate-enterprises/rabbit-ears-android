@@ -33,11 +33,11 @@ jobs:
           ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
           GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
       - name: Publish APK to GitHub Release
-        if: ${{ !cancelled() && hashFiles('build/rabbit-ears-release.apk') != '' }}
+        if: ${{ !cancelled() && hashFiles('build/rabbit-ears-v*.apk') != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk=build/rabbit-ears-release.apk
+          apk="build/rabbit-ears-$GITHUB_REF_NAME.apk"
           if assets="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')"; then
             if ! grep -Fxq "${apk##*/}" <<< "$assets"; then
               gh release upload "$GITHUB_REF_NAME" "$apk"

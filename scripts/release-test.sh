@@ -81,10 +81,10 @@ release() {
     rm -f "$tmp/log"
     env -u CI -u ANDROID_UPLOAD_KEYSTORE -u ANDROID_UPLOAD_KEYSTORE_PASSWORD -u GOOGLE_PLAY_SERVICE_ACCOUNT_KEY \
         PATH="$tmp/bin:$PATH" FAKE_DIR="$tmp" RUNNER_TEMP="$tmp/runner" \
-        ANDROID_BUILD_TOOLS="$tmp/bin" "$@" "$tmp/stack/scripts/release.sh" 2>&1
+        ANDROID_BUILD_TOOLS="$tmp/bin" GITHUB_REF_NAME=v1.20.7 "$@" "$tmp/stack/scripts/release.sh" 2>&1
 }
 
-apk="$tmp/stack/build/rabbit-ears-release.apk"
+apk="$tmp/stack/build/rabbit-ears-v1.20.7.apk"
 
 out="$(release "${secrets[@]}")" && fail "ran outside CI"
 [[ "$out" == *"CI only"* ]] || fail "outside CI: $out"
@@ -100,6 +100,9 @@ out="$(release CI=true)" && fail "ran without secrets"
 
 out="$(release CI=true "${secrets[@]}" GOOGLE_PLAY_SERVICE_ACCOUNT_KEY=bm90IGpzb24=)" && fail "ran with a bad key"
 [[ "$out" == *"not a base64 service account JSON key"* ]] || fail "bad key: $out"
+
+out="$(release CI=true "${secrets[@]}" GITHUB_REF_NAME=)" && fail "ran without a tag"
+[[ "$out" == *"GITHUB_REF_NAME is not set"* ]] || fail "without a tag: $out"
 
 out="$(release CI=true "${secrets[@]}")" || fail "release: $out"
 [[ "$out" == *"versionCode 7 is on Google Play's Internal testing track"* ]] || fail "release said: $out"

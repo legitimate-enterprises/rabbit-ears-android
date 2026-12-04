@@ -6,6 +6,7 @@
 #   ANDROID_UPLOAD_KEYSTORE_PASSWORD  its password, which is also the key's
 #   GOOGLE_PLAY_SERVICE_ACCOUNT_KEY   the service account's JSON key, base64
 #   RUNNER_TEMP                       a directory the job's runner empties at its end
+#   GITHUB_REF_NAME                   the release's tag, which names the APK
 #   ANDROID_BUILD_TOOLS               directory containing apksigner and aapt
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,6 +20,7 @@ for var in ANDROID_UPLOAD_KEYSTORE ANDROID_UPLOAD_KEYSTORE_PASSWORD GOOGLE_PLAY_
 done
 [ -z "$missing" ] || die "repository secrets not set:$missing"
 [ -n "${RUNNER_TEMP:-}" ] || die "RUNNER_TEMP is not set; this runs only in a GitHub Actions job"
+[ -n "${GITHUB_REF_NAME:-}" ] || die "GITHUB_REF_NAME is not set; this runs only in a GitHub Actions job"
 [ -n "${ANDROID_BUILD_TOOLS:-}" ] || die "ANDROID_BUILD_TOOLS is not set; run through make release"
 
 # Play knows the app by its applicationId, fixed for good by the first
@@ -30,7 +32,7 @@ edits="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/
 uploads="https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/$package/edits"
 
 apk=app/build/outputs/apk/release/app-release.apk
-release_apk=build/rabbit-ears-release.apk
+release_apk="build/rabbit-ears-$GITHUB_REF_NAME.apk"
 rm -f "$release_apk"
 keystore="$RUNNER_TEMP/upload.keystore"
 trap 'rm -f "$keystore"' EXIT
