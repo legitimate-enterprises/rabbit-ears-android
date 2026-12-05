@@ -1,8 +1,8 @@
 name: ci
 
-# Each job is one `make` target. The end-to-end tests run on a GitHub-hosted
-# macOS runner, where `make deps` finds Homebrew; the rest run on Linux, on
-# the runner's own JDK 21 and Android SDK.
+# Each job is one `make` target. The tests run on a GitHub-hosted macOS
+# runner, where `make deps` finds Homebrew; the rest run on Linux, on the
+# runner's own JDK 21 and Android SDK.
 #
 # `branches` is spelled out: a bare `push:` also matches tags.
 #
@@ -48,10 +48,9 @@ jobs:
 
   test-unit:
     needs: lint
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
       - run: make deps
       - run: make test-unit
 
