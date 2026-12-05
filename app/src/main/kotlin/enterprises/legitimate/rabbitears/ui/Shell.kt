@@ -454,6 +454,7 @@ private fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp,
             Route.Pin -> ChangePin()
             Route.Friends -> Friends()
             Route.LinkTV -> LinkTV()
+            Route.WhatsNew -> WhatsNew()
             else ->
                 if (LocalNav.current.catalog.unavailable) LibraryUnavailable()
                 else

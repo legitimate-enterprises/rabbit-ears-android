@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -41,10 +42,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import enterprises.legitimate.rabbitears.BuildConfig
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.HomeRowSetting
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.kit.AppError
+import enterprises.legitimate.rabbitears.kit.Changelog
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.HomeRows
 import enterprises.legitimate.rabbitears.kit.ProfileColors
@@ -212,6 +215,41 @@ private fun Sections() {
                         ) {
                             open(s)
                         }
+                }
+            }
+        }
+        Column {
+            LinkRow(
+                "What’s new",
+                null,
+                { Text(BuildConfig.VERSION_NAME, color = Palette.secondary) },
+            ) {
+                nav.open(Route.WhatsNew)
+            }
+        }
+    }
+}
+
+/** The bundled changelog, newest first; the newest entry is brighter than the rest. */
+@Composable
+fun WhatsNew() {
+    val context = LocalContext.current
+    val entries = remember { Changelog.read { context.assets.open(Changelog.ASSET) } }
+    Page("What’s new", null) {
+        if (entries.isEmpty()) Text("Nothing here yet.", color = Palette.secondary)
+        entries.forEachIndexed { index, entry ->
+            val color = if (index == 0) Palette.text else Palette.secondary
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    Changelog.day(entry.date),
+                    color = Palette.secondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                entry.changes.forEach {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("•", color = color)
+                        Text(it, color = color)
+                    }
                 }
             }
         }

@@ -69,9 +69,33 @@ android {
 
 ktfmt { kotlinLangStyle() }
 
+/** Copies `changelog-android.json` from the repository's root into the app's assets. */
+abstract class BundleChangelog : DefaultTask() {
+    @get:InputFile abstract val changelog: RegularFileProperty
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val bundled = assets.file("changelog-android.json").get().asFile
+        changelog.get().asFile.copyTo(bundled, overwrite = true)
+    }
+}
+
+val changelogFile = rootProject.layout.projectDirectory.file("changelog-android.json")
+val bundleChangelog =
+    tasks.register<BundleChangelog>("bundleChangelog") { changelog = changelogFile }
+
+androidComponents {
+    onVariants {
+        it.sources.assets?.addGeneratedSourceDirectory(bundleChangelog, BundleChangelog::assets)
+    }
+}
+
 // println reaches the console under --quiet, so a run that executed nothing
 // cannot pass for a green one.
 tasks.withType<Test>().configureEach {
+    // ChangelogTest decodes the root file.
+    inputs.file(changelogFile)
     afterTest(
         KotlinClosure2<TestDescriptor, TestResult, Unit>(
             { test, result ->

@@ -87,6 +87,9 @@ sealed interface Route {
     /** This phone's Link a TV. */
     data object LinkTV : Route
 
+    /** Preferences' What's new. */
+    data object WhatsNew : Route
+
     /** Tuned in to a movies or TV station; a music station plays in the music player. */
     data class Tune(val station: enterprises.legitimate.rabbitears.api.models.Station) : Route
 
