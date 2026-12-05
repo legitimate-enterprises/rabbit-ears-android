@@ -19,11 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -40,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,10 +46,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,10 +64,13 @@ import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.AppModel.Phase
 import enterprises.legitimate.rabbitears.kit.CatalogModel
+import enterprises.legitimate.rabbitears.kit.LaunchPace
+import enterprises.legitimate.rabbitears.kit.LaunchStage
 import enterprises.legitimate.rabbitears.kit.LibrarySection
 import enterprises.legitimate.rabbitears.kit.OfflineLibrary
 import enterprises.legitimate.rabbitears.kit.Replica
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
+import enterprises.legitimate.rabbitears.kit.SyncSession
 import enterprises.legitimate.rabbitears.kit.TitleState
 import enterprises.legitimate.rabbitears.kit.keepArt
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -98,23 +100,35 @@ fun Root(app: AppModel) {
     LaunchedEffect(app) { if (app.phase == Phase.Starting) app.restore() }
     // Music belongs to the profile browsing; choosing another or signing out ends it.
     LaunchedEffect(app.phase) { if (app.phase != Phase.Browsing) process.stopMusic() }
+    val launching = app.launching
+    val covering = launching.covering
+    // The splash has faded out whole, so what is beneath can be read and tapped.
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(covering) {
+        if (!covering) delay(LaunchPace.FADE_OUT.toLong())
+        revealed = !covering
+    }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints {
             CompositionLocalProvider(LocalWidth provides WidthClass.of(maxWidth.value.toInt())) {
-                when (app.phase) {
-                    Phase.Starting -> Splash()
-                    Phase.Unreachable ->
-                        Unreachable(
-                            app.lastServer,
-                            app.needsLibrary,
-                            { scope.launch { app.restore() } },
-                            { scope.launch { app.signOut() } },
-                        )
-                    Phase.SignedOut -> SignIn(app)
-                    Phase.ChoosingHousehold -> WhichHousehold(app)
-                    Phase.ChoosingProfile -> Who(app)
-                    Phase.Browsing -> Browse(app)
+                Box(if (revealed) Modifier else Modifier.clearAndSetSemantics {}) {
+                    when (app.phase) {
+                        // The splash covers it.
+                        Phase.Starting -> {}
+                        Phase.Unreachable ->
+                            Unreachable(
+                                app.lastServer,
+                                app.needsLibrary,
+                                { scope.launch { app.restore() } },
+                                { scope.launch { app.signOut() } },
+                            )
+                        Phase.SignedOut -> SignIn(app)
+                        Phase.ChoosingHousehold -> WhichHousehold(app)
+                        Phase.ChoosingProfile -> Who(app)
+                        Phase.Browsing -> if (launching.introduced || !covering) Browse(app)
+                    }
                 }
+                if (covering || !revealed) key(launching.raised) { LaunchSplash(app, covering) }
             }
         }
     }
@@ -132,29 +146,6 @@ private fun LibraryUnavailable() {
         Text("Can't load the library", style = MaterialTheme.typography.headlineMedium)
         Text(nav.catalog.error.orEmpty(), color = Palette.secondary)
         Pill("Try again", { scope.launch { nav.catalog.load() } })
-    }
-}
-
-/** From launch until the session opens; the line shows only once that takes more than a moment. */
-@Composable
-private fun Splash() {
-    var slow by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(1_000)
-        slow = true
-    }
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(painterResource(R.drawable.ic_logo), null, Modifier.size(64.dp), tint = Palette.accent)
-        CircularProgressIndicator(color = Palette.accent)
-        Text(
-            "Updating your library…",
-            Modifier.alpha(if (slow) 1f else 0f),
-            color = Palette.secondary,
-        )
     }
 }
 
@@ -213,6 +204,7 @@ private fun Browse(app: AppModel) {
         }
     val artwork = remember(api) { ArtworkStore(api, downloads.store::art) { app.offline } }
     val scope = rememberCoroutineScope()
+    LaunchReports(app, nav, session)
     // Back online, what the profile downloaded is brought up to date.
     LaunchedEffect(nav, app.offline) { if (!app.offline) downloads.sync(api, profile.id) }
     // Both read the replica, so again once the first snapshot or a library change lands.
@@ -277,6 +269,33 @@ private fun Browse(app: AppModel) {
             Shell(nav)
             Notice(live)
         }
+    }
+}
+
+/**
+ * Says the catalog's and Home's part of a launch to its splash. With no replica the catalog's read
+ * waits on the next snapshot, which none brings while offline.
+ */
+@Composable
+private fun LaunchReports(app: AppModel, nav: Navigator, session: SyncSession) {
+    val launching = app.launching
+    val catalog = nav.catalog
+    val homeShows = nav.tab == Tab.Home && !catalog.unavailable
+    // Rows to show, or the answer that there are none.
+    val homeReady = !homeShows || nav.home.loaded || nav.home.rows.isNotEmpty()
+    LaunchedEffect(nav, catalog.loaded, homeShows, homeReady, app.offline) {
+        val empty = session.replica.isEmpty
+        when {
+            catalog.loaded -> launching.begin(LaunchStage.Loading)
+            empty && app.offline -> {}
+            empty ->
+                return@LaunchedEffect launching.begin(
+                    if (session.outdated) LaunchStage.Updating else LaunchStage.Downloading,
+                )
+            else -> return@LaunchedEffect launching.begin(LaunchStage.Loading)
+        }
+        if (homeShows) launching.begin(LaunchStage.Home)
+        if (homeReady) launching.handOff()
     }
 }
 

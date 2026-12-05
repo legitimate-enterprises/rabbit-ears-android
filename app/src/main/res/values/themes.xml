@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The system's splash is the ground alone, the in-app splash's own first frame, so the logo
+         shows once, fading in there. -->
     <style name="Theme.RabbitEars" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/ground</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@android:color/transparent</item>
     </style>
 </resources>

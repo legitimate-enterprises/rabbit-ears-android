@@ -36,6 +36,8 @@ class AppModel(
     private val downloads: DownloadStore? = null,
     /** Where the signed-in server's replica is kept; none syncs without it. */
     private val replicaDirectory: File? = null,
+    /** The splash over each launch and each start of browsing. */
+    val launching: LaunchProgress = LaunchProgress(),
 ) {
     /** [Phase.Unreachable] keeps the stored session: only the server's unauthorized signs out. */
     enum class Phase {
@@ -50,8 +52,20 @@ class AppModel(
     /** What the server says has changed, for what is on screen to load again. */
     val live = LiveFeed()
 
-    var phase by mutableStateOf(Phase.Starting)
-        private set
+    /** Browsing goes on under the splash or brings it back; any other screen hands off to it. */
+    var phase: Phase
+        get() = phaseShown
+        private set(value) {
+            if (value == phaseShown) return
+            phaseShown = value
+            when (value) {
+                Phase.Starting -> {}
+                Phase.Browsing -> launching.browse()
+                else -> launching.handOff()
+            }
+        }
+
+    private var phaseShown by mutableStateOf(Phase.Starting)
 
     /** Browsing what is downloaded, the server out of reach; [reconnect] tries it again. */
     var offline by mutableStateOf(false)
@@ -128,7 +142,8 @@ class AppModel(
         get() = store.server.orEmpty()
 
     /** What the server last called itself, stored so it shows before the network answers. */
-    private var serverName by mutableStateOf(store.serverName)
+    var serverName by mutableStateOf(store.serverName)
+        private set
 
     /** What the last [check] found, which the sign-in or join that follows uses unasked. */
     private var checked by mutableStateOf<ServerCheck?>(null)
@@ -207,9 +222,12 @@ class AppModel(
         val server = store.server?.let(ServerEndpoint::parse)
         val token = store.token
         if (server == null || token == null || !server.isSecure) {
+            launching.start(emptyList())
             phase = Phase.SignedOut
             return
         }
+        launching.start(listOf(LaunchStage.Opening, LaunchStage.Loading, LaunchStage.Home))
+        launching.begin(LaunchStage.Opening)
         phase = Phase.Starting
         val api = Api(server, token, http, ::lockedOut, ::unreachable)
         connect(server, token, fresh = false)
@@ -220,6 +238,7 @@ class AppModel(
             refreshName(api)
             return
         }
+        launching.begin(LaunchStage.Account)
         try {
             enter(api, api.call { auth.getMe() }, launching = true)
             refreshName(api)
@@ -285,6 +304,7 @@ class AppModel(
             phase == Phase.Browsing &&
                 (fresh.locked == true || fresh.activeProfileId != shown.second || active == null)
         ) {
+            launching.start(emptyList())
             phase = Phase.Starting
             return enter(api, fresh, launching = true)
         }
@@ -807,7 +827,10 @@ class AppModel(
             pinFor = last
             return false
         }
-        if (locked && runCatching { unlock(last) }.isFailure) return false
+        if (locked) {
+            launching.begin(LaunchStage.Profile)
+            if (runCatching { unlock(last) }.isFailure) return false
+        }
         activeProfile = last
         phase = Phase.Browsing
         return true

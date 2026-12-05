@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,6 +17,7 @@ import enterprises.legitimate.rabbitears.kit.ClientErrors
 import enterprises.legitimate.rabbitears.kit.DownloadStore
 import enterprises.legitimate.rabbitears.kit.Downloads
 import enterprises.legitimate.rabbitears.kit.HttpTransfer
+import enterprises.legitimate.rabbitears.kit.LaunchProgress
 import enterprises.legitimate.rabbitears.kit.LocalData
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
 import enterprises.legitimate.rabbitears.kit.QualityChoice
@@ -93,6 +95,7 @@ class RabbitEarsApp : Application() {
                 downloads = downloads.store,
                 // In the app's own files that no backup takes.
                 replicaDirectory = File(noBackupFilesDir, "Replica"),
+                launching = LaunchProgress(log = { Log.i("Launch", it) }),
             )
         // Back on a network, a sync waiting out a failure tries again at once.
         getSystemService(ConnectivityManager::class.java)

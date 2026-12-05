@@ -27,6 +27,8 @@ private constructor(
     val queue: ActionQueue,
     val engine: SyncEngine,
     private val live: LiveFeed,
+    /** The replica this build could not read was dropped, so the next snapshot updates it. */
+    val outdated: Boolean,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var following: Job? = null
@@ -146,7 +148,7 @@ private constructor(
                     "The replica failed to open.",
                     unopened,
                 )
-            replica.dropOutdated()
+            val outdated = replica.dropOutdated()
             val api = Api(endpoint, token, http)
             // The engine the queue wakes after a flush, set once both exist.
             var woken: SyncEngine? = null
@@ -187,7 +189,7 @@ private constructor(
                     },
                 )
             woken = engine
-            return SyncSession(replica, queue, engine, live)
+            return SyncSession(replica, queue, engine, live, outdated)
         }
     }
 }
