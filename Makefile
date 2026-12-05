@@ -22,10 +22,14 @@ endif
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
+# Without Homebrew, JAVA_HOME and ANDROID_HOME name a JDK and an SDK that are
+# already there, and Gradle fetches the SDK packages that SDK lacks.
 deps: ## Install a JDK and the Android SDK, generate the API client
+ifneq ($(BREW),)
 	brew list --formula openjdk@21 >/dev/null 2>&1 || brew install openjdk@21
 	brew list --cask android-commandlinetools >/dev/null 2>&1 || brew install --cask android-commandlinetools
 	$(ANDROID) sdk install $(SDK_PACKAGES)
+endif
 	$(MAKE) --no-print-directory generate
 
 server-deps: ## Install Go and ffmpeg, which build and run the server for test-e2e

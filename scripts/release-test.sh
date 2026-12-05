@@ -16,7 +16,7 @@ openssl pkey -in "$tmp/key.pem" -pubout -out "$tmp/pub.pem"
 cat > "$tmp/stack/gradlew" <<'EOF'
 #!/usr/bin/env bash
 [ "$(cat "$ANDROID_UPLOAD_KEYSTORE_FILE")" = keystore-bytes ] || { echo "gradlew: wrong keystore" >&2; exit 1; }
-[ "$(stat -f %Lp "$ANDROID_UPLOAD_KEYSTORE_FILE")" = 600 ] || { echo "gradlew: keystore readable by others" >&2; exit 1; }
+[ -n "$(find "$ANDROID_UPLOAD_KEYSTORE_FILE" -perm 600)" ] || { echo "gradlew: keystore readable by others" >&2; exit 1; }
 [ -z "${FAKE_GRADLE_FAIL:-}" ] || { echo "gradlew: build failed" >&2; exit 1; }
 [ "${*: -2}" = ':app:bundleRelease :app:assembleRelease' ] ||
     { echo "gradlew: expected both release builds" >&2; exit 1; }
