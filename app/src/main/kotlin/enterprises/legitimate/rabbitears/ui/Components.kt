@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -379,14 +378,13 @@ fun WideTile(
 }
 
 /**
- * The page header: title and count, the page's own [actions], then on a phone Search and the
- * profile; with a rail, a search pill stands in and the profile sits on the rail. The count drops
- * under the title when the actions leave it no room beside it.
+ * The page header, one row: the title, cut short rather than wrapping, then the page's own
+ * [actions], then on a phone Search and the profile; with a rail, a search pill stands in and the
+ * profile sits on the rail.
  */
 @Composable
 fun Header(
     title: String,
-    count: String? = null,
     search: Route = Route.Search,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -396,16 +394,13 @@ fun Header(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FlowRow(
+        Text(
+            title,
             Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            itemVerticalAlignment = Alignment.Bottom,
-        ) {
-            Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
-            count?.let {
-                Text(it, Modifier.padding(bottom = 6.dp), color = Palette.dim, maxLines = 1)
-            }
-        }
+            style = MaterialTheme.typography.headlineMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         actions()
         if (compact) {
             IconAction(R.drawable.ic_search, "Search", { nav.open(search) })

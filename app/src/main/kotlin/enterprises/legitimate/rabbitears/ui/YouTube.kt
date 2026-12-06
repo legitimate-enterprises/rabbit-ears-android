@@ -162,17 +162,6 @@ fun YouTubeTab() {
                 reverse = reversed,
             )
     val filtered = controls.active > 0
-    // shortcut: the videos shown are one page, so a filtered count is at most a page's; count
-    // with the server's totals once the videos page on scroll.
-    val count =
-        if (view == YouTubeView.Channels)
-            model.channels?.let { Format.count(channels!!.size, it.size, "channel", filtered) }
-        else
-            videos?.let { shown ->
-                model.channels?.let {
-                    Format.count(shown.size, it.sumOf { c -> c.videoCount }, "video", filtered)
-                }
-            }
     val shown =
         (if (view == YouTubeView.Channels) channels?.map { it.id } else videos?.map { it.id })
             .orEmpty()
@@ -186,7 +175,7 @@ fun YouTubeTab() {
         ) {
             row {
                 Column {
-                    Header("YouTube", count, search = Route.YouTubeSearch) {
+                    Header("YouTube", search = Route.YouTubeSearch) {
                         SelectButton(selection, selectKind)
                     }
                     ViewTabs(

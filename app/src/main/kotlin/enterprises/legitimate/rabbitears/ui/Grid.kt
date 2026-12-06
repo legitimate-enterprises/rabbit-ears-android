@@ -102,14 +102,6 @@ fun Grid(kind: ItemKind) {
             reverse = reversed,
         )
     val wide = LocalWidth.current != WidthClass.Compact
-    val count =
-        when (view) {
-            GridView.Playlists -> Format.plural(nav.playlists.of(type).size, "playlist")
-            GridView.Stations -> Format.plural(nav.stations.of(type).size, "station")
-            GridView.Collections -> Format.plural(nav.collections.collections.size, "collection")
-            GridView.Titles ->
-                Format.count(titles.size, c.grid(kind).size, noun, controls.active > 0)
-        }
     val reload: suspend () -> Unit = {
         when (view) {
             GridView.Titles -> model.reload()
@@ -128,9 +120,7 @@ fun Grid(kind: ItemKind) {
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
-                    Header(if (tv) "TV" else "Movies", count) {
-                        SelectButton(selection, selectKind)
-                    }
+                    Header(if (tv) "TV" else "Movies") { SelectButton(selection, selectKind) }
                     ViewTabs(
                         views,
                         view,

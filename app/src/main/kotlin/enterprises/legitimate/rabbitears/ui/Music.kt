@@ -129,7 +129,6 @@ fun MusicTab() {
         library.songs
             ?.let { if (reversed.value) it.asReversed() else it }
             ?.filter { playable.has(it.id) && starred(FavoriteKind.song).has(it.id) }
-    val playlists = nav.playlists.of(PlaylistKind.music)
     val options = genres.map { it.id to it.name }
     fun controls(noun: String, shown: Int?, sorts: List<Option>, downloaded: Boolean = true) =
         nav.controls(
@@ -159,18 +158,6 @@ fun MusicTab() {
             MusicView.Playlists,
             MusicView.Stations -> null
         }
-    val filtered = (controls?.active ?: 0) > 0
-    fun counted(shown: Int?, total: Int?, noun: String) = shown?.let {
-        Format.count(it, total ?: it, noun, filtered)
-    }
-    val count =
-        when (view) {
-            MusicView.Albums -> counted(albums?.size, library.albumTotal, "album")
-            MusicView.Artists -> counted(artists?.size, library.artistTotal, "artist")
-            MusicView.Playlists -> Format.plural(playlists.size, "playlist")
-            MusicView.Songs -> counted(songs?.size, library.songTotal, "song")
-            MusicView.Stations -> Format.plural(nav.stations.of(PlaylistKind.music).size, "station")
-        }
     val shown =
         when (view) {
             MusicView.Albums -> albums.orEmpty().map { it.id }
@@ -195,7 +182,7 @@ fun MusicTab() {
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
-                        Header("Music", count) { SelectButton(selection, selectKind) }
+                        Header("Music") { SelectButton(selection, selectKind) }
                         ViewTabs(
                             MusicView.entries.filter {
                                 it != MusicView.Playlists ||

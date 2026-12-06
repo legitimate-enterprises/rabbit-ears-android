@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -66,7 +67,7 @@ fun Modifier.pick(
 @Composable
 fun SelectButton(selection: Selection, kind: SelectKind?) {
     if (!selection.offers(kind, adult = !LocalNav.current.app.isKid)) return
-    TextButton({ selection.begin() }) { Text("Select", color = Palette.accent) }
+    IconAction(R.drawable.ic_check_circle, "Select", { selection.begin() })
 }
 
 /**
