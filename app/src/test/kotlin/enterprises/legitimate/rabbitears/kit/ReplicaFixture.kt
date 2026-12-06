@@ -190,8 +190,13 @@ class ReplicaFixture {
         /** SQLite no longer knows the file as a database. */
         fun breakHeader(file: File) = overwrite(file, 0, 100)
 
-        /** The header stands; the second page, a table's root, is garbage. */
-        fun breakPage(file: File) = overwrite(file, 4096, 4096)
+        /**
+         * The header and every table stand; the fifth page, the root of `item`'s primary key index,
+         * is garbage. `quick_check` reports that in its result, where damage to a table makes it
+         * throw. The driver makes files with auto-vacuum on, so the second page is the pointer map,
+         * damage to which `quick_check` reports on macOS but not on Linux.
+         */
+        fun breakPage(file: File) = overwrite(file, 4 * 4096L, 4096)
 
         private fun overwrite(file: File, offset: Long, count: Int) =
             RandomAccessFile(file, "rw").use {
