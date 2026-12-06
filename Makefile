@@ -32,6 +32,8 @@ ifneq ($(BREW),)
 endif
 	$(MAKE) --no-print-directory generate
 
+# Without Homebrew, Go and ffmpeg at their latest stable releases are already
+# on PATH.
 server-deps: ## Install Go and ffmpeg, which build and run the server for test-e2e
 	command -v go >/dev/null || brew install go
 	command -v ffmpeg >/dev/null || brew install ffmpeg

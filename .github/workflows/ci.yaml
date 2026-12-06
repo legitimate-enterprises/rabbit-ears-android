@@ -1,13 +1,14 @@
 name: ci
 
-# Each job is one `make` target. The tests run on a GitHub-hosted macOS
-# runner, where `make deps` finds Homebrew; the rest run on Linux, on the
-# runner's own JDK 21 and Android SDK.
+# Each job is one `make` target on Linux, on the runner's own JDK 21 and
+# Android SDK. The end-to-end tests also take the latest stable Go and a static
+# build of the latest stable ffmpeg, since a distribution's own ffmpeg is older
+# than the server supports.
 #
 # `branches` is spelled out: a bare `push:` also matches tags.
 #
-# One run at a time per branch, so a burst of pushes does not stack macOS
-# jobs; a push that arrives while another waits takes its place.
+# One run at a time per branch, so a burst of pushes does not stack runs; a
+# push that arrives while another waits takes its place.
 on:
   push:
     branches: ['**']
@@ -48,16 +49,28 @@ jobs:
 
   test-unit:
     needs: lint
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
       - run: make deps
       - run: make test-unit
 
   test-e2e:
     needs: test-unit
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      # The server's source, and so its go.mod, is cloned by the test itself.
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - run: |
+          id="$(docker create mwader/static-ffmpeg:latest)"
+          sudo docker cp "$id:/ffmpeg" /usr/local/bin/ffmpeg
+          sudo docker cp "$id:/ffprobe" /usr/local/bin/ffprobe
+          docker rm "$id"
       - run: make deps
       - run: make test-e2e
