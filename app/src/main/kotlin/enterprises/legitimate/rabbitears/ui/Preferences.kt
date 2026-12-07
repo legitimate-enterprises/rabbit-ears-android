@@ -156,12 +156,14 @@ private fun Sections() {
             Avatar(profile, 56.dp)
             Column {
                 Text(profile.name, style = MaterialTheme.typography.titleMedium)
-                Text("Color", color = Palette.secondary)
+                if (profile.avatarUrl == null) Text("Color", color = Palette.secondary)
             }
         }
-        Swatches(profile.color) {
-            scope.launch { error = failure { app.setPreferences(profile, it, null) } }
-        }
+        // A Gravatar stands in for the color, which stays stored as it is.
+        if (profile.avatarUrl == null)
+            Swatches(profile.color) {
+                scope.launch { error = failure { app.setPreferences(profile, it, null) } }
+            }
         Column {
             PreferenceSection.shown(nav.downloads != null, app.isKid).forEach { s ->
                 when (s) {
