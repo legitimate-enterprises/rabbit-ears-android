@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -260,6 +261,12 @@ private fun Browse(app: AppModel) {
     LifecycleEventEffect(Lifecycle.Event.ON_START) { scope.launch { app.loadLibrarySections() } }
     LaunchedEffect(nav, live.stations) { if (live.stations > 0) nav.stations.load() }
     LaunchedEffect(nav, live.playlists) { if (live.playlists > 0) nav.playlists.load() }
+    // The Watch Together banner reads them again on each of its events, on a resync and on
+    // returning to the foreground.
+    LaunchedEffect(nav, live.together) { if (!app.offline) nav.invites.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (!app.offline) scope.launch { nav.invites.refresh() }
+    }
     // Back in the foreground, following again resumes where the stream stood, and a music
     // station's wait the device slept through is armed again. The video station rejoins on its own
     // screen's start.
@@ -330,19 +337,27 @@ fun Shell(nav: Navigator) {
             LocalWidth.current == WidthClass.Expanded &&
             music?.station == null
     val bar = music?.showing == true && !pane
-    if (LocalWidth.current.bottomBar) {
-        Column {
-            Destination(tab, route, Modifier.weight(1f), 16.dp, true)
-            if (bar) music?.let { MiniPlayer(it) }
-            BottomBar(tabs, tab, select)
-        }
-    } else {
-        Row {
-            Rail(tabs, tab, select)
-            VerticalDivider(color = Palette.divider)
-            Column(Modifier.weight(1f)) {
-                Destination(tab, route, Modifier.weight(1f), 24.dp, !bar)
-                if (bar) music?.let { NowPlayingBar(it) }
+    // The banner takes the status bar's inset, so what it pushes down does not pad for it again.
+    val banner = nav.invites.banner
+    Column {
+        banner?.let { TogetherBanner(it) }
+        val below =
+            if (banner == null) Modifier
+            else Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+        if (LocalWidth.current.bottomBar) {
+            Column(Modifier.weight(1f).then(below)) {
+                Destination(tab, route, Modifier.weight(1f), 16.dp, true)
+                if (bar) music?.let { MiniPlayer(it) }
+                BottomBar(tabs, tab, select)
+            }
+        } else {
+            Row(Modifier.weight(1f).then(below)) {
+                Rail(tabs, tab, select)
+                VerticalDivider(color = Palette.divider)
+                Column(Modifier.weight(1f)) {
+                    Destination(tab, route, Modifier.weight(1f), 24.dp, !bar)
+                    if (bar) music?.let { NowPlayingBar(it) }
+                }
             }
         }
     }

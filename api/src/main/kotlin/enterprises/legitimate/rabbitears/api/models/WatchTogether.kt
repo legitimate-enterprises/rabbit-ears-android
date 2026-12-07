@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.WatchTogetherKind
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherMember
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherStatus
 
@@ -37,13 +38,16 @@ import kotlinx.serialization.encoding.Encoder
 /**
  * @param id
  * @param itemId
+ * @param kind
+ * @param title The title's name, as Dune in Helga started a Watch Together for Dune.
  * @param status
- * @param members The host, then the guest once joined.
- * @param joinBy The end of the 5-minute window to join.
- * @param joinMsLeft Milliseconds of the window left at serverTime, for the m:ss countdown without trusting the client's clock.
+ * @param started A member has played. Until then it is a lobby.
+ * @param members Every member, the earliest to join first.
+ * @param joinBy Five minutes after it opened. Nothing ends then; kept for clients written before lobbies.
+ * @param joinMsLeft Milliseconds to joinBy at serverTime while waiting, else 0.
  * @param playing
  * @param positionMs The shared position at serverTime.
- * @param version Rises on every join, play, pause, seek and end.
+ * @param version Rises on every join, leave, play, pause, seek and end.
  * @param serverTime When the server answered.
  * @param openedAt
  * @param serverTimeMs serverTime in Unix milliseconds, for estimating the offset from the server's clock.
@@ -52,6 +56,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param pausedById Who paused last, while paused, as Helga paused.
  * @param pausedByName
  * @param endedAt
+ * @param endedById The member who ended it for all, as Helga ended Watch Together.
+ * @param endedByName
  */
 @Serializable
 
@@ -63,19 +69,32 @@ data class WatchTogether (
     @SerialName(value = "itemId")
     val itemId: kotlin.String,
 
+    @Contextual @SerialName(value = "kind")
+    val kind: WatchTogetherKind,
+
+    /* The title's name, as Dune in Helga started a Watch Together for Dune. */
+    @SerialName(value = "title")
+    val title: kotlin.String,
+
     @Contextual @SerialName(value = "status")
     val status: WatchTogetherStatus,
 
-    /* The host, then the guest once joined. */
+    /* A member has played. Until then it is a lobby. */
+    @SerialName(value = "started")
+    val started: kotlin.Boolean,
+
+    /* Every member, the earliest to join first. */
     @SerialName(value = "members")
     val members: kotlin.collections.List<WatchTogetherMember>,
 
-    /* The end of the 5-minute window to join. */
+    /* Five minutes after it opened. Nothing ends then; kept for clients written before lobbies. */
     @Contextual @SerialName(value = "joinBy")
+    @Deprecated(message = "This property is deprecated.")
     val joinBy: java.time.OffsetDateTime,
 
-    /* Milliseconds of the window left at serverTime, for the m:ss countdown without trusting the client's clock. */
+    /* Milliseconds to joinBy at serverTime while waiting, else 0. */
     @SerialName(value = "joinMsLeft")
+    @Deprecated(message = "This property is deprecated.")
     val joinMsLeft: kotlin.Long,
 
     @SerialName(value = "playing")
@@ -85,7 +104,7 @@ data class WatchTogether (
     @SerialName(value = "positionMs")
     val positionMs: kotlin.Long,
 
-    /* Rises on every join, play, pause, seek and end. */
+    /* Rises on every join, leave, play, pause, seek and end. */
     @SerialName(value = "version")
     val version: kotlin.Int,
 
@@ -116,7 +135,14 @@ data class WatchTogether (
     val pausedByName: kotlin.String? = null,
 
     @Contextual @SerialName(value = "endedAt")
-    val endedAt: java.time.OffsetDateTime? = null
+    val endedAt: java.time.OffsetDateTime? = null,
+
+    /* The member who ended it for all, as Helga ended Watch Together. */
+    @SerialName(value = "endedById")
+    val endedById: kotlin.String? = null,
+
+    @SerialName(value = "endedByName")
+    val endedByName: kotlin.String? = null
 
 ) {
 

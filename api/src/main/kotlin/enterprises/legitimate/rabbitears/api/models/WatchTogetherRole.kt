@@ -29,6 +29,8 @@ import kotlinx.serialization.Serializable
 
 
 /**
+ * Members have no roles. host is the earliest member and guest every other, for clients written before lobbies.
+ *
  * Values: host,guest
  */
 @Serializable

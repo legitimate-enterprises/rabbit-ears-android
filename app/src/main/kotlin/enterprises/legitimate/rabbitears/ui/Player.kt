@@ -106,6 +106,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import enterprises.legitimate.rabbitears.ExoOutput
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.SystemCapabilities
+import enterprises.legitimate.rabbitears.api.apis.TogetherApi.ScopeLeaveWatchTogether
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackSession
 import enterprises.legitimate.rabbitears.api.models.Station
@@ -184,22 +185,40 @@ private fun PlayerScreen(route: Route.Player) {
     val next =
         remember(catalog) { if (route.run == null) catalog.nextEpisode(route.itemId)?.id else null }
     val nextId = upcoming?.itemId ?: next
-    // In sync, play, pause and seek go through Watch together, which then moves this player.
+    // In a Watch together, play, pause and seek go through it, which then moves this player.
     val together = nav.together(route.itemId)
     val synced = together?.inSync == true
     val ready = model.stream != null
     LaunchedEffect(synced, ready) { if (synced && ready) together?.attach(output) }
-    // Polls while waiting too, once this device asked another of the profile's to watch together.
-    var handed by remember { mutableStateOf(false) }
-    LaunchedEffect(synced, handed) { if (synced || handed) together?.run() }
-    DisposableEffect(together) { onDispose { together?.detach() } }
-    // Closing leaves a Watch together in sync, which ends it for both: no player would follow it.
-    val close = {
-        if (synced) sessions.launch { together?.leave() }
+    LaunchedEffect(synced) { if (synced) together?.run() }
+    DisposableEffect(together) {
+        together?.onLeft = { nav.app.live.notice = it }
+        together?.onEnded = { notice ->
+            nav.back()
+            notice?.let { nav.app.live.notice = it }
+        }
+        onDispose {
+            together?.onLeft = null
+            together?.onEnded = null
+            together?.detach()
+        }
+    }
+    val leave = { reach: ScopeLeaveWatchTogether ->
+        sessions.launch { together?.leave(reach) }
         nav.back()
+    }
+    // With others still in it, closing asks first; alone in it, closing leaves it.
+    var leaving by remember { mutableStateOf(false) }
+    val close: () -> Unit = {
+        when {
+            !synced -> nav.back()
+            together?.asksOnLeave == true -> leaving = true
+            else -> leave(ScopeLeaveWatchTogether.self)
+        }
     }
     val playNext = {
         nextId?.let {
+            if (synced) sessions.launch { together?.leave(ScopeLeaveWatchTogether.self) }
             nav.back()
             nav.play(it, run = upcoming)
         }
@@ -245,7 +264,6 @@ private fun PlayerScreen(route: Route.Player) {
                 scope.launch {
                     val opened = together?.open(session.id) == true
                     if (!isActive) return@launch
-                    handed = opened
                     if (opened) begin(session.positionMs) else nav.back()
                 }
             },
@@ -276,9 +294,10 @@ private fun PlayerScreen(route: Route.Player) {
         nav.back()
         nav.play(next.itemId, title = next.title, run = next.run, editionId = next.editionId)
     }
-    // At the end Up next offers what follows; with nothing next, or in a Watch together, it closes.
+    // At the end Up next offers what follows; with nothing next it closes, and in a Watch together
+    // it ends it for all and closes.
     output.onEnded = {
-        if (together?.current != null) close()
+        if (synced) leave(ScopeLeaveWatchTogether.everyone)
         else
             scope.launch {
                 val next =
@@ -428,7 +447,13 @@ private fun PlayerScreen(route: Route.Player) {
                 sync =
                     together
                         ?.takeIf { synced }
-                        ?.let { t -> { SyncChip(t.partnerName) { scope.launch { t.leave() } } } },
+                        ?.let { t ->
+                            {
+                                SyncChip(t.syncLabel) {
+                                    scope.launch { t.leave(ScopeLeaveWatchTogether.self) }
+                                }
+                            }
+                        },
                 onCommit = seek,
                 onToggle = {
                     if (synced)
@@ -447,12 +472,11 @@ private fun PlayerScreen(route: Route.Player) {
                 onNext = { playNext() },
             )
         }
-        if (fade > 0f && !pip)
+        if (!pip)
             together?.pausedNotice?.let {
                 Text(
                     it,
                     Modifier.align(Alignment.Center)
-                        .alpha(fade)
                         .offset(y = (-68).dp)
                         .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
                         .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -484,6 +508,15 @@ private fun PlayerScreen(route: Route.Player) {
             }
         model.error?.let { ErrorCard(it) { nav.back() } }
     }
+    if (leaving && synced)
+        together?.let { t ->
+            LeavingSheet(
+                t.leavingBody,
+                keep = { leaving = false },
+                leave = { leave(ScopeLeaveWatchTogether.self) },
+                endForAll = { leave(ScopeLeaveWatchTogether.everyone) },
+            )
+        }
 }
 
 /**

@@ -24,6 +24,9 @@
 package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.PlanEntry
+import enterprises.legitimate.rabbitears.api.models.Platform
+import enterprises.legitimate.rabbitears.api.models.SessionEndReason
+import enterprises.legitimate.rabbitears.api.models.SessionPlaying
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -34,20 +37,46 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
+ * A playback session as admins see it. The facts a device reports (clientIp, paused, the telemetry fields) are its latest report; the telemetry fields are absent once the session has ended. The stream fields describe the plan entry in use and are absent when none is left. 
+ *
  * @param id
  * @param deviceId
- * @param accountId
- * @param itemId
+ * @param deviceAccountId The adult signed in on the device (Device.accountId); accountId is the profile playing, which may be another.
+ * @param deviceName
+ * @param platform
+ * @param accountId The profile playing.
+ * @param itemId What plays: on a station, the program on air.
  * @param mediaFileId
+ * @param playing
  * @param positionMs
+ * @param paused As the device's last position report said; false until one says paused.
  * @param currentEntry Position of the plan entry in use.
  * @param plan
  * @param encoder Video encoder of the entry in use; none for direct play and copied video.
  * @param startedAt
  * @param createdAt
  * @param modifiedAt
+ * @param deviceModel The device's hardware (Device.model), as it last reported it; absent when never reported.
+ * @param appVersion The device's app version (Device.appVersion), as it last reported it; absent when never reported.
+ * @param durationMs The file's length; absent when unknown.
+ * @param clientIp The address the device last reached the server from, as the same-network rule reads it: behind a reverse proxy on the server's host, the address the proxy forwarded for. Absent for a session started before the server recorded it.
+ * @param local The server treats the device as on its own network, as decided when the session started or its network path last changed. Absent for a session started before the server recorded it.
+ * @param pauseChangedAt When a position report last changed paused; absent while it never has.
+ * @param measuredBitrateBps Telemetry: the throughput the player measured, bits per second.
+ * @param bufferMs Telemetry: how far ahead the player holds.
+ * @param stallCount Telemetry: the stalls the player counted in this session.
+ * @param rungHeight Telemetry: the height of the variant the player is on.
+ * @param rungBitrateBps Telemetry: that variant's bits per second.
+ * @param telemetryAt When the latest telemetry arrived.
+ * @param videoWidth The best rung of the entry in use; absent for audio.
+ * @param videoHeight The best rung of the entry in use; absent for audio.
+ * @param videoCodec ffprobe name of the video codec delivered, such as h264 or hevc; absent for audio.
+ * @param audioCodec ffprobe name of the audio codec delivered, such as aac or eac3; absent without audio.
+ * @param bitrateBps The best rung's bits per second, as planned; absent when unknown.
  * @param transcodeReason Why the entry in use is not direct play. Known only for sessions this server process started.
  * @param endedAt
+ * @param endReason
+ * @param endMessage What the admin who ended it said to its viewer.
  */
 @Serializable
 
@@ -59,17 +88,36 @@ data class Session (
     @SerialName(value = "deviceId")
     val deviceId: kotlin.String,
 
+    /* The adult signed in on the device (Device.accountId); accountId is the profile playing, which may be another. */
+    @SerialName(value = "deviceAccountId")
+    val deviceAccountId: kotlin.String,
+
+    @SerialName(value = "deviceName")
+    val deviceName: kotlin.String,
+
+    @Contextual @SerialName(value = "platform")
+    val platform: Platform,
+
+    /* The profile playing. */
     @SerialName(value = "accountId")
     val accountId: kotlin.String,
 
+    /* What plays: on a station, the program on air. */
     @SerialName(value = "itemId")
     val itemId: kotlin.String,
 
     @SerialName(value = "mediaFileId")
     val mediaFileId: kotlin.String,
 
+    @SerialName(value = "playing")
+    val playing: SessionPlaying,
+
     @SerialName(value = "positionMs")
     val positionMs: kotlin.Long,
+
+    /* As the device's last position report said; false until one says paused. */
+    @SerialName(value = "paused")
+    val paused: kotlin.Boolean,
 
     /* Position of the plan entry in use. */
     @SerialName(value = "currentEntry")
@@ -91,12 +139,87 @@ data class Session (
     @Contextual @SerialName(value = "modifiedAt")
     val modifiedAt: java.time.OffsetDateTime,
 
+    /* The device's hardware (Device.model), as it last reported it; absent when never reported. */
+    @SerialName(value = "deviceModel")
+    val deviceModel: kotlin.String? = null,
+
+    /* The device's app version (Device.appVersion), as it last reported it; absent when never reported. */
+    @SerialName(value = "appVersion")
+    val appVersion: kotlin.String? = null,
+
+    /* The file's length; absent when unknown. */
+    @SerialName(value = "durationMs")
+    val durationMs: kotlin.Long? = null,
+
+    /* The address the device last reached the server from, as the same-network rule reads it: behind a reverse proxy on the server's host, the address the proxy forwarded for. Absent for a session started before the server recorded it. */
+    @SerialName(value = "clientIp")
+    val clientIp: kotlin.String? = null,
+
+    /* The server treats the device as on its own network, as decided when the session started or its network path last changed. Absent for a session started before the server recorded it. */
+    @SerialName(value = "local")
+    val local: kotlin.Boolean? = null,
+
+    /* When a position report last changed paused; absent while it never has. */
+    @Contextual @SerialName(value = "pauseChangedAt")
+    val pauseChangedAt: java.time.OffsetDateTime? = null,
+
+    /* Telemetry: the throughput the player measured, bits per second. */
+    @SerialName(value = "measuredBitrateBps")
+    val measuredBitrateBps: kotlin.Long? = null,
+
+    /* Telemetry: how far ahead the player holds. */
+    @SerialName(value = "bufferMs")
+    val bufferMs: kotlin.Long? = null,
+
+    /* Telemetry: the stalls the player counted in this session. */
+    @SerialName(value = "stallCount")
+    val stallCount: kotlin.Int? = null,
+
+    /* Telemetry: the height of the variant the player is on. */
+    @SerialName(value = "rungHeight")
+    val rungHeight: kotlin.Int? = null,
+
+    /* Telemetry: that variant's bits per second. */
+    @SerialName(value = "rungBitrateBps")
+    val rungBitrateBps: kotlin.Long? = null,
+
+    /* When the latest telemetry arrived. */
+    @Contextual @SerialName(value = "telemetryAt")
+    val telemetryAt: java.time.OffsetDateTime? = null,
+
+    /* The best rung of the entry in use; absent for audio. */
+    @SerialName(value = "videoWidth")
+    val videoWidth: kotlin.Int? = null,
+
+    /* The best rung of the entry in use; absent for audio. */
+    @SerialName(value = "videoHeight")
+    val videoHeight: kotlin.Int? = null,
+
+    /* ffprobe name of the video codec delivered, such as h264 or hevc; absent for audio. */
+    @SerialName(value = "videoCodec")
+    val videoCodec: kotlin.String? = null,
+
+    /* ffprobe name of the audio codec delivered, such as aac or eac3; absent without audio. */
+    @SerialName(value = "audioCodec")
+    val audioCodec: kotlin.String? = null,
+
+    /* The best rung's bits per second, as planned; absent when unknown. */
+    @SerialName(value = "bitrateBps")
+    val bitrateBps: kotlin.Long? = null,
+
     /* Why the entry in use is not direct play. Known only for sessions this server process started. */
     @SerialName(value = "transcodeReason")
     val transcodeReason: kotlin.String? = null,
 
     @Contextual @SerialName(value = "endedAt")
-    val endedAt: java.time.OffsetDateTime? = null
+    val endedAt: java.time.OffsetDateTime? = null,
+
+    @Contextual @SerialName(value = "endReason")
+    val endReason: SessionEndReason? = null,
+
+    /* What the admin who ended it said to its viewer. */
+    @SerialName(value = "endMessage")
+    val endMessage: kotlin.String? = null
 
 ) {
 

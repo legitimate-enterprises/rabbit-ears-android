@@ -29,7 +29,7 @@ import kotlinx.serialization.Serializable
 
 
 /**
- * waiting until a second profile joins or the 5-minute window passes; joined once one has; ended when either leaves, the window passes unjoined, or no member has polled for 60 seconds. 
+ * waiting with one member; joined with two or more; ended when a member ends it for all, its last member leaves, or no member has polled for 60 seconds. Whether it plays yet is `started`. 
  *
  * Values: waiting,joined,ended
  */

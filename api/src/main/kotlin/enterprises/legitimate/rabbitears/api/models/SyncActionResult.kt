@@ -35,7 +35,7 @@ import kotlinx.serialization.encoding.Encoder
 /**
  * @param id
  * @param result
- * @param code With rejected, an Error code the operation answered, or not_replayable or unsupported_version, as replaySyncActions describes. Not an enum, so a later server may add codes.
+ * @param code With rejected, an Error code the operation answered, or not_replayable, pin_required or unsupported_version, as replaySyncActions describes. Not an enum, so a later server may add codes.
  * @param message With rejected, the Error message.
  */
 @Serializable
@@ -48,7 +48,7 @@ data class SyncActionResult (
     @SerialName(value = "result")
     val result: SyncActionResult.Result,
 
-    /* With rejected, an Error code the operation answered, or not_replayable or unsupported_version, as replaySyncActions describes. Not an enum, so a later server may add codes. */
+    /* With rejected, an Error code the operation answered, or not_replayable, pin_required or unsupported_version, as replaySyncActions describes. Not an enum, so a later server may add codes. */
     @SerialName(value = "code")
     val code: kotlin.String? = null,
 

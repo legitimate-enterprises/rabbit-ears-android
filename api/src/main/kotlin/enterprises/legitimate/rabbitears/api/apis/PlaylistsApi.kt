@@ -1705,7 +1705,7 @@ open class PlaylistsApi(basePath: kotlin.String = defaultBasePath, client: Call.
     /**
      * GET /profiles/{profileId}/share-candidates
      * Who the adult may share a playlist with, by name.
-     * The people the adult sees on the calling device: whoever has joined, and is not revoked, of every household the adult is in, their kids included, and, off a TV, their friends. A kid&#39;s profile, or any while a kid is active, answers 403. 
+     * The people the adult sees: whoever has joined, and is not revoked, of every household the adult is in, their kids included, and their friends. A kid&#39;s profile, or any while a kid is active, answers 403. 
      * @param profileId 
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -1739,7 +1739,7 @@ open class PlaylistsApi(basePath: kotlin.String = defaultBasePath, client: Call.
     /**
      * GET /profiles/{profileId}/share-candidates
      * Who the adult may share a playlist with, by name.
-     * The people the adult sees on the calling device: whoever has joined, and is not revoked, of every household the adult is in, their kids included, and, off a TV, their friends. A kid&#39;s profile, or any while a kid is active, answers 403. 
+     * The people the adult sees: whoever has joined, and is not revoked, of every household the adult is in, their kids included, and their friends. A kid&#39;s profile, or any while a kid is active, answers 403. 
      * @param profileId 
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
