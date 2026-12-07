@@ -32,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,10 +54,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.Discovery
-import enterprises.legitimate.rabbitears.FoundServer
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.AppModel
+import enterprises.legitimate.rabbitears.kit.FoundServers
 import enterprises.legitimate.rabbitears.kit.ServerAddress
 import enterprises.legitimate.rabbitears.kit.ServerCheck
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
@@ -83,8 +82,8 @@ fun SignIn(app: AppModel) {
     var chosen by remember { mutableStateOf<ServerCheck?>(null) }
     var checking by remember { mutableStateOf<Job?>(null) }
     var asking by remember { mutableStateOf<ServerCheck?>(null) }
-    val found = remember { mutableStateListOf<FoundServer>() }
     val scope = rememberCoroutineScope()
+    val found = remember { FoundServers(scope) }
     val context = LocalContext.current
 
     var allowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 37) }
@@ -98,10 +97,7 @@ fun SignIn(app: AppModel) {
     }
     if (allowed)
         DisposableEffect(Unit) {
-            val discovery =
-                Discovery(context) { server ->
-                    if (found.none { it.endpoint == server.endpoint }) found += server
-                }
+            val discovery = Discovery(context, { found.found(it) }, found::lost)
             discovery.start()
             onDispose { discovery.stop() }
         }
@@ -181,9 +177,10 @@ fun SignIn(app: AppModel) {
         )
         if (error?.offersTryAgain == true)
             TextButton(::check) { Text("Try again", color = Palette.accent) }
-        if (found.isNotEmpty())
+        val listed = found.listed
+        if (listed.isNotEmpty())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                found.forEach { s ->
+                listed.forEach { s ->
                     Chip(s.name, chosen?.endpoint == s.endpoint) {
                         edit(s.endpoint.typed)
                         check()

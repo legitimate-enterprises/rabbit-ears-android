@@ -1,6 +1,9 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.Health
 import java.net.URI
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
 
 /** Where the Rabbit Ears server is reached: scheme, host and port, no path. */
 data class ServerEndpoint(val base: String) {
@@ -54,6 +57,23 @@ data class ServerEndpoint(val base: String) {
             return if (port == (if (encrypted) 443 else DEFAULT_PORT)) uri.host
             else "${uri.host}:$port"
         }
+
+    /**
+     * The server's answer here to a request for its health: the only request sent, with no
+     * credential and no redirect followed, given up after [patienceMs].
+     */
+    suspend fun health(client: OkHttpClient, patienceMs: Long): Health =
+        Api(
+                this,
+                null,
+                client
+                    .newBuilder()
+                    .callTimeout(patienceMs, TimeUnit.MILLISECONDS)
+                    .followRedirects(false)
+                    .followSslRedirects(false)
+                    .build(),
+            )
+            .call { system.getHealth() }
 
     val encrypted: Boolean
         get() = base.startsWith("https://")

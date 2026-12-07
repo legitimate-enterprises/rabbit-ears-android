@@ -5,18 +5,25 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Handler
 import android.os.Looper
+import enterprises.legitimate.rabbitears.kit.FoundServer
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
 
-data class FoundServer(val name: String, val endpoint: ServerEndpoint)
-
 /**
- * Browses for servers advertising `_rabbit-ears._tcp` and reports each one it resolves, on the main
- * thread. Resolves run one at a time because older NsdManager rejects concurrent ones.
+ * Browses for servers advertising `_rabbit-ears._tcp` and reports each one it resolves, and the
+ * name of each one lost, on the main thread. Resolves run one at a time because older NsdManager
+ * rejects concurrent ones.
  */
-class Discovery(context: Context, private val onFound: (FoundServer) -> Unit) {
+class Discovery(
+    context: Context,
+    private val onFound: (FoundServer) -> Unit,
+    private val onLost: (name: String) -> Unit,
+) {
     private val nsd = context.getSystemService(NsdManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private val queue = ArrayDeque<NsdServiceInfo>()
+    // Names found and not lost since; a resolve that ends after its service was lost reports
+    // nothing.
+    private val present = mutableSetOf<String>()
     private var resolving = false
     private var running = false
 
@@ -26,7 +33,9 @@ class Discovery(context: Context, private val onFound: (FoundServer) -> Unit) {
                 main.post { enqueue(info) }
             }
 
-            override fun onServiceLost(info: NsdServiceInfo) = Unit
+            override fun onServiceLost(info: NsdServiceInfo) {
+                main.post { lose(info.serviceName) }
+            }
 
             override fun onDiscoveryStarted(type: String) = Unit
 
@@ -49,11 +58,19 @@ class Discovery(context: Context, private val onFound: (FoundServer) -> Unit) {
         if (running) runCatching { nsd.stopServiceDiscovery(browse) }
         running = false
         queue.clear()
+        present.clear()
     }
 
     private fun enqueue(info: NsdServiceInfo) {
+        present += info.serviceName
         queue.addLast(info)
         next()
+    }
+
+    private fun lose(name: String) {
+        present -= name
+        queue.removeAll { it.serviceName == name }
+        onLost(name)
     }
 
     @Suppress("DEPRECATION") // resolveService and host are the calls every supported release has.
@@ -69,10 +86,10 @@ class Discovery(context: Context, private val onFound: (FoundServer) -> Unit) {
                     val host = resolved.host?.hostAddress?.takeIf { '%' !in it }
                     main.post {
                         resolving = false
-                        if (host != null && running)
+                        if (host != null && running && info.serviceName in present)
                             onFound(
                                 FoundServer(
-                                    resolved.serviceName,
+                                    info.serviceName,
                                     ServerEndpoint.of(host, resolved.port),
                                 ),
                             )

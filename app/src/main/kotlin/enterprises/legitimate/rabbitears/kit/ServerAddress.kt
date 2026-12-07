@@ -3,7 +3,6 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.models.Health
 import enterprises.legitimate.rabbitears.kit.AppError.NoServer
 import java.net.URI
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 
@@ -39,29 +38,22 @@ data class ServerAddress(val host: String, val port: Int? = null) {
      * @throws NoServer when there is no server to use, by the kind of failure TLS met.
      */
     suspend fun find(client: OkHttpClient, tlsOnly: Boolean = false): ServerCheck {
-        val quick =
-            client
-                .newBuilder()
-                .callTimeout(PATIENCE_MS, TimeUnit.MILLISECONDS)
-                .followRedirects(false)
-                .followSslRedirects(false)
-                .build()
         val why =
             try {
-                val secure = health(https, quick)
-                return public(https, secure, quick) ?: ServerCheck(https, secure.name)
+                val secure = health(https, client)
+                return public(https, secure, client) ?: ServerCheck(https, secure.name)
             } catch (e: NoServer) {
                 e
             }
         if (why.kind == NoServer.Kind.NotFound || tlsOnly) throw why
         val plain =
             try {
-                health(http, quick)
+                health(http, client)
             } catch (_: NoServer) {
                 throw why
             }
         if (!http.isLocalNetwork) throw NoServer(NoServer.Kind.NoSecureConnection, text)
-        return public(http, plain, quick) ?: ServerCheck(http, plain.name, allowed = false)
+        return public(http, plain, client) ?: ServerCheck(http, plain.name, allowed = false)
     }
 
     /** Null keeps [found]: it is not local, it reports no https public address, or that fails. */
@@ -83,7 +75,7 @@ data class ServerAddress(val host: String, val port: Int? = null) {
 
     private suspend fun health(endpoint: ServerEndpoint, client: OkHttpClient): Health =
         try {
-            Api(endpoint, null, client).call { system.getHealth() }
+            endpoint.health(client, PATIENCE_MS)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
