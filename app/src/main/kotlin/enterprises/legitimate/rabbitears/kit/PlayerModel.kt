@@ -499,7 +499,7 @@ class PlayerModel(
             // An answer that lands after close, or after its session was left, must not bring
             // the player back.
             if (stopped || stream?.sessionId != session) return
-            if (update.action == PlaybackUpdate.Action.restart || api.endpoint.home.moved)
+            if (update.action == PlaybackUpdate.Action.restart || api.endpoint.streamMoved)
                 load(update.stream, play = !output.isPaused)
             else stream = update.stream
         } catch (e: CancellationException) {

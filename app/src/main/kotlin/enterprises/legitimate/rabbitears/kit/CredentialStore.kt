@@ -7,7 +7,17 @@ import enterprises.legitimate.rabbitears.api.models.LibraryKind
  * between launches.
  */
 interface CredentialStore {
+    /**
+     * The address signed in at, which keys what this device keeps for the session; [serverAddress]
+     * is where the server was last reached when that moved.
+     */
     var server: String?
+    /** Where the server signed in to was last found, when not at [server]; a hint. */
+    var serverAddress: String?
+    /** The server's id, from its Me's serverKey. */
+    var serverId: String?
+    /** The SHA-256 of the server's public key, from its Me's serverKey. */
+    var serverPin: String?
     /** What [server] last called itself. */
     var serverName: String?
     /** The IANA zone [server] last said it keeps local time in. */
@@ -33,6 +43,8 @@ interface CredentialStore {
     fun plainHttp(server: String): Boolean
 
     fun allowPlainHttp(server: String)
+
+    fun forgetPlainHttp(server: String)
 }
 
 /**

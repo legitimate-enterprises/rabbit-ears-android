@@ -4,6 +4,9 @@ import enterprises.legitimate.rabbitears.api.models.LibraryKind
 
 class MemoryCredentialStore : CredentialStore {
     override var server: String? = null
+    override var serverAddress: String? = null
+    override var serverId: String? = null
+    override var serverPin: String? = null
     override var serverName: String? = null
     override var serverZone: String? = null
     override var serverPublicUrl: String? = null
@@ -31,5 +34,9 @@ class MemoryCredentialStore : CredentialStore {
 
     override fun allowPlainHttp(server: String) {
         plain += server
+    }
+
+    override fun forgetPlainHttp(server: String) {
+        plain -= server
     }
 }

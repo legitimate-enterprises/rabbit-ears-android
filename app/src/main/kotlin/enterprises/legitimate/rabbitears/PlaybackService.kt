@@ -2,6 +2,8 @@ package enterprises.legitimate.rabbitears
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Process
 import androidx.annotation.OptIn
@@ -10,10 +12,10 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
@@ -24,12 +26,15 @@ import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import enterprises.legitimate.rabbitears.kit.Api
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.AutoLibrary
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
 import enterprises.legitimate.rabbitears.kit.StationsModel
+import java.io.IOException
+import java.util.concurrent.Executors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -118,16 +123,12 @@ class PlaybackService : MediaLibraryService() {
                     startPositionMs: Long,
                 ) = start(mediaItems.getOrNull(startIndex))
             }
-        // Album art is behind the device token, which changes with each sign-in and goes only to
-        // the signed-in server.
         val art =
-            ResolvingDataSource.Factory(
-                DefaultHttpDataSource.Factory().setDefaultRequestProperties(Api.clientHeaders),
-            ) { spec ->
-                spec.withAdditionalHeaders(
-                    app.app.api?.authorization(spec.uri.toString()).orEmpty(),
+            DataSourceBitmapLoader.Builder(this)
+                .setDataSourceFactory(
+                    DefaultHttpDataSource.Factory().setDefaultRequestProperties(Api.clientHeaders),
                 )
-            }
+                .build()
         session =
             MediaLibrarySession.Builder(this, player, Callback())
                 .setSessionActivity(
@@ -138,11 +139,7 @@ class PlaybackService : MediaLibraryService() {
                         PendingIntent.FLAG_IMMUTABLE,
                     ),
                 )
-                .setBitmapLoader(
-                    CacheBitmapLoader(
-                        DataSourceBitmapLoader.Builder(this).setDataSourceFactory(art).build(),
-                    ),
-                )
+                .setBitmapLoader(CacheBitmapLoader(ServerArt(art) { app.app.api }))
                 .build()
         watch = app.scope.launch { snapshotFlow { app.music?.station != null }.collect(::offer) }
     }
@@ -305,5 +302,28 @@ class PlaybackService : MediaLibraryService() {
         /** Whether the service is up; it is started once, from the foreground. */
         var running = false
             private set
+    }
+}
+
+/**
+ * Album art from the signed-in server is behind the device token, so it is fetched through the
+ * session's own client, which takes it wherever the server is reached and trusts only its key; art
+ * from anywhere else goes through [other], without the token.
+ */
+@OptIn(UnstableApi::class)
+private class ServerArt(
+    private val other: DataSourceBitmapLoader,
+    private val signedIn: () -> Api?,
+) : BitmapLoader by other {
+    private val fetching = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
+
+    override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
+        val api =
+            signedIn()?.takeIf { it.endpoint.serves(uri.toString()) }
+                ?: return other.loadBitmap(uri)
+        return fetching.submit<Bitmap> {
+            val bytes = api.bytes(uri.toString()).body ?: throw IOException("No art at $uri")
+            other.decodeBitmap(bytes).get()
+        }
     }
 }

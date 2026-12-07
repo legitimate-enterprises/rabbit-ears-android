@@ -158,12 +158,12 @@ class HomeLinkTest {
     fun aStreamHasMovedOnceACheckFindsAnotherAddressThanItWasResolvedAt() = runBlocking {
         check()
         endpoint.resolveStream(stream)
-        assertFalse(endpoint.home.moved)
+        assertFalse(endpoint.streamMoved)
         LocalChecks.serve(server, emptyList())
         check(force = true)
-        assertTrue(endpoint.home.moved)
+        assertTrue(endpoint.streamMoved)
         assertEquals("http://media.example.com:8477$stream", endpoint.resolveStream(stream))
-        assertFalse(endpoint.home.moved)
+        assertFalse(endpoint.streamMoved)
     }
 
     @Test

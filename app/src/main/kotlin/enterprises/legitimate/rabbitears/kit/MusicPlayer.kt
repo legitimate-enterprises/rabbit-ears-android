@@ -253,7 +253,7 @@ class MusicPlayer(
         try {
             val update = api.call { playback.reportPlaybackEvent(session, event) }
             if (stream?.sessionId != session) return
-            if (update.action == PlaybackUpdate.Action.restart || api.endpoint.home.moved)
+            if (update.action == PlaybackUpdate.Action.restart || api.endpoint.streamMoved)
                 load(update.stream, song)
             else stream = update.stream
         } catch (_: Exception) {

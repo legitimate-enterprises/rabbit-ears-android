@@ -104,7 +104,11 @@ class ServerCheckTest {
         assertEquals("Home Media", found.name)
         assertFalse(found.allowed)
         assertEquals(
-            listOf(get("https://192.168.1.20"), get("http://192.168.1.20:8477")),
+            listOf(
+                get("https://192.168.1.20"),
+                get("https://192.168.1.20:8477"),
+                get("http://192.168.1.20:8477"),
+            ),
             asked,
         )
         assertEquals("Rabbit Ears", app.placeName("192.168.1.20"))
@@ -159,7 +163,11 @@ class ServerCheckTest {
             app.check("192.168.1.20:9000").endpoint,
         )
         assertEquals(
-            listOf(get("https://192.168.1.20:9000"), get("http://192.168.1.20:9000")),
+            listOf(
+                get("https://192.168.1.20:9000"),
+                get("https://192.168.1.20:9000"),
+                get("http://192.168.1.20:9000"),
+            ),
             asked,
         )
 
@@ -183,6 +191,7 @@ class ServerCheckTest {
             listOf(
                 get("https://media.example.com"),
                 get("https://192.168.1.20"),
+                get("https://192.168.1.20:8477"),
                 get("http://192.168.1.20:8477"),
             ),
             asked,
@@ -276,6 +285,7 @@ class ServerCheckTest {
         assertEquals(
             listOf(
                 get("https://192.168.1.20"),
+                get("https://192.168.1.20:8477"),
                 get("http://192.168.1.20:8477"),
                 get("https://media.example.com"),
             ),
@@ -283,7 +293,7 @@ class ServerCheckTest {
         )
         assertEquals("Media", app.placeName(found.endpoint.typed))
         app.signIn(found.endpoint.typed, "a@example.com", "pw")
-        assertEquals("POST https://media.example.com/api/v2/auth/sign-in", asked[3])
+        assertEquals("POST https://media.example.com/api/v2/auth/sign-in", asked[4])
         assertEquals("https://media.example.com", store.server)
     }
 

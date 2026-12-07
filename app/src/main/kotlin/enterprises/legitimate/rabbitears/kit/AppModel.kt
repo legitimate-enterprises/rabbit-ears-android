@@ -38,7 +38,53 @@ class AppModel(
     private val replicaDirectory: File? = null,
     /** The splash over each launch and each start of browsing. */
     val launching: LaunchProgress = LaunchProgress(),
+    /** Browses the local network for a server that moved; none rediscovers without it. */
+    private val browser: Browser? = null,
 ) {
+    init {
+        route()
+    }
+
+    /**
+     * Puts the stored session's route in place, for every token-carrying client of this process,
+     * the download worker's too.
+     */
+    private fun route() {
+        val key = store.server?.let(ServerEndpoint::parse)
+        ServerRoute.current = key?.let {
+            ServerRoute(
+                it,
+                store.serverAddress?.let(ServerEndpoint::parse) ?: it,
+                store.serverId,
+                store.serverPin,
+                browser?.let { b -> Rediscovery(b, http) },
+                moved = { at -> if (store.server == key.base) store.serverAddress = at.base },
+            )
+        }
+    }
+
+    /**
+     * The first Me with the server's key a session hears, as one stored before servers had keys
+     * does: its id and pin are kept, and a plain-http session moves to TLS with that pin, its
+     * opt-in dropped. A stored pin is never replaced.
+     */
+    private fun learnKey(me: Me) {
+        val key = me.serverKey ?: return
+        if (store.serverPin != null || store.token == null) return
+        store.serverId = key.serverId
+        store.serverPin = key.spkiSha256
+        store.server?.let(store::forgetPlainHttp)
+        route()
+    }
+
+    /**
+     * Goes back to a public server's own address after rediscovery found it on the local network,
+     * once that answers as the server, and reads Me again there.
+     */
+    suspend fun returnToPublic() {
+        if (ServerRoute.current?.returnToStored(http) == true && api != null) reload()
+    }
+
     /** [Phase.Unreachable] keeps the stored session: only the server's unauthorized signs out. */
     enum class Phase {
         Starting,
@@ -141,8 +187,9 @@ class AppModel(
     val householdName: String?
         get() = me?.let { it.household?.name ?: it.account.name }
 
+    /** Where the server was last reached, for the Server field. */
     val lastServer: String
-        get() = store.server.orEmpty()
+        get() = (store.serverAddress ?: store.server).orEmpty()
 
     /** What the server last called itself, stored so it shows before the network answers. */
     var serverName by mutableStateOf(store.serverName)
@@ -160,7 +207,7 @@ class AppModel(
         fun reached(endpoint: ServerEndpoint?) =
             endpoint != null && address?.reaches(endpoint) == true
         return checked?.takeIf { it.allowed && reached(it.endpoint) }?.name
-            ?: serverName?.takeIf { reached(store.server?.let(ServerEndpoint::parse)) }
+            ?: serverName?.takeIf { reached(ServerEndpoint.parse(lastServer)) }
             ?: "Rabbit Ears"
     }
 
@@ -182,7 +229,12 @@ class AppModel(
         val found = address.find(http, tlsOnly = store.server == address.https.base)
         val base = found.endpoint.base
         return found
-            .copy(allowed = found.allowed || store.plainHttp(base) || store.server == base)
+            .copy(
+                allowed =
+                    found.allowed ||
+                        store.plainHttp(base) ||
+                        (store.server == base && store.serverPin == null),
+            )
             .also { checked = it }
     }
 
@@ -229,6 +281,7 @@ class AppModel(
     suspend fun restore() {
         val server = store.server?.let(ServerEndpoint::parse)
         val token = store.token
+        route()
         if (server == null || token == null || !server.isSecure) {
             launching.start(emptyList())
             phase = Phase.SignedOut
@@ -409,23 +462,23 @@ class AppModel(
     }
 
     suspend fun signIn(server: String, email: String, password: String) {
-        val endpoint = secure(server)
+        val found = secure(server)
         val request = SignInRequest(email.trim(), password, deviceName, Platform.android)
         val result: SignInResult
         try {
-            result = Api(endpoint, null, http).call { auth.signIn(request) }
+            result = Api(found.endpoint, null, client(found)).call { auth.signIn(request) }
         } catch (e: Exception) {
             throw AppError.from(e)
         }
-        adopt(endpoint, result)
+        adopt(found, result)
     }
 
     /** Who an invite is for and who sent it, asked before any account exists. */
     suspend fun joinPreview(server: String, code: String): JoinPreview {
-        val endpoint = secure(server)
+        val found = secure(server)
         val canonical = JoinCode.normalize(code) ?: throw AppError.InviteInvalid
         return try {
-            Api(endpoint, null, http).call { auth.getJoin(canonical) }
+            Api(found.endpoint, null, client(found)).call { auth.getJoin(canonical) }
         } catch (e: Exception) {
             throw if (ApiError.from(e)?.status == 404) AppError.InviteInvalid else AppError.from(e)
         }
@@ -433,32 +486,48 @@ class AppModel(
 
     /** Creates the invited adult's account with the code, which it uses up, and signs in. */
     suspend fun acceptJoin(server: String, code: String, name: String, password: String) {
-        val endpoint = secure(server)
+        val found = secure(server)
         val canonical = JoinCode.normalize(code) ?: throw AppError.InviteInvalid
         val request = AcceptRequest(name, password, deviceName, Platform.android)
         val result: SignInResult
         try {
-            result = Api(endpoint, null, http).call { auth.acceptJoin(canonical, request) }
+            result =
+                Api(found.endpoint, null, client(found)).call {
+                    auth.acceptJoin(canonical, request)
+                }
         } catch (e: Exception) {
             throw if (ApiError.from(e)?.status == 404) AppError.InviteInvalid else AppError.from(e)
         }
-        adopt(endpoint, result)
+        adopt(found, result)
     }
 
     /** The server a [check] of the address typed allows, the only place a credential is sent. */
-    private suspend fun secure(server: String): ServerEndpoint {
+    private suspend fun secure(server: String): ServerCheck {
         val found = check(server)
         if (!found.allowed) throw AppError.NotEncrypted
-        return found.endpoint
+        return found
     }
+
+    /** A client for what [found] allows: one trusting only the key it presented, when it did. */
+    private fun client(found: ServerCheck): OkHttpClient =
+        found.pin?.let { http.newBuilder().trusting(pinned(it)).build() } ?: http
 
     /**
      * Keeps the session a sign-in or join returned, then asks which household this device is in
-     * when the adult is in several, else who's watching.
+     * when the adult is in several, else who's watching. A LAN server's answer must name the key it
+     * presented, or nothing is kept; its session is keyed by its plain-http address, where streams
+     * go.
      */
-    private suspend fun adopt(endpoint: ServerEndpoint, result: SignInResult) {
+    private suspend fun adopt(found: ServerCheck, result: SignInResult) {
+        val key = result.me.serverKey
+        if (found.pin != null && key?.spkiSha256 != found.pin) throw AppError.KeyMismatch
+        val endpoint = if (found.pin != null) found.endpoint.plain else found.endpoint
         if (store.server != endpoint.base) nameServer(null)
         store.server = endpoint.base
+        store.serverAddress = null
+        store.serverId = key?.serverId
+        store.serverPin = key?.spkiSha256
+        route()
         store.token = result.token
         // A token the store does not keep is signed out at once: the next launch would find no
         // token and land on sign-in unexplained.
@@ -684,7 +753,12 @@ class AppModel(
      * device's unsent changes.
      */
     suspend fun reload() {
-        if (!offline) runCatching { signedIn().call { auth.getMe() } }.onSuccess { me = it }
+        if (!offline)
+            runCatching { signedIn().call { auth.getMe() } }
+                .onSuccess {
+                    learnKey(it)
+                    me = it
+                }
         me = me?.let { settled(it) }?.also(::keep)
         activeProfile = activeProfile?.let { active -> known(active.id) ?: active }
     }
@@ -807,6 +881,7 @@ class AppModel(
 
     /** Keeps the server's answer [me], whose household drops the downloads of profiles it lost. */
     private fun heard(me: Me) {
+        learnKey(me)
         keep(me)
         downloads?.prune(me)
     }

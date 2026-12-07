@@ -26,14 +26,21 @@ data class ServerAddress(val host: String, val port: Int? = null) {
             )
 
     /** Whether a check of this address can end at [endpoint]. */
-    fun reaches(endpoint: ServerEndpoint): Boolean = endpoint == https || endpoint == http
+    fun reaches(endpoint: ServerEndpoint): Boolean =
+        endpoint == https || endpoint == lan || endpoint == http
+
+    /** TLS at the port plain http is tried at, where a server's own key is trusted on first use. */
+    val lan: ServerEndpoint
+        get() = http.tls
 
     /**
      * Finds the server here, sending nothing but requests for its health and following no redirect:
-     * over TLS first, then, unless [tlsOnly] or the name does not exist, over plain http. Plain
-     * http is an answer only on the local network, where it waits for the person's opt-in; on a
-     * public host it only tells no secure connection apart from no server. A server found on the
-     * local network is found at its https public address instead once that answers its own check.
+     * over TLS with the platform's trust first, then, unless [tlsOnly] or the name does not exist,
+     * on the local network over TLS at [lan] trusting the key presented, and only when no TLS
+     * handshake gets that far, over plain http. Plain http is an answer only on the local network,
+     * where it waits for the person's opt-in; on a public host it only tells no secure connection
+     * apart from no server. A server found on the local network is found at its https public
+     * address instead once that answers its own check.
      *
      * @throws NoServer when there is no server to use, by the kind of failure TLS met.
      */
@@ -46,6 +53,18 @@ data class ServerAddress(val host: String, val port: Int? = null) {
                 e
             }
         if (why.kind == NoServer.Kind.NotFound || tlsOnly) throw why
+        if (lan.isLocalNetwork) {
+            val first = FirstKey()
+            try {
+                val keyed = health(lan, client.newBuilder().trusting(first).build())
+                first.pin?.let {
+                    return public(lan, keyed, client) ?: ServerCheck(lan, keyed.name, pin = it)
+                }
+            } catch (e: NoServer) {
+                // A server that answered TLS is never asked over plain http.
+                if (first.pin != null) throw e
+            }
+        }
         val plain =
             try {
                 health(http, client)
@@ -110,4 +129,6 @@ data class ServerCheck(
     val endpoint: ServerEndpoint,
     val name: String?,
     val allowed: Boolean = true,
+    /** The key a LAN server presented to the check, the only one trusted at [endpoint] after. */
+    val pin: String? = null,
 )

@@ -27,9 +27,41 @@ data class ServerEndpoint(val base: String) {
     val atHome: Boolean
         get() = isLocalNetwork || home.localBase != null
 
-    /** A stream's path as an absolute URL, at the server's own address once a check found one. */
+    /**
+     * A stream's path as an absolute URL, at the server's own address once a check found one, else
+     * where the server is reached now.
+     */
     fun resolveStream(path: String): String =
-        URI((home.stream() ?: base) + "/").resolve(path).toString()
+        URI(home.stream(reached.base) + "/").resolve(path).toString()
+
+    /** Whether the stream now playing was resolved at another address than one resolved now. */
+    val streamMoved: Boolean
+        get() = home.moved(reached.base)
+
+    /**
+     * Where the signed-in server at this address is reached now, which [ServerRoute] may have
+     * moved; this address otherwise.
+     */
+    val reached: ServerEndpoint
+        get() = ServerRoute.current?.takeIf { it.key == this }?.at ?: this
+
+    val host: String
+        get() = URI(base).host
+
+    /** The port, stated or the scheme's own. */
+    val port: Int
+        get() = URI(base).port.takeIf { it != -1 } ?: if (encrypted) 443 else 80
+
+    /** TLS at this host and port. */
+    val tls: ServerEndpoint
+        get() = ServerEndpoint("https://${authority()}")
+
+    /** Plain http at this host and port. */
+    val plain: ServerEndpoint
+        get() = ServerEndpoint("http://${authority()}")
+
+    private fun authority() =
+        "${if (':' in host && !host.startsWith("[")) "[$host]" else host}:$port"
 
     /**
      * Runs a local check through [api], which is signed in, unless the address is already local or,

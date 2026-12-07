@@ -284,6 +284,7 @@ private fun Browse(app: AppModel) {
     // follows it.
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         if (!app.offline) scope.launch { app.reload() }
+        scope.launch { app.returnToPublic() }
     }
     LaunchedEffect(nav, live.household) { if (live.household > 0 && !app.offline) app.reload() }
     LaunchedEffect(nav, profile.hideKidsContent) {

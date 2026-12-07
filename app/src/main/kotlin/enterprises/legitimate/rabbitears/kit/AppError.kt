@@ -85,6 +85,10 @@ open class AppError(override val message: String) : Exception(message) {
 
     object PinNeedsServer : AppError("A profile with a PIN opens once your server is reachable.")
 
+    /** A server's sign-in answer named another key than it presented, so nothing was kept. */
+    object KeyMismatch :
+        AppError("The server couldn't prove it's the one you connected to. Try again.")
+
     object TokenNotKept : AppError("This device couldn't keep the sign-in. Try again.")
 
     class TooManyAttempts(minutes: Int) :

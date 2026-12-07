@@ -96,6 +96,7 @@ class RabbitEarsApp : Application() {
                 // In the app's own files that no backup takes.
                 replicaDirectory = File(noBackupFilesDir, "Replica"),
                 launching = LaunchProgress(log = { Log.i("Launch", it) }),
+                browser = LanBrowser(this),
             )
         // Back on a network, a sync waiting out a failure tries again at once.
         getSystemService(ConnectivityManager::class.java)
@@ -103,6 +104,7 @@ class RabbitEarsApp : Application() {
                 object : ConnectivityManager.NetworkCallback() {
                     override fun onAvailable(network: Network) {
                         app.sync?.engine?.wake()
+                        scope.launch { app.returnToPublic() }
                     }
                 },
             )

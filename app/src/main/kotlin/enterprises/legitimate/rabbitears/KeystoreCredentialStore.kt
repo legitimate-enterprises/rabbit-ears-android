@@ -26,6 +26,19 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
         get() = prefs.getString("server", null)
         set(value) = prefs.edit { putString("server", value) }
 
+    override var serverAddress: String?
+        get() = prefs.getString("serverAddress", null)
+        set(value) = prefs.edit { putString("serverAddress", value) }
+
+    // A session stored before servers had ids has none until a Me with serverKey arrives.
+    override var serverId: String?
+        get() = prefs.getString("serverId", null)
+        set(value) = prefs.edit { putString("serverId", value) }
+
+    override var serverPin: String?
+        get() = prefs.getString("serverPin", null)
+        set(value) = prefs.edit { putString("serverPin", value) }
+
     override var serverName: String?
         get() = prefs.getString("serverName", null)
         set(value) = prefs.edit { putString("serverName", value) }
@@ -74,6 +87,8 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
     override fun allowPlainHttp(server: String) = prefs.edit {
         putBoolean("plainHttp:$server", true)
     }
+
+    override fun forgetPlainHttp(server: String) = prefs.edit { remove("plainHttp:$server") }
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }

@@ -135,7 +135,7 @@ class FoundServersTest {
         // The check the person's tap starts still asks the server itself.
         server.calls.clear()
         assertFalse(app.check("192.168.1.20").allowed)
-        assertEquals(2, server.called("GET /health").size)
+        assertEquals(3, server.called("GET /health").size)
     }
 
     @Test

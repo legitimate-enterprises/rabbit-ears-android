@@ -48,7 +48,10 @@ class Api(
     /** Told when a call finds no server: an IOException, never an answer of any status. */
     private val onUnreachable: () -> Unit = {},
 ) {
-    /** Carries the device token, for requests outside the generated client such as artwork. */
+    /**
+     * Carries the device token, for requests outside the generated client such as artwork. With a
+     * token, every request to [endpoint] goes where [ServerRoute.current] says, trusted as it says.
+     */
     val http: OkHttpClient =
         base
             .newBuilder()
@@ -68,6 +71,18 @@ class Api(
                             )
                         },
                     )
+                if (token != null) {
+                    interceptors()
+                        .add(
+                            1,
+                            Interceptor { chain ->
+                                ServerRoute.current?.takeIf { it.key == endpoint }?.send(chain)
+                                    ?: chain.proceed(chain.request())
+                            },
+                        )
+                    sslSocketFactory(routeTrust.context.socketFactory, routeTrust)
+                    hostnameVerifier(routeTrust.hosts)
+                }
             }
             .build()
 
@@ -151,6 +166,14 @@ class Api(
                     )
                 }
                 .build()
+
+        /** The signed-in server's key where its route pins it, the platform's trust elsewhere. */
+        private val routeTrust =
+            PinnedTrust(
+                KeyCheck { host, port, pin ->
+                    ServerRoute.current?.pinFor(host, port)?.let { it == pin }
+                },
+            )
 
         fun cached(dir: File, bytes: Long = CACHE_BYTES): OkHttpClient =
             shared.newBuilder().cache(Cache(dir, bytes)).build()

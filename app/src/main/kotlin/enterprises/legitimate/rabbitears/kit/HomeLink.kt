@@ -31,14 +31,14 @@ class HomeLink {
     private var streaming: String? = null
 
     /**
-     * Whether the last check found another address than the stream now playing was resolved at,
-     * which then has to be loaded again.
+     * Whether a stream fetched now would be at another address than the one now playing, which then
+     * has to be loaded again; [elsewhere] is the address without a local one.
      */
-    val moved: Boolean
-        @Synchronized get() = streaming != localBase
+    @Synchronized fun moved(elsewhere: String): Boolean = streaming != (localBase ?: elsewhere)
 
     /** The address a stream is fetched at, remembered for [moved]. */
-    @Synchronized fun stream(): String? = localBase.also { streaming = it }
+    @Synchronized
+    fun stream(elsewhere: String): String = (localBase ?: elsewhere).also { streaming = it }
 
     @Synchronized
     fun stands(path: PathFacts, nowMs: Long) =

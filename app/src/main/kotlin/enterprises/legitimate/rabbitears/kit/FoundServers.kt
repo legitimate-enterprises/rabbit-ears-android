@@ -7,8 +7,27 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
-/** A service discovery resolved: the name it is advertised under, and where it says it is. */
-data class FoundServer(val name: String, val endpoint: ServerEndpoint)
+/**
+ * A service discovery resolved: the name it is advertised under, where it says it is and, when it
+ * advertises one, its server id.
+ */
+data class FoundServer(val name: String, val endpoint: ServerEndpoint, val id: String? = null) {
+    companion object {
+        /** What a server's UDP discovery responder listens for. */
+        const val DISCOVER = "RABBIT-EARS DISCOVER 1"
+
+        /**
+         * A reply to [DISCOVER] from [host]: `RABBIT-EARS SERVER 1 <port> [name]`, which names no
+         * id.
+         */
+        fun fromReply(reply: String, host: String): FoundServer? {
+            val parts = reply.split(' ', limit = 5)
+            if (parts.size < 4 || parts.take(3) != listOf("RABBIT-EARS", "SERVER", "1")) return null
+            val port = parts[3].toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+            return FoundServer(parts.getOrElse(4) { "" }, ServerEndpoint.of(host, port))
+        }
+    }
+}
 
 /**
  * The servers discovery found that answer as Rabbit Ears, one per endpoint. Each service found is
