@@ -5,9 +5,14 @@ import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.os.Build
 import android.util.Rational
 import android.view.SurfaceView
+import android.view.accessibility.CaptioningManager.CaptionStyle.EDGE_TYPE_DEPRESSED
+import android.view.accessibility.CaptioningManager.CaptionStyle.EDGE_TYPE_DROP_SHADOW
+import android.view.accessibility.CaptioningManager.CaptionStyle.EDGE_TYPE_OUTLINE
+import android.view.accessibility.CaptioningManager.CaptionStyle.EDGE_TYPE_RAISED
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -72,8 +77,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
@@ -88,6 +97,8 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -106,12 +117,15 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import enterprises.legitimate.rabbitears.ExoOutput
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.SystemCapabilities
+import enterprises.legitimate.rabbitears.SystemCaptions
 import enterprises.legitimate.rabbitears.api.apis.TogetherApi.ScopeLeaveWatchTogether
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackSession
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationStatus
 import enterprises.legitimate.rabbitears.api.models.Verdict
+import enterprises.legitimate.rabbitears.kit.CaptionStyle
+import enterprises.legitimate.rabbitears.kit.Captions
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.Chapters
 import enterprises.legitimate.rabbitears.kit.Editions
@@ -154,6 +168,7 @@ private fun PlayerScreen(route: Route.Player) {
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     val output = remember { ExoOutput(context) }
+    val captions = rememberCaptionStyle()
     val capabilities = remember { SystemCapabilities(context) }
     val model = remember {
         val edition = route.run?.editionId ?: route.editionId
@@ -385,20 +400,16 @@ private fun PlayerScreen(route: Route.Player) {
             },
         )
         model.cue(now)?.let {
-            Text(
+            Caption(
                 it,
+                captions,
+                pip,
                 Modifier.align(Alignment.BottomCenter)
                     .padding(
                         bottom = if (shown && !pip) 120.dp else 32.dp,
                         start = 24.dp,
                         end = 24.dp,
-                    )
-                    .background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.extraSmall)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                color = Color.White,
-                fontSize = if (pip) 11.sp else 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
+                    ),
             )
         }
         if (fade > 0f && !pip) {
@@ -1114,6 +1125,7 @@ private fun StationPlayerScreen(station: Station) {
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     val output = remember { ExoOutput(context) }
+    val captions = rememberCaptionStyle()
     val capabilities = remember { SystemCapabilities(context) }
     val tuner = remember {
         StationTuner(nav.catalog.api, station, scope, { nav.stations.get(station.id)?.onAir })
@@ -1267,20 +1279,16 @@ private fun StationPlayerScreen(station: Station) {
             },
         )
         model.cue(now)?.let {
-            Text(
+            Caption(
                 it,
+                captions,
+                pip,
                 Modifier.align(Alignment.BottomCenter)
                     .padding(
                         bottom = if (shown && !pip) 120.dp else 32.dp,
                         start = 24.dp,
                         end = 24.dp,
-                    )
-                    .background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.extraSmall)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                color = Color.White,
-                fontSize = if (pip) 11.sp else 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
+                    ),
             )
         }
         if (fade > 0f && !pip) {
@@ -1362,6 +1370,63 @@ private fun StationPlayerScreen(station: Station) {
                 null -> Unit
             }
         model.error?.let { ErrorCard(it) { nav.back() } }
+    }
+}
+
+@Composable
+private fun rememberCaptionStyle(): CaptionStyle<Typeface> {
+    val context = LocalContext.current
+    val captions = remember { Captions(SystemCaptions(context)) }
+    DisposableEffect(captions) {
+        val stop = captions.listen()
+        onDispose { stop() }
+    }
+    return captions.style
+}
+
+/** A text cue in the device's caption style; the box is its background, around it its window. */
+@Composable
+private fun Caption(text: String, style: CaptionStyle<Typeface>, pip: Boolean, modifier: Modifier) {
+    val edge = Color(style.edgeColor)
+    val offset = with(LocalDensity.current) { 2.dp.toPx() * style.fontScale }
+    val base =
+        TextStyle(
+            color = Color(style.foreground),
+            fontSize = (if (pip) 11.sp else 18.sp) * style.fontScale,
+            fontWeight = if (style.typeface == null) FontWeight.SemiBold else null,
+            fontFamily = style.typeface?.let(::FontFamily),
+            textAlign = TextAlign.Center,
+            shadow =
+                when (style.edgeType) {
+                    EDGE_TYPE_DROP_SHADOW -> Shadow(edge, Offset(offset, offset), offset * 2)
+                    EDGE_TYPE_RAISED -> Shadow(edge, Offset(offset, offset))
+                    EDGE_TYPE_DEPRESSED -> Shadow(edge, Offset(-offset, -offset))
+                    else -> null
+                },
+        )
+    val window = Color(style.window)
+    Box(
+        modifier.then(
+            if (window.alpha > 0f)
+                Modifier.background(window, MaterialTheme.shapes.extraSmall).padding(6.dp)
+            else Modifier,
+        ),
+    ) {
+        Box(
+            Modifier.background(Color(style.background), MaterialTheme.shapes.extraSmall)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            if (style.edgeType == EDGE_TYPE_OUTLINE)
+                Text(
+                    text,
+                    style =
+                        base.copy(
+                            color = edge,
+                            drawStyle = Stroke(offset * 1.5f, join = StrokeJoin.Round),
+                        ),
+                )
+            Text(text, style = base)
+        }
     }
 }
 
