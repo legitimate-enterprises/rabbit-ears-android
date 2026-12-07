@@ -7,7 +7,9 @@
       "Subtitles follow the device's caption style and size.",
       "Links that start with rabbit-ears:// open or play a title in the app.",
       "Preferences has a Household page: its name, adults, kids and pending offers, with a link to manage it on the web.",
-      "Friends show their email and how long you have been friends."
+      "Friends show their email and how long you have been friends.",
+      "Connections to a server on your network are encrypted, with nothing to set up.",
+      "The app finds your server again when its address on your network changes, or when the internet is down."
     ]
   },
   {
