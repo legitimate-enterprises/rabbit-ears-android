@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
@@ -278,8 +279,19 @@ private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
     ) {
         Initial(friend.name, friend.color)
         Column(Modifier.weight(1f)) {
-            Text(friend.name, style = MaterialTheme.typography.titleMedium)
-            friend.household?.let { Text(it, color = Palette.secondary) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    friend.name,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                friend.since?.let { Text(FriendsModel.friendsFor(it), color = Palette.secondary) }
+            }
+            friend.email?.let {
+                Text(it, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         Box {
             IconButton({ open = true }) {

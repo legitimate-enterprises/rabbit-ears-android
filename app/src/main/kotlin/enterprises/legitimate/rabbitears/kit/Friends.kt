@@ -10,6 +10,7 @@ import enterprises.legitimate.rabbitears.api.models.IncomingProfileOffer
 import enterprises.legitimate.rabbitears.api.models.OutgoingFriendRequest
 import enterprises.legitimate.rabbitears.api.models.OutgoingProfileOffer
 import enterprises.legitimate.rabbitears.api.models.ProfileOfferInput
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -26,8 +27,10 @@ data class FriendCard(
     val id: String,
     val name: String,
     val color: String,
-    /** The name of the friend's household, as share lists label them. */
-    val household: String? = null,
+    /** A friend's email, when the replica holds it. */
+    val email: String? = null,
+    /** When the friendship began. */
+    val since: Instant? = null,
 )
 
 /**
@@ -153,9 +156,9 @@ class FriendsModel(
                         )
                     },
                     db.rows(
-                        "SELECT c.id, c.name, c.color, h.name FROM friendship f " +
+                        "SELECT c.id, c.name, c.color, fc.email, f.created_at FROM friendship f " +
                             "JOIN account_card c ON c.id = CASE WHEN f.a_id = ?1 THEN f.b_id ELSE f.a_id END " +
-                            "LEFT JOIN household h ON h.id = c.household_id " +
+                            "LEFT JOIN friend_card fc ON fc.id = c.id " +
                             "WHERE (f.a_id = ?1 OR f.b_id = ?1) AND c.revoked_at IS NULL " +
                             "AND NOT COALESCE(c.pending, 0) ORDER BY c.name COLLATE NOCASE, c.id",
                         me,
@@ -166,6 +169,7 @@ class FriendsModel(
                             it.getText(1),
                             ProfileColors.shown(id, if (it.isNull(2)) null else it.getText(2)),
                             if (it.isNull(3)) null else it.getText(3),
+                            if (it.isNull(4)) null else Instant.ofEpochMilli(it.getLong(4)),
                         )
                     },
                     db.rows(
@@ -436,6 +440,21 @@ class FriendsModel(
 
         /** Whether [text] is shaped like an email; nothing else about it is checked. */
         fun isEmail(text: String) = EMAIL.matches(text.trim())
+
+        /**
+         * How long a friendship that began at [since] has lasted at [now]: whole days elapsed, none
+         * before it began, then whole years of 365 days.
+         */
+        fun friendsFor(since: Instant, now: Instant = Instant.now()): String {
+            val days = maxOf(0, Math.floorDiv(now.toEpochMilli() - since.toEpochMilli(), DAY_MS))
+            return when {
+                days == 0L -> "Friends today"
+                days < 365 -> "Friends ${days}d"
+                else -> "Friends ${days / 365}y"
+            }
+        }
+
+        private const val DAY_MS = 86_400_000L
 
         /** A sent request's only line: when it was sent and when it expires. */
         fun sentLine(

@@ -3,6 +3,7 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.sqlite.SQLiteConnection
 import java.io.IOException
 import java.time.Duration
+import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
@@ -112,6 +113,7 @@ class FriendsTest {
             db.friendship(1, 12)
             db.friendship(13, 1)
             db.friendship(3, 18)
+            db.execute("INSERT INTO friend_card VALUES (?, 'zed@example.test')", idBytes(10))
             db.requestIn(40, from = 14, to = 1, created = "2026-02-01T00:00:00Z")
             db.requestIn(41, from = 16, to = 1, created = "2026-03-01T00:00:00Z")
             db.requestIn(42, from = 15, to = 1, created = "2026-03-02T00:00:00Z")
@@ -198,8 +200,25 @@ class FriendsTest {
     }
 
     @Test
-    fun aFriendCarriesTheirHouseholdsName() {
-        assertEquals(listOf("The Zeds", "The Zeds"), model.friends.map { it.household })
+    fun aFriendCarriesTheirEmailWhereKnownAndWhenTheFriendshipBegan() {
+        assertEquals(listOf(null, "zed@example.test"), model.friends.map { it.email })
+        assertEquals(
+            listOf(Instant.ofEpochMilli(1000), Instant.ofEpochMilli(1000)),
+            model.friends.map { it.since },
+        )
+    }
+
+    @Test
+    fun aFriendshipsAgeIsWholeDaysThenWholeYears() {
+        val start = Instant.parse("2026-01-01T12:00:00Z")
+        fun age(days: Long, extraMs: Long = 0) =
+            FriendsModel.friendsFor(start, start.plusMillis(days * 86_400_000 + extraMs))
+        assertEquals("Friends today", age(0, 86_399_999))
+        assertEquals("Friends today", age(-3))
+        assertEquals("Friends 1d", age(1))
+        assertEquals("Friends 364d", age(364, 86_399_999))
+        assertEquals("Friends 1y", age(365))
+        assertEquals("Friends 2y", age(800))
     }
 
     @Test
