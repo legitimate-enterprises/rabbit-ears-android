@@ -32,7 +32,7 @@ edits="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/
 uploads="https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/$package/edits"
 
 apk=app/build/outputs/apk/release/app-release.apk
-release_apk="build/rabbit-ears-$GITHUB_REF_NAME.apk"
+release_apk="build/rabbit-ears-android-$GITHUB_REF_NAME.apk"
 rm -f "$release_apk"
 keystore="$RUNNER_TEMP/upload.keystore"
 trap 'rm -f "$keystore"' EXIT

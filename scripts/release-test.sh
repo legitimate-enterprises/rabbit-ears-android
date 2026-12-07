@@ -84,7 +84,7 @@ release() {
         ANDROID_BUILD_TOOLS="$tmp/bin" GITHUB_REF_NAME=v1.20.7 "$@" "$tmp/stack/scripts/release.sh" 2>&1
 }
 
-apk="$tmp/stack/build/rabbit-ears-v1.20.7.apk"
+apk="$tmp/stack/build/rabbit-ears-android-v1.20.7.apk"
 
 out="$(release "${secrets[@]}")" && fail "ran outside CI"
 [[ "$out" == *"CI only"* ]] || fail "outside CI: $out"
