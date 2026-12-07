@@ -295,9 +295,9 @@ private fun PlayerScreen(route: Route.Player) {
         nav.play(next.itemId, title = next.title, run = next.run, editionId = next.editionId)
     }
     // At the end Up next offers what follows; with nothing next it closes, and in a Watch together
-    // it ends it for all and closes.
+    // it leaves and closes: every member's player reaches the end by itself.
     output.onEnded = {
-        if (synced) leave(ScopeLeaveWatchTogether.everyone)
+        if (synced) leave(ScopeLeaveWatchTogether.self)
         else
             scope.launch {
                 val next =
