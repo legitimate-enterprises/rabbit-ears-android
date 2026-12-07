@@ -54,7 +54,7 @@ class TlsServer(fixture: String) : AutoCloseable {
          */
         val FIXTURE_PINS =
             mapOf(
-                "p521" to "ac632120d57d5fae047b340c70f8cc01b675dc0e0938413f50a6d7d95ffcca97",
+                "p384" to "c57c61289a1cf8121e656b2df0700e91d30ff1fba6b8a46ec2bba3075fbbb0a9",
                 "rsa2048" to "ccab83553cdad1134827e52f3218aa862d5e3a9b95251d181284ee9f25c78184",
             )
 

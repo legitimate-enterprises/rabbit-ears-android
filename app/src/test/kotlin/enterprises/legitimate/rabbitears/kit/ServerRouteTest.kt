@@ -19,7 +19,7 @@ class ServerRouteTest {
     private val server = FakeServer()
     private val asked = mutableListOf<String>()
     private val id = PinnedTrustTest.SERVER_ID
-    private val pin = TlsServer.FIXTURE_PINS.getValue("p521")
+    private val pin = TlsServer.FIXTURE_PINS.getValue("p384")
     private val old = ServerEndpoint("http://192.168.1.20:8477")
     private val new = ServerEndpoint("http://192.168.1.31:8477")
 

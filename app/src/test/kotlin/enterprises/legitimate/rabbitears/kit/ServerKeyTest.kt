@@ -32,7 +32,7 @@ class ServerKeyTest {
             urls += it.url.toString()
             null
         }
-        val pin = TlsServer.FIXTURE_PINS.getValue("p521")
+        val pin = TlsServer.FIXTURE_PINS.getValue("p384")
         store.server = "http://192.168.1.20:8477"
         store.token = "t1"
         store.allowPlainHttp("http://192.168.1.20:8477")
@@ -81,7 +81,7 @@ class ServerKeyTest {
         assertEquals(listOf("https://media.example.com/api/v2/health"), urls)
     }
 
-    private fun tls(fixture: String = "p521", me: (pin: String) -> String = ::meWithKey) =
+    private fun tls(fixture: String = "p384", me: (pin: String) -> String = ::meWithKey) =
         TlsServer(fixture).apply {
             routes["GET /health"] = 200 to PinnedTrustTest.HEALTH
             routes["POST /auth/sign-in"] = 201 to """{"token":"t1","me":${me(pin)}}"""

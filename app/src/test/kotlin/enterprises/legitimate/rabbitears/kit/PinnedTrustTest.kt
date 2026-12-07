@@ -43,6 +43,16 @@ class PinnedTrustTest {
     }
 
     @Test
+    fun thePinOfACertificateTheServerMadeIsTheSpkiSha256ItsMeNamed() {
+        // server.pem is a 0.40.0 server's own certificate, kept with the pin its Me.serverKey
+        // named.
+        assertEquals(
+            "d50a01e4c27a1ea9a9b5f0b68cc5610df29fca96b3145645b3db49e34c080744",
+            spkiSha256(TlsServer.certificate("server")),
+        )
+    }
+
+    @Test
     fun theRightPinIsTrustedWhateverTheCertificateNames() {
         for (fixture in TlsServer.FIXTURE_PINS.keys) {
             val server = serving(fixture)
@@ -53,7 +63,7 @@ class PinnedTrustTest {
 
     @Test
     fun anotherKeyIsRefusedAsAPinMismatchThatRediscoveryTakesAsATrigger() {
-        val server = serving("p521")
+        val server = serving("p384")
         val client =
             OkHttpClient.Builder()
                 .trusting(pinned(TlsServer.FIXTURE_PINS.getValue("rsa2048")))
@@ -67,7 +77,7 @@ class PinnedTrustTest {
 
     @Test
     fun anUnpinnedHostIsLeftToThePlatformWhichRefusesASelfSignedCertificate() {
-        val server = serving("p521")
+        val server = serving("p384")
         val client = OkHttpClient.Builder().trusting { _, _, _ -> null }.build()
         val error = runCatching { get(client, server.port) }.exceptionOrNull()
         assertTrue("$error", error is SSLHandshakeException)
@@ -77,7 +87,7 @@ class PinnedTrustTest {
 
     @Test
     fun theFirstKeyPresentedIsRecordedAndOnlyItIsTrustedAfter() {
-        val first = serving("p521")
+        val first = serving("p384")
         val other = serving("rsa2048")
         val key = FirstKey()
         val client = OkHttpClient.Builder().trusting(key).build()
@@ -90,7 +100,7 @@ class PinnedTrustTest {
 
     @Test
     fun overTheWireTheSignedInClientCarriesTheTokenOnlyOverTlsWithTheServersKey() = runBlocking {
-        val server = serving("p521")
+        val server = serving("p384")
         val key = ServerEndpoint("http://127.0.0.1:${server.port}")
         ServerRoute.current = ServerRoute(key, serverId = SERVER_ID, pin = server.pin)
         val health = Api(key, "t1").call { system.getHealth() }
