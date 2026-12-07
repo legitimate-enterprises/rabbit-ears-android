@@ -245,7 +245,7 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * DELETE /watch-together/{watchTogetherId}
      * Leave on this device, or end it for all.
-     * With &#x60;scope&#x3D;self&#x60; the calling device leaves and the rest go on in sync; the last member to leave ends it. With &#x60;scope&#x3D;everyone&#x60;, the default and all that a client written before lobbies knows, it ends for every member, whose next poll reads ended. A player that reaches the end of the title ends it for all. 
+     * With &#x60;scope&#x3D;self&#x60; the calling device leaves and the rest go on in sync; the last member to leave ends it. With &#x60;scope&#x3D;everyone&#x60;, the default and all that a client written before lobbies knows, it ends for every member, whose next poll reads ended. A player that reaches the end of the title leaves with &#x60;scope&#x3D;self&#x60;, as every member&#39;s does. 
      * @param watchTogetherId 
      * @param scope  (optional, default to Scope.everyone)
      * @return void
@@ -277,7 +277,7 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * DELETE /watch-together/{watchTogetherId}
      * Leave on this device, or end it for all.
-     * With &#x60;scope&#x3D;self&#x60; the calling device leaves and the rest go on in sync; the last member to leave ends it. With &#x60;scope&#x3D;everyone&#x60;, the default and all that a client written before lobbies knows, it ends for every member, whose next poll reads ended. A player that reaches the end of the title ends it for all. 
+     * With &#x60;scope&#x3D;self&#x60; the calling device leaves and the rest go on in sync; the last member to leave ends it. With &#x60;scope&#x3D;everyone&#x60;, the default and all that a client written before lobbies knows, it ends for every member, whose next poll reads ended. A player that reaches the end of the title leaves with &#x60;scope&#x3D;self&#x60;, as every member&#39;s does. 
      * @param watchTogetherId 
      * @param scope  (optional, default to Scope.everyone)
      * @return ApiResponse<Unit?>
