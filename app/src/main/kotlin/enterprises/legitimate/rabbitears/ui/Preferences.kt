@@ -62,6 +62,7 @@ enum class PreferenceSection(val title: String) {
     Playback("Playback"),
     Downloads("Downloads"),
     ThisPhone("This phone"),
+    Household("Household"),
     Friends("Friends"),
     Account("Account");
 
@@ -70,8 +71,10 @@ enum class PreferenceSection(val title: String) {
         get() = if (this == Friends) Route.Friends else Route.Preferences(this)
 
     companion object {
-        /** Downloads shows where the device keeps them. */
-        fun shown(downloads: Boolean) = entries.filter { it != Downloads || downloads }
+        /** Downloads shows where the device keeps them; Household shows to adults only. */
+        fun shown(downloads: Boolean, kid: Boolean) = entries.filter {
+            (it != Downloads || downloads) && (it != Household || !kid)
+        }
     }
 }
 
@@ -111,6 +114,7 @@ fun Preferences(section: PreferenceSection?) {
         PreferenceSection.Playback -> PlaybackPage()
         PreferenceSection.Downloads -> DownloadsPage()
         PreferenceSection.ThisPhone -> ThisPhonePage()
+        PreferenceSection.Household -> HouseholdPage()
         PreferenceSection.Friends -> Friends()
         PreferenceSection.Account -> AccountPage()
     }
@@ -124,7 +128,7 @@ private suspend fun failure(block: suspend () -> Unit): String? = runCatching {
     ?.let { AppError.from(it).message }
 
 @Composable
-private fun Page(title: String, error: String?, content: @Composable ColumnScope.() -> Unit) {
+internal fun Page(title: String, error: String?, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -159,7 +163,7 @@ private fun Sections() {
             scope.launch { error = failure { app.setPreferences(profile, it, null) } }
         }
         Column {
-            PreferenceSection.shown(nav.downloads != null).forEach { s ->
+            PreferenceSection.shown(nav.downloads != null, app.isKid).forEach { s ->
                 when (s) {
                     PreferenceSection.Browsing -> {
                         val rows = nav.homeRows
@@ -205,6 +209,7 @@ private fun Sections() {
                         ) {
                             open(s)
                         }
+                    PreferenceSection.Household -> HouseholdEntry()
                     PreferenceSection.Friends -> FriendsEntry()
                     PreferenceSection.Account ->
                         LinkRow(

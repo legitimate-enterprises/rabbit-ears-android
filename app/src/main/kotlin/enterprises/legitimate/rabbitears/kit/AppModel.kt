@@ -196,11 +196,16 @@ class AppModel(
         return check.copy(allowed = true).also { checked = it }
     }
 
-    private fun nameServer(name: String?, zone: String? = null) {
+    private fun nameServer(name: String?, zone: String? = null, public: String? = null) {
         serverName = name?.takeIf { it.isNotBlank() }
         store.serverName = serverName
         store.serverZone = zone
+        store.serverPublicUrl = public
     }
+
+    /** The server's address from outside its network, as it last reported it. */
+    val serverPublicUrl: String?
+        get() = store.serverPublicUrl
 
     /**
      * The zone station days and hours are in: the server's, else, when it names none, this
@@ -214,7 +219,7 @@ class AppModel(
     /** Best effort: a server out of reach keeps the name and zone last stored. */
     private suspend fun refreshName(api: Api) {
         runCatching { api.call { system.getHealth() } }
-            .onSuccess { nameServer(it.serverName, it.timeZone) }
+            .onSuccess { nameServer(it.serverName, it.timeZone, it.publicUrl?.toString()) }
     }
 
     /**

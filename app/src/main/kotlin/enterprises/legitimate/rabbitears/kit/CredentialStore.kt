@@ -12,6 +12,8 @@ interface CredentialStore {
     var serverName: String?
     /** The IANA zone [server] last said it keeps local time in. */
     var serverZone: String?
+    /** The address [server] last said it is reached at from outside its network. */
+    var serverPublicUrl: String?
     var token: String?
 
     /** The [LocalData.SCHEMA] of what this device keeps; null before any was recorded. */

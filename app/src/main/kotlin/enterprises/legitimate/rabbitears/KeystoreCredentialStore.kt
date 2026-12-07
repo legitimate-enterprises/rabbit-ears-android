@@ -34,6 +34,10 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
         get() = prefs.getString("serverZone", null)
         set(value) = prefs.edit { putString("serverZone", value) }
 
+    override var serverPublicUrl: String?
+        get() = prefs.getString("serverPublicUrl", null)
+        set(value) = prefs.edit { putString("serverPublicUrl", value) }
+
     override var token: String?
         get() = prefs.getString("token", null)?.let { runCatching { open(it) }.getOrNull() }
         // A Keystore that cannot seal keeps no token, which a sign-in reads back to refuse.

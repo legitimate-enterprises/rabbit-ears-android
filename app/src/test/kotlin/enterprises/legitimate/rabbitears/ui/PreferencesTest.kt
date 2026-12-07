@@ -10,6 +10,7 @@ import enterprises.legitimate.rabbitears.ui.PreferenceSection.Account
 import enterprises.legitimate.rabbitears.ui.PreferenceSection.Browsing
 import enterprises.legitimate.rabbitears.ui.PreferenceSection.Downloads
 import enterprises.legitimate.rabbitears.ui.PreferenceSection.Friends
+import enterprises.legitimate.rabbitears.ui.PreferenceSection.Household
 import enterprises.legitimate.rabbitears.ui.PreferenceSection.Playback
 import enterprises.legitimate.rabbitears.ui.PreferenceSection.ThisPhone
 import org.junit.Assert.assertEquals
@@ -19,16 +20,24 @@ class PreferencesTest {
     @Test
     fun anAdultSeesEverySectionInTheBoardsOrder() {
         assertEquals(
+            listOf(Browsing, Playback, Downloads, ThisPhone, Household, Friends, Account),
+            PreferenceSection.shown(downloads = true, kid = false),
+        )
+    }
+
+    @Test
+    fun aKidNeverSeesHousehold() {
+        assertEquals(
             listOf(Browsing, Playback, Downloads, ThisPhone, Friends, Account),
-            PreferenceSection.shown(downloads = true),
+            PreferenceSection.shown(downloads = true, kid = true),
         )
     }
 
     @Test
     fun downloadsShowsOnlyWhereTheDeviceKeepsThem() {
         assertEquals(
-            listOf(Browsing, Playback, ThisPhone, Friends, Account),
-            PreferenceSection.shown(downloads = false),
+            listOf(Browsing, Playback, ThisPhone, Household, Friends, Account),
+            PreferenceSection.shown(downloads = false, kid = false),
         )
     }
 

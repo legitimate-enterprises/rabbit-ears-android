@@ -54,13 +54,11 @@ import kotlinx.coroutines.launch
 
 /** Reads friends from the replica on open and again on each change to its household rows. */
 @Composable
-private fun FriendsLoad(model: FriendsModel) {
+internal fun FriendsLoad(model: FriendsModel) {
     LaunchedEffect(model, LocalNav.current.app.live.household) { model.load() }
 }
 
-/**
- * Preferences' Friends row, for an adult only: the friend count, and requests and offers received.
- */
+/** Preferences' Friends row, for an adult only: the friend count, and requests received. */
 @Composable
 fun FriendsEntry() {
     val nav = LocalNav.current
@@ -69,25 +67,29 @@ fun FriendsEntry() {
     LinkRow(
         PreferenceSection.Friends.title,
         Format.plural(model.friends.size, "friend"),
-        {
-            if (model.badge > 0)
-                Text(
-                    "${model.badge}",
-                    Modifier.background(Palette.accent, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                        .semantics { contentDescription = "${model.badge} to answer" },
-                    color = Palette.onAccent,
-                    fontWeight = FontWeight.Bold,
-                )
-        },
+        { ToAnswer(model.badge) },
     ) {
         nav.open(PreferenceSection.Friends.route)
     }
 }
 
+/** A count of what waits for an answer, beside a Preferences row; none shows nothing. */
+@Composable
+internal fun ToAnswer(count: Int) {
+    if (count > 0)
+        Text(
+            "$count",
+            Modifier.background(Palette.accent, RoundedCornerShape(10.dp))
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .semantics { contentDescription = "$count to answer" },
+            color = Palette.onAccent,
+            fontWeight = FontWeight.Bold,
+        )
+}
+
 /**
- * Requests and profile offers received, the friends, and the requests and offers sent, collapsed. A
- * sent row never says what became of it; it only goes once withdrawn, accepted or expired.
+ * Requests received, the friends, and the requests sent, collapsed. A sent row never says what
+ * became of it; it only goes once withdrawn, accepted or expired. Profile offers are Household's.
  */
 @Composable
 fun Friends() {
@@ -99,7 +101,6 @@ fun Friends() {
     var more by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<FriendCard?>(null) }
     var showSent by remember { mutableStateOf(false) }
-    var showOffersSent by remember { mutableStateOf(false) }
     FriendsLoad(model)
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { BackBar("Back") }
@@ -141,22 +142,6 @@ fun Friends() {
                 }
             }
         }
-        if (model.offersReceived.isNotEmpty()) {
-            item { SectionTitle("Offers") }
-            items(model.offersReceived, key = { it.id }) { offer ->
-                RequestRow(
-                    offer.fromName,
-                    offer.fromColor,
-                    offer.profileName,
-                    "${offer.fromName} offers to share ${offer.profileName} with your household",
-                    !nav.app.offline,
-                ) { accept ->
-                    scope.launch {
-                        if (accept) model.acceptOffer(offer) else model.declineOffer(offer)
-                    }
-                }
-            }
-        }
         item { SectionTitle("Friends") }
         if (model.friends.isEmpty())
             item {
@@ -179,21 +164,6 @@ fun Friends() {
                 items(model.sent, key = { it.id }) { request ->
                     SentRow(request.email, FriendsModel.sentLine(request)) {
                         scope.launch { model.withdraw(request) }
-                    }
-                }
-        }
-        if (model.offersSent.isNotEmpty()) {
-            item {
-                Text(
-                    "Offers sent (${model.offersSent.size})",
-                    Modifier.fillMaxWidth().clickable { showOffersSent = !showOffersSent },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            if (showOffersSent)
-                items(model.offersSent, key = { it.id }) { offer ->
-                    SentRow(offer.email, FriendsModel.sentLine(offer)) {
-                        scope.launch { model.withdrawOffer(offer) }
                     }
                 }
         }
@@ -230,7 +200,7 @@ fun Friends() {
  * A request or offer received, under its sender's initial and color; [answer] is true for Accept.
  */
 @Composable
-private fun RequestRow(
+internal fun RequestRow(
     fromName: String,
     fromColor: String,
     title: String,
@@ -271,7 +241,7 @@ private fun RequestRow(
 }
 
 @Composable
-private fun SentRow(email: String, line: String, withdraw: () -> Unit) {
+internal fun SentRow(email: String, line: String, withdraw: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(email, style = MaterialTheme.typography.titleMedium)

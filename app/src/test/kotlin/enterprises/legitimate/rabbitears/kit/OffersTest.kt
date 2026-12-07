@@ -168,8 +168,9 @@ class OffersTest {
     }
 
     @Test
-    fun theBadgeCountsRequestsAndOffersReceived() {
-        assertEquals(2, model.badge)
+    fun offersReceivedAreCountedForHouseholdNotFriends() {
+        assertEquals(2, model.offerBadge)
+        assertEquals(0, model.badge)
     }
 
     @Test

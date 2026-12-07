@@ -84,9 +84,13 @@ class FriendsModel(
     var notice by mutableStateOf<String?>(null)
         private set
 
-    /** The count beside Friends in Preferences: requests and offers received. */
+    /** The count beside Friends in Preferences: requests received. */
     val badge: Int
-        get() = received.size + offersReceived.size
+        get() = received.size
+
+    /** The count beside Household in Preferences: offers received. */
+    val offerBadge: Int
+        get() = offersReceived.size
 
     private val me by lazy { ReplicaRows.id(profileId) }
 
