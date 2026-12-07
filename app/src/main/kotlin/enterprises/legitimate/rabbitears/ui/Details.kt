@@ -328,7 +328,7 @@ private fun Neighbors(related: ItemRelated?, episode: Boolean) {
         }
 }
 
-/** Play for both members of a Watch together; the answer opens each one's player. */
+/** Play for every member of a Watch together; the answer opens each one's player. */
 @Composable
 private fun PlayTogether(onClick: () -> Unit) {
     Pill("Play together", onClick, primary = true, icon = R.drawable.ic_play)
@@ -499,6 +499,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
     val actions =
         @Composable {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                together?.let { TogetherLobby(it) }
                 Actions {
                     if (together?.inSync == true) PlayTogether { scope.launch { together.play() } }
                     else {
@@ -540,7 +541,6 @@ private fun Movie(item: Item, editions: List<Edition>) {
                     together?.let { TogetherAction(it) }
                     Neighbors(related, episode = false)
                 }
-                together?.let { TogetherNote(it, Catalog.title(item)) }
             }
         }
     val lines =
@@ -980,6 +980,7 @@ private fun Episode(item: Item, editions: List<Edition>) {
                     },
                     big = false,
                 )
+                together?.let { TogetherLobby(it) }
                 Actions {
                     if (together?.inSync == true) PlayTogether { scope.launch { together.play() } }
                     else {
@@ -1013,7 +1014,6 @@ private fun Episode(item: Item, editions: List<Edition>) {
                     together?.let { TogetherAction(it) }
                     Neighbors(related, episode = true)
                 }
-                together?.let { TogetherNote(it, Catalog.title(item)) }
                 Overview(item)
                 DetailLines(lines, media, true, null, {}, verdict = verdict)
             }

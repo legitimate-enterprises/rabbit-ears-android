@@ -82,6 +82,8 @@ import enterprises.legitimate.rabbitears.api.models.SeekPreview
 import enterprises.legitimate.rabbitears.api.models.SeekPreviewPage
 import enterprises.legitimate.rabbitears.api.models.ServerStats
 import enterprises.legitimate.rabbitears.api.models.Session
+import enterprises.legitimate.rabbitears.api.models.SessionEnd
+import enterprises.legitimate.rabbitears.api.models.SessionEventPage
 import enterprises.legitimate.rabbitears.api.models.SessionPage
 import enterprises.legitimate.rabbitears.api.models.Settings
 import enterprises.legitimate.rabbitears.api.models.SettingsInput
@@ -1601,7 +1603,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * DELETE /devices/{deviceId}
-     * 
+     * Signs a device out and removes it; the sessions it played stay in listSessions.
      * 
      * @param deviceId 
      * @return void
@@ -1632,7 +1634,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * DELETE /devices/{deviceId}
-     * 
+     * Signs a device out and removes it; the sessions it played stay in listSessions.
      * 
      * @param deviceId 
      * @return ApiResponse<Unit?>
@@ -2385,8 +2387,8 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * DELETE /sessions/{sessionId}
-     * 
-     * 
+     * Stops a session as endSession does, without a message; the record is kept.
+     * An ended session is left as it is.
      * @param sessionId 
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -2416,8 +2418,8 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * DELETE /sessions/{sessionId}
-     * 
-     * 
+     * Stops a session as endSession does, without a message; the record is kept.
+     * An ended session is left as it is.
      * @param sessionId 
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -2697,6 +2699,83 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/logs/download",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /sessions/{sessionId}/end
+     * Stops a session, optionally saying why to its viewer.
+     * The session ends with endReason admin and the message, its encoder stops and its stream URLs stop working. Its device hears a &#x60;playback&#x60; event with change &#x60;ended&#x60;, whatever the session plays, and reads endReason and endMessage through getPlaybackSession. The record is kept. A session already over answers 409. 
+     * @param sessionId 
+     * @param sessionEnd 
+     * @return Session
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun endSession(sessionId: kotlin.String, sessionEnd: SessionEnd) : Session {
+        val localVarResponse = endSessionWithHttpInfo(sessionId = sessionId, sessionEnd = sessionEnd)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as Session
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /sessions/{sessionId}/end
+     * Stops a session, optionally saying why to its viewer.
+     * The session ends with endReason admin and the message, its encoder stops and its stream URLs stop working. Its device hears a &#x60;playback&#x60; event with change &#x60;ended&#x60;, whatever the session plays, and reads endReason and endMessage through getPlaybackSession. The record is kept. A session already over answers 409. 
+     * @param sessionId 
+     * @param sessionEnd 
+     * @return ApiResponse<Session?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun endSessionWithHttpInfo(sessionId: kotlin.String, sessionEnd: SessionEnd) : ApiResponse<Session?> {
+        val localVariableConfig = endSessionRequestConfig(sessionId = sessionId, sessionEnd = sessionEnd)
+
+        return request<SessionEnd, Session>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation endSession
+     *
+     * @param sessionId 
+     * @param sessionEnd 
+     * @return RequestConfig
+     */
+    fun endSessionRequestConfig(sessionId: kotlin.String, sessionEnd: SessionEnd) : RequestConfig<SessionEnd> {
+        val localVariableBody = sessionEnd
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/sessions/{sessionId}/end".replace("{"+"sessionId"+"}", encodeURIComponent(sessionId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -5121,6 +5200,84 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/seek-previews",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /session-events
+     * Live updates of every playback session, held until one changes.
+     * Long polling as listEvents does, over every session of the server: started, paused, resumed, stalled, moved and ended, a song&#39;s and a station&#39;s too. An event names its session only; the caller reads it with getSession. The cursor and &#x60;resync&#x60; work as listEvents&#39;, whose events this stream shares the last 512 of. 
+     * @param after The &#x60;cursor&#x60; of the last answer; opaque. (optional)
+     * @return SessionEventPage
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listSessionEvents(after: kotlin.String? = null) : SessionEventPage {
+        val localVarResponse = listSessionEventsWithHttpInfo(after = after)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as SessionEventPage
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /session-events
+     * Live updates of every playback session, held until one changes.
+     * Long polling as listEvents does, over every session of the server: started, paused, resumed, stalled, moved and ended, a song&#39;s and a station&#39;s too. An event names its session only; the caller reads it with getSession. The cursor and &#x60;resync&#x60; work as listEvents&#39;, whose events this stream shares the last 512 of. 
+     * @param after The &#x60;cursor&#x60; of the last answer; opaque. (optional)
+     * @return ApiResponse<SessionEventPage?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listSessionEventsWithHttpInfo(after: kotlin.String?) : ApiResponse<SessionEventPage?> {
+        val localVariableConfig = listSessionEventsRequestConfig(after = after)
+
+        return request<Unit, SessionEventPage>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listSessionEvents
+     *
+     * @param after The &#x60;cursor&#x60; of the last answer; opaque. (optional)
+     * @return RequestConfig
+     */
+    fun listSessionEventsRequestConfig(after: kotlin.String?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (after != null) {
+                    put("after", listOf(after.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/session-events",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

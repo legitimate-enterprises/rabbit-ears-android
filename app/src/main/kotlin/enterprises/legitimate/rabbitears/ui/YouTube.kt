@@ -495,6 +495,7 @@ fun VideoScreen(id: String) {
                         .forEach { Text(it, color = Palette.dim) }
                     v.height?.let { Tag(Format.resolution(it * 16 / 9, it)) }
                 }
+                together?.let { TogetherLobby(it) }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -525,7 +526,6 @@ fun VideoScreen(id: String) {
                         Pill("Dismiss", { scope.launch { if (model.dismiss(v)) version++ } })
                     together?.let { TogetherAction(it) }
                 }
-                together?.let { TogetherNote(it, v.title) }
                 v.overview
                     ?.takeIf { it.isNotBlank() }
                     ?.let { Text(it, color = Palette.secondary, lineHeight = 22.sp) }

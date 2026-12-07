@@ -33,7 +33,7 @@ val AccountDeletion.summary: String
     }
 
 /** "Mia", "Mia and Leo", "Mia, Leo and Ada". */
-private fun joined(names: List<String>) =
+internal fun joined(names: List<String>) =
     if (names.size < 2) names.firstOrNull().orEmpty()
     else "${names.dropLast(1).joinToString(", ")} and ${names.last()}"
 

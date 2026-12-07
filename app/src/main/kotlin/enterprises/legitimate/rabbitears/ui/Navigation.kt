@@ -24,6 +24,7 @@ import enterprises.legitimate.rabbitears.kit.OccasionsModel
 import enterprises.legitimate.rabbitears.kit.PlaylistRun
 import enterprises.legitimate.rabbitears.kit.PlaylistsModel
 import enterprises.legitimate.rabbitears.kit.StationsModel
+import enterprises.legitimate.rabbitears.kit.WatchTogetherInvites
 import enterprises.legitimate.rabbitears.kit.WatchTogetherModel
 import enterprises.legitimate.rabbitears.kit.YouTubeModel
 
@@ -177,6 +178,9 @@ class Navigator(
     /** Watch together on a title, kept from details into the player. */
     fun together(itemId: String): WatchTogetherModel? =
         togethers.getOrPut(itemId) { WatchTogetherModel(catalog.api, catalog.profileId, itemId) }
+
+    /** The open Watch Togethers of any title, for the banner. */
+    val invites by lazy { WatchTogetherInvites(catalog.api) }
 
     fun open(route: Route) {
         stack += route

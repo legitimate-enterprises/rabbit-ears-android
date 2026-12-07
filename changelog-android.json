@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "date": "2026-12-06",
+    "changes": [
+      "Watch Together is a lobby now: any number of people can join, before or after someone presses play, and a banner at the top of the app offers to join one.",
+      "Leaving the player while others still watch asks whether to keep watching, leave Watch Together, or end it for all."
+    ]
+  }
+]

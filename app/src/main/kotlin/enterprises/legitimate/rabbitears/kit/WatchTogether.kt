@@ -1,12 +1,13 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import enterprises.legitimate.rabbitears.api.apis.TogetherApi.ScopeLeaveWatchTogether
 import enterprises.legitimate.rabbitears.api.models.WatchTogether
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherInput
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherMember
-import enterprises.legitimate.rabbitears.api.models.WatchTogetherRole
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherStateInput
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherStatus
 import kotlin.math.abs
@@ -27,11 +28,11 @@ class WatchTogetherModel(
     val itemId: String,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    /** The one this profile is in, waiting or joined. */
+    /** The one this device is in, alone or not. */
     var current by mutableStateOf<WatchTogether?>(null)
         private set
 
-    /** Someone else's waiting one on this title, for Join. */
+    /** An open one on this title that this device is not in, for Join. */
     var invite by mutableStateOf<WatchTogether?>(null)
         private set
 
@@ -44,11 +45,20 @@ class WatchTogetherModel(
      */
     var onStart: ((Long) -> Unit)? = null
 
+    /** Told "Helga left" when members leave and the rest go on. */
+    var onLeft: ((String) -> Unit)? = null
+
+    /**
+     * Told when it ends, or the server no longer knows it, while this device is in it and did not
+     * leave or end it: "Helga ended Watch Together" when another profile ended it for all, else
+     * null.
+     */
+    var onEnded: ((String?) -> Unit)? = null
+
     /** The server's clock less this device's, in milliseconds. */
     var offsetMs = 0L
         private set
 
-    private var receivedAt = now()
     private var output: VideoOutput? = null
     private var startRequested = false
     private var bestTrip = Long.MAX_VALUE
@@ -59,44 +69,53 @@ class WatchTogetherModel(
     // Until this moment, the player is meeting a change or settling after a seek; no correction.
     private var dueAt = 0L
 
+    /** This device is in one, alone or not; play, pause and seek go through it. */
     val inSync: Boolean
-        get() = current?.status == WatchTogetherStatus.joined
+        get() = current != null
 
-    /** The other member, as in "In sync with Helga". */
-    val partner: WatchTogetherMember?
-        get() = current?.members?.firstOrNull { it.accountId != profileId }
+    /** In one no member has played yet. */
+    val lobby: Boolean
+        get() = current?.started == false
 
-    /** The other member's name; the profile's own other device by that device's name. */
-    val partnerName: String
+    /** "Watch Together · 3 here". */
+    val lobbyHeading: String
+        get() = "Watch Together · ${current?.members?.size ?: 0} here"
+
+    /** A lobby chip per member, earliest first, this device's as "You". */
+    val chips: List<String>
+        get() = current?.members.orEmpty().map { if (it.thisDevice == true) "You" else it.name }
+
+    /** "In sync with Helga and Jason", or "Watch Together" alone in it. */
+    val syncLabel: String
         get() =
-            partner?.name
-                ?: current?.members?.firstOrNull { it.thisDevice == false }?.deviceName.orEmpty()
+            others().let { if (it.isEmpty()) "Watch Together" else "In sync with ${joined(it)}" }
 
-    /** "Helga paused", while the other member's pause holds. */
+    /** Closing the player asks first while others are in it. */
+    val asksOnLeave: Boolean
+        get() = others().isNotEmpty()
+
+    /** "Helga is still watching Dune.", "Helga and Jason are still watching Dune." */
+    val leavingBody: String
+        get() {
+            val others = others()
+            val verb = if (others.size == 1) "is" else "are"
+            return "${joined(others)} $verb still watching ${current?.title.orEmpty()}."
+        }
+
+    /** "Helga paused", while another member's pause holds. */
     val pausedNotice: String?
         get() {
             val c = current ?: return null
-            if (!inSync || c.playing || c.pausedById == profileId) return null
+            if (c.playing || c.pausedById == profileId) return null
             return c.pausedByName?.let { "$it paused" }
         }
 
-    /** "Join Helga · 4:12" while someone else's window is open. */
-    fun joinLabel(at: Long = now()): String? {
-        if (current != null) return null
-        val invite = invite ?: return null
-        val host = invite.members.firstOrNull { it.role == WatchTogetherRole.host } ?: return null
-        val name = if (host.accountId == profileId) host.deviceName else host.name
-        return countdown(invite, at)?.let { "Join $name · $it" }
-    }
-
-    /** "Waiting · 4:32" while this profile's window is open. */
-    fun waitingLabel(at: Long = now()): String? {
-        val c = current?.takeIf { it.status == WatchTogetherStatus.waiting } ?: return null
-        return countdown(c, at)?.let { "Waiting · $it" }
-    }
-
-    /** The m:ss left in the window an invite or a wait shows. */
-    fun timeLeft(at: Long = now()): String? = (current ?: invite)?.let { countdown(it, at) }
+    /** "Join Helga", naming its earliest member, while this device is in none on this title. */
+    val joinLabel: String?
+        get() {
+            if (current != null) return null
+            return invite?.members?.firstOrNull()?.let { "Join ${name(it)}" }
+        }
 
     /**
      * The shared position at a moment on this device's clock: as of the latest change, run on from
@@ -152,11 +171,7 @@ class WatchTogetherModel(
                 ?: return
         val open = page.items.filter { it.status != WatchTogetherStatus.ended }
         open.firstOrNull(::isMember)?.let(::receive)
-        receivedAt = now()
-        invite =
-            if (current == null)
-                open.firstOrNull { it.status == WatchTogetherStatus.waiting && !isMember(it) }
-            else null
+        invite = if (current == null) open.firstOrNull { !isMember(it) } else null
     }
 
     suspend fun open() = act { together.openWatchTogether(WatchTogetherInput(itemId)) }
@@ -174,7 +189,7 @@ class WatchTogetherModel(
 
     /**
      * Joins the one another device of the profile opened from this device's session, and plays for
-     * both from where this device is, in the player it has open.
+     * every member from where this device is, in the player it has open.
      */
     suspend fun join(id: String, positionMs: Long): Boolean {
         onStart = null
@@ -190,13 +205,13 @@ class WatchTogetherModel(
     }
 
     /**
-     * Ends it for both; this player plays on alone. A failed request still leaves, since the server
-     * ends it once no member polls.
+     * Takes this device out, or with [ScopeLeaveWatchTogether.everyone] ends it for every member. A
+     * failed request still leaves, since the server drops a member that no longer polls.
      */
-    suspend fun leave() {
+    suspend fun leave(scope: ScopeLeaveWatchTogether) {
         val id = current?.id ?: return
         end()
-        runCatching { api.call { together.leaveWatchTogether(id) } }
+        runCatching { api.call { together.leaveWatchTogether(id, scope) } }
     }
 
     /**
@@ -215,7 +230,7 @@ class WatchTogetherModel(
             true
         } catch (e: Exception) {
             // Gone means ended; any other failure waits for the next poll.
-            if (ApiError.from(e)?.status == 404) end()
+            if (ApiError.from(e)?.status == 404) endedElsewhere(null)
             false
         }
     }
@@ -230,10 +245,10 @@ class WatchTogetherModel(
         output = null
     }
 
-    /** Plays for both, each side's player opening if it has none, and starting at one instant. */
+    /** Plays for every member, each one's player opening if it has none, at one instant. */
     suspend fun play() = send(true, position())
 
-    /** Pauses here at once and for the other at the instant it takes effect. */
+    /** Pauses here at once and for the others at the instant it takes effect. */
     suspend fun pause() {
         val at = position()
         output?.pause()
@@ -249,7 +264,6 @@ class WatchTogetherModel(
 
     private suspend fun send(playing: Boolean, positionMs: Long) {
         val id = current?.id ?: return
-        if (!inSync) return
         val sent = now()
         act {
             together
@@ -282,13 +296,21 @@ class WatchTogetherModel(
 
     /**
      * An answer older than one already applied is dropped: polls and actions overlap, and `version`
-     * orders them.
+     * orders them. One without this device in it has been left, as by playing another title here.
      */
     private fun receive(next: WatchTogether) {
         val c = current
-        if (c != null && c.id == next.id && next.version < c.version) return
-        receivedAt = now()
-        if (next.status == WatchTogetherStatus.ended) return end()
+        val same = c != null && c.id == next.id
+        if (same && next.version < c!!.version) return
+        if (next.status == WatchTogetherStatus.ended) {
+            val by = next.endedByName?.takeIf { next.endedById != profileId }
+            return endedElsewhere(by?.let { "$it ended Watch Together" })
+        }
+        if (!isMember(next)) return end()
+        if (same) {
+            val left = c!!.members.filter { m -> next.members.none { key(it) == key(m) } }
+            if (left.isNotEmpty()) onLeft?.invoke("${joined(left.map(::name))} left")
+        }
         current = next
         invite = null
         follow(next)
@@ -299,7 +321,7 @@ class WatchTogetherModel(
      * state at its instant, or at once if that has passed.
      */
     private fun follow(state: WatchTogether) {
-        if (state.status != WatchTogetherStatus.joined) return
+        if (!state.started) return
         if (!state.playing) startRequested = false
         val output = output
         if (output == null) {
@@ -327,7 +349,7 @@ class WatchTogetherModel(
      */
     private fun correct(output: VideoOutput, force: Boolean = false) {
         val c = current ?: return
-        if (c.status != WatchTogetherStatus.joined || output.isBuffering) return
+        if (!c.started || output.isBuffering) return
         if (now() < dueAt + if (force) 0L else SETTLE_MS) return
         if (!force && (!c.playing || output.isPaused)) return
         val shared = sharedPositionMs()
@@ -341,18 +363,23 @@ class WatchTogetherModel(
         startRequested = false
     }
 
-    /** This device takes part: the profile's other device may, in one this device is not in. */
-    private fun isMember(t: WatchTogether) =
-        t.members.any { it.accountId == profileId && it.thisDevice != false }
-
-    /**
-     * m:ss of the window left, counted from the server's figure so the device clock does not
-     * matter; null once it has run out.
-     */
-    private fun countdown(t: WatchTogether, at: Long): String? {
-        val left = t.joinMsLeft - (at - receivedAt)
-        return if (left > 0) Format.clock((left + 999) / 1000) else null
+    private fun endedElsewhere(notice: String?) {
+        val was = current != null
+        end()
+        if (was) onEnded?.invoke(notice)
     }
+
+    private fun isMember(t: WatchTogether) = t.members.any { it.thisDevice == true }
+
+    /** The other members' names, earliest first. */
+    private fun others() =
+        current?.members.orEmpty().filter { it.thisDevice != true }.map(::name).distinct()
+
+    /** A member's name; the profile's own other device by that device's name. */
+    private fun name(m: WatchTogetherMember) =
+        if (m.accountId == profileId) m.deviceName else m.name
+
+    private fun key(m: WatchTogetherMember) = m.accountId to m.deviceName
 
     companion object {
         /** A playing player this far from the shared position seeks to it. */
@@ -363,5 +390,47 @@ class WatchTogetherModel(
         const val HELD_MS = 1_000L
         /** After a change or a correcting seek, the player is left this long before the next. */
         const val SETTLE_MS = 3_000L
+    }
+}
+
+/**
+ * The open Watch Togethers the profile finds on any title, for the banner that offers to join one.
+ * A dismissal holds while the app runs.
+ */
+class WatchTogetherInvites(private val api: Api) {
+    private var open by mutableStateOf(emptyList<WatchTogether>())
+    private val dismissed = mutableStateListOf<String>()
+
+    /** The newest one this device is not in and has not dismissed. */
+    val banner: WatchTogether?
+        get() = open.firstOrNull { t ->
+            t.id !in dismissed && t.members.none { it.thisDevice == true }
+        }
+
+    /** A failure keeps what was last read. */
+    suspend fun refresh() {
+        val page = runCatching { api.call { together.listWatchTogethers() } }.getOrNull() ?: return
+        open = page.items.filter { it.status != WatchTogetherStatus.ended }
+    }
+
+    fun dismiss(id: String) {
+        dismissed += id
+    }
+
+    /** Null once joined, else why not. */
+    suspend fun join(t: WatchTogether): String? =
+        try {
+            api.call { together.joinWatchTogether(t.id) }
+            refresh()
+            null
+        } catch (e: Exception) {
+            AppError.from(e, AppError.SignedOut).message
+        }
+
+    /** "Helga started a Watch Together for Dune. Jason and Wren joined." */
+    fun text(t: WatchTogether): String {
+        val started = "${t.members.first().name} started a Watch Together for ${t.title}."
+        val rest = t.members.drop(1).map { it.name }
+        return if (rest.isEmpty()) started else "$started ${joined(rest)} joined."
     }
 }

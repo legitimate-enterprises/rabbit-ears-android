@@ -225,48 +225,46 @@ class LiveTest {
         assertEquals("Kitchen iPad", Handoff.movedTo(server.api(), "7"))
     }
 
-    private fun member(device: String, role: String, thisDevice: Boolean) =
-        """{"accountId":"2","name":"Mary","role":"$role","deviceName":"$device","platform":"roku",""" +
+    private fun member(device: String, thisDevice: Boolean) =
+        """{"accountId":"2","name":"Mary","role":"guest","deviceName":"$device","platform":"roku",""" +
             """"present":true,"joinedAt":"${Json.T}","thisDevice":$thisDevice}"""
 
-    private fun together(status: String, vararg members: String, playing: Boolean = false) =
-        """{"id":"5","itemId":"20","status":"$status","members":[${members.joinToString(",")}],""" +
-            """"joinBy":"${Json.T}","joinMsLeft":252000,"playing":$playing,"positionMs":0,"version":1,""" +
+    private fun together(vararg members: String, playing: Boolean = false) =
+        """{"id":"5","itemId":"20","kind":"movie","title":"Dune","status":"waiting",""" +
+            """"started":$playing,"members":[${members.joinToString(",")}],"joinBy":"${Json.T}",""" +
+            """"joinMsLeft":0,"playing":$playing,"positionMs":0,"version":1,""" +
             """"serverTime":"${Json.T}","openedAt":"${Json.T}","serverTimeMs":1000000,""" +
             """"effectiveAtMs":1000000,"effectivePositionMs":0}"""
 
     @Test
     fun oneProfileOnTwoDevicesWatchesTogether() = runBlocking {
-        val there = member("Living Room", "host", false)
-        val here = member("Pixel", "guest", true)
+        val there = member("Living Room", false)
+        val here = member("Pixel", true)
         val model = WatchTogetherModel(server.api(), "2", "20") { 1_000_000L }
         // Both players are open already; the start that follows must open no other.
         var opened = 0
         model.onStart = { opened++ }
-        server.on("GET /watch-together", body = Json.page(together("waiting", there)))
+        server.on("GET /watch-together", body = Json.page(together(there)))
         model.refresh()
         assertNull(model.current)
-        assertEquals("Join Living Room · 4:12", model.joinLabel())
+        assertEquals("Join Living Room", model.joinLabel)
 
-        server.on("POST /watch-together/5/join", body = together("joined", there, here))
-        server.on(
-            "PUT /watch-together/5/state",
-            body = together("joined", there, here, playing = true),
-        )
+        server.on("POST /watch-together/5/join", body = together(there, here))
+        server.on("PUT /watch-together/5/state", body = together(there, here, playing = true))
         assertTrue(model.join("5", 61_000))
         assertTrue(model.inSync)
-        assertEquals("Living Room", model.partnerName)
+        assertEquals("In sync with Living Room", model.syncLabel)
         assertTrue(server.called("PUT /watch-together/5/state").single().body.contains("61000"))
 
         val host = WatchTogetherModel(server.api(), "2", "20") { 1_000_000L }
         host.onStart = { opened++ }
-        server.on("POST /watch-together", 201, together("waiting", member("Pixel", "host", true)))
+        server.on("POST /watch-together", 201, together(member("Pixel", true)))
         assertTrue(host.open("9"))
         assertTrue(
             server.called("POST /watch-together").single().body.contains(""""fromSessionId":"9""""),
         )
         assertEquals("5", host.current?.id)
-        server.on("GET /watch-together/5", body = together("joined", there, here, playing = true))
+        server.on("GET /watch-together/5", body = together(there, here, playing = true))
         host.poll()
         assertTrue(host.inSync)
         assertEquals(0, opened)

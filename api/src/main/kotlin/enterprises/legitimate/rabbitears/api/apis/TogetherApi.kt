@@ -62,7 +62,7 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /watch-together/{watchTogetherId}
      * The shared state. Members ask again, with &#x60;after&#x60;, as soon as each answer arrives, while waiting, on details and in the player.
-     * Plain HTTP long polling, so every client can follow along, Roku included. With &#x60;after&#x60;, the answer waits until &#x60;version&#x60; passes it or the Watch together ends, at most 25 seconds, then answers the state as it stands; without, it answers at once. Each poll by a member marks that member present; a member unseen for 30 seconds is not present, and a Watch together none of whose members has polled for 60 seconds ends.  Every play, pause and seek takes effect on both members at one instant, &#x60;effectiveAtMs&#x60;, a lead after it was sent: from then the player is at &#x60;effectivePositionMs&#x60;, advancing while &#x60;playing&#x60;. The lead is what the slowest present member needs to hear of the change and act on it, at least 0.3 second and at most 1 second; it need not be a whole second, and a client must not assume one. A member says what it needs with &#x60;rttMs&#x60; and &#x60;floorMs&#x60; on each poll and each action, and one that sends neither, as a client written before them does, needs the full second. A client estimates its offset from the server&#39;s clock from the &#x60;serverTimeMs&#x60; of a few answers without &#x60;after&#x60;, taking the one with the shortest round trip as answered at its midpoint. A change whose instant is still ahead is applied at that instant on the client&#39;s estimate of the server&#39;s clock, the sender&#39;s own player included; one already past is applied at once at the position it has run on to. While playing, a player more than 0.5 seconds from the shared position seeks to it. A member who is not in the player opens it, and starts its own playback session at the shared position, when &#x60;playing&#x60; turns true. &#x60;version&#x60; rises with every change. Only the household&#39;s profiles that may see its title see it; others get 404. A member who may no longer see the title gets 404 too, and it ends for the other. 
+     * Plain HTTP long polling, so every client can follow along, Roku included. With &#x60;after&#x60;, the answer waits until &#x60;version&#x60; passes it or the Watch together ends, at most 25 seconds, then answers the state as it stands; without, it answers at once. Each poll by a member marks that member present; a member unseen for 30 seconds is not present, and a Watch together none of whose members has polled for 60 seconds ends.  Every play, pause and seek takes effect on every member at one instant, &#x60;effectiveAtMs&#x60;, a lead after it was sent: from then the player is at &#x60;effectivePositionMs&#x60;, advancing while &#x60;playing&#x60;. The lead is what the slowest present member needs to hear of the change and act on it, at least 0.3 second and at most 1 second; it need not be a whole second, and a client must not assume one. A member says what it needs with &#x60;rttMs&#x60; and &#x60;floorMs&#x60; on each poll and each action, and one that sends neither, as a client written before them does, needs the full second. A client estimates its offset from the server&#39;s clock from the &#x60;serverTimeMs&#x60; of a few answers without &#x60;after&#x60;, taking the one with the shortest round trip as answered at its midpoint. A change whose instant is still ahead is applied at that instant on the client&#39;s estimate of the server&#39;s clock, the sender&#39;s own player included; one already past is applied at once at the position it has run on to. While playing, a player more than 0.5 seconds from the shared position seeks to it. A member who is not in the player opens it, and starts its own playback session at the shared position, when &#x60;playing&#x60; turns true. &#x60;version&#x60; rises with every change, a member joining or leaving included. A member that reads &#x60;ended&#x60; closes its player: someone ended it for all, as &#x60;endedByName&#x60; says. Only the profiles that find it and may see its title see it; others get 404. A member who may no longer see the title gets 404 too, and has left it. 
      * @param watchTogetherId 
      * @param after The &#x60;version&#x60; the client holds; the answer waits for a later one. (optional)
      * @param rttMs The member&#39;s latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. (optional)
@@ -97,7 +97,7 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /watch-together/{watchTogetherId}
      * The shared state. Members ask again, with &#x60;after&#x60;, as soon as each answer arrives, while waiting, on details and in the player.
-     * Plain HTTP long polling, so every client can follow along, Roku included. With &#x60;after&#x60;, the answer waits until &#x60;version&#x60; passes it or the Watch together ends, at most 25 seconds, then answers the state as it stands; without, it answers at once. Each poll by a member marks that member present; a member unseen for 30 seconds is not present, and a Watch together none of whose members has polled for 60 seconds ends.  Every play, pause and seek takes effect on both members at one instant, &#x60;effectiveAtMs&#x60;, a lead after it was sent: from then the player is at &#x60;effectivePositionMs&#x60;, advancing while &#x60;playing&#x60;. The lead is what the slowest present member needs to hear of the change and act on it, at least 0.3 second and at most 1 second; it need not be a whole second, and a client must not assume one. A member says what it needs with &#x60;rttMs&#x60; and &#x60;floorMs&#x60; on each poll and each action, and one that sends neither, as a client written before them does, needs the full second. A client estimates its offset from the server&#39;s clock from the &#x60;serverTimeMs&#x60; of a few answers without &#x60;after&#x60;, taking the one with the shortest round trip as answered at its midpoint. A change whose instant is still ahead is applied at that instant on the client&#39;s estimate of the server&#39;s clock, the sender&#39;s own player included; one already past is applied at once at the position it has run on to. While playing, a player more than 0.5 seconds from the shared position seeks to it. A member who is not in the player opens it, and starts its own playback session at the shared position, when &#x60;playing&#x60; turns true. &#x60;version&#x60; rises with every change. Only the household&#39;s profiles that may see its title see it; others get 404. A member who may no longer see the title gets 404 too, and it ends for the other. 
+     * Plain HTTP long polling, so every client can follow along, Roku included. With &#x60;after&#x60;, the answer waits until &#x60;version&#x60; passes it or the Watch together ends, at most 25 seconds, then answers the state as it stands; without, it answers at once. Each poll by a member marks that member present; a member unseen for 30 seconds is not present, and a Watch together none of whose members has polled for 60 seconds ends.  Every play, pause and seek takes effect on every member at one instant, &#x60;effectiveAtMs&#x60;, a lead after it was sent: from then the player is at &#x60;effectivePositionMs&#x60;, advancing while &#x60;playing&#x60;. The lead is what the slowest present member needs to hear of the change and act on it, at least 0.3 second and at most 1 second; it need not be a whole second, and a client must not assume one. A member says what it needs with &#x60;rttMs&#x60; and &#x60;floorMs&#x60; on each poll and each action, and one that sends neither, as a client written before them does, needs the full second. A client estimates its offset from the server&#39;s clock from the &#x60;serverTimeMs&#x60; of a few answers without &#x60;after&#x60;, taking the one with the shortest round trip as answered at its midpoint. A change whose instant is still ahead is applied at that instant on the client&#39;s estimate of the server&#39;s clock, the sender&#39;s own player included; one already past is applied at once at the position it has run on to. While playing, a player more than 0.5 seconds from the shared position seeks to it. A member who is not in the player opens it, and starts its own playback session at the shared position, when &#x60;playing&#x60; turns true. &#x60;version&#x60; rises with every change, a member joining or leaving included. A member that reads &#x60;ended&#x60; closes its player: someone ended it for all, as &#x60;endedByName&#x60; says. Only the profiles that find it and may see its title see it; others get 404. A member who may no longer see the title gets 404 too, and has left it. 
      * @param watchTogetherId 
      * @param after The &#x60;version&#x60; the client holds; the answer waits for a later one. (optional)
      * @param rttMs The member&#39;s latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. (optional)
@@ -154,8 +154,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * POST /watch-together/{watchTogetherId}/join
-     * The second profile joins on this device.
-     * Two profiles at most: one that is already joined, ended or past its window answers 409, as does the host&#39;s device joining its own. The host&#39;s profile on another device may join. One on a title the active profile may not see answers 404. 
+     * The active profile joins on this device.
+     * Any number may join, in the lobby or once it plays; a member who joins one that plays opens its player at the shared position. One that has ended answers 409, as does a device that is already a member. A member&#39;s profile on another device may join. Joining takes the active profile out of any other Watch together it is in. One on a title the active profile may not see answers 404. 
      * @param watchTogetherId 
      * @return WatchTogether
      * @throws IllegalStateException If the request is not correctly configured
@@ -186,8 +186,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * POST /watch-together/{watchTogetherId}/join
-     * The second profile joins on this device.
-     * Two profiles at most: one that is already joined, ended or past its window answers 409, as does the host&#39;s device joining its own. The host&#39;s profile on another device may join. One on a title the active profile may not see answers 404. 
+     * The active profile joins on this device.
+     * Any number may join, in the lobby or once it plays; a member who joins one that plays opens its player at the shared position. One that has ended answers 409, as does a device that is already a member. A member&#39;s profile on another device may join. Joining takes the active profile out of any other Watch together it is in. One on a title the active profile may not see answers 404. 
      * @param watchTogetherId 
      * @return ApiResponse<WatchTogether?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -226,10 +226,28 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     }
 
     /**
+     * enum for parameter scope
+     */
+     enum class ScopeLeaveWatchTogether(val value: kotlin.String) {
+         @SerialName(value = "self") self("self"),
+         @SerialName(value = "everyone") everyone("everyone");
+
+        /**
+         * Override [toString()] to avoid using the enum variable name as the value, and instead use
+         * the actual value defined in the API spec file.
+         *
+         * This solves a problem when the variable name and its value are different, and ensures that
+         * the client sends the correct enum values to the server always.
+         */
+        override fun toString(): kotlin.String = "$value"
+     }
+
+    /**
      * DELETE /watch-together/{watchTogetherId}
-     * Leave, or cancel while waiting. It ends for both; the other&#39;s next poll reads ended and plays on alone.
-     * 
+     * Leave on this device, or end it for all.
+     * With &#x60;scope&#x3D;self&#x60; the calling device leaves and the rest go on in sync; the last member to leave ends it. With &#x60;scope&#x3D;everyone&#x60;, the default and all that a client written before lobbies knows, it ends for every member, whose next poll reads ended. A player that reaches the end of the title ends it for all. 
      * @param watchTogetherId 
+     * @param scope  (optional, default to Scope.everyone)
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -238,8 +256,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * @throws ServerException If the API returns a server error response
      */
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun leaveWatchTogether(watchTogetherId: kotlin.String) : Unit {
-        val localVarResponse = leaveWatchTogetherWithHttpInfo(watchTogetherId = watchTogetherId)
+    fun leaveWatchTogether(watchTogetherId: kotlin.String, scope: ScopeLeaveWatchTogether? = ScopeLeaveWatchTogether.everyone) : Unit {
+        val localVarResponse = leaveWatchTogetherWithHttpInfo(watchTogetherId = watchTogetherId, scope = scope)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> Unit
@@ -258,16 +276,17 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * DELETE /watch-together/{watchTogetherId}
-     * Leave, or cancel while waiting. It ends for both; the other&#39;s next poll reads ended and plays on alone.
-     * 
+     * Leave on this device, or end it for all.
+     * With &#x60;scope&#x3D;self&#x60; the calling device leaves and the rest go on in sync; the last member to leave ends it. With &#x60;scope&#x3D;everyone&#x60;, the default and all that a client written before lobbies knows, it ends for every member, whose next poll reads ended. A player that reaches the end of the title ends it for all. 
      * @param watchTogetherId 
+     * @param scope  (optional, default to Scope.everyone)
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Throws(IllegalStateException::class, IOException::class)
-    fun leaveWatchTogetherWithHttpInfo(watchTogetherId: kotlin.String) : ApiResponse<Unit?> {
-        val localVariableConfig = leaveWatchTogetherRequestConfig(watchTogetherId = watchTogetherId)
+    fun leaveWatchTogetherWithHttpInfo(watchTogetherId: kotlin.String, scope: ScopeLeaveWatchTogether?) : ApiResponse<Unit?> {
+        val localVariableConfig = leaveWatchTogetherRequestConfig(watchTogetherId = watchTogetherId, scope = scope)
 
         return request<Unit, Unit>(
             localVariableConfig
@@ -278,11 +297,17 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * To obtain the request config of the operation leaveWatchTogether
      *
      * @param watchTogetherId 
+     * @param scope  (optional, default to Scope.everyone)
      * @return RequestConfig
      */
-    fun leaveWatchTogetherRequestConfig(watchTogetherId: kotlin.String) : RequestConfig<Unit> {
+    fun leaveWatchTogetherRequestConfig(watchTogetherId: kotlin.String, scope: ScopeLeaveWatchTogether?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (scope != null) {
+                    put("scope", listOf(scope.value))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 
@@ -298,8 +323,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * GET /watch-together
-     * Open Watch togethers the active profile finds, newest first, for Join on a details screen.
-     * Those of the device household, and those opened by someone the active profile sees (off a TV, a friend; a member of another household of a shared kid), that are still waiting or that the active profile is in, and have not ended. Others answer 404 throughout Watch together. Only titles the active profile may see count: a kid is never told of one on a title their filters keep from them. A details screen asks with its &#x60;itemId&#x60; when it opens and every 5 seconds while shown; a waiting one hosted by someone else shows \&quot;Join &lt;host name&gt; · m:ss\&quot; from &#x60;joinMsLeft&#x60;. 
+     * Open Watch togethers the active profile finds, newest first, for the Join banner and a details screen.
+     * Those of the device household, and those whose earliest member the active profile sees (a friend; a member of another household of a shared kid), that have not ended, started or not. Others answer 404 throughout Watch together. Only titles the active profile may see count: a kid is never told of one on a title their filters keep from them. A client asks when it hears a watch_together event, and shows a banner with Join and Dismiss on every screen for each one this device is not a member of; Join opens the title&#39;s details. A details screen asks with its &#x60;itemId&#x60; when it opens. 
      * @param itemId  (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -332,8 +357,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * GET /watch-together
-     * Open Watch togethers the active profile finds, newest first, for Join on a details screen.
-     * Those of the device household, and those opened by someone the active profile sees (off a TV, a friend; a member of another household of a shared kid), that are still waiting or that the active profile is in, and have not ended. Others answer 404 throughout Watch together. Only titles the active profile may see count: a kid is never told of one on a title their filters keep from them. A details screen asks with its &#x60;itemId&#x60; when it opens and every 5 seconds while shown; a waiting one hosted by someone else shows \&quot;Join &lt;host name&gt; · m:ss\&quot; from &#x60;joinMsLeft&#x60;. 
+     * Open Watch togethers the active profile finds, newest first, for the Join banner and a details screen.
+     * Those of the device household, and those whose earliest member the active profile sees (a friend; a member of another household of a shared kid), that have not ended, started or not. Others answer 404 throughout Watch together. Only titles the active profile may see count: a kid is never told of one on a title their filters keep from them. A client asks when it hears a watch_together event, and shows a banner with Join and Dismiss on every screen for each one this device is not a member of; Join opens the title&#39;s details. A details screen asks with its &#x60;itemId&#x60; when it opens. 
      * @param itemId  (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -388,8 +413,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * POST /watch-together
-     * Watch together. The active profile opens a 5-minute window on a movie, episode or YouTube video.
-     * Another profile of the device household, adult or kid, who may see the title and opens it in the window sees Join and may join. The opener is the host. Opening again ends any Watch together the active profile is in. Another kind of item answers 400; one the profile may not see, as a kid&#39;s filters decide, 404. 
+     * Watch together. The active profile opens a lobby on a movie, episode or YouTube video.
+     * Every profile that finds it, as listWatchTogethers has it, hears a watch_together event and may join, in any number and at any time until it ends. Members have no roles. The lobby stays open until a member plays, which starts it for every member; it ends when a member ends it for all, its last member leaves, or no member has polled for 60 seconds. Opening takes the active profile out of any other Watch together it is in. Another kind of item answers 400; one the profile may not see, as a kid&#39;s filters decide, 404. 
      * @param watchTogetherInput 
      * @return WatchTogether
      * @throws IllegalStateException If the request is not correctly configured
@@ -420,8 +445,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * POST /watch-together
-     * Watch together. The active profile opens a 5-minute window on a movie, episode or YouTube video.
-     * Another profile of the device household, adult or kid, who may see the title and opens it in the window sees Join and may join. The opener is the host. Opening again ends any Watch together the active profile is in. Another kind of item answers 400; one the profile may not see, as a kid&#39;s filters decide, 404. 
+     * Watch together. The active profile opens a lobby on a movie, episode or YouTube video.
+     * Every profile that finds it, as listWatchTogethers has it, hears a watch_together event and may join, in any number and at any time until it ends. Members have no roles. The lobby stays open until a member plays, which starts it for every member; it ends when a member ends it for all, its last member leaves, or no member has polled for 60 seconds. Opening takes the active profile out of any other Watch together it is in. Another kind of item answers 400; one the profile may not see, as a kid&#39;s filters decide, 404. 
      * @param watchTogetherInput 
      * @return ApiResponse<WatchTogether?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -462,8 +487,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * PUT /watch-together/{watchTogetherId}/state
-     * Play, pause or seek from either side; it applies to both.
-     * A member sends this the moment its viewer plays, pauses or seeks, with its own position; the answer is the new shared state, which takes effect at its &#x60;effectiveAtMs&#x60;. Play together on details sends a play at the shared position. Pausing records who paused. A member that is not joined, or one that has ended, answers 409; a household profile that is not a member, 403. 
+     * Play, pause or seek from any member; it applies to all.
+     * A member sends this the moment its viewer plays, pauses or seeks, with its own position; the answer is the new shared state, which takes effect at its &#x60;effectiveAtMs&#x60;. Play together on details sends a play at the shared position, and the first play starts it, with one member or many. Pausing records who paused. One that has ended answers 409; a profile that is not a member, 403. 
      * @param watchTogetherId 
      * @param watchTogetherStateInput 
      * @param rttMs The member&#39;s latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. (optional)
@@ -497,8 +522,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * PUT /watch-together/{watchTogetherId}/state
-     * Play, pause or seek from either side; it applies to both.
-     * A member sends this the moment its viewer plays, pauses or seeks, with its own position; the answer is the new shared state, which takes effect at its &#x60;effectiveAtMs&#x60;. Play together on details sends a play at the shared position. Pausing records who paused. A member that is not joined, or one that has ended, answers 409; a household profile that is not a member, 403. 
+     * Play, pause or seek from any member; it applies to all.
+     * A member sends this the moment its viewer plays, pauses or seeks, with its own position; the answer is the new shared state, which takes effect at its &#x60;effectiveAtMs&#x60;. Play together on details sends a play at the shared position, and the first play starts it, with one member or many. Pausing records who paused. One that has ended answers 409; a profile that is not a member, 403. 
      * @param watchTogetherId 
      * @param watchTogetherStateInput 
      * @param rttMs The member&#39;s latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. (optional)

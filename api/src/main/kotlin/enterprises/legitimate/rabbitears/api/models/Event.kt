@@ -35,7 +35,7 @@ import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param kind
- * @param change What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined or ended.
+ * @param change What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined, left or ended.
  * @param itemId
  * @param sessionId The playback session of a playback event. On a watch_together `opened`, the session it was opened from: the device playing that session joins at once and plays, as Watch together in \"Playing on\" asks.
  * @param deviceId The device of a playback event's session.
@@ -51,7 +51,7 @@ data class Event (
     @Contextual @SerialName(value = "kind")
     val kind: EventKind,
 
-    /* What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined or ended. */
+    /* What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined, left or ended. */
     @SerialName(value = "change")
     val change: kotlin.String? = null,
 

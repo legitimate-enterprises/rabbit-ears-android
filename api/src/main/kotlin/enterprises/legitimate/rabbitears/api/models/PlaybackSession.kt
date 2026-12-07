@@ -24,6 +24,7 @@
 package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.Platform
+import enterprises.legitimate.rabbitears.api.models.SessionEndReason
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -46,6 +47,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param createdAt
  * @param modifiedAt When the device last reported.
  * @param endedAt
+ * @param endReason
+ * @param endMessage What the admin who ended it said to its viewer.
  * @param movedToDeviceName The device Move here took it to, as Moved to Kitchen iPad; set only on a session ended that way.
  */
 @Serializable
@@ -85,6 +88,13 @@ data class PlaybackSession (
 
     @Contextual @SerialName(value = "endedAt")
     val endedAt: java.time.OffsetDateTime? = null,
+
+    @Contextual @SerialName(value = "endReason")
+    val endReason: SessionEndReason? = null,
+
+    /* What the admin who ended it said to its viewer. */
+    @SerialName(value = "endMessage")
+    val endMessage: kotlin.String? = null,
 
     /* The device Move here took it to, as Moved to Kitchen iPad; set only on a session ended that way. */
     @SerialName(value = "movedToDeviceName")

@@ -42,7 +42,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param platform
  * @param present Polled within the last 30 seconds.
  * @param joinedAt
- * @param thisDevice The member is on the calling device. One profile may be both members, on two devices; the other is then named by its `deviceName`.
+ * @param thisDevice The member is on the calling device. One profile may be a member on several devices; its others are then named by their `deviceName`.
  */
 @Serializable
 
@@ -56,6 +56,7 @@ data class WatchTogetherMember (
     val name: kotlin.String,
 
     @Contextual @SerialName(value = "role")
+    @Deprecated(message = "This property is deprecated.")
     val role: WatchTogetherRole,
 
     /* The member's device, as Helga is on her Apple TV. */
@@ -72,7 +73,7 @@ data class WatchTogetherMember (
     @Contextual @SerialName(value = "joinedAt")
     val joinedAt: java.time.OffsetDateTime,
 
-    /* The member is on the calling device. One profile may be both members, on two devices; the other is then named by its `deviceName`. */
+    /* The member is on the calling device. One profile may be a member on several devices; its others are then named by their `deviceName`. */
     @SerialName(value = "thisDevice")
     val thisDevice: kotlin.Boolean? = null
 
