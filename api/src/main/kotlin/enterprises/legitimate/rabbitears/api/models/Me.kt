@@ -26,6 +26,7 @@ package enterprises.legitimate.rabbitears.api.models
 import enterprises.legitimate.rabbitears.api.models.Account
 import enterprises.legitimate.rabbitears.api.models.Device
 import enterprises.legitimate.rabbitears.api.models.Household
+import enterprises.legitimate.rabbitears.api.models.ServerKey
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -38,6 +39,7 @@ import kotlinx.serialization.Contextual
  * @param profiles The household's adults and kids, owner first. Pending adults are included only while the owner is the active profile. 
  * @param household
  * @param locked Whether this device is locked at Who's watching, waiting for a profile to be unlocked.
+ * @param serverKey On every Me from 0.40.0.
  */
 @Serializable
 
@@ -62,7 +64,11 @@ data class Me (
 
     /* Whether this device is locked at Who's watching, waiting for a profile to be unlocked. */
     @SerialName(value = "locked")
-    val locked: kotlin.Boolean? = null
+    val locked: kotlin.Boolean? = null,
+
+    /* On every Me from 0.40.0. */
+    @SerialName(value = "serverKey")
+    val serverKey: ServerKey? = null
 
 ) {
 
