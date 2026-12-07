@@ -109,9 +109,19 @@ fun Root(app: AppModel) {
         if (!covering) delay(LaunchPace.FADE_OUT.toLong())
         revealed = !covering
     }
+    // One store for every screen that draws artwork or avatars, from Who's watching on; none before
+    // the device has a token.
+    val signedIn = app.api
+    val artwork =
+        remember(signedIn) {
+            signedIn?.let { ArtworkStore(it, process.downloads.store::art) { app.offline } }
+        }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints {
-            CompositionLocalProvider(LocalWidth provides WidthClass.of(maxWidth.value.toInt())) {
+            CompositionLocalProvider(
+                LocalWidth provides WidthClass.of(maxWidth.value.toInt()),
+                LocalArtwork provides artwork,
+            ) {
                 Box(if (revealed) Modifier else Modifier.clearAndSetSemantics {}) {
                     when (app.phase) {
                         // The splash covers it.
@@ -203,7 +213,6 @@ private fun Browse(app: AppModel) {
                 )
             Navigator(app, catalog, process.music(api, profile.id), downloads, tab)
         }
-    val artwork = remember(api) { ArtworkStore(api, downloads.store::art) { app.offline } }
     val scope = rememberCoroutineScope()
     LaunchReports(app, nav, session)
     // Back online, what the profile downloaded is brought up to date.
@@ -271,7 +280,7 @@ private fun Browse(app: AppModel) {
     // station's wait the device slept through is armed again. The video station rejoins on its own
     // screen's start.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { nav.music?.station?.resume() }
-    CompositionLocalProvider(LocalNav provides nav, LocalArtwork provides artwork) {
+    CompositionLocalProvider(LocalNav provides nav) {
         Box {
             Shell(nav)
             Notice(live)
