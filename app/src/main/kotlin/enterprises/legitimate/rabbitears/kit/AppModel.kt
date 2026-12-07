@@ -67,6 +67,9 @@ class AppModel(
 
     private var phaseShown by mutableStateOf(Phase.Starting)
 
+    /** The link waiting for a profile and its catalog, held in memory; a later one replaces it. */
+    var link by mutableStateOf<DeepLink?>(null)
+
     /** Browsing what is downloaded, the server out of reach; [reconnect] tries it again. */
     var offline by mutableStateOf(false)
         private set

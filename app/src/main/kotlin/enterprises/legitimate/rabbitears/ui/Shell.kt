@@ -65,6 +65,7 @@ import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.AppModel.Phase
 import enterprises.legitimate.rabbitears.kit.CatalogModel
+import enterprises.legitimate.rabbitears.kit.DeepLink
 import enterprises.legitimate.rabbitears.kit.LaunchPace
 import enterprises.legitimate.rabbitears.kit.LaunchStage
 import enterprises.legitimate.rabbitears.kit.LibrarySection
@@ -101,6 +102,14 @@ fun Root(app: AppModel) {
     LaunchedEffect(app) { if (app.phase == Phase.Starting) app.restore() }
     // Music belongs to the profile browsing; choosing another or signing out ends it.
     LaunchedEffect(app.phase) { if (app.phase != Phase.Browsing) process.stopMusic() }
+    // At Who's watching, a held link's profile is made active when it asks no PIN, tried once.
+    val link = app.link
+    LaunchedEffect(link, app.phase) {
+        val step = link?.step(app.phase, app.profiles, null) { false }
+        if (step !is DeepLink.Step.Choose) return@LaunchedEffect
+        app.link = link.copy(profileId = null)
+        runCatching { app.choose(step.profile) }
+    }
     val launching = app.launching
     val covering = launching.covering
     // The splash has faded out whole, so what is beneath can be read and tapped.
@@ -230,6 +239,23 @@ private fun Browse(app: AppModel) {
     // among them.
     val live = app.live
     LaunchedEffect(nav, live.library, live.household) { nav.catalog.load() }
+    // A held link acts once this profile's catalog is read, and only once.
+    val link = app.link
+    LaunchedEffect(nav, link, nav.catalog.loaded) {
+        link ?: return@LaunchedEffect
+        if (app.offline) nav.readPlayable()
+        val catalog = nav.catalog.catalog.takeIf { nav.catalog.loaded }
+        val step = link.step(app.phase, app.profiles, catalog, nav::canPlay)
+        if (step == DeepLink.Step.Wait) return@LaunchedEffect
+        app.link = null
+        when (step) {
+            is DeepLink.Step.Open -> nav.open(Route.Details(step.itemId))
+            is DeepLink.Step.Play ->
+                step.start.let { nav.play(it.itemId, it.positionMs, editionId = it.editionId) }
+            DeepLink.Step.NotAvailable -> live.notice = "Not available"
+            else -> {}
+        }
+    }
     LaunchedEffect(nav, live.watched) {
         if (live.watched > 0) nav.catalog.heard(Replica.Group.Watched)
     }
