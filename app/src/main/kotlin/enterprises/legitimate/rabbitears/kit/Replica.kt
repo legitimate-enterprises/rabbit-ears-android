@@ -472,6 +472,7 @@ class Replica(val directory: File) {
                         "adult_link",
                         "profile_offer",
                         "friendship",
+                        "friend_card",
                         "friend_request",
                         "friend_request_in",
                         "friend_request_decline",

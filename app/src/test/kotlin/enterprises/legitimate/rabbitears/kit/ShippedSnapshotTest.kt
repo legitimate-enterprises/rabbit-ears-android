@@ -104,6 +104,13 @@ class ShippedSnapshotTest {
     }
 
     @Test
+    fun aReplicaFromBeforeFriendCardsIsDropped() = runBlocking {
+        val replica = fixture.v1 { it.execute("DROP TABLE friend_card") }
+        assertTrue(replica.dropOutdated())
+        assertTrue(replica.isEmpty)
+    }
+
+    @Test
     fun aReplicaLackingAViewIsDroppedAndTheQueueKept() = runBlocking {
         val replica = fixture.v1 { it.execute("DROP VIEW profile_art") }
         replica.write { it.execute(ReplicaFixture.keep("a")) }

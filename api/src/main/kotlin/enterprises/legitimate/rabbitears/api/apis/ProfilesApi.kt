@@ -43,8 +43,10 @@ import enterprises.legitimate.rabbitears.api.models.FriendRequestInput
 import enterprises.legitimate.rabbitears.api.models.FriendRequestList
 import enterprises.legitimate.rabbitears.api.models.Home
 import enterprises.legitimate.rabbitears.api.models.HomeRowKind
+import enterprises.legitimate.rabbitears.api.models.Household
 import enterprises.legitimate.rabbitears.api.models.HouseholdAdultInput
 import enterprises.legitimate.rabbitears.api.models.HouseholdInvite
+import enterprises.legitimate.rabbitears.api.models.HouseholdNameInput
 import enterprises.legitimate.rabbitears.api.models.JoinCodeResendInput
 import enterprises.legitimate.rabbitears.api.models.MakeAdultInput
 import enterprises.legitimate.rabbitears.api.models.MusicRecentKind
@@ -2071,7 +2073,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * GET /friends
-     * The active adult&#39;s friends, by name. Friends offer each other as share and Watch together targets off TVs, and are never in each other&#39;s households. Kids get 403. &#x60;email&#x60; and &#x60;householdId&#x60; are left out.
+     * The active adult&#39;s friends, by name. Friends offer each other as share and Watch together targets off TVs, and are never in each other&#39;s households. Kids get 403. Each friend carries &#x60;email&#x60; and &#x60;friendsSince&#x60;; &#x60;householdId&#x60; is left out.
      * 
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -2104,7 +2106,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * GET /friends
-     * The active adult&#39;s friends, by name. Friends offer each other as share and Watch together targets off TVs, and are never in each other&#39;s households. Kids get 403. &#x60;email&#x60; and &#x60;householdId&#x60; are left out.
+     * The active adult&#39;s friends, by name. Friends offer each other as share and Watch together targets off TVs, and are never in each other&#39;s households. Kids get 403. Each friend carries &#x60;email&#x60; and &#x60;friendsSince&#x60;; &#x60;householdId&#x60; is left out.
      * 
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -2310,7 +2312,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles
      * Everyone in the device household, owner first, then adults, then kids.
-     * A profile may be in several households: a kid shared with another household stands in each alike, and an adult of another household may be &#x60;present&#x60; here. Pending adults are listed only while the owner is the active profile, with the expiry of their usable join code. What the active profile may do follows from &#x60;Me.household.adultId&#x60; and kinds: any adult of the household edits kids and their PINs; each adult sets their own PIN; only the owner adds adults, resends a pending adult&#39;s code, removes any member other than themselves, and makes a kid an adult. No adult is ever made a kid. A kid may do none of it, and neither may a present adult: every operation that changes another profile, the household&#39;s adults and invites, its device links, its profile offers answers them 403, while their own PIN, preferences, watch state and playlists stay theirs. 
+     * A profile may be in several households: a kid shared with another household stands in each alike, and an adult of another household may be &#x60;present&#x60; here. Pending adults are listed only while the owner is the active profile, with the expiry of their usable join code. What the active profile may do follows from &#x60;Me.household.adultId&#x60; and kinds: any adult of the household edits kids and their PINs; each adult sets their own PIN; only the owner adds adults, resends a pending adult&#39;s code, removes any member other than themselves, and makes a kid an adult. No adult is ever made a kid. A kid may do none of it, and neither may a present adult: every operation that changes another profile, the household&#39;s name, adults and invites, its device links, its profile offers answers them 403, while their own PIN, preferences, watch state and playlists stay theirs. 
      * @return AccountPage
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -2341,7 +2343,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles
      * Everyone in the device household, owner first, then adults, then kids.
-     * A profile may be in several households: a kid shared with another household stands in each alike, and an adult of another household may be &#x60;present&#x60; here. Pending adults are listed only while the owner is the active profile, with the expiry of their usable join code. What the active profile may do follows from &#x60;Me.household.adultId&#x60; and kinds: any adult of the household edits kids and their PINs; each adult sets their own PIN; only the owner adds adults, resends a pending adult&#39;s code, removes any member other than themselves, and makes a kid an adult. No adult is ever made a kid. A kid may do none of it, and neither may a present adult: every operation that changes another profile, the household&#39;s adults and invites, its device links, its profile offers answers them 403, while their own PIN, preferences, watch state and playlists stay theirs. 
+     * A profile may be in several households: a kid shared with another household stands in each alike, and an adult of another household may be &#x60;present&#x60; here. Pending adults are listed only while the owner is the active profile, with the expiry of their usable join code. What the active profile may do follows from &#x60;Me.household.adultId&#x60; and kinds: any adult of the household edits kids and their PINs; each adult sets their own PIN; only the owner adds adults, resends a pending adult&#39;s code, removes any member other than themselves, and makes a kid an adult. No adult is ever made a kid. A kid may do none of it, and neither may a present adult: every operation that changes another profile, the household&#39;s name, adults and invites, its device links, its profile offers answers them 403, while their own PIN, preferences, watch state and playlists stay theirs. 
      * @return ApiResponse<AccountPage?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -3255,6 +3257,80 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.POST,
             path = "/profiles/{profileId}/watch-state/{itemId}/plays".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())).replace("{"+"itemId"+"}", encodeURIComponent(itemId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * PUT /household
+     * An adult of the device household, not only present there, renames it. Kids get 403.
+     * 
+     * @param householdNameInput 
+     * @return Household
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun renameHousehold(householdNameInput: HouseholdNameInput) : Household {
+        val localVarResponse = renameHouseholdWithHttpInfo(householdNameInput = householdNameInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as Household
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * PUT /household
+     * An adult of the device household, not only present there, renames it. Kids get 403.
+     * 
+     * @param householdNameInput 
+     * @return ApiResponse<Household?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun renameHouseholdWithHttpInfo(householdNameInput: HouseholdNameInput) : ApiResponse<Household?> {
+        val localVariableConfig = renameHouseholdRequestConfig(householdNameInput = householdNameInput)
+
+        return request<HouseholdNameInput, Household>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation renameHousehold
+     *
+     * @param householdNameInput 
+     * @return RequestConfig
+     */
+    fun renameHouseholdRequestConfig(householdNameInput: HouseholdNameInput) : RequestConfig<HouseholdNameInput> {
+        val localVariableBody = householdNameInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.PUT,
+            path = "/household",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

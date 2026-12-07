@@ -21,6 +21,7 @@ download id device_id account_id item_id edition_id media_file_id quality create
 edition id item_id tag runtime_ms
 edition_file edition_id media_file_id
 favorite account_id item_id created_at
+friend_card id email
 friend_request id from_id email created_at expires_at
 friend_request_decline account_id request_id created_at
 friend_request_in id from_id created_at expires_at to_id

@@ -49,12 +49,13 @@ import kotlinx.serialization.encoding.Encoder
  * @param filterMode
  * @param createdAt
  * @param modifiedAt
- * @param email Adults only.
+ * @param email Adults only. On listFriends, every friend's.
  * @param householdId An adult's own household, where they are an adult; one of a kid's households, which stands no differently from the others.
  * @param householdIds On the admin operations on accounts only: every household the profile is in, `householdId` first.
  * @param households On getMe, listProfiles and the profile operations: how many households the profile is in. More than one marks a profile shared with another household.
  * @param present On getMe, listProfiles and the profile operations: an adult whose own household is not the device's, there to watch only. They manage nothing in it, so a client hides its household settings while they are active.
  * @param birthday
+ * @param friendsSince On listFriends only, always present there: when the friendship with the active adult was confirmed. Absent everywhere else.
  * @param inviteExpiresAt When a pending adult's usable join code expires, in the owner's profile list only; absent when none is usable.
  * @param movieCeiling
  * @param tvCeiling
@@ -105,7 +106,7 @@ data class Account (
     @Contextual @SerialName(value = "modifiedAt")
     val modifiedAt: java.time.OffsetDateTime,
 
-    /* Adults only. */
+    /* Adults only. On listFriends, every friend's. */
     @SerialName(value = "email")
     val email: kotlin.String? = null,
 
@@ -127,6 +128,10 @@ data class Account (
 
     @Contextual @SerialName(value = "birthday")
     val birthday: java.time.LocalDate? = null,
+
+    /* On listFriends only, always present there: when the friendship with the active adult was confirmed. Absent everywhere else. */
+    @Contextual @SerialName(value = "friendsSince")
+    val friendsSince: java.time.OffsetDateTime? = null,
 
     /* When a pending adult's usable join code expires, in the owner's profile list only; absent when none is usable. */
     @Contextual @SerialName(value = "inviteExpiresAt")
