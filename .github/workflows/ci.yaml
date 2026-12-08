@@ -23,45 +23,63 @@ permissions:
 jobs:
   style:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      # Each job keeps its own: a cache holds only what the job that first
+      # saved it downloaded and built.
+      - &gradle-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ github.job }}-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}
       - run: make deps
       - run: make style
 
   lint:
     needs: style
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - *gradle-cache
       - run: make deps
       - run: make lint
 
   build:
     needs: lint
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - *gradle-cache
       - run: make deps
       - run: make build
 
   test-unit:
     needs: lint
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - *gradle-cache
       - run: make deps
       - run: make test-unit
 
   test-e2e:
     needs: test-unit
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - *gradle-cache
       # The server's source, and so its go.mod, is cloned by the test itself.
       - uses: actions/setup-go@v7
         with:
