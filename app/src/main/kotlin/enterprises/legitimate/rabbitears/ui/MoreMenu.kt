@@ -167,11 +167,15 @@ fun VideoMenu(
 
 /** The ⋮ of a video's page; [changed] runs after its watched state is written. */
 @Composable
-fun VideoMore(video: YouTubeVideo, changed: () -> Unit) {
+fun VideoMore(
+    video: YouTubeVideo,
+    changed: () -> Unit,
+    extras: (@Composable (close: () -> Unit) -> Unit)? = null,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconAction(R.drawable.ic_more, "More", { open = true })
-        VideoMenu(open, { open = false }, video, changed)
+        VideoMenu(open, { open = false }, video, changed, extras = extras)
     }
 }
 

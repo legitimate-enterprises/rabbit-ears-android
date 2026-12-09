@@ -1,13 +1,11 @@
 package enterprises.legitimate.rabbitears.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -21,12 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -74,33 +70,27 @@ fun rememberTogether(itemId: String, title: String? = null): WatchTogetherModel?
     return together
 }
 
+/** Watch together's entry in a page's More menu: start, join or leave, as the model stands. */
 @Composable
-fun TogetherAction(together: WatchTogetherModel) {
+fun TogetherEntry(together: WatchTogetherModel, close: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val leave = { scope.launch { together.leave(ScopeLeaveWatchTogether.self) } }
     val join = together.joinLabel
     when {
-        together.lobby -> Pill("Leave", { leave() })
-        together.inSync -> SyncChip(together.syncLabel) { leave() }
+        together.lobby || together.inSync ->
+            MenuAction("Leave Watch together") {
+                close()
+                scope.launch { together.leave(ScopeLeaveWatchTogether.self) }
+            }
         join != null ->
-            OutlinedButton(
-                { scope.launch { together.join() } },
-                Modifier.height(40.dp),
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, Palette.accent),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.accent),
-            ) {
-                Icon(painterResource(R.drawable.ic_people), null, Modifier.size(18.dp))
-                Text(join, Modifier.padding(start = 8.dp), fontWeight = FontWeight.Medium)
+            MenuAction(join) {
+                close()
+                scope.launch { together.join() }
             }
         else ->
-            IconAction(
-                R.drawable.ic_people,
-                "Watch together",
-                { scope.launch { together.open() } },
-                tonal = true,
-            )
+            MenuAction("Watch together") {
+                close()
+                scope.launch { together.open() }
+            }
     }
 }
 

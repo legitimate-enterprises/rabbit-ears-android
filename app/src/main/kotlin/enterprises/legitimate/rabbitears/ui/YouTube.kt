@@ -469,7 +469,7 @@ fun VideoScreen(id: String) {
         Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { BackBar("Back") { video?.let { VideoMore(it) { version++ } } } }
+        item { BackBar("Back") }
         val v = video ?: return@LazyColumn item { model.error?.let { Text(it) } }
         item {
             Art(
@@ -515,33 +515,50 @@ fun VideoScreen(id: String) {
                     v.height?.let { Tag(Format.resolution(it * 16 / 9, it)) }
                 }
                 together?.let { TogetherLobby(it) }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
+                val resuming = v.positionMs > 0
+                DetailActions(
+                    { m ->
+                        if (together?.inSync == true)
+                            Pill(
+                                "Play together",
+                                { scope.launch { together.play() } },
+                                m,
+                                primary = true,
+                                icon = R.drawable.ic_play,
+                            )
+                        else
+                            Pill(
+                                if (resuming) "Resume" else "Play",
+                                {
+                                    nav.play(
+                                        v.id,
+                                        if (resuming) v.positionMs else 0,
+                                        title = v.title,
+                                    )
+                                },
+                                m,
+                                primary = true,
+                                icon = R.drawable.ic_play,
+                            )
+                    },
                 ) {
-                    val resuming = v.positionMs > 0
-                    if (together?.inSync == true)
-                        Pill(
-                            "Play together",
-                            { scope.launch { together.play() } },
-                            primary = true,
-                            icon = R.drawable.ic_play,
-                        )
-                    else
-                        Pill(
-                            if (resuming) "Resume" else "Play",
-                            { nav.play(v.id, if (resuming) v.positionMs else 0, title = v.title) },
-                            primary = true,
-                            icon = R.drawable.ic_play,
-                        )
-                    FavoriteStar(v.id, FavoriteKind.video)
                     WatchedButton(v.status()) {
                         scope.launch { if (model.setWatched(v, it)) version++ }
                     }
-                    if (resuming)
-                        Pill("Dismiss", { scope.launch { if (model.dismiss(v)) version++ } })
-                    together?.let { TogetherAction(it) }
+                    FavoriteStar(v.id, FavoriteKind.video)
+                    VideoMore(v, { version++ }) { close ->
+                        if (resuming)
+                            MenuAction("Start over") {
+                                close()
+                                nav.play(v.id, 0, title = v.title)
+                            }
+                        if (nav.app.isKid && resuming)
+                            MenuAction("Dismiss") {
+                                close()
+                                scope.launch { if (model.dismiss(v)) version++ }
+                            }
+                        together?.let { TogetherEntry(it, close) }
+                    }
                 }
                 v.overview
                     ?.takeIf { it.isNotBlank() }
