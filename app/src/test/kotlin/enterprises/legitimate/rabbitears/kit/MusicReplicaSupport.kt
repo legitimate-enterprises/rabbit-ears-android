@@ -121,22 +121,22 @@ fun SQLiteConnection.file(
     )
 }
 
-/** A channel of library 4; [kids] is its for-kids mark. */
+/** A channel of library 4; [audience] is who it is marked for. */
 fun SQLiteConnection.channel(
     id: Int,
     title: String,
-    kids: Boolean? = null,
+    audience: String? = null,
     external: String? = null,
     overview: String? = null,
     added: String = "2026-01-01T00:00:00Z",
 ) {
     execute(
-        "INSERT INTO item(id, library_id, kind, parsed_title, added_at, kids_content) " +
+        "INSERT INTO item(id, library_id, kind, parsed_title, added_at, audience) " +
             "VALUES (?, ${sqlId(4)}, 'channel', ?, ?, ?)",
         idBytes(id),
         title,
         ms(added),
-        kids,
+        audience,
     )
     youTubeMetadata(id, external, overview, published = null)
 }

@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.SearchResult
@@ -454,22 +455,27 @@ class CatalogModelTest {
     }
 
     @Test
-    fun kidsContentIsOverriddenAndGivenBackToTheRatingThroughTheQueue() = runBlocking {
+    fun theAudienceIsMarkedAndGivenBackToTheRatingThroughTheQueue() = runBlocking {
         val replica = household()
         val model = loaded(replica, 1)
-        model.setKidsContent(model.catalog.item(uid(20))!!, true)
+        model.setAudience(model.catalog.item(uid(20))!!, Audience.kids)
         assertEquals(true, model.catalog.item(uid(20))?.kidsContent)
-        assertEquals(true, model.catalog.item(uid(20))?.kidsContentOverride)
+        assertEquals(Audience.kids, model.catalog.item(uid(20))?.audience)
+
+        model.setAudience(model.catalog.item(uid(20))!!, Audience.everyone)
+        assertEquals(false, model.catalog.item(uid(20))?.kidsContent)
+        assertEquals(Audience.everyone, model.catalog.item(uid(20))?.audience)
 
         model.useRating(uid(20))
         assertEquals(false, model.catalog.item(uid(20))?.kidsContent)
-        assertNull(model.catalog.item(uid(20))?.kidsContentOverride)
+        assertNull(model.catalog.item(uid(20))?.audience)
         assertNull(model.error)
         assertTrue("queued, not sent", server.calls.isEmpty())
         assertEquals(
             listOf(
-                "setKidsContent PUT /items/${uid(20)}/kids-content",
-                "clearKidsContent DELETE /items/${uid(20)}/kids-content",
+                "setAudience PUT /items/${uid(20)}/audience",
+                "setAudience PUT /items/${uid(20)}/audience",
+                "clearAudience DELETE /items/${uid(20)}/audience",
             ),
             queued(replica),
         )

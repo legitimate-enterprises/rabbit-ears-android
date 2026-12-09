@@ -2,6 +2,7 @@ package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.infrastructure.Success
 import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.FolderInput
 import enterprises.legitimate.rabbitears.api.models.HomeRow
@@ -177,6 +178,45 @@ class SyncEndToEndTest {
                 ),
                 held,
             )
+            app.signOut()
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    /**
+     * An audience set and cleared through the queue is the server's, and the replica's after it.
+     */
+    @Test
+    fun anAudienceMarkedThroughTheQueueIsTheServersAndTheReplicasRow() = runBlocking {
+        assumeTrue("needs scripts/downloads-e2e.sh", base != null)
+        setUp()
+        val directory = Files.createTempDirectory("e2e-audience").toFile()
+        try {
+            val app =
+                AppModel(MemoryCredentialStore(), "e2e audience", replicaDirectory = directory)
+            app.connectUnencrypted(app.check(base!!))
+            app.signIn(base, DownloadsEndToEndTest.EMAIL, DownloadsEndToEndTest.PASSWORD)
+            val session = app.sync!!
+            val profile = app.me!!.account.id
+            app.choose(app.profiles.first { it.id == profile })
+            val api = app.api!!
+            val movie = DownloadsEndToEndTest().scannedMovie(api)
+            waitOutTheLockedPass(session)
+            val held = suspend {
+                session.replica.read { db ->
+                    db.rows("SELECT audience FROM item WHERE id = ?", Uid.bytes(movie)) {
+                        if (it.isNull(0)) null else it.getText(0)
+                    }
+                }
+            }
+            for (audience in listOf(Audience.everyone, null)) {
+                session.queue.setAudience(audience, movie, profile)
+                assertEquals(ActionQueue.Flush.Done, session.queue.flush())
+                session.engine.catchUp()
+                assertEquals(audience, api.call { items.getItem(movie) }.audience)
+                assertEquals(listOf(audience?.value), held())
+            }
             app.signOut()
         } finally {
             directory.deleteRecursively()
@@ -628,7 +668,8 @@ class SyncEndToEndTest {
                     .let { it.items to it.nextOffset }
             }
             assertTrue("the fixtures' channels are in it", channels.size >= 2)
-            assertEquals(channels, model.channels)
+            // forKids is deprecated; this build reads audience alone.
+            assertEquals(channels.map { it.copy(forKids = null) }, model.channels)
             for (sort in VideoSort.entries) {
                 val videos = pages { offset ->
                     api.call {
@@ -678,6 +719,7 @@ class SyncEndToEndTest {
                         movies = served.movies.map(::shown),
                         shows = served.shows.map(::shown),
                         episodes = served.episodes.map(::shown),
+                        channels = served.channels.map { it.copy(forKids = null) },
                     ),
                     model.search(query),
                 )
@@ -940,12 +982,14 @@ class SyncEndToEndTest {
 
     /**
      * [item] as the replica holds it: no file path, no fetch instant, audit instants its addedAt,
-     * and art in the server's store by file name, as the server answers anyone but an admin.
+     * art in the server's store by file name, as the server answers anyone but an admin, and none
+     * of the deprecated kidsContentOverride, which this build does not read.
      */
     private fun shown(item: Item): Item {
         fun name(path: String?) = path?.takeIf { it.startsWith("/") }?.let(::File)?.name ?: path
         return item.copy(
             path = null,
+            kidsContentOverride = null,
             createdAt = item.addedAt,
             modifiedAt = item.addedAt,
             metadata =

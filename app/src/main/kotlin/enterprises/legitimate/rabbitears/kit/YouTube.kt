@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannel
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannelSort
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
@@ -112,9 +113,9 @@ class YouTubeModel(
         )
     }
 
-    /** Whether the channel is for kids, any adult's to set; false when it was refused. */
-    suspend fun setForKids(channelId: String, forKids: Boolean): Boolean = call {
-        queue.setYouTubeChannelForKids(forKids, channelId, profileId)
+    /** Who the channel is for, any adult's to set; false when it was refused. */
+    suspend fun setAudience(channelId: String, audience: Audience): Boolean = call {
+        queue.setAudience(audience, channelId, profileId)
     }
 
     /** Marks a selection of channels and videos, queued; a channel marks each video. */
@@ -122,9 +123,9 @@ class YouTubeModel(
         queue.putWatchStates(watched, ids, profileId, replica)
     }
 
-    /** Marks a selection of channels for kids, or not, queued. */
-    suspend fun setForKids(ids: List<String>, forKids: Boolean): Boolean = call {
-        queue.setKidsContents(forKids, ids, profileId)
+    /** Marks a selection of channels for [audience], queued. */
+    suspend fun setAudience(ids: List<String>, audience: Audience): Boolean = call {
+        queue.setAudiences(audience, ids, profileId)
     }
 
     /** Mark all watched, or unwatched, on Channel, queued. */

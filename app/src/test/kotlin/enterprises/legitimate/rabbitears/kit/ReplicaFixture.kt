@@ -214,8 +214,8 @@ fun ms(instant: String): Long = java.time.Instant.parse(instant).toEpochMilli()
  */
 
 /**
- * A catalog item as [Json.item] describes it, its metadata in a matched TMDB row. [kids] is the
- * item's own override; without it the rating decides, as on the server. [genres] are uid(n) to
+ * A catalog item as [Json.item] describes it, its metadata in a matched TMDB row. [audience] is who
+ * the item is marked for; without it the rating decides, as on the server. [genres] are uid(n) to
  * name.
  */
 fun SQLiteConnection.item(
@@ -230,12 +230,12 @@ fun SQLiteConnection.item(
     rating: String? = null,
     year: Int? = null,
     genres: List<Pair<Int, String>> = emptyList(),
-    kids: Boolean? = null,
+    audience: String? = null,
     library: Int = 1,
 ) {
     execute(
         "INSERT INTO item(id, library_id, parent_id, kind, parsed_title, parsed_year, season_number, " +
-            "episode_number, added_at, kids_content) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "episode_number, added_at, audience) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         idBytes(id),
         idBytes(library),
         parent?.let(::idBytes),
@@ -245,7 +245,7 @@ fun SQLiteConnection.item(
         season,
         episode,
         ms(added),
-        kids,
+        audience,
     )
     execute(
         "INSERT INTO item_metadata(item_id, source, provider, status, runtime_minutes, " +

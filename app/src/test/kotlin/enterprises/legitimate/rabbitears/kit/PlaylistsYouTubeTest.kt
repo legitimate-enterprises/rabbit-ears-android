@@ -2,6 +2,7 @@ package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannel
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import java.time.LocalDate
@@ -37,11 +38,11 @@ class YouTubeTest {
         db.channel(
             60,
             "Workbench Weekly",
-            kids = false,
+            audience = "adults",
             external = "UCwork",
             overview = "Shop talk.",
         )
-        db.channel(61, "Clockwork Corner", kids = true)
+        db.channel(61, "Clockwork Corner", audience = "kids")
         db.channel(62, "Empty")
         db.channel(63, "Mixtapes", external = "PLabc")
         db.video(
@@ -264,13 +265,13 @@ class YouTubeTest {
                 lastVideoOn = LocalDate.of(2026, 11, 14),
                 externalId = "UCwork",
                 sourceUrl = "https://www.youtube.com/channel/UCwork",
-                forKids = false,
+                audience = Audience.adults,
                 addedAt = at("2026-01-01T00:00:00Z"),
             ),
             channels[2],
         )
         assertEquals("https://www.youtube.com/playlist?list=PLabc", channels[1].sourceUrl)
-        assertEquals(true, channels[0].forKids)
+        assertEquals(Audience.kids, channels[0].audience)
         model.loadChannels(ChannelSort.Latest)
         assertEquals(ids(60, 61, 63), model.channels!!.map { it.id })
         model.loadChannels(ChannelSort.Title, reversed = true)
@@ -417,19 +418,24 @@ class YouTubeTest {
     }
 
     @Test
-    fun forKidsIsSetOnTheChannelThroughTheQueue() = runBlocking {
+    fun theAudienceIsSetOnTheChannelThroughTheQueue() = runBlocking {
         val replica = library()
         val model = model(replica)
-        assertTrue(model.setForKids(uid(60), true))
+        val robin = model(replica, profile = 2)
+        val kid = model(replica, profile = 3)
+        assertTrue(model.setAudience(uid(60), Audience.kids))
         assertTrue("queued, not sent", server.calls.isEmpty())
+        assertEquals(Audience.kids, model.channel(uid(60))?.channel?.audience)
+        robin.loadChannels()
+        assertEquals("not browsed hiding kids'", ids(63), robin.channels!!.map { it.id })
+
+        assertTrue(model.setAudience(uid(60), Audience.everyone))
+        robin.loadChannels()
+        assertEquals("browsed hiding kids'", ids(63, 60), robin.channels!!.map { it.id })
+        kid.loadChannels()
+        assertEquals("a kid's too", ids(61, 60), kid.channels!!.map { it.id })
         assertEquals(
-            listOf(1L),
-            replica.read { db ->
-                db.rows("SELECT kids_content FROM item WHERE id = ${sqlId(60)}") { it.getLong(0) }
-            },
-        )
-        assertEquals(
-            listOf("setYouTubeChannelForKids"),
+            listOf("setAudience", "setAudience"),
             replica.read { db ->
                 db.rows("SELECT operation_id FROM queue.action") { it.getText(0) }
             },

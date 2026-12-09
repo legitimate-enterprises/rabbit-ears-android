@@ -39,7 +39,7 @@ object YouTubeRows {
                 "best" to "instr(lower(c.parsed_title), lower(?3)) != 1, $title",
             )[sort] ?: title
         return db.rows(
-                "SELECT c.id, c.library_id, c.parsed_title, c.added_at, COALESCE(c.kids_content, 0) AS for_kids, " +
+                "SELECT c.id, c.library_id, c.parsed_title, c.added_at, c.audience, " +
                     "${ReplicaRows.art("poster_url", "c.id", "?1")} AS poster_url, " +
                     "(SELECT m.overview FROM item_shown m WHERE m.item_id = c.id) AS overview, " +
                     "(SELECT m.external_id FROM item_shown m WHERE m.item_id = c.id) AS external_id, " +
@@ -71,7 +71,7 @@ object YouTubeRows {
                     lastVideoOn = (row["last"] as Long?)?.let(::day),
                     externalId = external,
                     sourceUrl = external?.let(::channelUrl),
-                    forKids = row["for_kids"] == 1L,
+                    audience = ReplicaRows.audience(row["audience"]),
                     addedAt = ReplicaRows.instant(row["added_at"] as Long),
                     posterUrl = row["poster_url"] as String?,
                 )

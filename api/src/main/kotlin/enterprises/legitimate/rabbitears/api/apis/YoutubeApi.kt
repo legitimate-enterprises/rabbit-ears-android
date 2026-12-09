@@ -212,7 +212,7 @@ open class YoutubeApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
     /**
      * GET /youtube/channels
      * Channels of YouTube libraries, for the Channels view and the Channel select.
-     * Every channel folder with videos in the library. A channel&#39;s avatar is its posterUrl. While a kid is active only the channels the kid may see are listed: under rating ceilings those forKids, on a manual allow list those on it. An adult with hideKidsContent is not listed channels forKids. 
+     * Every channel folder with videos in the library. A channel&#39;s avatar is its posterUrl. While a kid is active only the channels the kid may see are listed: under rating ceilings those whose audience is everyone or kids, on a manual allow list those on it. An adult with hideKidsContent is not listed channels whose audience is kids. 
      * @param libraryId One YouTube library; absent spans every YouTube library. (optional)
      * @param q Case-insensitive substring of the title. (optional)
      * @param sort  (optional)
@@ -248,7 +248,7 @@ open class YoutubeApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
     /**
      * GET /youtube/channels
      * Channels of YouTube libraries, for the Channels view and the Channel select.
-     * Every channel folder with videos in the library. A channel&#39;s avatar is its posterUrl. While a kid is active only the channels the kid may see are listed: under rating ceilings those forKids, on a manual allow list those on it. An adult with hideKidsContent is not listed channels forKids. 
+     * Every channel folder with videos in the library. A channel&#39;s avatar is its posterUrl. While a kid is active only the channels the kid may see are listed: under rating ceilings those whose audience is everyone or kids, on a manual allow list those on it. An adult with hideKidsContent is not listed channels whose audience is kids. 
      * @param libraryId One YouTube library; absent spans every YouTube library. (optional)
      * @param q Case-insensitive substring of the title. (optional)
      * @param sort  (optional)
@@ -512,7 +512,7 @@ open class YoutubeApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
     /**
      * PUT /youtube/channels/{channelId}/for-kids
      * Marks a channel as for kids or not.
-     * Any adult; while a kid is active this answers 403.
+     * Any adult; while a kid is active this answers 403. true marks it for everyone, and leaves one already marked for kids as it is. false clears the mark.
      * @param channelId 
      * @param youTubeChannelForKidsInput 
      * @return YouTubeChannel
@@ -524,7 +524,9 @@ open class YoutubeApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun setYouTubeChannelForKids(channelId: kotlin.String, youTubeChannelForKidsInput: YouTubeChannelForKidsInput) : YouTubeChannel {
+        @Suppress("DEPRECATION")
         val localVarResponse = setYouTubeChannelForKidsWithHttpInfo(channelId = channelId, youTubeChannelForKidsInput = youTubeChannelForKidsInput)
 
         return when (localVarResponse.responseType) {
@@ -545,7 +547,7 @@ open class YoutubeApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
     /**
      * PUT /youtube/channels/{channelId}/for-kids
      * Marks a channel as for kids or not.
-     * Any adult; while a kid is active this answers 403.
+     * Any adult; while a kid is active this answers 403. true marks it for everyone, and leaves one already marked for kids as it is. false clears the mark.
      * @param channelId 
      * @param youTubeChannelForKidsInput 
      * @return ApiResponse<YouTubeChannel?>
@@ -554,7 +556,9 @@ open class YoutubeApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun setYouTubeChannelForKidsWithHttpInfo(channelId: kotlin.String, youTubeChannelForKidsInput: YouTubeChannelForKidsInput) : ApiResponse<YouTubeChannel?> {
+        @Suppress("DEPRECATION")
         val localVariableConfig = setYouTubeChannelForKidsRequestConfig(channelId = channelId, youTubeChannelForKidsInput = youTubeChannelForKidsInput)
 
         return request<YouTubeChannelForKidsInput, YouTubeChannel>(
@@ -569,6 +573,7 @@ open class YoutubeApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
      * @param youTubeChannelForKidsInput 
      * @return RequestConfig
      */
+    @Deprecated(message = "This operation is deprecated.")
     fun setYouTubeChannelForKidsRequestConfig(channelId: kotlin.String, youTubeChannelForKidsInput: YouTubeChannelForKidsInput) : RequestConfig<YouTubeChannelForKidsInput> {
         val localVariableBody = youTubeChannelForKidsInput
         val localVariableQuery: MultiValueMap = mutableMapOf()

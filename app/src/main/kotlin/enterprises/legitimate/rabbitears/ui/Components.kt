@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.Account
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
@@ -506,6 +507,21 @@ fun Checked(label: String, checked: Boolean, onClick: () -> Unit) {
                 ({ Icon(painterResource(R.drawable.ic_check), null, tint = Palette.accent) })
             else null,
     )
+}
+
+val Audience.label: String
+    get() = value.replaceFirstChar { it.uppercase() }
+
+/** A menu's "For" and the three audiences under it, [current] checked. */
+@Composable
+fun AudienceChoices(current: Audience?, choose: (Audience) -> Unit) {
+    Text(
+        "For",
+        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        color = Palette.dim,
+        style = MaterialTheme.typography.labelMedium,
+    )
+    Audience.entries.forEach { Checked(it.label, it == current) { choose(it) } }
 }
 
 @Composable

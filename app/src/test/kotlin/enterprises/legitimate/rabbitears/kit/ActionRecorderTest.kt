@@ -182,7 +182,7 @@ class ActionRecorderTest : ActionQueueCase() {
         for ((name, field) in
             listOf(
                 "WatchStateBatchInput" to "itemIds",
-                "KidsContentBatchInput" to "itemIds",
+                "AudienceBatchInput" to "itemIds",
                 "PlaylistEntriesInput" to "entries",
             )) {
             assertEquals("$name.$field", ActionQueue.ITEMS_LIMIT, Spec.maxItems(name, field))

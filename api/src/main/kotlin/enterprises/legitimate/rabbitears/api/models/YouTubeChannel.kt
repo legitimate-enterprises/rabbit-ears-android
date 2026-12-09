@@ -23,10 +23,15 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.Audience
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param id
@@ -39,7 +44,8 @@ import kotlinx.serialization.Contextual
  * @param lastVideoOn Publish date of its newest video in the library.
  * @param externalId The YouTube channel id (UC...) or playlist id (PL...) the folder follows, when its tvshow.nfo names one.
  * @param sourceUrl The channel or playlist on YouTube, for Open on YouTube.
- * @param forKids Always present. Set by an adult with setYouTubeChannelForKids; a new channel is not. A kid under rating ceilings sees the channels for kids and their videos; an adult with hideKidsContent does not browse them.
+ * @param audience An adult's setAudience; absent when none is set, as on a new channel, which is then for adults.
+ * @param forKids Always present. Whether audience is everyone or kids.
  * @param posterUrl Server-relative URL of the channel's avatar, served by getArtwork; it changes exactly when the image does. Absent when there is none.
  */
 @Serializable
@@ -81,8 +87,13 @@ data class YouTubeChannel (
     @SerialName(value = "sourceUrl")
     val sourceUrl: kotlin.String? = null,
 
-    /* Always present. Set by an adult with setYouTubeChannelForKids; a new channel is not. A kid under rating ceilings sees the channels for kids and their videos; an adult with hideKidsContent does not browse them. */
+    /* An adult's setAudience; absent when none is set, as on a new channel, which is then for adults. */
+    @Contextual @SerialName(value = "audience")
+    val audience: Audience? = null,
+
+    /* Always present. Whether audience is everyone or kids. */
     @SerialName(value = "forKids")
+    @Deprecated(message = "This property is deprecated.")
     val forKids: kotlin.Boolean? = null,
 
     /* Server-relative URL of the channel's avatar, served by getArtwork; it changes exactly when the image does. Absent when there is none. */

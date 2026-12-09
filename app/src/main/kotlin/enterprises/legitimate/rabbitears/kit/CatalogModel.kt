@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.Collection
 import enterprises.legitimate.rabbitears.api.models.Credit
 import enterprises.legitimate.rabbitears.api.models.Edition
@@ -138,10 +139,10 @@ class CatalogModel(
         heard(Replica.Group.Watched)
     }
 
-    /** Marks a selection of movies and shows as kids' content, or not. */
-    suspend fun setKidsContent(items: List<Item>, on: Boolean) {
+    /** Marks a selection of movies and shows for [audience]. */
+    suspend fun setAudience(items: List<Item>, audience: Audience) {
         try {
-            queue.setKidsContents(on, items.map { it.id }, profileId)
+            queue.setAudiences(audience, items.map { it.id }, profileId)
             error = null
         } catch (e: Exception) {
             error = AppError.from(e, AppError.SignedOut).message
@@ -363,15 +364,15 @@ class CatalogModel(
         show(found)
     }
 
-    /** Overrides whether a movie or show is kids' content. */
-    suspend fun setKidsContent(item: Item, on: Boolean) = setKids(item.id, on)
+    /** Marks a movie or show for [audience], whatever its rating. */
+    suspend fun setAudience(item: Item, audience: Audience) = mark(item.id, audience)
 
-    /** Drops the override, so the rating decides again. */
-    suspend fun useRating(id: String) = setKids(id, null)
+    /** Drops the mark, so the rating decides again. */
+    suspend fun useRating(id: String) = mark(id, null)
 
-    private suspend fun setKids(id: String, on: Boolean?) {
+    private suspend fun mark(id: String, audience: Audience?) {
         try {
-            queue.setKidsContent(on, id, profileId)
+            queue.setAudience(audience, id, profileId)
             error = null
         } catch (e: Exception) {
             error = AppError.from(e, AppError.SignedOut).message

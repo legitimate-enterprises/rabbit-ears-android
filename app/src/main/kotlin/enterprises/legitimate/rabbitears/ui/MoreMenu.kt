@@ -191,10 +191,8 @@ private fun ItemActions(shown: Item, actions: List<TitleAction>) {
     if (TitleAction.Favorite in actions)
         FavoriteMenuItem(item.id, TitleKind.of(item.kind).favoriteKind)
     if (TitleAction.KidsContent in actions) {
-        Checked("Kids’ content", item.kidsContent == true) {
-            scope.launch { nav.catalog.setKidsContent(item, item.kidsContent != true) }
-        }
-        if (item.kidsContentOverride != null)
+        AudienceChoices(item.audience) { scope.launch { nav.catalog.setAudience(item, it) } }
+        if (item.audience != null)
             MenuAction("Use rating") { scope.launch { nav.catalog.useRating(item.id) } }
     }
 }

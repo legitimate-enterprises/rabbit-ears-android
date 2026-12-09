@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.R
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -105,10 +106,10 @@ fun SelectionBar(
             else nav.catalog.setWatched(on, items())
         }
     }
-    val kids = { on: Boolean ->
+    val mark = { audience: Audience ->
         run {
-            if (kind.youtube) nav.youtube.setForKids(ids, on)
-            else nav.catalog.setKidsContent(items(), on)
+            if (kind.youtube) nav.youtube.setAudience(ids, audience)
+            else nav.catalog.setAudience(items(), audience)
         }
     }
     Row(
@@ -136,10 +137,7 @@ fun SelectionBar(
                     MenuAction("Mark watched") { watched(true) }
                     MenuAction("Mark unwatched") { watched(false) }
                 }
-                if (adult && kind.kidsContent) {
-                    MenuAction("Kids' content") { kids(true) }
-                    MenuAction("Not kids' content") { kids(false) }
-                }
+                if (adult && kind.kidsContent) AudienceChoices(null) { mark(it) }
                 if (adult && kind.playlistKind != null) {
                     MenuAction("Add to playlist") {
                         open = false

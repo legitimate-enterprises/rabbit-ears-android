@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
@@ -107,14 +108,14 @@ class SelectionTest {
         assertTrue(model.catalog.isWatched(uid(101)))
         assertTrue(model.catalog.isWatched(uid(1)))
 
-        model.setKidsContent(picked, false)
-        val kids = queued(model.replica, "setKidsContents")
+        model.setAudience(picked, Audience.everyone)
+        val marked = queued(model.replica, "setAudiences")
         assertTrue(
-            kids,
-            kids.contains(""""itemIds":["${uid(10)}","${uid(1)}"]""") &&
-                kids.contains(""""kidsContent":false"""),
+            marked,
+            marked.contains(""""itemIds":["${uid(10)}","${uid(1)}"]""") &&
+                marked.contains(""""audience":"everyone""""),
         )
-        assertEquals(false, model.catalog.item(uid(10))?.kidsContentOverride)
+        assertEquals(Audience.everyone, model.catalog.item(uid(10))?.audience)
         assertNull(model.error)
     }
 
@@ -130,9 +131,9 @@ class SelectionTest {
         )
     }
 
-    /** Marking is queued, a channel as each of its videos; for kids is one queued action. */
+    /** Marking is queued, a channel as each of its videos; an audience is one queued action. */
     @Test
-    fun youTubeSelectionsMarkThroughTheQueueAndSetForKidsInOneAction() = runBlocking {
+    fun youTubeSelectionsMarkThroughTheQueueAndSetTheAudienceInOneAction() = runBlocking {
         val replica = fixture.v1 { db ->
             db.account(1, "Avery")
             db.library(4, "youtube")
@@ -150,12 +151,15 @@ class SelectionTest {
                 uid(1),
             )
         assertTrue(model.setWatched(listOf(uid(60), uid(72)), true))
-        assertTrue(model.setForKids(listOf(uid(60)), true))
+        assertTrue(model.setAudience(listOf(uid(60)), Audience.kids))
         assertTrue(server.called("PUT /profiles/${uid(1)}/watch-state/batch").isEmpty())
         val body = queued(replica, "putWatchStates")
         assertTrue(body, body.contains("""["${uid(70)}","${uid(71)}","${uid(72)}"]"""))
-        val kids = queued(replica, "setKidsContents")
-        assertTrue(kids, kids.contains(""""itemIds":["${uid(60)}"]""") && kids.contains("true"))
+        val marked = queued(replica, "setAudiences")
+        assertTrue(
+            marked,
+            marked.contains(""""itemIds":["${uid(60)}"]""") && marked.contains(""""kids""""),
+        )
         assertTrue(server.calls.isEmpty())
     }
 }

@@ -28,6 +28,8 @@ import okhttp3.Call
 import okhttp3.HttpUrl
 
 import enterprises.legitimate.rabbitears.api.models.ArtworkStore
+import enterprises.legitimate.rabbitears.api.models.AudienceBatchInput
+import enterprises.legitimate.rabbitears.api.models.AudienceInput
 import enterprises.legitimate.rabbitears.api.models.Error
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.GenreInput
@@ -155,8 +157,8 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     }
 
     /**
-     * DELETE /items/{itemId}/kids-content
-     * Clears the override, so the rating decides again.
+     * DELETE /items/{itemId}/audience
+     * Clears the mark, so a movie or show follows its rating again and a channel is for adults.
      * Any adult; while a kid is active this answers 403. Any other kind of item is not found.
      * @param itemId 
      * @return void
@@ -167,7 +169,80 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @throws ServerException If the API returns a server error response
      */
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun clearAudience(itemId: kotlin.String) : Unit {
+        val localVarResponse = clearAudienceWithHttpInfo(itemId = itemId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * DELETE /items/{itemId}/audience
+     * Clears the mark, so a movie or show follows its rating again and a channel is for adults.
+     * Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+     * @param itemId 
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun clearAudienceWithHttpInfo(itemId: kotlin.String) : ApiResponse<Unit?> {
+        val localVariableConfig = clearAudienceRequestConfig(itemId = itemId)
+
+        return request<Unit, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation clearAudience
+     *
+     * @param itemId 
+     * @return RequestConfig
+     */
+    fun clearAudienceRequestConfig(itemId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.DELETE,
+            path = "/items/{itemId}/audience".replace("{"+"itemId"+"}", encodeURIComponent(itemId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * DELETE /items/{itemId}/kids-content
+     * Clears the mark, so the rating decides again.
+     * Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+     * @param itemId 
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun clearKidsContent(itemId: kotlin.String) : Unit {
+        @Suppress("DEPRECATION")
         val localVarResponse = clearKidsContentWithHttpInfo(itemId = itemId)
 
         return when (localVarResponse.responseType) {
@@ -187,7 +262,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * DELETE /items/{itemId}/kids-content
-     * Clears the override, so the rating decides again.
+     * Clears the mark, so the rating decides again.
      * Any adult; while a kid is active this answers 403. Any other kind of item is not found.
      * @param itemId 
      * @return ApiResponse<Unit?>
@@ -195,7 +270,9 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Throws(IllegalStateException::class, IOException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun clearKidsContentWithHttpInfo(itemId: kotlin.String) : ApiResponse<Unit?> {
+        @Suppress("DEPRECATION")
         val localVariableConfig = clearKidsContentRequestConfig(itemId = itemId)
 
         return request<Unit, Unit>(
@@ -209,6 +286,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @param itemId 
      * @return RequestConfig
      */
+    @Deprecated(message = "This operation is deprecated.")
     fun clearKidsContentRequestConfig(itemId: kotlin.String) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf()
@@ -1444,7 +1522,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     /**
      * GET /items
      * 
-     * Movies, shows, seasons and episodes. Music and YouTube items are served by the music and youtube operations; every operation on &#x60;/items/{itemId}&#x60; that answers an Item finds only these four kinds, while artwork, watch state, playlists and playback take any item. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids). 
+     * Movies, shows, seasons and episodes. Music and YouTube items are served by the music and youtube operations; every operation on &#x60;/items/{itemId}&#x60; that answers an Item finds only these four kinds, while artwork, watch state, playlists and playback take any item. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids). 
      * @param libraryId  (optional)
      * @param parentId  (optional)
      * @param kind  (optional)
@@ -1487,7 +1565,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     /**
      * GET /items
      * 
-     * Movies, shows, seasons and episodes. Music and YouTube items are served by the music and youtube operations; every operation on &#x60;/items/{itemId}&#x60; that answers an Item finds only these four kinds, while artwork, watch state, playlists and playback take any item. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids). 
+     * Movies, shows, seasons and episodes. Music and YouTube items are served by the music and youtube operations; every operation on &#x60;/items/{itemId}&#x60; that answers an Item finds only these four kinds, while artwork, watch state, playlists and playback take any item. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids). 
      * @param libraryId  (optional)
      * @param parentId  (optional)
      * @param kind  (optional)
@@ -2298,9 +2376,156 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     }
 
     /**
+     * PUT /items/{itemId}/audience
+     * Marks a movie, show or YouTube channel for adults, everyone or kids.
+     * Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+     * @param itemId 
+     * @param audienceInput 
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun setAudience(itemId: kotlin.String, audienceInput: AudienceInput) : Unit {
+        val localVarResponse = setAudienceWithHttpInfo(itemId = itemId, audienceInput = audienceInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * PUT /items/{itemId}/audience
+     * Marks a movie, show or YouTube channel for adults, everyone or kids.
+     * Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+     * @param itemId 
+     * @param audienceInput 
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun setAudienceWithHttpInfo(itemId: kotlin.String, audienceInput: AudienceInput) : ApiResponse<Unit?> {
+        val localVariableConfig = setAudienceRequestConfig(itemId = itemId, audienceInput = audienceInput)
+
+        return request<AudienceInput, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation setAudience
+     *
+     * @param itemId 
+     * @param audienceInput 
+     * @return RequestConfig
+     */
+    fun setAudienceRequestConfig(itemId: kotlin.String, audienceInput: AudienceInput) : RequestConfig<AudienceInput> {
+        val localVariableBody = audienceInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.PUT,
+            path = "/items/{itemId}/audience".replace("{"+"itemId"+"}", encodeURIComponent(itemId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * PUT /items/audience/batch
+     * Marks many movies, shows and YouTube channels for adults, everyone or kids.
+     * Each is set as &#x60;setAudience&#x60; sets it. Any adult; while a kid is active this answers 403. Any other kind of item is not found, and nothing is set unless every item may be.
+     * @param audienceBatchInput 
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun setAudiences(audienceBatchInput: AudienceBatchInput) : Unit {
+        val localVarResponse = setAudiencesWithHttpInfo(audienceBatchInput = audienceBatchInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * PUT /items/audience/batch
+     * Marks many movies, shows and YouTube channels for adults, everyone or kids.
+     * Each is set as &#x60;setAudience&#x60; sets it. Any adult; while a kid is active this answers 403. Any other kind of item is not found, and nothing is set unless every item may be.
+     * @param audienceBatchInput 
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun setAudiencesWithHttpInfo(audienceBatchInput: AudienceBatchInput) : ApiResponse<Unit?> {
+        val localVariableConfig = setAudiencesRequestConfig(audienceBatchInput = audienceBatchInput)
+
+        return request<AudienceBatchInput, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation setAudiences
+     *
+     * @param audienceBatchInput 
+     * @return RequestConfig
+     */
+    fun setAudiencesRequestConfig(audienceBatchInput: AudienceBatchInput) : RequestConfig<AudienceBatchInput> {
+        val localVariableBody = audienceBatchInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.PUT,
+            path = "/items/audience/batch",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * PUT /items/{itemId}/kids-content
      * Marks a movie or show as kids&#39; content or not, whatever its rating.
-     * Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+     * Any adult; while a kid is active this answers 403. Any other kind of item is not found. true marks it for kids. false marks it for everyone where its rating alone would make it kids&#39; content, and clears the mark otherwise.
      * @param itemId 
      * @param kidsContentInput 
      * @return Item
@@ -2312,7 +2537,9 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun setKidsContent(itemId: kotlin.String, kidsContentInput: KidsContentInput) : Item {
+        @Suppress("DEPRECATION")
         val localVarResponse = setKidsContentWithHttpInfo(itemId = itemId, kidsContentInput = kidsContentInput)
 
         return when (localVarResponse.responseType) {
@@ -2333,7 +2560,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
     /**
      * PUT /items/{itemId}/kids-content
      * Marks a movie or show as kids&#39; content or not, whatever its rating.
-     * Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+     * Any adult; while a kid is active this answers 403. Any other kind of item is not found. true marks it for kids. false marks it for everyone where its rating alone would make it kids&#39; content, and clears the mark otherwise.
      * @param itemId 
      * @param kidsContentInput 
      * @return ApiResponse<Item?>
@@ -2342,7 +2569,9 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun setKidsContentWithHttpInfo(itemId: kotlin.String, kidsContentInput: KidsContentInput) : ApiResponse<Item?> {
+        @Suppress("DEPRECATION")
         val localVariableConfig = setKidsContentRequestConfig(itemId = itemId, kidsContentInput = kidsContentInput)
 
         return request<KidsContentInput, Item>(
@@ -2357,6 +2586,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @param kidsContentInput 
      * @return RequestConfig
      */
+    @Deprecated(message = "This operation is deprecated.")
     fun setKidsContentRequestConfig(itemId: kotlin.String, kidsContentInput: KidsContentInput) : RequestConfig<KidsContentInput> {
         val localVariableBody = kidsContentInput
         val localVariableQuery: MultiValueMap = mutableMapOf()
@@ -2387,7 +2617,9 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @throws ServerException If the API returns a server error response
      */
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun setKidsContents(kidsContentBatchInput: KidsContentBatchInput) : Unit {
+        @Suppress("DEPRECATION")
         val localVarResponse = setKidsContentsWithHttpInfo(kidsContentBatchInput = kidsContentBatchInput)
 
         return when (localVarResponse.responseType) {
@@ -2415,7 +2647,9 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Throws(IllegalStateException::class, IOException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun setKidsContentsWithHttpInfo(kidsContentBatchInput: KidsContentBatchInput) : ApiResponse<Unit?> {
+        @Suppress("DEPRECATION")
         val localVariableConfig = setKidsContentsRequestConfig(kidsContentBatchInput = kidsContentBatchInput)
 
         return request<KidsContentBatchInput, Unit>(
@@ -2429,6 +2663,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * @param kidsContentBatchInput 
      * @return RequestConfig
      */
+    @Deprecated(message = "This operation is deprecated.")
     fun setKidsContentsRequestConfig(kidsContentBatchInput: KidsContentBatchInput) : RequestConfig<KidsContentBatchInput> {
         val localVariableBody = kidsContentBatchInput
         val localVariableQuery: MultiValueMap = mutableMapOf()

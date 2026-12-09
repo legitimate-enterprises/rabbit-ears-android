@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.Collection
 import enterprises.legitimate.rabbitears.api.models.Edition
 import enterprises.legitimate.rabbitears.api.models.Genre
@@ -56,8 +57,9 @@ import kotlinx.serialization.encoding.Encoder
  * @param collections On getItem of a movie only: the collections it is in that the active profile may see, by name.
  * @param editions On getItem of a movie or episode only: its editions that have files, the default first, then by name. An episode has one.
  * @param unavailable A movie or episode with files, every one of them marked missing (MediaFile.missingAt): it stays listed and startPlayback answers 409 until a file is back. Absent means false.
- * @param kidsContent Movies and shows only: whether it is kids' content, which an adult with hideKidsContent does not browse. It is kidsContentOverride when set, else whether it is rated G (a movie) or TV-Y, TV-Y7 or TV-G (a show). A show's seasons and episodes follow it.
- * @param kidsContentOverride Movies and shows only. An adult's setKidsContent; absent when none is set and the rating decides.
+ * @param audience Movies and shows only. An adult's setAudience; absent when none is set and the rating decides.
+ * @param kidsContent Movies and shows only: whether it is kids' content, which an adult with hideKidsContent does not browse. It is whether audience is kids when audience is set, else whether it is rated G (a movie) or TV-Y, TV-Y7 or TV-G (a show). A show's seasons and episodes follow it.
+ * @param kidsContentOverride Movies and shows only. Whether audience is kids; absent when audience is.
  * @param posterUrl Server-relative URL of the poster the item shows, served by getArtwork; it changes exactly when the image does. It is the item's own under the metadata settings, else its nearest ancestor's: a season's or episode's show, a song's album, a video's channel. An artist's is its newest album's that the active profile may hear. Absent when there is none.
  * @param backdropUrl Server-relative URL of the backdrop the item shows, served by getArtwork, chosen as posterUrl is; an artist has none. Absent when there is none.
  */
@@ -127,12 +129,17 @@ data class Item (
     @SerialName(value = "unavailable")
     val unavailable: kotlin.Boolean? = null,
 
-    /* Movies and shows only: whether it is kids' content, which an adult with hideKidsContent does not browse. It is kidsContentOverride when set, else whether it is rated G (a movie) or TV-Y, TV-Y7 or TV-G (a show). A show's seasons and episodes follow it. */
+    /* Movies and shows only. An adult's setAudience; absent when none is set and the rating decides. */
+    @Contextual @SerialName(value = "audience")
+    val audience: Audience? = null,
+
+    /* Movies and shows only: whether it is kids' content, which an adult with hideKidsContent does not browse. It is whether audience is kids when audience is set, else whether it is rated G (a movie) or TV-Y, TV-Y7 or TV-G (a show). A show's seasons and episodes follow it. */
     @SerialName(value = "kidsContent")
     val kidsContent: kotlin.Boolean? = null,
 
-    /* Movies and shows only. An adult's setKidsContent; absent when none is set and the rating decides. */
+    /* Movies and shows only. Whether audience is kids; absent when audience is. */
     @SerialName(value = "kidsContentOverride")
+    @Deprecated(message = "This property is deprecated.")
     val kidsContentOverride: kotlin.Boolean? = null,
 
     /* Server-relative URL of the poster the item shows, served by getArtwork; it changes exactly when the image does. It is the item's own under the metadata settings, else its nearest ancestor's: a season's or episode's show, a song's album, a video's channel. An artist's is its newest album's that the active profile may hear. Absent when there is none. */

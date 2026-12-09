@@ -2,6 +2,7 @@ package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
@@ -30,7 +31,7 @@ object ReplicaRows {
         "SELECT ${art("poster_url", "i.id", "?")} AS poster_url, " +
             "${art("backdrop_url", "i.id", "?")} AS backdrop_url, " +
             "i.id, i.library_id, i.parent_id, i.kind, i.parsed_title, i.sort_title, i.parsed_year, " +
-            "i.season_number, i.episode_number, i.added_at, i.kids_content, " +
+            "i.season_number, i.episode_number, i.added_at, i.audience, " +
             "m.item_id IS NOT NULL AS described, m.provider, m.provider_id, m.status, m.title, " +
             "m.overview, m.release_date, m.runtime_minutes, m.content_rating, m.poster_path, " +
             "m.backdrop_path, m.fetched_at, " +
@@ -60,7 +61,7 @@ object ReplicaRows {
         // The replica carries neither audit instant; nothing reads them.
         val added = instant(row["added_at"] as Long)
         val shows = kind == ItemKind.movie || kind == ItemKind.show
-        val override = (row["kids_content"] as Long?)?.let { it != 0L }
+        val audience = audience(row["audience"]).takeIf { shows }
         return Item(
             id = Uid.text(row["id"] as ByteArray),
             libraryId = Uid.text(row["library_id"] as ByteArray),
@@ -77,12 +78,19 @@ object ReplicaRows {
             metadata = if (row["described"] == 1L) metadata(row) else null,
             genres = genres,
             unavailable = if (row["unavailable"] == 1L) true else null,
-            kidsContent = if (shows) override ?: (rating in KIDS_RATINGS[kind].orEmpty()) else null,
-            kidsContentOverride = override.takeIf { shows },
+            audience = audience,
+            kidsContent =
+                if (shows)
+                    audience?.let { it == Audience.kids }
+                        ?: (rating in KIDS_RATINGS[kind].orEmpty())
+                else null,
             posterUrl = row["poster_url"] as String?,
             backdropUrl = row["backdrop_url"] as String?,
         )
     }
+
+    /** An item's `audience` column; null unmarked, or for a value this build does not know. */
+    fun audience(value: Any?): Audience? = Audience.entries.firstOrNull { it.value == value }
 
     fun watchState(row: Map<String, Any?>) =
         WatchState(

@@ -1283,7 +1283,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/home
      * The profile&#39;s Home rows, in the order Home shows them.
-     * Every row is one HomeRowKind. continue_watching is first; the rest follow in the order of the profile&#39;s Account.homeRows, which leaves out those it turns off, and is by default the order below. A row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names,   most recently played show first, then by Item.sortTitle. One   every file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. At most   12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids). 
+     * Every row is one HomeRowKind. continue_watching is first; the rest follow in the order of the profile&#39;s Account.homeRows, which leaves out those it turns off, and is by default the order below. A row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names,   most recently played show first, then by Item.sortTitle. One   every file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. At most   12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids). 
      * @param profileId 
      * @param date The calendar day where the client is, which decides the occasions.
      * @param rows Only rows of these kinds, as &#x60;rows&#x3D;next_up&#x60;; repeated for more than one. Absent is every row. The rows named come in the same order and by the same rules; occasion rows only when occasion is named. A client refreshes continue_watching, next_up and on_now this way after a watch-state change. (optional)
@@ -1317,7 +1317,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/home
      * The profile&#39;s Home rows, in the order Home shows them.
-     * Every row is one HomeRowKind. continue_watching is first; the rest follow in the order of the profile&#39;s Account.homeRows, which leaves out those it turns off, and is by default the order below. A row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names,   most recently played show first, then by Item.sortTitle. One   every file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. At most   12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids). 
+     * Every row is one HomeRowKind. continue_watching is first; the rest follow in the order of the profile&#39;s Account.homeRows, which leaves out those it turns off, and is by default the order below. A row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names,   most recently played show first, then by Item.sortTitle. One   every file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. At most   12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids). 
      * @param profileId 
      * @param date The calendar day where the client is, which decides the occasions.
      * @param rows Only rows of these kinds, as &#x60;rows&#x3D;next_up&#x60;; repeated for more than one. Absent is every row. The rows named come in the same order and by the same rules; occasion rows only when occasion is named. A client refreshes continue_watching, next_up and on_now this way after a watch-state change. (optional)
@@ -1911,7 +1911,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/favorites
      * The profile&#39;s favorites, most recently favorited first, then by item id.
-     * Only items the profile browses: a favorite hidden from it, as by a kid&#39;s ceilings, is kept and listed again once it may be seen. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids).
+     * Only items the profile browses: a favorite hidden from it, as by a kid&#39;s ceilings, is kept and listed again once it may be seen. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids).
      * @param profileId 
      * @param kind  (optional)
      * @param limit  (optional, default to 50)
@@ -1946,7 +1946,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/favorites
      * The profile&#39;s favorites, most recently favorited first, then by item id.
-     * Only items the profile browses: a favorite hidden from it, as by a kid&#39;s ceilings, is kept and listed again once it may be seen. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids).
+     * Only items the profile browses: a favorite hidden from it, as by a kid&#39;s ceilings, is kept and listed again once it may be seen. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids).
      * @param profileId 
      * @param kind  (optional)
      * @param limit  (optional, default to 50)
@@ -2475,7 +2475,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/show-progress
      * The profile&#39;s progress through each show it may see, by Item.sortTitle.
-     * Counts and the next episode cover only the seasons and episodes the profile may see. Episodes play in season order, specials (season 0 or none) last, then by episode number. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids).
+     * Counts and the next episode cover only the seasons and episodes the profile may see. Episodes play in season order, specials (season 0 or none) last, then by episode number. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids).
      * @param profileId 
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -2509,7 +2509,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/show-progress
      * The profile&#39;s progress through each show it may see, by Item.sortTitle.
-     * Counts and the next episode cover only the seasons and episodes the profile may see. Episodes play in season order, specials (season 0 or none) last, then by episode number. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids).
+     * Counts and the next episode cover only the seasons and episodes the profile may see. Episodes play in season order, specials (season 0 or none) last, then by episode number. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids).
      * @param profileId 
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -2562,7 +2562,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/watch-state
      * The profile&#39;s watch state, most recently played first.
-     * An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids).
+     * An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids).
      * @param profileId 
      * @param parentId Only the states of items under this one: a show&#39;s seasons and episodes, or a season&#39;s episodes. (optional)
      * @param limit  (optional, default to 50)
@@ -2597,7 +2597,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/watch-state
      * The profile&#39;s watch state, most recently played first.
-     * An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.forKids).
+     * An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids).
      * @param profileId 
      * @param parentId Only the states of items under this one: a show&#39;s seasons and episodes, or a season&#39;s episodes. (optional)
      * @param limit  (optional, default to 50)

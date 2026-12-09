@@ -1,5 +1,5 @@
 CREATE TABLE library (id BLOB, name TEXT, kind TEXT, PRIMARY KEY (id));
-CREATE TABLE item (id BLOB, library_id BLOB, parent_id BLOB, kind TEXT, parsed_title TEXT, parsed_year INTEGER, season_number INTEGER, episode_number INTEGER, disc_number INTEGER, track_number INTEGER, artist_id BLOB, sort_title TEXT, added_at INTEGER, kids_content INTEGER, explicit INTEGER, PRIMARY KEY (id));
+CREATE TABLE item (id BLOB, library_id BLOB, parent_id BLOB, kind TEXT, parsed_title TEXT, parsed_year INTEGER, season_number INTEGER, episode_number INTEGER, disc_number INTEGER, track_number INTEGER, artist_id BLOB, sort_title TEXT, added_at INTEGER, audience TEXT, explicit INTEGER, kids_content INTEGER, PRIMARY KEY (id));
 CREATE TABLE item_metadata (item_id BLOB, source TEXT, provider TEXT, provider_id INTEGER, status TEXT, title TEXT, overview TEXT, release_date TEXT, runtime_minutes INTEGER, content_rating TEXT, external_id TEXT, published_at INTEGER, poster_path TEXT, backdrop_path TEXT, fetched_at INTEGER, retry_at INTEGER, PRIMARY KEY (item_id, source));
 CREATE TABLE item_genre (item_id BLOB, genre_id BLOB, source TEXT, PRIMARY KEY (item_id, genre_id, source));
 CREATE TABLE genre (id BLOB, name TEXT COLLATE NOCASE, tmdb_id INTEGER, PRIMARY KEY (id));
@@ -132,7 +132,7 @@ CREATE VIEW profile_audience AS SELECT id AS account_id, kind = 'kid' AS mode,
 /* profile_audience(account_id,mode,browse_mode,allow_list,movie,tv) */;
 CREATE VIEW profile_item AS SELECT a.account_id, item.id AS item_id FROM profile_audience a CROSS JOIN item
 	WHERE (a.browse_mode = 0 OR a.browse_mode = 2 AND NOT EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-		AND COALESCE(vr.kids_content, vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
+		AND COALESCE(vr.audience = 'kids', vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
 			OR vr.kind = 'show' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('TV-Y','TV-Y7','TV-G')) = 1) OR a.browse_mode = 1 AND CASE (SELECT vl.kind FROM library vl WHERE vl.id = item.library_id)
 	WHEN 'music' THEN CASE item.kind WHEN 'song' THEN item.explicit = 0
 		WHEN 'album' THEN EXISTS (SELECT 1 FROM item vs WHERE vs.parent_id = item.id AND vs.explicit = 0)
@@ -141,17 +141,17 @@ CREATE VIEW profile_item AS SELECT a.account_id, item.id AS item_id FROM profile
 		ELSE 0 END
 	WHEN 'youtube' THEN CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id))
-		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.kids_content = 1) END
+		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.audience IN ('everyone','kids')) END
 	ELSE CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id IN (item.id, item.parent_id,
 			(SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id)))
-		ELSE EXISTS (SELECT 1 FROM item vr JOIN item_shown vm ON vm.item_id = vr.id WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-			AND instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || vm.content_rating || ',') > 0)
+		ELSE EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND COALESCE(vr.audience != 'adults',
+			instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) || ',') > 0))
 	END END)
 /* profile_item(account_id,item_id) */;
 CREATE VIEW profile_item_open AS SELECT a.account_id, item.id AS item_id FROM profile_audience a CROSS JOIN item
 	WHERE (a.mode = 0 OR a.mode = 2 AND NOT EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-		AND COALESCE(vr.kids_content, vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
+		AND COALESCE(vr.audience = 'kids', vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
 			OR vr.kind = 'show' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('TV-Y','TV-Y7','TV-G')) = 1) OR a.mode = 1 AND CASE (SELECT vl.kind FROM library vl WHERE vl.id = item.library_id)
 	WHEN 'music' THEN CASE item.kind WHEN 'song' THEN item.explicit = 0
 		WHEN 'album' THEN EXISTS (SELECT 1 FROM item vs WHERE vs.parent_id = item.id AND vs.explicit = 0)
@@ -160,12 +160,12 @@ CREATE VIEW profile_item_open AS SELECT a.account_id, item.id AS item_id FROM pr
 		ELSE 0 END
 	WHEN 'youtube' THEN CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id))
-		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.kids_content = 1) END
+		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.audience IN ('everyone','kids')) END
 	ELSE CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id IN (item.id, item.parent_id,
 			(SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id)))
-		ELSE EXISTS (SELECT 1 FROM item vr JOIN item_shown vm ON vm.item_id = vr.id WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-			AND instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || vm.content_rating || ',') > 0)
+		ELSE EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND COALESCE(vr.audience != 'adults',
+			instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) || ',') > 0))
 	END END)
 /* profile_item_open(account_id,item_id) */;
 CREATE VIEW profile_art AS SELECT a.account_id, i.id AS item_id, '/api/v2/artwork/' || NULLIF(COALESCE(CASE WHEN i.kind = 'artist' THEN (SELECT COALESCE((SELECT CASE WHEN COALESCE(m.poster_path, '') = '' THEN NULL WHEN m.poster_from = 'tmdb' THEN 'w500' || m.poster_path
@@ -282,7 +282,7 @@ CREATE VIEW profile_collection_art AS SELECT a.account_id, c.id AS collection_id
 		WHEN m.poster_path LIKE 'caa/%' OR m.poster_path LIKE 'local/%' OR m.poster_path LIKE 'music/%' OR m.poster_path LIKE 'youtube/%' THEN m.poster_path
 		ELSE '' END END FROM item_shown m WHERE m.item_id = (SELECT g.parent_id FROM item g WHERE g.id = item.parent_id))) END, '') FROM collection_movie cm JOIN item ON item.id = cm.item_id
 		WHERE cm.collection_id = c.id AND (a.browse_mode = 0 OR a.browse_mode = 2 AND NOT EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-		AND COALESCE(vr.kids_content, vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
+		AND COALESCE(vr.audience = 'kids', vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
 			OR vr.kind = 'show' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('TV-Y','TV-Y7','TV-G')) = 1) OR a.browse_mode = 1 AND CASE (SELECT vl.kind FROM library vl WHERE vl.id = item.library_id)
 	WHEN 'music' THEN CASE item.kind WHEN 'song' THEN item.explicit = 0
 		WHEN 'album' THEN EXISTS (SELECT 1 FROM item vs WHERE vs.parent_id = item.id AND vs.explicit = 0)
@@ -291,12 +291,12 @@ CREATE VIEW profile_collection_art AS SELECT a.account_id, c.id AS collection_id
 		ELSE 0 END
 	WHEN 'youtube' THEN CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id))
-		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.kids_content = 1) END
+		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.audience IN ('everyone','kids')) END
 	ELSE CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id IN (item.id, item.parent_id,
 			(SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id)))
-		ELSE EXISTS (SELECT 1 FROM item vr JOIN item_shown vm ON vm.item_id = vr.id WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-			AND instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || vm.content_rating || ',') > 0)
+		ELSE EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND COALESCE(vr.audience != 'adults',
+			instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) || ',') > 0))
 	END END) ORDER BY COALESCE((SELECT md.release_date FROM item_shown md WHERE md.item_id = item.id), CAST(item.parsed_year AS TEXT)) IS NULL, COALESCE((SELECT md.release_date FROM item_shown md WHERE md.item_id = item.id), CAST(item.parsed_year AS TEXT)), item.sort_title COLLATE NOCASE, item.id LIMIT 1), ''), '') AS poster_url,
 		'/api/v2/artwork/' || NULLIF(COALESCE('w1280' || NULLIF(c.backdrop_path, ''), (SELECT CASE WHEN item.kind = 'artist' THEN '' ELSE COALESCE(COALESCE((SELECT CASE WHEN COALESCE(m.backdrop_path, '') = '' THEN NULL WHEN m.backdrop_from = 'tmdb' THEN 'w1280' || m.backdrop_path
 		ELSE CASE WHEN m.backdrop_path LIKE 'images/caa/%' OR m.backdrop_path LIKE 'thumbnails/local/%' OR m.backdrop_path LIKE 'thumbnails/music/%'
@@ -313,7 +313,7 @@ CREATE VIEW profile_collection_art AS SELECT a.account_id, c.id AS collection_id
 		WHEN m.backdrop_path LIKE 'caa/%' OR m.backdrop_path LIKE 'local/%' OR m.backdrop_path LIKE 'music/%' OR m.backdrop_path LIKE 'youtube/%' THEN m.backdrop_path
 		ELSE '' END END FROM item_shown m WHERE m.item_id = (SELECT g.parent_id FROM item g WHERE g.id = item.parent_id))), '') END FROM collection_movie cm JOIN item ON item.id = cm.item_id
 		WHERE cm.collection_id = c.id AND (a.browse_mode = 0 OR a.browse_mode = 2 AND NOT EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-		AND COALESCE(vr.kids_content, vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
+		AND COALESCE(vr.audience = 'kids', vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
 			OR vr.kind = 'show' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('TV-Y','TV-Y7','TV-G')) = 1) OR a.browse_mode = 1 AND CASE (SELECT vl.kind FROM library vl WHERE vl.id = item.library_id)
 	WHEN 'music' THEN CASE item.kind WHEN 'song' THEN item.explicit = 0
 		WHEN 'album' THEN EXISTS (SELECT 1 FROM item vs WHERE vs.parent_id = item.id AND vs.explicit = 0)
@@ -322,17 +322,17 @@ CREATE VIEW profile_collection_art AS SELECT a.account_id, c.id AS collection_id
 		ELSE 0 END
 	WHEN 'youtube' THEN CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id))
-		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.kids_content = 1) END
+		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.audience IN ('everyone','kids')) END
 	ELSE CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id IN (item.id, item.parent_id,
 			(SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id)))
-		ELSE EXISTS (SELECT 1 FROM item vr JOIN item_shown vm ON vm.item_id = vr.id WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-			AND instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || vm.content_rating || ',') > 0)
+		ELSE EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND COALESCE(vr.audience != 'adults',
+			instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) || ',') > 0))
 	END END) ORDER BY COALESCE((SELECT md.release_date FROM item_shown md WHERE md.item_id = item.id), CAST(item.parsed_year AS TEXT)) IS NULL, COALESCE((SELECT md.release_date FROM item_shown md WHERE md.item_id = item.id), CAST(item.parsed_year AS TEXT)), item.sort_title COLLATE NOCASE, item.id LIMIT 1), ''), '') AS backdrop_url
 	FROM profile_audience a CROSS JOIN collection c
 /* profile_collection_art(account_id,collection_id,poster_url,backdrop_url) */;
 CREATE VIEW kids_item AS SELECT id AS item_id FROM item WHERE EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-		AND COALESCE(vr.kids_content, vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
+		AND COALESCE(vr.audience = 'kids', vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
 			OR vr.kind = 'show' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('TV-Y','TV-Y7','TV-G')) = 1)
 /* kids_item(item_id) */;
 CREATE VIEW occasion_member AS SELECT o.id AS occasion_id, m.id AS item_id FROM occasion o CROSS JOIN item m
@@ -408,7 +408,7 @@ CREATE VIEW profile_playlist AS SELECT a.account_id, p.id AS playlist_id FROM pr
 	WHERE NOT p.station_owned AND (p.account_id = a.account_id
 		OR p.id IN (SELECT r.playlist_id FROM playlist_reach r WHERE r.account_id = a.account_id) AND (a.mode = 0 OR EXISTS (
 			SELECT 1 FROM playlist_row x CROSS JOIN item ON item.id = x.item_id WHERE x.playlist_id = p.id AND (a.mode = 0 OR a.mode = 2 AND NOT EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-		AND COALESCE(vr.kids_content, vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
+		AND COALESCE(vr.audience = 'kids', vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
 			OR vr.kind = 'show' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('TV-Y','TV-Y7','TV-G')) = 1) OR a.mode = 1 AND CASE (SELECT vl.kind FROM library vl WHERE vl.id = item.library_id)
 	WHEN 'music' THEN CASE item.kind WHEN 'song' THEN item.explicit = 0
 		WHEN 'album' THEN EXISTS (SELECT 1 FROM item vs WHERE vs.parent_id = item.id AND vs.explicit = 0)
@@ -417,18 +417,18 @@ CREATE VIEW profile_playlist AS SELECT a.account_id, p.id AS playlist_id FROM pr
 		ELSE 0 END
 	WHEN 'youtube' THEN CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id))
-		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.kids_content = 1) END
+		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.audience IN ('everyone','kids')) END
 	ELSE CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id IN (item.id, item.parent_id,
 			(SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id)))
-		ELSE EXISTS (SELECT 1 FROM item vr JOIN item_shown vm ON vm.item_id = vr.id WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-			AND instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || vm.content_rating || ',') > 0)
+		ELSE EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND COALESCE(vr.audience != 'adults',
+			instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) || ',') > 0))
 	END END))))
 /* profile_playlist(account_id,playlist_id) */;
 CREATE VIEW profile_station AS SELECT a.account_id, s.id AS station_id FROM profile_audience a CROSS JOIN station s
 	WHERE  (s.account_id = a.account_id OR s.visibility = 'server' OR s.visibility = 'household' AND s.household_id = (SELECT household_id FROM replica_meta)) AND (a.browse_mode = 0 OR
 		(SELECT (seen = total OR a.browse_mode = 2 AND seen > 0) FROM (SELECT COUNT(*) AS total, COALESCE(SUM((a.browse_mode = 0 OR a.browse_mode = 2 AND NOT EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-		AND COALESCE(vr.kids_content, vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
+		AND COALESCE(vr.audience = 'kids', vr.kind = 'movie' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('G')
 			OR vr.kind = 'show' AND (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) IN ('TV-Y','TV-Y7','TV-G')) = 1) OR a.browse_mode = 1 AND CASE (SELECT vl.kind FROM library vl WHERE vl.id = item.library_id)
 	WHEN 'music' THEN CASE item.kind WHEN 'song' THEN item.explicit = 0
 		WHEN 'album' THEN EXISTS (SELECT 1 FROM item vs WHERE vs.parent_id = item.id AND vs.explicit = 0)
@@ -437,12 +437,12 @@ CREATE VIEW profile_station AS SELECT a.account_id, s.id AS station_id FROM prof
 		ELSE 0 END
 	WHEN 'youtube' THEN CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id))
-		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.kids_content = 1) END
+		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND vc.audience IN ('everyone','kids')) END
 	ELSE CASE WHEN a.allow_list = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = a.account_id AND vw.item_id IN (item.id, item.parent_id,
 			(SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id)))
-		ELSE EXISTS (SELECT 1 FROM item vr JOIN item_shown vm ON vm.item_id = vr.id WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id)
-			AND instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || vm.content_rating || ',') > 0)
+		ELSE EXISTS (SELECT 1 FROM item vr WHERE vr.id = COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = item.parent_id), item.parent_id, item.id) AND COALESCE(vr.audience != 'adults',
+			instr(CASE vr.kind WHEN 'movie' THEN a.movie ELSE a.tv END, ',' || (SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id) || ',') > 0))
 	END END)), 0) AS seen
 			FROM playlist_row x CROSS JOIN item ON item.id = x.item_id WHERE x.playlist_id = s.playlist_id)))
 /* profile_station(account_id,station_id) */;

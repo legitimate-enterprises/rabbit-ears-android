@@ -338,7 +338,7 @@ class ActionQueue(
         const val TOUCHED_LIMIT = 5000
 
         /**
-         * The maxItems of WatchStateBatchInput.itemIds, KidsContentBatchInput.itemIds and
+         * The maxItems of WatchStateBatchInput.itemIds, AudienceBatchInput.itemIds and
          * PlaylistEntriesInput.entries; ActionRecorderTest holds it to openapi.yaml.
          */
         const val ITEMS_LIMIT = 2000

@@ -54,7 +54,7 @@ class WatchActionsTest : ActionQueueCase() {
                     (${sqlId(50)}, ${sqlId(2)}, NULL, 'channel', 'Shop', 0),
                     (${sqlId(52)}, ${sqlId(2)}, ${sqlId(50)}, 'video', 'B', 0),
                     (${sqlId(51)}, ${sqlId(2)}, ${sqlId(50)}, 'video', 'A', 0);
-                UPDATE item SET kids_content = 1 WHERE id = ${sqlId(50)};
+                UPDATE item SET audience = 'everyone' WHERE id = ${sqlId(50)};
                 INSERT INTO item(id, library_id, kind, parsed_title, added_at)
                     VALUES (${sqlId(60)}, ${sqlId(1)}, 'album', 'Hits', 0);
                 """

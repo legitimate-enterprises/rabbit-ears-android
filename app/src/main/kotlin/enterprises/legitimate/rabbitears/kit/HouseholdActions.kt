@@ -1,55 +1,43 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
-import enterprises.legitimate.rabbitears.api.models.KidsContentBatchInput
-import enterprises.legitimate.rabbitears.api.models.KidsContentInput
+import enterprises.legitimate.rabbitears.api.models.Audience
+import enterprises.legitimate.rabbitears.api.models.AudienceBatchInput
+import enterprises.legitimate.rabbitears.api.models.AudienceInput
 import enterprises.legitimate.rabbitears.api.models.ProfilePreferences
-import enterprises.legitimate.rabbitears.api.models.YouTubeChannelForKidsInput
 
 /*
- * The household's writes on rows that already exist: kids' content and profile settings, each
+ * The household's writes on rows that already exist: audiences and profile settings, each
  * applied to the replica at once and queued.
  */
 
 /**
- * setKidsContent, or clearKidsContent for null: a movie's or show's own override, null leaving it
- * to the rating; its seasons and episodes follow it through the replica's views.
+ * setAudience, or clearAudience for null: a movie, show or channel marked for [audience], null
+ * leaving a movie or show to its rating and a channel to adults. Seasons, episodes and videos
+ * follow it through the replica's views.
  */
-suspend fun ActionQueue.setKidsContent(on: Boolean?, item: String, profileId: String) =
+suspend fun ActionQueue.setAudience(audience: Audience?, item: String, profileId: String) =
     act(
-        if (on != null) "setKidsContent" else "clearKidsContent",
+        if (audience != null) "setAudience" else "clearAudience",
         profileId,
         listOf(touchedRow("item", item)),
         call = {
-            if (on != null) items.setKidsContent(item, KidsContentInput(on))
-            else items.clearKidsContent(item)
+            if (audience != null) items.setAudience(item, AudienceInput(audience))
+            else items.clearAudience(item)
         },
-        apply = { db, _ -> setKids(db, on, listOf(item)) },
+        apply = { db, _ -> setAudience(db, audience, listOf(item)) },
     )
 
-/** setKidsContents: movies, shows and channels, an action per [ActionQueue.ITEMS_LIMIT] of them. */
-suspend fun ActionQueue.setKidsContents(on: Boolean, ids: List<String>, profileId: String) {
+/** setAudiences: movies, shows and channels, an action per [ActionQueue.ITEMS_LIMIT] of them. */
+suspend fun ActionQueue.setAudiences(audience: Audience, ids: List<String>, profileId: String) {
     for (chunk in ids.chunked(ActionQueue.ITEMS_LIMIT)) act(
-        "setKidsContents",
+        "setAudiences",
         profileId,
         chunk.map { touchedRow("item", it) },
-        call = { items.setKidsContents(KidsContentBatchInput(chunk, on)) },
-        apply = { db, _ -> setKids(db, on, chunk) },
+        call = { items.setAudiences(AudienceBatchInput(chunk, audience)) },
+        apply = { db, _ -> setAudience(db, audience, chunk) },
     )
 }
-
-suspend fun ActionQueue.setYouTubeChannelForKids(
-    forKids: Boolean,
-    channel: String,
-    profileId: String,
-) =
-    act(
-        "setYouTubeChannelForKids",
-        profileId,
-        listOf(touchedRow("item", channel)),
-        call = { youtube.setYouTubeChannelForKids(channel, YouTubeChannelForKidsInput(forKids)) },
-        apply = { db, _ -> setKids(db, forKids, listOf(channel)) },
-    )
 
 /**
  * setProfilePreferences on [profileId]'s own settings; a null leaves one as it is. account_card
@@ -85,10 +73,10 @@ suspend fun ActionQueue.setProfilePreferences(preferences: ProfilePreferences, p
         },
     )
 
-private fun setKids(db: SQLiteConnection, value: Boolean?, ids: List<String>) {
+private fun setAudience(db: SQLiteConnection, audience: Audience?, ids: List<String>) {
     for (id in ids) db.execute(
-        "UPDATE item SET kids_content = ? WHERE id = ?",
-        value,
+        "UPDATE item SET audience = ? WHERE id = ?",
+        audience?.value,
         ReplicaRows.id(id),
     )
 }

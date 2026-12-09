@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
@@ -177,7 +178,7 @@ class OfflineWritesTest {
     }
 
     @Test
-    fun kidsContentMarksShowAtOnceAndWaitInTheQueueUntilTheServerIsBack() = runBlocking {
+    fun audienceMarksShowAtOnceAndWaitInTheQueueUntilTheServerIsBack() = runBlocking {
         val app = offline { db ->
             db.item(20, "movie", "Dune", rating = "PG-13")
             db.item(21, "movie", "Arrival", rating = "PG-13")
@@ -190,22 +191,23 @@ class OfflineWritesTest {
         catalog.load()
         val youtube = YouTubeModel(app.api!!, session.replica, session.queue, uid(1))
 
-        catalog.setKidsContent(catalog.catalog.item(uid(20))!!, true)
-        catalog.setKidsContent(listOf(catalog.catalog.item(uid(21))!!), true)
+        catalog.setAudience(catalog.catalog.item(uid(20))!!, Audience.kids)
+        catalog.setAudience(listOf(catalog.catalog.item(uid(21))!!), Audience.kids)
         catalog.useRating(uid(22))
-        assertTrue(youtube.setForKids(uid(30), true))
+        assertTrue(youtube.setAudience(uid(30), Audience.everyone))
 
         assertNull(catalog.error)
         assertEquals(true, catalog.catalog.item(uid(20))!!.kidsContent)
         assertEquals(true, catalog.catalog.item(uid(21))!!.kidsContent)
-        assertNull(catalog.catalog.item(uid(22))!!.kidsContentOverride)
+        assertNull(catalog.catalog.item(uid(22))!!.audience)
+        assertEquals(Audience.everyone, youtube.channel(uid(30))?.channel?.audience)
         assertEquals(listOf(4L), queued(session))
         assertEquals(
             listOf(
-                "setKidsContent PUT /items/${uid(20)}/kids-content",
-                "setKidsContents PUT /items/kids-content/batch",
-                "clearKidsContent DELETE /items/${uid(22)}/kids-content",
-                "setYouTubeChannelForKids PUT /youtube/channels/${uid(30)}/for-kids",
+                "setAudience PUT /items/${uid(20)}/audience",
+                "setAudiences PUT /items/audience/batch",
+                "clearAudience DELETE /items/${uid(22)}/audience",
+                "setAudience PUT /items/${uid(30)}/audience",
             ),
             reconnect(app),
         )

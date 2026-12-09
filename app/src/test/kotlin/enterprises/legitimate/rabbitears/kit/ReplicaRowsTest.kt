@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemMetadata
 import enterprises.legitimate.rabbitears.api.models.WatchState
@@ -178,9 +179,9 @@ class ReplicaRowsTest {
             found[uid(1)],
         )
         assertEquals("rated R, marked for kids", true, found[uid(9)]?.kidsContent)
-        assertEquals(true, found[uid(9)]?.kidsContentOverride)
-        assertEquals("rated G, marked not for kids", false, found[uid(8)]?.kidsContent)
-        assertEquals(false, found[uid(8)]?.kidsContentOverride)
+        assertEquals(Audience.kids, found[uid(9)]?.audience)
+        assertEquals("rated G, marked for everyone", false, found[uid(8)]?.kidsContent)
+        assertEquals(Audience.everyone, found[uid(8)]?.audience)
         assertEquals(true, found[uid(17)]?.kidsContent)
         assertEquals(
             "only movies and shows say whether they are kids' content",
@@ -199,7 +200,7 @@ class ReplicaRowsTest {
             db.script(
                 """
                 INSERT INTO item(id, library_id, parent_id, kind, parsed_title, parsed_year, season_number,
-                    episode_number, added_at, kids_content) VALUES
+                    episode_number, added_at, audience) VALUES
                     (${sqlId(31)}, ${sqlId(4)}, ${sqlId(30)}, 'episode', 'Dune Day', 2023, 2, 7, 1714521600250,
                         NULL),
                     (${sqlId(32)}, ${sqlId(4)}, NULL, 'movie', 'Dune Two', 2024, NULL, NULL, 1714521600000, NULL),
