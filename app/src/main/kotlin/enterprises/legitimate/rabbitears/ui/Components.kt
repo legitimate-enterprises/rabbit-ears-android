@@ -147,6 +147,18 @@ fun Tag(text: String) {
     )
 }
 
+/** A rating as a small outlined badge. */
+@Composable
+fun RatingBadge(text: String) {
+    Text(
+        text,
+        Modifier.border(1.dp, Palette.dim, MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        color = Palette.dim,
+        style = MaterialTheme.typography.labelSmall,
+    )
+}
+
 /** The watched fraction along the bottom of a tile; [label] is what a screen reader says of it. */
 @Composable
 fun BoxScope.TileBar(

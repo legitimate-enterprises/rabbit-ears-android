@@ -45,7 +45,6 @@ class FormatTest {
             MediaSummary(
                 Serializer.kotlinxSerializationJson.decodeFromString(MediaFile.serializer(), json),
             )
-        assertEquals(listOf("4K", "HDR"), media.tags)
         assertEquals("4K HDR10 · HEVC · 38 Mb/s", media.videoLine)
         assertEquals("3", media.defaultAudio?.id)
         assertEquals("English · 7.1", media.label(media.audio.first()))

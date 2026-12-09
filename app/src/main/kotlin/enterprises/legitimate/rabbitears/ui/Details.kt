@@ -22,12 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,8 +40,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -69,12 +63,16 @@ import enterprises.legitimate.rabbitears.kit.CapabilityGroup
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.Editions
 import enterprises.legitimate.rabbitears.kit.Format
+import enterprises.legitimate.rabbitears.kit.FormatIcon
+import enterprises.legitimate.rabbitears.kit.FormatPart
 import enterprises.legitimate.rabbitears.kit.MediaSummary
 import enterprises.legitimate.rabbitears.kit.OccasionShelf
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
+import enterprises.legitimate.rabbitears.kit.PlayTarget
 import enterprises.legitimate.rabbitears.kit.PlaylistRun
 import enterprises.legitimate.rabbitears.kit.Subline
-import enterprises.legitimate.rabbitears.kit.crewLines
+import enterprises.legitimate.rabbitears.kit.formatLine
+import enterprises.legitimate.rabbitears.kit.mergeCrew
 import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.kit.playable
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -216,55 +214,97 @@ private fun Poster(item: Item, width: Dp, radius: Dp = 12.dp, progress: Double? 
     }
 }
 
-/** Title block beside the poster: an optional goldenrod kicker, the title, the meta line. */
+class EyebrowLink(val text: String, val onClick: () -> Unit)
+
+/**
+ * Title block beside the poster: an optional eyebrow of links, the title with its rating badge, and
+ * the [meta] lines.
+ */
 @Composable
 private fun Titles(
-    kicker: String?,
-    onKicker: () -> Unit,
+    eyebrow: List<EyebrowLink>,
     title: String,
+    rating: String?,
     meta: @Composable () -> Unit,
     big: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        kicker?.let {
+        if (eyebrow.isNotEmpty())
+            FlowRow(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                eyebrow.forEachIndexed { i, link ->
+                    if (i > 0) Text(Subline.SEP, color = Palette.accent)
+                    Text(
+                        link.text,
+                        Modifier.clickable(onClick = link.onClick),
+                        color = Palette.accent,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                it,
-                Modifier.clickable(onClick = onKicker),
-                color = Palette.accent,
+                title,
+                Modifier.weight(1f, fill = false),
+                fontSize = if (big) 36.sp else 24.sp,
+                lineHeight = if (big) 44.sp else 30.sp,
                 fontWeight = FontWeight.Medium,
             )
+            rating?.let { RatingBadge(it) }
         }
-        Text(
-            title,
-            fontSize = if (big) 36.sp else 24.sp,
-            lineHeight = if (big) 44.sp else 30.sp,
-            fontWeight = FontWeight.Medium,
-        )
         meta()
     }
 }
 
-/** `2h 46m 2024 R [4K] [HDR]` in dim text, with an optional goldenrod time left. */
+/**
+ * The facts line, the format line when there is a file to describe, and the goldenrod time left.
+ */
 @Composable
-private fun Meta(parts: List<String>, tags: List<String> = emptyList(), left: String? = null) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Subline.join(*parts.toTypedArray())
-            .takeIf { it.isNotEmpty() }
-            ?.let { Text(it, color = Palette.dim) }
-        tags.forEach { Tag(it) }
+private fun Meta(facts: @Composable () -> Unit, media: MediaSummary? = null, left: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        facts()
+        media?.formatLine()?.takeIf { it.isNotEmpty() }?.let { FormatLine(it) }
         left?.let { Text(it, color = Palette.accent, fontWeight = FontWeight.Medium) }
     }
 }
 
 @Composable
-private fun GenreTags(item: Item) {
-    val genres = item.genres.orEmpty().take(3)
-    if (genres.isNotEmpty())
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { genres.forEach { Tag(it.name) } }
+private fun Facts(text: String) {
+    if (text.isNotEmpty()) Text(text, color = Palette.dim)
+}
+
+/** What Play's file offers, each part a generic icon and its words. */
+@Composable
+internal fun FormatLine(parts: List<FormatPart>) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        parts.forEach {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painterResource(
+                        when (it.icon) {
+                            FormatIcon.Resolution -> R.drawable.ic_format_screen
+                            FormatIcon.Hdr -> R.drawable.ic_format_hdr
+                            FormatIcon.Audio -> R.drawable.ic_format_audio
+                            FormatIcon.Subtitles -> R.drawable.ic_format_captions
+                        },
+                    ),
+                    null,
+                    Modifier.size(16.dp),
+                    tint = Palette.dim,
+                )
+                Text(it.text, color = Palette.dim, fontSize = 13.sp)
+            }
+        }
+    }
 }
 
 @Composable
@@ -327,6 +367,26 @@ private fun EditionEntries(
     }
 }
 
+/** Play or Resume of a show's or season's [target]; Resume keeps the saved position. */
+@Composable
+private fun PlayTargetPill(target: PlayTarget, modifier: Modifier) {
+    val nav = LocalNav.current
+    val t = target.item
+    Pill(
+        target.label,
+        {
+            nav.play(
+                t.id,
+                if (target.resuming) nav.catalog.catalog.watchState(t.id)?.positionMs ?: 0 else 0,
+            )
+        },
+        modifier,
+        primary = true,
+        icon = R.drawable.ic_play,
+        enabled = nav.canPlay(t.id),
+    )
+}
+
 /** Shuffle over [titles] from the beginning of each; absent when none of them can play. */
 @Composable
 private fun ShuffleEntry(titles: List<Item>, close: () -> Unit) {
@@ -345,26 +405,28 @@ private fun PlayTogether(modifier: Modifier, onClick: () -> Unit) {
     Pill("Play together", onClick, modifier, primary = true, icon = R.drawable.ic_play)
 }
 
+private class Billed(val personId: String, val name: String, val photo: String?, val line: String?)
+
+/** A row of people, each a photo, a name and below it a character or their jobs. */
 @Composable
-private fun Cast(credits: ItemCredits?) {
+private fun PeopleRow(title: String, people: List<Billed>) {
     val nav = LocalNav.current
-    val cast = credits?.cast.orEmpty()
-    Strip("Cast", cast) { credit ->
+    Strip(title, people) { person ->
         Column(
             Modifier.width(if (Wide) 112.dp else 84.dp).clickable {
-                nav.open(Route.Person(credit.personId))
+                nav.open(Route.Person(person.personId))
             },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Art(
-                credit.headshotUrl,
-                avatarColor(credit.personId),
+                person.photo,
+                avatarColor(person.personId),
                 Modifier.size(64.dp).clip(CircleShape),
                 PlaceholderKind.Person,
             )
             Text(
-                credit.name,
+                person.name,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
@@ -372,13 +434,13 @@ private fun Cast(credits: ItemCredits?) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            credit.character?.let {
+            person.line?.let {
                 Text(
                     it,
                     fontSize = 12.sp,
                     color = Palette.dim,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -386,14 +448,26 @@ private fun Cast(credits: ItemCredits?) {
     }
 }
 
-/** With more than one audio track the movie offers a pick, which the player starts with. */
+@Composable
+private fun Cast(credits: ItemCredits?) =
+    PeopleRow(
+        "Cast",
+        credits?.cast.orEmpty().map { Billed(it.personId, it.name, it.headshotUrl, it.character) },
+    )
+
+/** Hidden when the server names no crew. */
+@Composable
+private fun Crew(credits: ItemCredits?) {
+    val crew = mergeCrew(credits?.crew.orEmpty())
+    if (crew.isNotEmpty())
+        PeopleRow("Crew", crew.map { Billed(it.personId, it.name, it.headshotUrl, it.jobs) })
+}
+
 @Composable
 private fun DetailLines(
     lines: List<Pair<String, String>>,
     media: MediaSummary?,
     episode: Boolean,
-    audio: String?,
-    onAudio: (String) -> Unit,
     title: Boolean = true,
     verdict: Verdict? = null,
 ) {
@@ -403,60 +477,12 @@ private fun DetailLines(
         if (title) SectionTitle("Details", Modifier.padding(bottom = 6.dp))
         lines.forEach { (k, v) -> KeyValue(k, key) { Text(v) } }
         media ?: return
-        val tracks = media.audio
-        if (!episode && tracks.size > 1)
-            KeyValue("Audio", key) {
-                val current = tracks.firstOrNull { it.id == audio } ?: media.defaultAudio
-                val name = current?.let(media::label).orEmpty()
-                Choice(name, tracks, media::label, "Audio track, $name") { onAudio(it.id) }
-            }
-        else media.defaultAudio?.let { KeyValue("Audio", key) { Text(media.label(it)) } }
+        media.defaultAudio?.let { KeyValue("Audio", key) { Text(media.label(it)) } }
         if (media.subtitles.isNotEmpty()) KeyValue("Subtitles", key) { Text(media.subtitleLine) }
         media.videoLine?.let { video ->
             KeyValue("Video", key) { Text(verdictLine(video, verdict, " on this device")) }
         }
         if (!episode) KeyValue("File", key) { Text(media.fileLine, color = Palette.secondary) }
-    }
-}
-
-/** An outlined button naming [current] that opens a menu of [options]. */
-@Composable
-private fun <T> Choice(
-    current: String,
-    options: List<T>,
-    label: (T) -> String,
-    description: String? = null,
-    onPick: (T) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(
-            { open = true },
-            Modifier.height(36.dp).semantics(mergeDescendants = description != null) {
-                description?.let { contentDescription = it }
-            },
-            shape = MaterialTheme.shapes.extraSmall,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.text),
-        ) {
-            Text(current)
-            Icon(
-                painterResource(R.drawable.ic_chevron_down),
-                null,
-                Modifier.padding(start = 6.dp).size(18.dp),
-            )
-        }
-        DropdownMenu(open, { open = false }) {
-            options.forEach {
-                DropdownMenuItem(
-                    { Text(label(it)) },
-                    {
-                        onPick(it)
-                        open = false
-                    },
-                )
-            }
-        }
     }
 }
 
@@ -486,8 +512,6 @@ private fun Movie(item: Item, editions: List<Edition>) {
     val fileId = Editions.described(editions, edition)
     val media = media(item.id, fileId)
     val verdict = verdict(item.id)
-    // An audio pick names a track of the described file, so it goes when the file does.
-    var audio by remember(item.id, fileId) { mutableStateOf<String?>(null) }
     val resuming = Editions.resumes(editions, edition, watch)
     val position = watch?.positionMs ?: 0
     val progress = c.progress(item.id).takeIf { resuming }
@@ -497,15 +521,10 @@ private fun Movie(item: Item, editions: List<Edition>) {
     val meta =
         @Composable {
             Meta(
-                listOfNotNull(
-                    Subline.duration(item.metadata?.runtimeMinutes),
-                    Catalog.year(item)?.toString(),
-                    item.metadata?.contentRating,
-                ),
-                media?.tags.orEmpty(),
+                { Facts(c.facts(item)) },
+                media,
                 c.remainingMs(item.id)?.let(Format::remaining),
             )
-            GenreTags(item)
         }
     val actions =
         @Composable {
@@ -522,7 +541,6 @@ private fun Movie(item: Item, editions: List<Edition>) {
                                     nav.play(
                                         item.id,
                                         if (resuming) position else 0,
-                                        audio,
                                         editionId = editionId,
                                     )
                                 },
@@ -544,7 +562,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
                             if (resuming)
                                 MenuAction("Start over") {
                                     close()
-                                    nav.play(item.id, 0, audio, editionId = editionId)
+                                    nav.play(item.id, 0, editionId = editionId)
                                 }
                             if (nav.app.isKid && c.isInProgress(item.id))
                                 MenuAction("Dismiss") {
@@ -560,13 +578,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
                 }
             }
         }
-    val lines =
-        credits?.let { crewLines(it, episode = false) }.orEmpty() +
-            listOfNotNull(
-                item.genres
-                    ?.takeIf { it.isNotEmpty() }
-                    ?.let { g -> "Genres" to g.joinToString(", ") { it.name } },
-            )
+    val lines = emptyList<Pair<String, String>>()
     Page("Back") {
         if (wide)
             item {
@@ -576,18 +588,10 @@ private fun Movie(item: Item, editions: List<Edition>) {
                         Modifier.widthIn(max = 680.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Titles(null, {}, Catalog.title(item), meta, big = true)
+                        Titles(emptyList(), c.detailTitle(item), c.rating(item), meta, big = true)
                         actions()
                         Overview(item)
-                        DetailLines(
-                            lines,
-                            media,
-                            false,
-                            audio,
-                            { audio = it },
-                            title = false,
-                            verdict = verdict,
-                        )
+                        DetailLines(lines, media, false, title = false, verdict = verdict)
                     }
                 }
             }
@@ -598,7 +602,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Poster(item, 112.dp, progress = progress)
-                    Titles(null, {}, Catalog.title(item), meta, big = false)
+                    Titles(emptyList(), c.detailTitle(item), c.rating(item), meta, big = false)
                 }
             }
             item { actions() }
@@ -619,9 +623,9 @@ private fun Movie(item: Item, editions: List<Edition>) {
         }
         occasionStrips(occasions) { if (Wide) 112.dp else 84.dp }
         item { Cast(credits) }
+        item { Crew(credits) }
         item { MovieCollections(inCollections, if (Wide) 112.dp else 84.dp) }
-        if (!wide)
-            item { DetailLines(lines, media, false, audio, { audio = it }, verdict = verdict) }
+        if (!wide) item { DetailLines(lines, media, false, verdict = verdict) }
     }
 }
 
@@ -633,6 +637,7 @@ private fun Show(item: Item) {
     val credits = credits(item.id)
     val occasions = occasionRows(item.id)
     val target = c.resumeTarget(item.id)
+    val play = c.playTarget(item.id)
     val seasons = c.children(item.id).filter { it.kind == ItemKind.season }
     val left = target?.let { t ->
         c.remainingMs(t.id)?.let { "${Format.remaining(it)} in ${Format.episodeCode(t)}" }
@@ -640,15 +645,7 @@ private fun Show(item: Item) {
     val meta =
         @Composable {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Meta(
-                    listOfNotNull(
-                        c.caption(item),
-                        Catalog.year(item)?.let { "$it–" },
-                        item.metadata?.contentRating,
-                    ),
-                )
-                left?.let { Text(it, color = Palette.accent, fontWeight = FontWeight.Medium) }
-                GenreTags(item)
+                Meta({ Facts(c.facts(item)) }, null, left)
             }
         }
     Page("Back") {
@@ -662,14 +659,14 @@ private fun Show(item: Item) {
                     Modifier.widthIn(max = 680.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Titles(null, {}, Catalog.title(item), meta, big = wide)
-                    if (wide) ShowActions(item, target, seasons)
+                    Titles(emptyList(), c.detailTitle(item), c.rating(item), meta, big = wide)
+                    if (wide) ShowActions(item, play, seasons)
                     if (wide) Overview(item)
                 }
             }
         }
         if (!wide) {
-            item { ShowActions(item, target, seasons) }
+            item { ShowActions(item, play, seasons) }
             item { Overview(item) }
         }
         item {
@@ -685,31 +682,16 @@ private fun Show(item: Item) {
         }
         occasionStrips(occasions) { if (wide) 140.dp else 104.dp }
         item { Cast(credits) }
-        credits
-            ?.let { crewLines(it, episode = false) }
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { lines -> item { DetailLines(lines, null, false, null, {}) } }
+        item { Crew(credits) }
     }
 }
 
 @Composable
-private fun ShowActions(show: Item, target: Item?, seasons: List<Item>) {
+private fun ShowActions(show: Item, play: PlayTarget?, seasons: List<Item>) {
     val nav = LocalNav.current
     val c = nav.catalog.catalog
     DetailActions(
-        target?.let { t ->
-            { m ->
-                val resuming = c.isInProgress(t.id)
-                Pill(
-                    "${if (resuming) "Resume" else "Play"} ${Format.episodeCode(t)}",
-                    { nav.play(t.id, if (resuming) c.watchState(t.id)?.positionMs ?: 0 else 0) },
-                    m,
-                    primary = true,
-                    icon = R.drawable.ic_play,
-                    enabled = nav.canPlay(t.id),
-                )
-            }
-        },
+        play?.let { { m -> PlayTargetPill(it, m) } },
     ) {
         WatchedAction(show)
         FavoriteStar(show.id, FavoriteKind.show)
@@ -719,13 +701,13 @@ private fun ShowActions(show: Item, target: Item?, seasons: List<Item>) {
             show,
             extras = { close ->
                 ShuffleEntry(c.episodes(show.id), close)
-                (seasons.firstOrNull { it.id == target?.parentId } ?: seasons.firstOrNull())?.let {
-                    season ->
-                    MenuAction("Episodes") {
-                        close()
-                        nav.open(Route.Details(season.id))
+                (seasons.firstOrNull { it.id == play?.item?.parentId } ?: seasons.firstOrNull())
+                    ?.let { season ->
+                        MenuAction("Episodes") {
+                            close()
+                            nav.open(Route.Details(season.id))
+                        }
                     }
-                }
             },
         )
     }
@@ -751,51 +733,26 @@ private fun Season(item: Item) {
     val show = c.show(item)
     val episodes = c.children(item.id)
     val target = c.resumeTarget(item.id)
-    val unwatched = c.unwatchedCount(item.id)
     val scope = rememberCoroutineScope()
     val twoPanes = LocalWidth.current == WidthClass.Expanded
     val heading =
         @Composable {
             Titles(
-                if (twoPanes) null else show?.let(Catalog::title),
-                { show?.let { nav.open(Route.Details(it.id)) } },
-                if (twoPanes)
-                    listOfNotNull(show?.let(Catalog::title), Catalog.title(item))
-                        .joinToString(" · ")
-                else Catalog.title(item),
-                {
-                    Meta(
-                        listOfNotNull(
-                            Format.plural(episodes.size, "episode"),
-                            "$unwatched unwatched",
-                            Catalog.year(item)?.toString(),
-                        ),
-                    )
-                },
+                listOfNotNull(
+                    show?.let { s ->
+                        EyebrowLink(Catalog.title(s)) { nav.open(Route.Details(s.id)) }
+                    },
+                ),
+                c.detailTitle(item),
+                c.rating(item),
+                { Meta({ Facts(c.facts(item)) }) },
                 big = false,
             )
         }
     val actions =
         @Composable {
             DetailActions(
-                target?.let { t ->
-                    { m ->
-                        val resuming = c.isInProgress(t.id)
-                        Pill(
-                            "${if (resuming) "Resume" else "Play"} E${t.episodeNumber ?: 0}",
-                            {
-                                nav.play(
-                                    t.id,
-                                    if (resuming) c.watchState(t.id)?.positionMs ?: 0 else 0,
-                                )
-                            },
-                            m,
-                            primary = true,
-                            icon = R.drawable.ic_play,
-                            enabled = nav.canPlay(t.id),
-                        )
-                    }
-                },
+                c.playTarget(item.id)?.let { { m -> PlayTargetPill(it, m) } },
             ) {
                 WatchedAction(item)
                 FavoriteStar(item.id, FavoriteKind.season)
@@ -948,13 +905,12 @@ private fun Episode(item: Item, editions: List<Edition>) {
     val position = watch?.positionMs ?: 0
     val scope = rememberCoroutineScope()
     val lines =
-        credits?.let { crewLines(it, episode = true) }.orEmpty() +
-            listOfNotNull(
-                credits
-                    ?.cast
-                    ?.takeIf { it.isNotEmpty() }
-                    ?.let { cast -> "Guest stars" to cast.take(4).joinToString(", ") { it.name } },
-            )
+        listOfNotNull(
+            credits
+                ?.cast
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { cast -> "Guest stars" to cast.take(4).joinToString(", ") { it.name } },
+        )
     Page("Back to ${season?.let(Catalog::title) ?: "season"}") {
         item {
             Art(
@@ -975,18 +931,20 @@ private fun Episode(item: Item, editions: List<Edition>) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Titles(
-                    listOfNotNull(show?.let(Catalog::title), season?.let(Catalog::title))
-                        .joinToString(" · ")
-                        .ifEmpty { null },
-                    { season?.let { nav.open(Route.Details(it.id)) } },
-                    "${item.episodeNumber ?: 0}. ${Catalog.title(item)}",
+                    listOfNotNull(
+                        show?.let { s ->
+                            EyebrowLink(Catalog.title(s)) { nav.open(Route.Details(s.id)) }
+                        },
+                        season?.let { s ->
+                            EyebrowLink(c.seasonName(s)) { nav.open(Route.Details(s.id)) }
+                        },
+                    ),
+                    c.detailTitle(item),
+                    c.rating(item),
                     {
                         Meta(
-                            listOfNotNull(
-                                Subline.duration(item.metadata?.runtimeMinutes),
-                                item.metadata?.releaseDate?.let(Format::date),
-                            ),
-                            media?.tags.orEmpty(),
+                            { Facts(c.facts(item)) },
+                            media,
                             c.remainingMs(item.id)?.let(Format::remaining),
                         )
                     },
@@ -1040,9 +998,10 @@ private fun Episode(item: Item, editions: List<Edition>) {
                     )
                 }
                 Overview(item)
-                DetailLines(lines, media, true, null, {}, verdict = verdict)
+                DetailLines(lines, media, true, verdict = verdict)
             }
         }
+        item { Crew(credits) }
         c.nextEpisodes(item)
             .takeIf { it.isNotEmpty() }
             ?.let { next ->

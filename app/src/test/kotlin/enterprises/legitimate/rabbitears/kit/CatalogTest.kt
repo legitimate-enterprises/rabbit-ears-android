@@ -601,4 +601,44 @@ class CatalogTest {
         assertEquals("57m · Severance", c.caption(c.item("101")!!))
         assertEquals("Severance", c.caption(c.item("301")!!))
     }
+
+    @Test
+    fun aShowsPlayTargetFollowsTheFourCases() {
+        fun label(scope: String, vararg watch: String) = catalog(*watch).playTarget(scope)?.label
+        assertEquals("Play S1E1", label("10"))
+        assertEquals("Resume S1E2", label("10", Json.watch(102, position = 60_000)))
+        assertEquals(
+            "Play S1E2",
+            label("10", Json.watch(101, watched = true, played = "2025-05-01T00:00:00Z")),
+        )
+        assertEquals("Play S2E2", label("12", Json.watch(201, watched = true)))
+        assertEquals(
+            "Play S1E1",
+            label(
+                "10",
+                Json.watch(101, watched = true),
+                Json.watch(102, watched = true),
+                Json.watch(201, watched = true),
+                Json.watch(202, watched = true),
+            ),
+        )
+        assertEquals(
+            "Play S1E1",
+            label("11", Json.watch(101, watched = true), Json.watch(102, watched = true)),
+        )
+    }
+
+    @Test
+    fun detailHeadersNameTheKindsAsTheStandardSays() {
+        val c = catalog()
+        assertEquals("Dune (2024)", c.detailTitle(c.item("1")!!))
+        assertEquals("PG-13", c.rating(c.item("1")!!))
+        assertEquals("2h 46m · Drama", c.facts(c.item("1")!!))
+        assertEquals("Season 2", c.detailTitle(c.item("12")!!))
+        assertEquals("2 episodes", c.facts(c.item("12")!!))
+        assertEquals("1. Good News", c.detailTitle(c.item("101")!!))
+        assertEquals("57m", c.facts(c.item("101")!!))
+        assertEquals("50m · 2 seasons · Drama", c.facts(c.item("10")!!))
+        assertNull(c.rating(c.item("101")!!))
+    }
 }

@@ -180,6 +180,14 @@ class Catalog(
         return episodes.firstOrNull { !isWatched(it.id) } ?: episodes.firstOrNull()
     }
 
+    /** [resumeTarget] as the show or season page's button names it. */
+    fun playTarget(id: String): PlayTarget? =
+        resumeTarget(id)?.let { PlayTarget(it, isInProgress(it.id)) }
+
+    /** A season's year: its own, else its first episode's. */
+    fun seasonYear(season: Item): Int? =
+        year(season) ?: children(season.id).firstNotNullOfOrNull { year(it) }
+
     /**
      * What Play or Resume starts for [item]: a movie or episode itself, a show or season its
      * [resumeTarget]; null for a show without episodes.
@@ -266,16 +274,49 @@ class Catalog(
             ItemKind.show -> Subline.show(minutes, seasons(item.id).size)
             ItemKind.season -> {
                 val episodes = children(item.id).filter { it.kind == ItemKind.episode }
-                Subline.season(
-                    minutes,
-                    episodes.size,
-                    year(item) ?: episodes.firstNotNullOfOrNull { year(it) },
-                )
+                Subline.season(minutes, episodes.size, seasonYear(item))
             }
             ItemKind.episode ->
                 if (inContext) Subline.episodeIn(minutes, item.metadata?.releaseDate)
                 else Subline.episodeOut(minutes, show(item)?.let(::title))
             else -> ""
+        }
+    }
+
+    /** `Season 2`, or the title of the specials. */
+    fun seasonName(season: Item): String =
+        if (season.seasonNumber == 0) title(season) else "Season ${season.seasonNumber ?: 0}"
+
+    /** The details page's title: `Dune (2024)`, `Season 2 (2022)`, `3. Hello`. */
+    fun detailTitle(item: Item): String =
+        when (item.kind) {
+            ItemKind.season ->
+                seasonName(item).let { name -> seasonYear(item)?.let { "$name ($it)" } ?: name }
+            ItemKind.episode -> "${item.episodeNumber ?: 0}. ${title(item)}"
+            else -> year(item)?.let { "${title(item)} ($it)" } ?: title(item)
+        }
+
+    /** The rating a details page badges: a season's and an episode's are their show's. */
+    fun rating(item: Item): String? =
+        (if (item.kind == ItemKind.season || item.kind == ItemKind.episode) show(item) else item)
+            ?.metadata
+            ?.contentRating
+            ?.takeIf { it.isNotBlank() }
+
+    /** The details header's first line: runtime, then what the kind adds. */
+    fun facts(item: Item): String {
+        val minutes = item.metadata?.runtimeMinutes
+        val genres = item.genres.orEmpty().joinToString(", ") { it.name }
+        return when (item.kind) {
+            ItemKind.movie -> Subline.join(Subline.duration(minutes), genres)
+            ItemKind.show -> Subline.join(Subline.show(minutes, seasons(item.id).size), genres)
+            ItemKind.season ->
+                Subline.season(
+                    minutes,
+                    children(item.id).count { it.kind == ItemKind.episode },
+                    null,
+                )
+            ItemKind.episode -> Subline.episodeIn(minutes, item.metadata?.releaseDate)
         }
     }
 

@@ -37,17 +37,6 @@ class MediaSummary(
     val chapters = Chapters(chapters)
     val chapterCount = chapters.size
 
-    /** The `4K` and `HDR` tags beside the title. */
-    val tags: List<String>
-        get() {
-            val video = video ?: return emptyList()
-            val (w, h) = (video.width ?: return emptyList()) to (video.height ?: return emptyList())
-            return listOfNotNull(
-                "4K".takeIf { Format.resolution(w, h) == "4K" },
-                "HDR".takeIf { video.hdrFormat != null },
-            )
-        }
-
     /** Such as `4K HDR10 · HEVC · 38 Mb/s`. */
     val videoLine: String?
         get() {

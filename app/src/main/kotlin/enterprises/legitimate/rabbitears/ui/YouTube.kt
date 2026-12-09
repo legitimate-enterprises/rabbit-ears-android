@@ -65,10 +65,11 @@ import enterprises.legitimate.rabbitears.kit.MediaSummary
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
+import enterprises.legitimate.rabbitears.kit.Subline
 import enterprises.legitimate.rabbitears.kit.VideoSort
 import enterprises.legitimate.rabbitears.kit.caption
-import enterprises.legitimate.rabbitears.kit.channelArt
 import enterprises.legitimate.rabbitears.kit.channelParts
+import enterprises.legitimate.rabbitears.kit.formatLine
 import enterprises.legitimate.rabbitears.kit.resumeProgress
 import enterprises.legitimate.rabbitears.kit.status
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -482,30 +483,19 @@ fun VideoScreen(id: String) {
                 Modifier.widthIn(max = 720.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    Modifier.clickable { nav.open(Route.Channel(v.channelId)) },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Art(
-                        v.channelArt,
-                        artColor(v.channelId),
-                        Modifier.size(20.dp).clip(CircleShape),
-                        PlaceholderKind.Channel,
-                    )
-                    Text(v.channelTitle, color = Palette.accent, fontWeight = FontWeight.Medium)
-                }
                 Text(v.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    listOfNotNull(
-                            v.durationMs?.let(Format::minutes),
-                            v.publishedOn?.let(Format::date),
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
+                        Subline.video(v.durationMs, v.publishedOn, null)
+                            .takeIf { it.isNotEmpty() }
+                            ?.let { Text(it + Subline.SEP, color = Palette.dim) }
+                        Text(
+                            v.channelTitle,
+                            Modifier.clickable { nav.open(Route.Channel(v.channelId)) },
+                            color = Palette.accent,
                         )
-                        .forEach { Text(it, color = Palette.dim) }
-                    v.height?.let { Tag(Format.resolution(it * 16 / 9, it)) }
+                    }
+                    media?.formatLine()?.takeIf { it.isNotEmpty() }?.let { FormatLine(it) }
                 }
                 together?.let { TogetherLobby(it) }
                 val resuming = v.positionMs > 0
