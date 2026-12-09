@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Process
 import androidx.annotation.OptIn
 import androidx.compose.runtime.snapshotFlow
@@ -23,7 +24,9 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -32,6 +35,7 @@ import com.google.common.util.concurrent.SettableFuture
 import enterprises.legitimate.rabbitears.kit.Api
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.AutoLibrary
+import enterprises.legitimate.rabbitears.kit.FavoritesModel
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
 import enterprises.legitimate.rabbitears.kit.StationsModel
 import java.io.IOException
@@ -55,6 +59,10 @@ class PlaybackService : MediaLibraryService() {
 
     /** The tree of the profile it was built for, kept while that profile browses. */
     private var library: Pair<List<Any>, AutoLibrary>? = null
+
+    /** The stars of the profile it was built for, which the star button on the player reads. */
+    private var stars: Pair<List<Any>, FavoritesModel>? = null
+    private var starWatch: Job? = null
 
     private val app
         get() = application as RabbitEarsApp
@@ -142,7 +150,14 @@ class PlaybackService : MediaLibraryService() {
                 )
                 .setBitmapLoader(CacheBitmapLoader(ServerArt(art) { app.app.api }))
                 .build()
-        watch = app.scope.launch { snapshotFlow { app.music?.station != null }.collect(::offer) }
+        watch =
+            app.scope.launch {
+                snapshotFlow { (app.music?.station != null) to starred() }
+                    .collect { (station, starred) -> offer(station, starred) }
+            }
+        // The stars load again on each change to the replica's favorites, as the screens' do.
+        starWatch =
+            app.scope.launch { snapshotFlow { app.app.live.favorites }.collect { stars()?.load() } }
     }
 
     private inner class Callback : MediaLibrarySession.Callback {
@@ -165,12 +180,34 @@ class PlaybackService : MediaLibraryService() {
                             MediaSession.ControllerInfo.LEGACY_CONTROLLER_PACKAGE_NAME
             if (!allowed) return MediaSession.ConnectionResult.reject()
             val station = app.music?.station != null
-            if (!station || !session.isMediaNotificationController(controller))
-                return super.onConnect(session, controller)
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-                .setAvailablePlayerCommands(STATION_COMMANDS)
-                .setMediaButtonPreferences(listOf(STOP))
+            val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+            if (station && session.isMediaNotificationController(controller))
+                return result
+                    .setAvailablePlayerCommands(STATION_COMMANDS)
+                    .setMediaButtonPreferences(listOf(STOP))
+                    .build()
+            // Android Auto draws a custom action only for a controller granted its command.
+            return result
+                .setAvailableSessionCommands(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                        .add(FAVORITE)
+                        .build(),
+                )
                 .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction != FAVORITE.customAction)
+                return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+            val id = playing()
+            val stars = stars()
+            if (id != null && stars != null) app.scope.launch { stars.toggle(id) }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
         override fun onGetLibraryRoot(
@@ -252,6 +289,29 @@ class PlaybackService : MediaLibraryService() {
         return AutoLibrary(sync.replica, profile.id, stations).also { library = key to it }
     }
 
+    /** The id of the song playing from the library; none on a station, which has no star. */
+    private fun playing(): String? = app.music?.takeIf { it.station == null }?.current?.id
+
+    /** The star of the profile browsing now, loaded once built; null where [library] is. */
+    private fun stars(): FavoritesModel? {
+        val model = app.app
+        val sync = model.sync
+        val profile = model.activeProfile
+        if (sync == null || profile == null || model.phase != AppModel.Phase.Browsing) return null
+        val key = listOf(sync, profile.id)
+        stars?.let { (built, favorites) -> if (built == key) return favorites }
+        return FavoritesModel(sync.replica, sync.queue, profile.id).also {
+            stars = key to it
+            app.scope.launch { it.load() }
+        }
+    }
+
+    /** Whether the song playing is starred; null when there is none to star. */
+    private fun starred(): Boolean? {
+        val id = playing() ?: return null
+        return stars()?.let { id in it }
+    }
+
     private fun item(node: AutoLibrary.Node): MediaItem =
         MediaItem.Builder()
             .setMediaId(node.id)
@@ -273,7 +333,7 @@ class PlaybackService : MediaLibraryService() {
      * The notification controller's commands are what the notification, the lock screen and other
      * system controls offer, so tuning in or out of a station swaps them.
      */
-    private fun offer(station: Boolean) {
+    private fun offer(station: Boolean, starred: Boolean?) {
         val session = session ?: return
         session.mediaNotificationControllerInfo?.let {
             session.setAvailableCommands(
@@ -283,7 +343,9 @@ class PlaybackService : MediaLibraryService() {
                 else MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
             )
         }
-        session.setMediaButtonPreferences(if (station) listOf(STOP) else emptyList())
+        session.setMediaButtonPreferences(
+            if (station) listOf(STOP) else listOfNotNull(starred?.let(::star)),
+        )
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
@@ -291,6 +353,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         running = false
         watch?.cancel()
+        starWatch?.cancel()
         session?.release()
         session = null
         super.onDestroy()
@@ -312,6 +375,21 @@ class PlaybackService : MediaLibraryService() {
             CommandButton.Builder(CommandButton.ICON_STOP)
                 .setPlayerCommand(Player.COMMAND_STOP)
                 .setDisplayName("Stop")
+                .build()
+
+        private val FAVORITE =
+            SessionCommand("enterprises.legitimate.rabbitears.FAVORITE", Bundle())
+
+        /**
+         * An empty star, or a filled one while the song is a favorite; it names no word on screen.
+         */
+        private fun star(on: Boolean) =
+            CommandButton.Builder(
+                    if (on) CommandButton.ICON_STAR_FILLED else CommandButton.ICON_STAR_UNFILLED,
+                )
+                .setSessionCommand(FAVORITE)
+                .setCustomIconResId(if (on) R.drawable.ic_star_filled else R.drawable.ic_star)
+                .setDisplayName(if (on) "Remove from Favorites" else "Add to Favorites")
                 .build()
 
         /** Whether the service is up; it is started once, from the foreground. */

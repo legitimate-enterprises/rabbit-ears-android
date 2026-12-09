@@ -193,6 +193,25 @@ class FavoritesTest {
     }
 
     @Test
+    fun aToggleStarsWhatIsNotStarredAndUnstarsWhatIs() = runBlocking {
+        val bo = loaded(2)
+        bo.toggle(uid(1))
+        bo.toggle(uid(20))
+        assertNull(bo.error)
+        assertTrue(uid(1) in bo)
+        assertFalse(uid(20) in bo)
+        assertEquals(
+            listOf(
+                "putFavorite /profiles/${uid(2)}/favorites/${uid(1)}",
+                "deleteFavorite /profiles/${uid(2)}/favorites/${uid(20)}",
+            ),
+            synced.read("SELECT operation_id || ' ' || path FROM queue.action ORDER BY seq") {
+                it.getText(0).substringBefore('?')
+            },
+        )
+    }
+
+    @Test
     fun anUnreadableReplicaHoldsNoStars() = runBlocking {
         val other = ReplicaFixture()
         try {

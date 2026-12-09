@@ -66,4 +66,7 @@ class FavoritesModel(val replica: Replica, val queue: ActionQueue, val profileId
         }
         load()
     }
+
+    /** Stars [id] unless it is starred, else unstars it. */
+    suspend fun toggle(id: String) = set(id, id !in this)
 }
