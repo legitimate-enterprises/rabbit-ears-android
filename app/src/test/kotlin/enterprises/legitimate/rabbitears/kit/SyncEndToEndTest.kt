@@ -931,7 +931,9 @@ class SyncEndToEndTest {
         }
     }
 
-    /** A YouTube library over the fixtures, once it has scanned both channels' videos. */
+    /**
+     * A YouTube library over the fixtures, once its scan has finished with both channels' videos.
+     */
     private suspend fun scannedChannels(api: Api) {
         if (api.call { libraries.listLibraries() }.items.none { it.kind == LibraryKind.youtube }) {
             val library = api.call {
@@ -945,8 +947,13 @@ class SyncEndToEndTest {
             }
         }
         repeat(DownloadsEndToEndTest.SCAN_TRIES) {
+            // Channels and their videos appear mid-scan; only the stamp says the scan is over.
+            val scanned =
+                api.call { libraries.listLibraries() }
+                    .items
+                    .any { it.kind == LibraryKind.youtube && it.lastScannedAt != null }
             val channels = api.call { youtube.listYouTubeChannels() }.items
-            if (channels.size >= 2 && channels.all { it.videoCount > 0 }) return
+            if (scanned && channels.size >= 2 && channels.all { it.videoCount > 0 }) return
             delay(1_000)
         }
         error("the fixtures' channels were never scanned")
