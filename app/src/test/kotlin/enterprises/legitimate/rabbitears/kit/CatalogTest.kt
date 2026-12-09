@@ -188,7 +188,7 @@ class CatalogTest {
     }
 
     @Test
-    fun theBarIsTheFractionOfWhatPlayResumes() {
+    fun onlyAVideoHasABar() {
         val c =
             catalog(
                 Json.watch(1, position = 83 * 60_000L),
@@ -198,10 +198,10 @@ class CatalogTest {
             )
         assertEquals(0.5, c.resumeProgress(c.item("1")!!)!!, 1e-9)
         assertEquals(0.5, c.resumeProgress(c.item("102")!!)!!, 1e-9)
-        // The show and its first season resume S1 E2.
-        assertEquals(0.5, c.resumeProgress(c.item("10")!!)!!, 1e-9)
-        assertEquals(0.5, c.resumeProgress(c.item("11")!!)!!, 1e-9)
-        // Season 2 and the finished Bluey start an episode from the beginning.
+        // The show and its seasons have none, though Play resumes S1 E2 under them.
+        assertEquals("102", c.start(c.item("10")!!)?.itemId)
+        assertNull(c.resumeProgress(c.item("10")!!))
+        assertNull(c.resumeProgress(c.item("11")!!))
         assertNull(c.resumeProgress(c.item("12")!!))
         assertNull(c.resumeProgress(c.item("20")!!))
         assertNull(c.resumeProgress(c.item("3")!!))

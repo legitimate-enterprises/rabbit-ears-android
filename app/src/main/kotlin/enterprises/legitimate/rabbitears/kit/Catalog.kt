@@ -177,10 +177,12 @@ class Catalog(
     }
 
     /**
-     * The watched fraction a tile of [item] shows: that of what its Play resumes, null when Play
-     * starts from the beginning.
+     * The watched fraction a tile of [item] shows: its own for a movie or episode, null otherwise
+     * (a show or season is a container and never shows one).
      */
-    fun resumeProgress(item: Item): Double? = start(item)?.let { progress(it.itemId) }
+    fun resumeProgress(item: Item): Double? =
+        if (item.kind == ItemKind.movie || item.kind == ItemKind.episode) progress(item.id)
+        else null
 
     /** [filters]' pick is a genre id. */
     fun grid(
