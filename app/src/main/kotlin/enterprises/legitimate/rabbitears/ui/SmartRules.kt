@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.SmartField
 import enterprises.legitimate.rabbitears.api.models.SmartMatch
 import enterprises.legitimate.rabbitears.kit.SmartCatalog
 import enterprises.legitimate.rabbitears.kit.SmartDraft
@@ -195,6 +196,7 @@ fun SmartRulesDialog(
                 TextButton({ draft.addGroup() }, enabled = enabled && draft.canAddGroup) {
                     Text("+ Group")
                 }
+                OrderCard(draft, enabled)
                 draft.error?.let { Text(it, color = Palette.accent) }
                 if (draft.personal)
                     Text(
@@ -205,6 +207,56 @@ fun SmartRulesDialog(
             }
         },
     )
+}
+
+/** Order by [field] [direction], and keep the first [limit] titles. */
+@Composable
+private fun OrderCard(draft: SmartDraft, enabled: Boolean) {
+    val field = draft.orderField
+    val usual = "the usual order"
+    Column(
+        Modifier.fillMaxWidth()
+            .background(Palette.tonal, MaterialTheme.shapes.small)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MenuField(
+                "Order by",
+                field?.let(SmartCatalog::label) ?: usual,
+                listOf<SmartField?>(null) + draft.orderFields,
+                { it?.let(SmartCatalog::label) ?: usual },
+                Modifier.weight(1f),
+                enabled = enabled,
+            ) {
+                draft.sortBy(it)
+            }
+            if (field != null) {
+                val (up, down) = draft.directions
+                MenuField(
+                    "Direction",
+                    if (draft.descending) down else up,
+                    listOf(false, true),
+                    { if (it) down else up },
+                    Modifier.weight(1f),
+                    enabled = enabled,
+                ) {
+                    draft.descending = it
+                }
+            }
+        }
+        OutlinedTextField(
+            draft.limit,
+            { draft.limit = it },
+            Modifier.fillMaxWidth(),
+            enabled = enabled,
+            label = { Text("Keep the first … titles") },
+            singleLine = true,
+            isError = draft.orderError != null,
+            supportingText = draft.orderError?.let { { Text(it) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+    }
 }
 
 /** [Field] [Operator] [value] [−], with the row's refusal under it. */

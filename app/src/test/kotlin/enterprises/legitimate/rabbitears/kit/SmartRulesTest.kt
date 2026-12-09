@@ -8,6 +8,7 @@ import enterprises.legitimate.rabbitears.api.models.SmartField
 import enterprises.legitimate.rabbitears.api.models.SmartGroup
 import enterprises.legitimate.rabbitears.api.models.SmartMatch
 import enterprises.legitimate.rabbitears.api.models.SmartOperator
+import enterprises.legitimate.rabbitears.api.models.SmartOrder
 import enterprises.legitimate.rabbitears.api.models.SmartRules
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -204,6 +205,7 @@ class SmartRulesTest {
                         listOf(SmartCondition(SmartField.watched, SmartOperator.isFalse)),
                     ),
                 ),
+                SmartOrder(null, false, null, null),
             ),
             draft.rules(),
         )
@@ -243,7 +245,87 @@ class SmartRulesTest {
             SmartCondition(SmartField.added, SmartOperator.le, number = 30),
             draft.rules().groups[0].conditions[0],
         )
-        assertNull(draft.rules().order)
+        assertEquals(SmartOrder(SmartField.added, false, 100), draft.rules().order)
+    }
+
+    @Test
+    fun theOrderOffersTheKindsNumberFieldsAndSendsTheUsualOrderByDefault() {
+        val draft = SmartDraft(PlaylistKind.movies, "Any").apply { setValue(0, 0, "x") }
+        assertEquals(
+            listOf(SmartField.year, SmartField.runtime, SmartField.playCount),
+            draft.orderFields,
+        )
+        assertTrue(SmartField.added in SmartDraft(PlaylistKind.music).orderFields)
+        assertTrue(draft.validate())
+        assertEquals(SmartOrder(null, false, null, null), draft.rules().order)
+    }
+
+    @Test
+    fun aChosenFieldSendsItsDirectionAndTheLimit() {
+        val draft = SmartDraft(PlaylistKind.movies, "Any").apply { setValue(0, 0, "x") }
+        draft.sortBy(SmartField.year)
+        draft.descending = true
+        draft.limit = " 25 "
+        assertTrue(draft.validate())
+        assertEquals(SmartOrder(SmartField.year, true, 25, null), draft.rules().order)
+        draft.sortBy(null)
+        assertEquals(SmartOrder(null, false, 25, null), draft.rules().order)
+    }
+
+    @Test
+    fun directionsReadByWhetherTheFieldCountsDaysAgo() {
+        val draft = SmartDraft(PlaylistKind.music)
+        draft.sortBy(SmartField.year)
+        assertEquals("lowest first" to "highest first", draft.directions)
+        draft.sortBy(SmartField.added)
+        assertEquals("most recent first" to "least recent first", draft.directions)
+    }
+
+    @Test
+    fun theLimitIsBlankOrAWholeNumberFromOneTo1000() {
+        val draft = SmartDraft(PlaylistKind.movies, "Any").apply { setValue(0, 0, "x") }
+        for (bad in listOf("0", "1001", "2.5", "-3", "abc")) {
+            draft.limit = bad
+            assertFalse(bad, draft.validate())
+            assertEquals(
+                "Enter a whole number from 1 to 1000, or leave it blank.",
+                draft.orderError,
+            )
+        }
+        for (good in listOf("", " ", "1", "1000")) {
+            draft.limit = good
+            assertTrue(good, draft.validate())
+            assertNull(draft.orderError)
+        }
+    }
+
+    @Test
+    fun aKindWithoutTheOrderFieldClearsItAndTheServersOrderIsSentBack() {
+        val read =
+            SmartRules(
+                SmartMatch.all,
+                listOf(
+                    SmartGroup(
+                        SmartMatch.all,
+                        listOf(SmartCondition(SmartField.title, SmartOperator.`is`, text = "x")),
+                    ),
+                ),
+                SmartOrder(SmartField.season, true, 10, 90),
+            )
+        val draft = SmartDraft(PlaylistKind.tv, "t", read)
+        assertEquals(SmartOrder(SmartField.season, true, 10, 90), draft.rules().order)
+        draft.choose(PlaylistKind.movies)
+        assertNull(draft.orderField)
+        assertEquals(SmartOrder(null, false, 10, 90), draft.rules().order)
+    }
+
+    @Test
+    fun anOrderRefusalLandsOnTheOrder() = runBlocking {
+        val draft = SmartDraft(PlaylistKind.movies)
+        draft.submit {
+            throw ApiError(400, "invalid", "Bad.", fields = mapOf("order.limit" to "Too many."))
+        }
+        assertEquals("Too many.", draft.orderError)
     }
 
     @Test

@@ -34,6 +34,7 @@ import enterprises.legitimate.rabbitears.api.models.SmartField.year
 import enterprises.legitimate.rabbitears.api.models.SmartGroup
 import enterprises.legitimate.rabbitears.api.models.SmartMatch
 import enterprises.legitimate.rabbitears.api.models.SmartOperator
+import enterprises.legitimate.rabbitears.api.models.SmartOrder
 import enterprises.legitimate.rabbitears.api.models.SmartRules
 import enterprises.legitimate.rabbitears.api.models.TvRating
 
@@ -247,6 +248,21 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
         )
         private set
 
+    /** The field the matches are sorted by; null keeps the kind's usual order. */
+    var orderField by mutableStateOf(rules?.order?.field)
+        private set
+
+    var descending by mutableStateOf(rules?.order?.descending == true)
+
+    /** How many titles to keep, blank for all. */
+    var limit by mutableStateOf(rules?.order?.limit?.toString().orEmpty())
+
+    /** Held as read from the server; the editor offers no control for it. */
+    private val playDays = rules?.order?.playDays
+
+    var orderError by mutableStateOf<String?>(null)
+        private set
+
     /** Each row's refusal, by (group, condition). */
     var errors by mutableStateOf<Map<Pair<Int, Int>, String>>(emptyMap())
         private set
@@ -265,6 +281,19 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
     val personal: Boolean
         get() = groups.any { g -> g.conditions.any { it.field in SmartCatalog.PERSONAL } }
 
+    /** The number fields the matches may be sorted by. */
+    val orderFields: List<SmartField>
+        get() =
+            (fields + if (kind == PlaylistKind.music) DAYS_AGO else emptyList()).filter {
+                SmartCatalog.type(it) == SmartType.Number
+            }
+
+    /** The ascending and descending labels for [orderField]. */
+    val directions: Pair<String, String>
+        get() =
+            if (orderField in DAYS_AGO) "most recent first" to "least recent first"
+            else "lowest first" to "highest first"
+
     val canAddCondition: Boolean
         get() = groups.sumOf { it.conditions.size } < CONDITION_LIMIT
 
@@ -275,9 +304,15 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
     val removable: Boolean
         get() = groups.size > 1 || groups.single().conditions.size > 1
 
+    fun sortBy(field: SmartField?) {
+        orderField = field
+        orderError = null
+    }
+
     /** A new playlist's kind; a row whose field the kind lacks starts over at Title. */
     fun choose(kind: PlaylistKind) {
         this.kind = kind
+        if (orderField !in orderFields) orderField = null
         groups.forEachIndexed { g, group ->
             group.conditions.forEachIndexed { c, row ->
                 if (row.field !in fields) setField(g, c, fields.first())
@@ -345,8 +380,11 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
                 }
             }
         }
+        orderError =
+            if (limit.isBlank() || limit.trim().toIntOrNull() in 1..LIMIT_MAX) null
+            else "Enter a whole number from 1 to $LIMIT_MAX, or leave it blank."
         error = null
-        return nameError == null && errors.isEmpty()
+        return nameError == null && errors.isEmpty() && orderError == null
     }
 
     /** The request body; call after [validate] passes. */
@@ -368,6 +406,12 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
                     },
                 )
             },
+            SmartOrder(
+                orderField,
+                orderField != null && descending,
+                limit.trim().toIntOrNull(),
+                playDays,
+            ),
         )
 
     /**
@@ -384,7 +428,8 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
             fields.forEach { (path, message) ->
                 val at = ROW.matchEntire(path)?.groupValues
                 if (at != null) rows[at[1].toInt() to at[2].toInt()] = message
-                else if (path == "name") nameError = message else rest += message
+                else if (path == "name") nameError = message
+                else if (path.startsWith("order.")) orderError = message else rest += message
             }
             errors = rows
             error =
@@ -407,6 +452,8 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
 
     companion object {
         private val ROW = Regex("""groups\.(\d+)\.conditions\.(\d+)\.\w+""")
+        private val DAYS_AGO = listOf(added, released, lastPlayed, favorited)
+        const val LIMIT_MAX = 1000
         const val GROUP_LIMIT = 20
         const val CONDITION_LIMIT = 50
 
