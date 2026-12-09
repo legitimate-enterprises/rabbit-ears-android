@@ -39,6 +39,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param title
  * @param videoCount Videos of the channel in the library.
  * @param unwatchedCount Of those, how many the active profile has not watched.
+ * @param shownAudience Always present: who the channel is for, to show and filter by. It is audience when set, else adults. It decides no visibility.
  * @param addedAt
  * @param overview
  * @param lastVideoOn Publish date of its newest video in the library.
@@ -68,6 +69,10 @@ data class YouTubeChannel (
     /* Of those, how many the active profile has not watched. */
     @SerialName(value = "unwatchedCount")
     val unwatchedCount: kotlin.Int,
+
+    /* Always present: who the channel is for, to show and filter by. It is audience when set, else adults. It decides no visibility. */
+    @Contextual @SerialName(value = "shownAudience")
+    val shownAudience: Audience,
 
     @Contextual @SerialName(value = "addedAt")
     val addedAt: java.time.OffsetDateTime,

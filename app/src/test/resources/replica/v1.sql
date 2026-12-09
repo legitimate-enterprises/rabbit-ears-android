@@ -1,5 +1,5 @@
 CREATE TABLE library (id BLOB, name TEXT, kind TEXT, PRIMARY KEY (id));
-CREATE TABLE item (id BLOB, library_id BLOB, parent_id BLOB, kind TEXT, parsed_title TEXT, parsed_year INTEGER, season_number INTEGER, episode_number INTEGER, disc_number INTEGER, track_number INTEGER, artist_id BLOB, sort_title TEXT, added_at INTEGER, audience TEXT, explicit INTEGER, kids_content INTEGER, PRIMARY KEY (id));
+CREATE TABLE item (id BLOB, library_id BLOB, parent_id BLOB, kind TEXT, parsed_title TEXT, parsed_year INTEGER, season_number INTEGER, episode_number INTEGER, disc_number INTEGER, track_number INTEGER, artist_id BLOB, sort_title TEXT, added_at INTEGER, audience TEXT, explicit INTEGER, kids_content INTEGER, shown_audience TEXT, PRIMARY KEY (id));
 CREATE TABLE item_metadata (item_id BLOB, source TEXT, provider TEXT, provider_id INTEGER, status TEXT, title TEXT, overview TEXT, release_date TEXT, runtime_minutes INTEGER, content_rating TEXT, external_id TEXT, published_at INTEGER, poster_path TEXT, backdrop_path TEXT, fetched_at INTEGER, retry_at INTEGER, PRIMARY KEY (item_id, source));
 CREATE TABLE item_genre (item_id BLOB, genre_id BLOB, source TEXT, PRIMARY KEY (item_id, genre_id, source));
 CREATE TABLE genre (id BLOB, name TEXT COLLATE NOCASE, tmdb_id INTEGER, PRIMARY KEY (id));

@@ -58,6 +58,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param editions On getItem of a movie or episode only: its editions that have files, the default first, then by name. An episode has one.
  * @param unavailable A movie or episode with files, every one of them marked missing (MediaFile.missingAt): it stays listed and startPlayback answers 409 until a file is back. Absent means false.
  * @param audience Movies and shows only. An adult's setAudience; absent when none is set and the rating decides.
+ * @param shownAudience Movies and shows only, always present on them: who it is for, to show and filter by. It is audience when set, else by rating: G, TV-Y, TV-Y7 and TV-G are kids; PG, PG-13, TV-PG and TV-14 are everyone; R, NC-17 and TV-MA are adults, as is a title unrated or rated otherwise. kidsContent is true exactly when it is kids. It decides no visibility.
  * @param kidsContent Movies and shows only: whether it is kids' content, which an adult with hideKidsContent does not browse. It is whether audience is kids when audience is set, else whether it is rated G (a movie) or TV-Y, TV-Y7 or TV-G (a show). A show's seasons and episodes follow it.
  * @param kidsContentOverride Movies and shows only. Whether audience is kids; absent when audience is.
  * @param posterUrl Server-relative URL of the poster the item shows, served by getArtwork; it changes exactly when the image does. It is the item's own under the metadata settings, else its nearest ancestor's: a season's or episode's show, a song's album, a video's channel. An artist's is its newest album's that the active profile may hear. Absent when there is none.
@@ -132,6 +133,10 @@ data class Item (
     /* Movies and shows only. An adult's setAudience; absent when none is set and the rating decides. */
     @Contextual @SerialName(value = "audience")
     val audience: Audience? = null,
+
+    /* Movies and shows only, always present on them: who it is for, to show and filter by. It is audience when set, else by rating: G, TV-Y, TV-Y7 and TV-G are kids; PG, PG-13, TV-PG and TV-14 are everyone; R, NC-17 and TV-MA are adults, as is a title unrated or rated otherwise. kidsContent is true exactly when it is kids. It decides no visibility. */
+    @Contextual @SerialName(value = "shownAudience")
+    val shownAudience: Audience? = null,
 
     /* Movies and shows only: whether it is kids' content, which an adult with hideKidsContent does not browse. It is whether audience is kids when audience is set, else whether it is rated G (a movie) or TV-Y, TV-Y7 or TV-G (a show). A show's seasons and episodes follow it. */
     @SerialName(value = "kidsContent")
