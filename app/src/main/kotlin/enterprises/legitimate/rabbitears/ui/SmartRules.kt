@@ -45,19 +45,16 @@ import kotlinx.coroutines.launch
 /** The Smart badge beside a smart list's name. */
 @Composable
 fun SmartBadge() {
-    Row(
-        Modifier.background(Palette.tag, MaterialTheme.shapes.extraSmall)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    Box(
+        Modifier.background(Palette.tag, MaterialTheme.shapes.extraSmall).padding(4.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             painterResource(R.drawable.ic_sparkle),
-            null,
-            Modifier.size(12.dp),
+            "Smart",
+            Modifier.size(14.dp),
             tint = Palette.text,
         )
-        Text("Smart", style = MaterialTheme.typography.labelSmall)
     }
 }
 
