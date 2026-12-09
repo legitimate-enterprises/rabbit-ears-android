@@ -272,7 +272,8 @@ fun downloadedLabel(id: String): String {
 
 /**
  * The marks in the artwork's bottom end corner, laid right to left in [statusMarks]' order;
- * [overBar] lifts them above a [TileBar].
+ * [overBar] lifts them above a [TileBar]. They carry no tooltip, which would take the tile's long
+ * press.
  */
 @Composable
 fun BoxScope.StatusBadges(
@@ -297,30 +298,21 @@ fun BoxScope.StatusBadges(
     }
 }
 
-/** A row's Downloaded mark, beside its trailing text. */
+/** A row's Downloaded mark, beside its trailing text. A tooltip would take the row's long press. */
 @Composable
 fun DownloadedMark(label: String = StatusMark.Downloaded.label) {
-    Tip(label) {
-        Icon(
-            painterResource(R.drawable.ic_download),
-            label,
-            Modifier.size(16.dp),
-            tint = Palette.dim,
-        )
-    }
+    Icon(painterResource(R.drawable.ic_download), label, Modifier.size(16.dp), tint = Palette.dim)
 }
 
 @Composable
 private fun StatusBadge(icon: Int, label: String, tint: Color = Palette.accent) {
-    Tip(label) {
-        Box(
-            Modifier.size(22.dp)
-                .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                .semantics { contentDescription = label },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(icon), null, Modifier.size(14.dp), tint = tint)
-        }
+    Box(
+        Modifier.size(22.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape).semantics {
+            contentDescription = label
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(14.dp), tint = tint)
     }
 }
 
