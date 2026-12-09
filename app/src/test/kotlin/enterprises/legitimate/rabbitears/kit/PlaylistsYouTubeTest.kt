@@ -266,12 +266,15 @@ class YouTubeTest {
                 externalId = "UCwork",
                 sourceUrl = "https://www.youtube.com/channel/UCwork",
                 audience = Audience.adults,
+                shownAudience = Audience.adults,
                 addedAt = at("2026-01-01T00:00:00Z"),
             ),
             channels[2],
         )
         assertEquals("https://www.youtube.com/playlist?list=PLabc", channels[1].sourceUrl)
         assertEquals(Audience.kids, channels[0].audience)
+        assertEquals(Audience.kids, channels[0].shownAudience)
+        assertEquals("unmarked is adults'", Audience.adults, channels[1].shownAudience)
         model.loadChannels(ChannelSort.Latest)
         assertEquals(ids(60, 61, 63), model.channels!!.map { it.id })
         model.loadChannels(ChannelSort.Title, reversed = true)

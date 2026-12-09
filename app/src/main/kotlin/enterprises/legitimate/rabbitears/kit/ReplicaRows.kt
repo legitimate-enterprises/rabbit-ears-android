@@ -31,7 +31,7 @@ object ReplicaRows {
         "SELECT ${art("poster_url", "i.id", "?")} AS poster_url, " +
             "${art("backdrop_url", "i.id", "?")} AS backdrop_url, " +
             "i.id, i.library_id, i.parent_id, i.kind, i.parsed_title, i.sort_title, i.parsed_year, " +
-            "i.season_number, i.episode_number, i.added_at, i.audience, " +
+            "i.season_number, i.episode_number, i.added_at, i.audience, i.shown_audience, " +
             "m.item_id IS NOT NULL AS described, m.provider, m.provider_id, m.status, m.title, " +
             "m.overview, m.release_date, m.runtime_minutes, m.content_rating, m.poster_path, " +
             "m.backdrop_path, m.fetched_at, " +
@@ -57,11 +57,11 @@ object ReplicaRows {
     /** Null for a kind this build does not know. */
     fun item(row: Map<String, Any?>, genres: List<Genre>): Item? {
         val kind = ItemKind.entries.firstOrNull { it.value == row["kind"] } ?: return null
-        val rating = text(row["content_rating"])
         // The replica carries neither audit instant; nothing reads them.
         val added = instant(row["added_at"] as Long)
         val shows = kind == ItemKind.movie || kind == ItemKind.show
         val audience = audience(row["audience"]).takeIf { shows }
+        val shown = audience(row["shown_audience"]).takeIf { shows }
         return Item(
             id = Uid.text(row["id"] as ByteArray),
             libraryId = Uid.text(row["library_id"] as ByteArray),
@@ -79,11 +79,8 @@ object ReplicaRows {
             genres = genres,
             unavailable = if (row["unavailable"] == 1L) true else null,
             audience = audience,
-            kidsContent =
-                if (shows)
-                    audience?.let { it == Audience.kids }
-                        ?: (rating in KIDS_RATINGS[kind].orEmpty())
-                else null,
+            shownAudience = shown,
+            kidsContent = if (shows) shown == Audience.kids else null,
             posterUrl = row["poster_url"] as String?,
             backdropUrl = row["backdrop_url"] as String?,
         )
@@ -112,12 +109,27 @@ object ReplicaRows {
             headshotUrl = text(row["headshot_url"]),
         )
 
-    /**
-     * The ratings that make a movie or show kids' content without an override, as the server's
-     * item.KidsRatings.
-     */
     private val KIDS_RATINGS =
         mapOf(ItemKind.movie to setOf("G"), ItemKind.show to setOf("TV-Y", "TV-Y7", "TV-G"))
+    private val EVERYONE_RATINGS =
+        mapOf(ItemKind.movie to setOf("PG", "PG-13"), ItemKind.show to setOf("TV-PG", "TV-14"))
+
+    /**
+     * The `item.shown_audience` of a row marked for [marked], an SQL expression: as the server's
+     * item.ShownAudience, the mark, else the rating's bracket, else adults. For an UPDATE of
+     * `item`, which a local write uses until the server's own value syncs.
+     */
+    fun shownAudienceSql(marked: String): String {
+        fun list(ratings: Set<String>?) = ratings.orEmpty().joinToString(",", "(", ")") { "'$it'" }
+        val rating = "(SELECT s.content_rating FROM item_shown s WHERE s.item_id = item.id)"
+        val titles =
+            listOf(ItemKind.movie, ItemKind.show).joinToString(" ") {
+                "WHEN kind = '${it.value}' THEN COALESCE($marked, CASE " +
+                    "WHEN $rating IN ${list(KIDS_RATINGS[it])} THEN 'kids' " +
+                    "WHEN $rating IN ${list(EVERYONE_RATINGS[it])} THEN 'everyone' ELSE 'adults' END)"
+            }
+        return "CASE $titles WHEN kind = 'channel' THEN COALESCE($marked, 'adults') END"
+    }
 
     /** An absent provider decodes as the spec's default, as the server's answer would. */
     private fun metadata(row: Map<String, Any?>) =

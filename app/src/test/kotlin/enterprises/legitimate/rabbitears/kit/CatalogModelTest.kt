@@ -71,7 +71,7 @@ class CatalogModelTest {
         }
     }
 
-    private fun kids(vararg on: ListFilter) = Filters(setOf(ListFilter.Kids) + on)
+    private fun kids(vararg on: ListFilter) = Filters(on.toSet(), audience = Audience.kids)
 
     @Test
     fun eachProfileReadsWhatItsAudienceSeesAndOnlyItsOwnWatchState() = runBlocking {
@@ -461,14 +461,21 @@ class CatalogModelTest {
         model.setAudience(model.catalog.item(uid(20))!!, Audience.kids)
         assertEquals(true, model.catalog.item(uid(20))?.kidsContent)
         assertEquals(Audience.kids, model.catalog.item(uid(20))?.audience)
+        assertEquals(Audience.kids, model.catalog.item(uid(20))?.shownAudience)
 
         model.setAudience(model.catalog.item(uid(20))!!, Audience.everyone)
         assertEquals(false, model.catalog.item(uid(20))?.kidsContent)
         assertEquals(Audience.everyone, model.catalog.item(uid(20))?.audience)
+        assertEquals(Audience.everyone, model.catalog.item(uid(20))?.shownAudience)
 
         model.useRating(uid(20))
         assertEquals(false, model.catalog.item(uid(20))?.kidsContent)
         assertNull(model.catalog.item(uid(20))?.audience)
+        assertEquals(
+            "PG-13 is everyone's",
+            Audience.everyone,
+            model.catalog.item(uid(20))?.shownAudience,
+        )
         assertNull(model.error)
         assertTrue("queued, not sent", server.calls.isEmpty())
         assertEquals(

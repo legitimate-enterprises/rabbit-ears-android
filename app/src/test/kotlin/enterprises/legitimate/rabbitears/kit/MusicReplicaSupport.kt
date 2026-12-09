@@ -138,6 +138,7 @@ fun SQLiteConnection.channel(
         ms(added),
         audience,
     )
+    shown(id)
     youTubeMetadata(id, external, overview, published = null)
 }
 

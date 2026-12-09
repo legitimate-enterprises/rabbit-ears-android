@@ -1,10 +1,12 @@
 package enterprises.legitimate.rabbitears.ui
 
 import androidx.compose.runtime.mutableStateOf
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.kit.ActionQueue
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.CatalogModel
 import enterprises.legitimate.rabbitears.kit.FakeServer
+import enterprises.legitimate.rabbitears.kit.Filters
 import enterprises.legitimate.rabbitears.kit.Json
 import enterprises.legitimate.rabbitears.kit.MemoryCredentialStore
 import enterprises.legitimate.rabbitears.kit.Replica
@@ -13,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -90,6 +93,68 @@ class NavigatorTest {
         assertNotNull(together)
         assertSame(together, nav.together("101"))
         assertEquals("101", together?.itemId)
+    }
+
+    private fun Navigator.forPick() =
+        controls("movies", emptyList(), emptyList(), "Show", audiences = true).picks.singleOrNull()
+
+    @Test
+    fun anAdultsForPickOffersAnyoneAdultsEveryoneAndKidsAndNarrowsTheList() {
+        val nav = Navigator(app, catalog("1"))
+        val pick = nav.forPick()!!
+        assertEquals("For", pick.name)
+        assertEquals(listOf("Anyone", "Adults", "Everyone", "Kids"), pick.options.map { it.label })
+        assertEquals(listOf(true, false, false, false), pick.options.map { it.on })
+        assertNull(pick.value)
+        assertEquals(0, nav.controls("movies", emptyList(), emptyList(), "Show").active)
+
+        for ((index, audience) in Audience.entries.withIndex()) {
+            nav.forPick()!!.options[index + 1].choose()
+            assertEquals(audience, nav.filtersOf("movies").audience)
+            val now = nav.forPick()!!
+            assertEquals(audience.value.replaceFirstChar { it.uppercase() }, now.value)
+            assertEquals(
+                1,
+                nav.controls("movies", emptyList(), emptyList(), "Show", audiences = true).active,
+            )
+        }
+        nav.forPick()!!.options[0].choose()
+        assertNull(nav.filtersOf("movies").audience)
+    }
+
+    @Test
+    fun forCombinesWithGenreAndClearTurnsBothOff() {
+        val nav = Navigator(app, catalog("1"))
+        fun controls() =
+            nav.controls(
+                "movies",
+                emptyList(),
+                emptyList(),
+                "Show",
+                options = listOf("9" to "Drama"),
+                audiences = true,
+            )
+        assertEquals(listOf("Genre", "For"), controls().picks.map { it.name })
+        controls().picks[0].options[1].choose()
+        controls().picks[1].options[3].choose()
+        assertEquals(Filters(pick = "9", audience = Audience.kids), nav.filtersOf("movies"))
+        assertEquals(2, controls().active)
+        controls().clear()
+        assertEquals(Filters(), nav.filtersOf("movies"))
+    }
+
+    @Test
+    fun aKidIsOfferedNoForPick() = runBlocking {
+        val kid = Json.account("3", "Joan", kind = "kid")
+        server.on(
+            "POST /auth/sign-in",
+            201,
+            """{"token":"t1","me":${Json.me(1, Json.account("1", "Helga"), kid)}}""",
+        )
+        server.on("POST /profiles/3/unlock", 204)
+        app.signIn("192.168.1.20", "a@example.com", "pw")
+        app.choose(app.profiles.last())
+        assertNull(Navigator(app, catalog("3")).forPick())
     }
 
     /** A kid's Preferences has no Friends, and nothing about friends is asked for. */

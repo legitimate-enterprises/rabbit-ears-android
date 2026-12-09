@@ -75,7 +75,8 @@ suspend fun ActionQueue.setProfilePreferences(preferences: ProfilePreferences, p
 
 private fun setAudience(db: SQLiteConnection, audience: Audience?, ids: List<String>) {
     for (id in ids) db.execute(
-        "UPDATE item SET audience = ? WHERE id = ?",
+        "UPDATE item SET audience = ?1, shown_audience = ${ReplicaRows.shownAudienceSql("?1")} " +
+            "WHERE id = ?2",
         audience?.value,
         ReplicaRows.id(id),
     )

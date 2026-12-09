@@ -213,6 +213,13 @@ fun ms(instant: String): Long = java.time.Instant.parse(instant).toEpochMilli()
  * Rows of sync schema 1, written as [Json] writes the server's answers for them.
  */
 
+/** Fills item [id]'s shown_audience as the server's triggers do, once its rating is in place. */
+fun SQLiteConnection.shown(id: Int) =
+    execute(
+        "UPDATE item SET shown_audience = ${ReplicaRows.shownAudienceSql("audience")} WHERE id = ?",
+        idBytes(id),
+    )
+
 /**
  * A catalog item as [Json.item] describes it, its metadata in a matched TMDB row. [audience] is who
  * the item is marked for; without it the rating decides, as on the server. [genres] are uid(n) to
@@ -254,6 +261,7 @@ fun SQLiteConnection.item(
         runtime,
         rating,
     )
+    shown(id)
     for ((genre, name) in genres) {
         execute("INSERT OR IGNORE INTO genre(id, name) VALUES (?, ?)", idBytes(genre), name)
         execute(

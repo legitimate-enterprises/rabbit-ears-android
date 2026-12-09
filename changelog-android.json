@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-12-09",
+    "changes": [
+      "Movies and TV have a For filter, Anyone, Adults, Everyone or Kids, in place of the Kids filter, and it combines with Genre.",
+      "Long-pressing a badge on a poster opens the poster's menu again."
+    ]
+  },
+  {
     "date": "2026-12-08",
     "changes": [
       "Android Auto opens your library without the app having been opened first, and says what to do on the phone when there is nothing to browse.",

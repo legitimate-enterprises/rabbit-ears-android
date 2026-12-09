@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
@@ -13,19 +14,22 @@ enum class ListFilter(val label: String) {
     Unwatched("Unwatched"),
     InProgress("In progress"),
     Favorites("Favorites"),
-    Kids("Kids"),
 }
 
 /**
  * A list's filters, which all hold at once; none is the default. [pick] is the one genre or channel
- * id the list is narrowed to.
+ * id the list is narrowed to, [audience] the one audience a movie or show is shown for.
  */
-data class Filters(val on: Set<ListFilter> = emptySet(), val pick: String? = null) {
+data class Filters(
+    val on: Set<ListFilter> = emptySet(),
+    val pick: String? = null,
+    val audience: Audience? = null,
+) {
     fun flip(filter: ListFilter) = copy(on = if (filter in on) on - filter else on + filter)
 
     /** How many are on, as the Filter button's badge counts them. */
     val count: Int
-        get() = on.size + if (pick != null) 1 else 0
+        get() = on.size + listOfNotNull(pick, audience).size
 }
 
 /** A sort stored by [name]; [default] when none is stored or it no longer exists. */
@@ -45,8 +49,8 @@ enum class GridSort(val label: String) {
 /**
  * A profile's whole catalog and watch state, with every derived list the screens show. The server
  * applied the profile's ceilings before any of it arrived. [kids] are the kids' titles an adult who
- * hides them asked for with the Kids pill: found by id and shown under that pill alone, so no other
- * list or count holds them.
+ * hides them asked for with the For pick's Kids: found by id and shown under that pick alone, so no
+ * other list or count holds them.
  */
 class Catalog(
     items: List<Item> = emptyList(),
@@ -196,7 +200,7 @@ class Catalog(
         if (item.kind == ItemKind.movie || item.kind == ItemKind.episode) progress(item.id)
         else null
 
-    /** [filters]' pick is a genre id. */
+    /** [filters]' pick is a genre id, and its audience keeps the titles shown for it. */
     fun grid(
         kind: ItemKind,
         filters: Filters = Filters(),
@@ -209,15 +213,16 @@ class Catalog(
     ): List<Item> {
         val on = filters.on
         val genre = filters.pick
-        return (if (ListFilter.Kids in on) items.values + kids.values else items.values)
+        val audience = filters.audience
+        return (if (audience == Audience.kids) items.values + kids.values else items.values)
             .distinctBy { it.id }
             .filter { it.kind == kind }
             .filter { downloaded == null || it.id in downloaded }
+            .filter { audience == null || it.shownAudience == audience }
             .filter { item -> genre == null || item.genres.orEmpty().any { it.id == genre } }
             .filter { ListFilter.Unwatched !in on || unwatchedCount(it.id) > 0 }
             .filter { ListFilter.InProgress !in on || isInProgress(it.id) || showStarted(it) }
             .filter { ListFilter.Favorites !in on || it.id in favorites }
-            .filter { ListFilter.Kids !in on || it.kidsContent == true }
             .sortedWith(
                 ReplicaRows.ordered(
                     when (sort) {

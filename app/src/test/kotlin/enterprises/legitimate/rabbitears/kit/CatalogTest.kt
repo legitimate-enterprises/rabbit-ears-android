@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.WatchState
@@ -28,6 +29,7 @@ class CatalogTest {
                     rating = "PG-13",
                     year = 2024,
                     genres = drama,
+                    shown = "everyone",
                 ),
                 Json.item(
                     "2",
@@ -49,7 +51,14 @@ class CatalogTest {
                     year = 2025,
                     kids = false,
                 ),
-                Json.item("10", "show", "Severance", runtime = 50, genres = drama),
+                Json.item(
+                    "10",
+                    "show",
+                    "Severance",
+                    runtime = 50,
+                    genres = drama,
+                    shown = "adults",
+                ),
                 Json.item("11", "season", "Season 1", parent = 10, season = 1),
                 Json.item("12", "season", "Season 2", parent = 10, season = 2),
                 Json.item("13", "season", "Specials", parent = 10, season = 0),
@@ -308,7 +317,7 @@ class CatalogTest {
         )
         assertEquals(
             listOf("2"),
-            c.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+            c.grid(ItemKind.movie, Filters(audience = Audience.kids)).map { it.id },
         )
         assertEquals(
             listOf("3", "1", "2"),
@@ -325,7 +334,7 @@ class CatalogTest {
         )
         assertEquals(
             listOf("20"),
-            c.grid(ItemKind.show, Filters(setOf(ListFilter.Kids))).map { it.id },
+            c.grid(ItemKind.show, Filters(audience = Audience.kids)).map { it.id },
         )
         val started = catalog(Json.watch(2, position = 1000))
         assertEquals(
@@ -333,7 +342,7 @@ class CatalogTest {
             started.grid(ItemKind.movie, Filters(setOf(ListFilter.InProgress))).map { it.id },
         )
         assertEquals(
-            listOf("Unwatched", "In progress", "Favorites", "Kids"),
+            listOf("Unwatched", "In progress", "Favorites"),
             ListFilter.entries.map { it.label },
         )
         assertEquals(listOf("Drama"), c.genres(ItemKind.show).map { it.name })
@@ -405,12 +414,63 @@ class CatalogTest {
         )
     }
 
+    private fun shown(
+        kind: ItemKind,
+        audience: Audience?,
+        genre: String? = null,
+        from: Catalog = catalog(),
+    ) = from.grid(kind, Filters(pick = genre, audience = audience)).map { it.id }
+
     @Test
-    fun theKidsPillFollowsTheServersFlagNotTheRating() {
+    fun theForPickKeepsTheTitlesShownForThatAudience() {
+        assertEquals(listOf("1", "2", "3"), shown(ItemKind.movie, null))
+        assertEquals(emptyList<String>(), shown(ItemKind.movie, Audience.adults))
+        assertEquals(listOf("1", "3"), shown(ItemKind.movie, Audience.everyone))
+        assertEquals(listOf("2"), shown(ItemKind.movie, Audience.kids))
+        assertEquals(listOf("10"), shown(ItemKind.show, Audience.adults))
+        assertEquals(emptyList<String>(), shown(ItemKind.show, Audience.everyone))
+        assertEquals(listOf("20"), shown(ItemKind.show, Audience.kids))
+    }
+
+    @Test
+    fun theForPickCombinesWithGenreAndTheToggles() {
+        assertEquals(listOf("1"), shown(ItemKind.movie, Audience.everyone, genre = "1"))
+        assertEquals(emptyList<String>(), shown(ItemKind.movie, Audience.kids, genre = "1"))
+        assertEquals(listOf("10"), shown(ItemKind.show, Audience.adults, genre = "1"))
+        val watched = catalog(Json.watch(1, watched = true))
+        assertEquals(
+            listOf("3"),
+            watched
+                .grid(
+                    ItemKind.movie,
+                    Filters(setOf(ListFilter.Unwatched), audience = Audience.everyone),
+                )
+                .map { it.id },
+        )
+        assertEquals(2, Filters(pick = "1", audience = Audience.kids).count)
+        assertEquals(1, Filters(audience = Audience.kids).count)
+    }
+
+    @Test
+    fun forKidsAlsoReachesTheKidsTitlesHeldApartAndNoOtherForDoes() {
+        val c = holding()
+        assertEquals(listOf("5", "2"), shown(ItemKind.movie, Audience.kids, from = c))
+        assertEquals(listOf("30"), shown(ItemKind.show, Audience.kids, genre = "9", from = c))
+        for (audience in listOf(null, Audience.adults, Audience.everyone)) {
+            assertEquals(
+                shown(ItemKind.movie, audience),
+                shown(ItemKind.movie, audience, from = c),
+            )
+            assertEquals(shown(ItemKind.show, audience), shown(ItemKind.show, audience, from = c))
+        }
+    }
+
+    @Test
+    fun theKidsPickFollowsTheShownAudienceNotTheRating() {
         // Flow is rated R with the override on; Alien is rated PG with it off.
         assertEquals(
             listOf("2"),
-            catalog().grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+            catalog().grid(ItemKind.movie, Filters(audience = Audience.kids)).map { it.id },
         )
     }
 
@@ -445,11 +505,11 @@ class CatalogTest {
         val c = holding(Json.watch(501, position = 1000))
         assertEquals(
             listOf("5", "2"),
-            c.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+            c.grid(ItemKind.movie, Filters(audience = Audience.kids)).map { it.id },
         )
         assertEquals(
             listOf("30", "20"),
-            c.grid(ItemKind.show, Filters(setOf(ListFilter.Kids))).map { it.id },
+            c.grid(ItemKind.show, Filters(audience = Audience.kids)).map { it.id },
         )
         assertTrue(
             "5" !in c.grid(ItemKind.movie, Filters(setOf(ListFilter.Unwatched))).map { it.id },
@@ -485,16 +545,16 @@ class CatalogTest {
         val c = holding()
         assertEquals(
             listOf("5", "2"),
-            c.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+            c.grid(ItemKind.movie, Filters(audience = Audience.kids)).map { it.id },
         )
         val off = c.with(item(Json.item("5", "movie", "Cars", kids = false)))
         assertEquals(
             listOf("2"),
-            off.grid(ItemKind.movie, Filters(setOf(ListFilter.Kids))).map { it.id },
+            off.grid(ItemKind.movie, Filters(audience = Audience.kids)).map { it.id },
         )
         assertEquals(
             listOf("30", "20"),
-            off.grid(ItemKind.show, Filters(setOf(ListFilter.Kids))).map { it.id },
+            off.grid(ItemKind.show, Filters(audience = Audience.kids)).map { it.id },
         )
     }
 

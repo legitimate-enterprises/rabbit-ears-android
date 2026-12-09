@@ -55,16 +55,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.kit.Filters
 import enterprises.legitimate.rabbitears.kit.ListFilter
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 
-/** One entry of a sort or filter control: a sort key, a toggle, a genre. */
+/** One entry of a sort or filter control: a sort key, a toggle, a genre, an audience. */
 class Option(val label: String, val on: Boolean, val choose: () -> Unit)
 
 /**
- * A filter that takes one value, Genre or Channel: [options] lead with its Any entry, and [value]
- * names the one chosen, null while that is Any.
+ * A filter that takes one value, Genre, Channel or For: [options] lead with its Any entry, and
+ * [value] names the one chosen, null while that is Any.
  */
 class OneOf(val name: String, val value: String?, val options: List<Option>)
 
@@ -76,16 +77,16 @@ class OneOf(val name: String, val value: String?, val options: List<Option>)
 class Controls(
     val sorts: List<Option>,
     val toggles: List<Option>,
-    val pick: OneOf?,
+    val picks: List<OneOf>,
     val show: String,
     val reverse: Option?,
     val clear: () -> Unit,
 ) {
     val active: Int
-        get() = toggles.count { it.on } + if (pick?.value != null) 1 else 0
+        get() = toggles.count { it.on } + picks.count { it.value != null }
 
     val filters: Boolean
-        get() = toggles.isNotEmpty() || pick != null
+        get() = toggles.isNotEmpty() || picks.isNotEmpty()
 }
 
 /** [list]'s filters as they stand, none on until it is filtered. */
@@ -93,8 +94,8 @@ fun Navigator.filtersOf(list: String) = listFilters[list] ?: Filters()
 
 /**
  * [list]'s controls over its [toggles], then Downloaded where this device keeps downloads and the
- * list offers it, then a [pickName] of [options], id to name, when there are any. Clear turns
- * Downloaded off too.
+ * list offers it, then a [pickName] of [options], id to name, when there are any, then For, an
+ * adult's, when [audiences] says the list offers it. Clear turns Downloaded off too.
  */
 fun Navigator.controls(
     list: String,
@@ -104,6 +105,7 @@ fun Navigator.controls(
     downloaded: Boolean = true,
     pickName: String = "Genre",
     options: List<Pair<String, String>> = emptyList(),
+    audiences: Boolean = false,
     reverse: MutableState<Boolean>? = null,
 ): Controls {
     val filters = filtersOf(list)
@@ -126,6 +128,20 @@ fun Navigator.controls(
                         },
                 )
             }
+    val forPick =
+        OneOf(
+                "For",
+                filters.audience?.label,
+                listOf(
+                    Option("Anyone", filters.audience == null) {
+                        update { it.copy(audience = null) }
+                    },
+                ) +
+                    Audience.entries.map { a ->
+                        Option(a.label, a == filters.audience) { update { it.copy(audience = a) } }
+                    },
+            )
+            .takeIf { audiences && !app.isKid }
     return Controls(
         sorts,
         toggles.map { t -> Option(t.label, t in filters.on) { update { it.flip(t) } } } +
@@ -134,7 +150,7 @@ fun Navigator.controls(
                     keeps
                 },
             ),
-        pick,
+        listOfNotNull(pick, forPick),
         show,
         reverse?.let { r -> Option("Reverse order", r.value) { r.value = !r.value } },
     ) {
@@ -243,11 +259,11 @@ private fun SortSheet(controls: Controls, onDone: () -> Unit) =
 @Composable
 private fun FilterSheet(controls: Controls, onDone: () -> Unit) =
     Sheet(onDone) {
-        var picking by remember { mutableStateOf(false) }
-        val pick = controls.pick
-        if (picking && pick != null) {
-            SheetTop(pick.name, onDone) {
-                TextButton({ picking = false }) {
+        var picking by remember { mutableStateOf<String?>(null) }
+        val chosen = controls.picks.firstOrNull { it.name == picking }
+        if (chosen != null) {
+            SheetTop(chosen.name, onDone) {
+                TextButton({ picking = null }) {
                     Icon(
                         painterResource(R.drawable.ic_chevron_left),
                         null,
@@ -257,12 +273,12 @@ private fun FilterSheet(controls: Controls, onDone: () -> Unit) =
                     Text("Filter", color = Palette.accent)
                 }
             }
-            pick.options.forEach {
+            chosen.options.forEach {
                 SheetRow(
                     it.label,
                     {
                         it.choose()
-                        picking = false
+                        picking = null
                     },
                 ) {
                     Check(it.on)
@@ -288,8 +304,8 @@ private fun FilterSheet(controls: Controls, onDone: () -> Unit) =
                 controls.toggles.forEach { CheckTag(it, Modifier.height(40.dp)) }
             }
         }
-        if (pick != null)
-            SheetRow(pick.name, { picking = true }) {
+        controls.picks.forEach { pick ->
+            SheetRow(pick.name, { picking = pick.name }) {
                 Text(pick.value ?: "Any", color = Palette.dim)
                 Icon(
                     painterResource(R.drawable.ic_chevron_right),
@@ -298,6 +314,7 @@ private fun FilterSheet(controls: Controls, onDone: () -> Unit) =
                     tint = Palette.dim,
                 )
             }
+        }
         Button(
             onDone,
             Modifier.fillMaxWidth().padding(top = 16.dp).height(50.dp),
@@ -369,8 +386,8 @@ private fun CheckGlyph(on: Boolean) {
 
 /**
  * The row under the view tabs at 600dp and wider: the filters as check tags, Clear while any is on,
- * then Sort at the end. Narrower, all but the first toggle and the pick fold into a Filter menu and
- * Sort becomes an icon; under 600dp of content every filter folds.
+ * then Sort at the end. Narrower, all but the first toggle and the picks fold into a Filter menu
+ * and Sort becomes an icon; under 600dp of content every filter folds.
  */
 @Composable
 fun WideControls(controls: Controls) {
@@ -386,7 +403,7 @@ fun WideControls(controls: Controls) {
         ) {
             if (!folded) {
                 inline.forEach { CheckTag(it) }
-                controls.pick?.let { PickTag(it) }
+                controls.picks.forEach { PickTag(it) }
             }
             if (!full && controls.filters) FilterMenu(controls)
             if (controls.active > 0 && !folded)
@@ -407,7 +424,9 @@ fun WideControls(controls: Controls) {
     }
 }
 
-/** The Genre or Channel tag: `Genre`, or `Genre: Comedy` while one is chosen, opening its list. */
+/**
+ * The Genre, Channel or For tag: `Genre`, or `Genre: Comedy` while one is chosen, opening its list.
+ */
 @Composable
 private fun PickTag(pick: OneOf) {
     var open by remember { mutableStateOf(false) }
@@ -431,16 +450,16 @@ private fun PickTag(pick: OneOf) {
 }
 
 /**
- * Filter with its count: the toggles as checkbox rows, the pick one level down, and Clear all while
- * any is on.
+ * Filter with its count: the toggles as checkbox rows, the picks one level down, and Clear all
+ * while any is on.
  */
 @Composable
 private fun FilterMenu(controls: Controls) {
     var open by remember { mutableStateOf(false) }
-    var picking by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf<String?>(null) }
     val close = {
         open = false
-        picking = false
+        picking = null
     }
     Box {
         OutlinedButton(
@@ -458,11 +477,11 @@ private fun FilterMenu(controls: Controls) {
                 }
         }
         DropdownMenu(open, close) {
-            val pick = controls.pick
-            if (picking && pick != null) {
+            val chosen = controls.picks.firstOrNull { it.name == picking }
+            if (chosen != null) {
                 DropdownMenuItem(
-                    { Text(pick.name, color = Palette.accent) },
-                    { picking = false },
+                    { Text(chosen.name, color = Palette.accent) },
+                    { picking = null },
                     leadingIcon = {
                         Icon(
                             painterResource(R.drawable.ic_chevron_left),
@@ -471,10 +490,10 @@ private fun FilterMenu(controls: Controls) {
                         )
                     },
                 )
-                pick.options.forEach {
+                chosen.options.forEach {
                     Checked(it.label, it.on) {
                         it.choose()
-                        picking = false
+                        picking = null
                     }
                 }
                 return@DropdownMenu
@@ -487,11 +506,11 @@ private fun FilterMenu(controls: Controls) {
                     leadingIcon = { CheckGlyph(it.on) },
                 )
             }
-            if (pick != null) {
-                HorizontalDivider()
+            if (controls.picks.isNotEmpty()) HorizontalDivider()
+            controls.picks.forEach { pick ->
                 DropdownMenuItem(
                     { Text(pick.name) },
-                    { picking = true },
+                    { picking = pick.name },
                     trailingIcon = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(pick.value ?: "Any", color = Palette.dim)

@@ -142,11 +142,15 @@ object Json {
         year: Int? = null,
         genres: String = "[]",
         kids: Boolean? = null,
+        shown: String? = null,
         sort: String? = null,
     ): String {
         val extra = buildList {
             sort?.let { add(""""sortTitle":"$it"""") }
             kids?.let { add(""""kidsContent":$it""") }
+            (shown ?: kids?.let { if (it) "kids" else "everyone" })?.let {
+                add(""""shownAudience":"$it"""")
+            }
             parent?.let { add(""""parentId":$it""") }
             season?.let { add(""""seasonNumber":$it""") }
             episode?.let { add(""""episodeNumber":$it""") }

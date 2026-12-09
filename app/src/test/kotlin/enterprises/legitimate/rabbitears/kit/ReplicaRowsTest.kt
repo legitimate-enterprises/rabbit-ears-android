@@ -156,7 +156,7 @@ class ReplicaRowsTest {
             "the rating is the local row's, the provider and status the remote row's",
             item(
                 """"id":${jsonId(2)},"kind":"movie","parsedTitle":"PG Movie",""" +
-                    """"sortTitle":"PG Movie","kidsContent":false,""" +
+                    """"sortTitle":"PG Movie","shownAudience":"everyone","kidsContent":false,""" +
                     """"metadata":{"provider":"tmdb","status":"unmatched","contentRating":"PG"}""",
             ),
             found[uid(2)],
@@ -164,7 +164,7 @@ class ReplicaRowsTest {
         assertEquals(
             item(
                 """"id":${jsonId(3)},"kind":"movie","parsedTitle":"PG-13 Movie",""" +
-                    """"sortTitle":"PG-13 Movie","kidsContent":false,""" +
+                    """"sortTitle":"PG-13 Movie","shownAudience":"everyone","kidsContent":false,""" +
                     """"metadata":{"status":"unmatched","contentRating":"PG-13"}""",
             ),
             found[uid(3)],
@@ -172,7 +172,7 @@ class ReplicaRowsTest {
         assertEquals(
             item(
                 """"id":${jsonId(1)},"kind":"movie","parsedTitle":"G Movie",""" +
-                    """"sortTitle":"G Movie","kidsContent":true,""" +
+                    """"sortTitle":"G Movie","shownAudience":"kids","kidsContent":true,""" +
                     """"metadata":{"status":"unmatched","contentRating":"G"}""",
                 genres = """[{"id":${jsonId(1)},"name":"Drama"}]""",
             ),
@@ -180,8 +180,10 @@ class ReplicaRowsTest {
         )
         assertEquals("rated R, marked for kids", true, found[uid(9)]?.kidsContent)
         assertEquals(Audience.kids, found[uid(9)]?.audience)
+        assertEquals(Audience.kids, found[uid(9)]?.shownAudience)
         assertEquals("rated G, marked for everyone", false, found[uid(8)]?.kidsContent)
         assertEquals(Audience.everyone, found[uid(8)]?.audience)
+        assertEquals(Audience.everyone, found[uid(8)]?.shownAudience)
         assertEquals(true, found[uid(17)]?.kidsContent)
         assertEquals(
             "only movies and shows say whether they are kids' content",
@@ -223,6 +225,7 @@ class ReplicaRowsTest {
                 """
                     .trimIndent() + "\n",
             )
+            for (id in 31..33) db.shown(id)
         }
         val found = items(replica, 31, 32, 33)
         assertEquals(
@@ -259,6 +262,24 @@ class ReplicaRowsTest {
         assertEquals("unrated is not kids' content", false, found[uid(32)]?.kidsContent)
         assertNull("no such day", found[uid(33)]?.metadata?.releaseDate)
         assertEquals(true, found[uid(33)]?.kidsContent)
+    }
+
+    @Test
+    fun theLocalShownAudienceAgreesWithTheServersOnTheSample() = runBlocking {
+        val replica = fixture.v1(sample = true)
+        val shown = replica.read { db ->
+            db.rows("SELECT COUNT(*) FROM item WHERE shown_audience IS NOT NULL") { it.getLong(0) }
+        }
+        val differing = replica.read { db ->
+            db.rows(
+                "SELECT COUNT(*) FROM item WHERE shown_audience IS NOT " +
+                    ReplicaRows.shownAudienceSql("audience"),
+            ) {
+                it.getLong(0)
+            }
+        }
+        assertTrue("the sample has movies and shows", shown.single() > 5)
+        assertEquals(listOf(0L), differing)
     }
 
     @Test

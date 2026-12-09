@@ -98,10 +98,10 @@ fun Grid(kind: ItemKind) {
                 ListFilter.Unwatched,
                 ListFilter.InProgress,
                 ListFilter.Favorites,
-                ListFilter.Kids.takeUnless { nav.app.isKid },
             ),
             "Show ${Format.plural(titles.size, noun)}",
             options = c.genres(kind).map { it.id to it.name },
+            audiences = true,
             reverse = reversed,
         )
     val wide = LocalWidth.current != WidthClass.Compact
