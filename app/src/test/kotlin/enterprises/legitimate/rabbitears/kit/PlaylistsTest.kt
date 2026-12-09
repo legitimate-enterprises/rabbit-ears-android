@@ -464,13 +464,28 @@ class PlaylistsTest {
         val album = entry("3", "album", """"album":${MusicJson.album("50", "In Rainbows")}""", 9)
         val song = entry("4", "song", """"song":${MusicJson.song("7", title = "Nude")}""")
         assertEquals("Dark Harbor", parse(show).title)
-        assertEquals("12 episodes", parse(show).caption)
+        val catalog =
+            Catalog(
+                listOf(
+                        Json.item("20", "show", "Dark Harbor", runtime = 45),
+                        Json.item("21", "season", "Season 2", parent = 20, season = 2),
+                        Json.item("22", "episode", "Pilot", parent = 21, season = 2, episode = 1),
+                        Json.item("23", "episode", "Two", parent = 21, season = 2, episode = 2),
+                    )
+                    .map {
+                        Serializer.kotlinxSerializationJson.decodeFromString(
+                            enterprises.legitimate.rabbitears.api.models.Item.serializer(),
+                            it,
+                        )
+                    },
+            )
+        assertEquals("45m · 1 season", parse(show).caption(catalog))
         assertEquals("Dark Harbor · Season 2", parse(season).title)
-        assertEquals("6 episodes", parse(season).caption)
+        assertEquals("2 episodes", parse(season).caption(catalog))
         assertEquals("In Rainbows", parse(album).title)
-        assertEquals("9 songs", parse(album).caption)
+        assertEquals("9 songs", parse(album).caption(catalog))
         assertEquals("Nude", parse(song).title)
-        assertEquals("Radiohead · 3:20", parse(song).caption)
+        assertEquals("Radiohead · 3:20", parse(song).caption(catalog))
     }
 
     @Test

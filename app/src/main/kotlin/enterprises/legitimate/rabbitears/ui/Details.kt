@@ -73,6 +73,7 @@ import enterprises.legitimate.rabbitears.kit.MediaSummary
 import enterprises.legitimate.rabbitears.kit.OccasionShelf
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.PlaylistRun
+import enterprises.legitimate.rabbitears.kit.Subline
 import enterprises.legitimate.rabbitears.kit.crewLines
 import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.kit.playable
@@ -251,7 +252,9 @@ private fun Meta(parts: List<String>, tags: List<String> = emptyList(), left: St
         verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        parts.filter { it.isNotEmpty() }.forEach { Text(it, color = Palette.dim) }
+        Subline.join(*parts.toTypedArray())
+            .takeIf { it.isNotEmpty() }
+            ?.let { Text(it, color = Palette.dim) }
         tags.forEach { Tag(it) }
         left?.let { Text(it, color = Palette.accent, fontWeight = FontWeight.Medium) }
     }
@@ -495,7 +498,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
         @Composable {
             Meta(
                 listOfNotNull(
-                    item.metadata?.runtimeMinutes?.let(Format::runtime),
+                    Subline.duration(item.metadata?.runtimeMinutes),
                     Catalog.year(item)?.toString(),
                     item.metadata?.contentRating,
                 ),
@@ -673,7 +676,7 @@ private fun Show(item: Item) {
             Strip("Seasons", seasons) { season ->
                 PosterTile(
                     season,
-                    Format.plural(c.children(season.id).size, "episode"),
+                    c.caption(season),
                     { nav.open(Route.Details(season.id)) },
                     Modifier.width(if (wide) 140.dp else 104.dp),
                     kind = PlaceholderKind.Show,
@@ -892,16 +895,14 @@ private fun EpisodeRow(item: Item, current: Boolean, wide: Boolean) {
                 )
                 Text(
                     buildAnnotatedString {
-                        append(
-                            listOfNotNull(
-                                    item.metadata?.runtimeMinutes?.let(Format::runtime),
-                                    item.metadata?.releaseDate?.let(Format::date),
-                                )
-                                .joinToString(" · "),
-                        )
+                        val line = c.caption(item, inContext = true)
+                        append(line)
                         c.remainingMs(item.id)?.let {
                             withStyle(SpanStyle(color = Palette.accent)) {
-                                append(" · " + Format.remaining(it))
+                                append(
+                                    (if (line.isEmpty()) "" else Subline.SEP) +
+                                        Format.remaining(it),
+                                )
                             }
                         }
                     },
@@ -982,7 +983,7 @@ private fun Episode(item: Item, editions: List<Edition>) {
                     {
                         Meta(
                             listOfNotNull(
-                                item.metadata?.runtimeMinutes?.let(Format::runtime),
+                                Subline.duration(item.metadata?.runtimeMinutes),
                                 item.metadata?.releaseDate?.let(Format::date),
                             ),
                             media?.tags.orEmpty(),
@@ -1047,7 +1048,7 @@ private fun Episode(item: Item, editions: List<Edition>) {
             ?.let { next ->
                 item {
                     Column(Modifier.widthIn(max = 720.dp)) {
-                        SectionTitle("Up next", Modifier.padding(bottom = 6.dp))
+                        SectionTitle("Next episode", Modifier.padding(bottom = 6.dp))
                         next.forEach { EpisodeRow(it, current = false, wide = Wide) }
                     }
                 }

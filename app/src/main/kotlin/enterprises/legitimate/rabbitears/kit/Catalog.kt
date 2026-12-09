@@ -255,13 +255,28 @@ class Catalog(
             .distinctBy { it.id }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
-    /** The grid caption, runtime first: `2h 46m · 2024`, `50m · 2 seasons`. */
-    fun caption(item: Item): String {
-        val parts = mutableListOf<String>()
-        item.metadata?.runtimeMinutes?.takeIf { it > 0 }?.let { parts += Format.runtime(it) }
-        if (item.kind == ItemKind.show) parts += Format.plural(seasons(item.id).size, "season")
-        else year(item)?.let { parts += it.toString() }
-        return parts.joinToString(" · ")
+    /**
+     * The [Subline] of a tile or row; an episode [inContext], on its own show's or season's page,
+     * reads with its air date, elsewhere with its show's name.
+     */
+    fun caption(item: Item, inContext: Boolean = false): String {
+        val minutes = item.metadata?.runtimeMinutes
+        return when (item.kind) {
+            ItemKind.movie -> Subline.movie(minutes, year(item))
+            ItemKind.show -> Subline.show(minutes, seasons(item.id).size)
+            ItemKind.season -> {
+                val episodes = children(item.id).filter { it.kind == ItemKind.episode }
+                Subline.season(
+                    minutes,
+                    episodes.size,
+                    year(item) ?: episodes.firstNotNullOfOrNull { year(it) },
+                )
+            }
+            ItemKind.episode ->
+                if (inContext) Subline.episodeIn(minutes, item.metadata?.releaseDate)
+                else Subline.episodeOut(minutes, show(item)?.let(::title))
+            else -> ""
+        }
     }
 
     /** The name a tile shows: the show's for an episode. */
@@ -275,11 +290,6 @@ class Catalog(
                 title(item).takeIf { named && item.kind == ItemKind.episode },
                 remainingMs(item.id)?.let(Format::remaining),
             )
-            .joinToString(" · ")
-
-    /** `S4 E1 · 49m`, as Next up captions an episode. */
-    fun episodeCaption(item: Item): String =
-        listOfNotNull(Format.episodeCode(item), item.metadata?.runtimeMinutes?.let(Format::runtime))
             .joinToString(" · ")
 
     /** What a screen reader says of a tile that plays at once: `Play Severance, S4 E1`. */

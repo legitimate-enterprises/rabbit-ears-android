@@ -44,6 +44,7 @@ import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.HomeCause
 import enterprises.legitimate.rabbitears.kit.OccasionShelf
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
+import enterprises.legitimate.rabbitears.kit.caption
 import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.kit.resumeProgress
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -82,12 +83,9 @@ fun Home() {
         }
     }
     val poster: @Composable (Item) -> Unit = {
-        val caption =
-            if (it.kind == ItemKind.show) Format.plural(c.seasons(it.id).size, "season")
-            else it.metadata?.runtimeMinutes?.let(Format::runtime)
         PosterTile(
             it,
-            caption,
+            c.caption(it),
             { open(it) },
             Modifier.width(if (wide) 160.dp else 112.dp),
             kind = placeholderKind(it.kind.value),
@@ -171,8 +169,8 @@ fun Home() {
                                 WideTile(
                                     Held.Title(it),
                                     art(it),
-                                    c.heading(it),
-                                    c.episodeCaption(it),
+                                    Catalog.title(it),
+                                    c.caption(it),
                                     {
                                         // Plays as the title's menu does: resuming a position kept.
                                         val start = c.start(it)
@@ -217,11 +215,7 @@ fun Home() {
                                     Held.Video(it),
                                     it.posterUrl,
                                     it.title,
-                                    listOfNotNull(
-                                            it.channelTitle,
-                                            it.durationMs?.let(Format::minutes),
-                                        )
-                                        .joinToString(" · "),
+                                    it.caption(),
                                     { nav.open(Route.Video(it.id)) },
                                     Modifier.width(tileWidth),
                                     kind = PlaceholderKind.Video,

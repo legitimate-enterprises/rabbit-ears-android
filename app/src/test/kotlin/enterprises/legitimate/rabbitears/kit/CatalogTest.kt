@@ -577,7 +577,6 @@ class CatalogTest {
         assertEquals("S2 E2 · 23m left", c.leftCaption(episode))
         assertEquals("S2 E2 · Goodbye · 23m left", c.leftCaption(episode, named = true))
         assertEquals("1h 12m left", c.leftCaption(c.item("1")!!))
-        assertEquals("S2 E2 · 44m", c.episodeCaption(episode))
     }
 
     @Test
@@ -598,5 +597,8 @@ class CatalogTest {
                 c.item("20")!!.copy(metadata = c.item("20")!!.metadata?.copy(runtimeMinutes = 7)),
             ),
         )
+        assertEquals("2 episodes", c.caption(c.item("11")!!))
+        assertEquals("57m · Severance", c.caption(c.item("101")!!))
+        assertEquals("Severance", c.caption(c.item("301")!!))
     }
 }

@@ -66,9 +66,9 @@ import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.kit.VideoSort
+import enterprises.legitimate.rabbitears.kit.caption
 import enterprises.legitimate.rabbitears.kit.channelArt
 import enterprises.legitimate.rabbitears.kit.channelParts
-import enterprises.legitimate.rabbitears.kit.published
 import enterprises.legitimate.rabbitears.kit.resumeProgress
 import enterprises.legitimate.rabbitears.kit.status
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -312,13 +312,6 @@ private fun VideoTile(
     changed: () -> Unit,
 ) {
     val nav = LocalNav.current
-    val caption =
-        if (channel) listOfNotNull(video.channelTitle, video.durationMs?.let(Format::minutes))
-        else
-            listOfNotNull(
-                video.durationMs?.let(Format::minutes),
-                video.publishedOn?.let { Format.published(it) },
-            )
     val progress = video.resumeProgress()
     Hold(Held.Video(video, changed), selection, { nav.open(Route.Video(video.id)) }) { gesture ->
         Column(gesture.dimmedOffline(video.id)) {
@@ -336,7 +329,7 @@ private fun VideoTile(
                     overBar = progress != null,
                 )
             }
-            TileText(video.title, caption.joinToString(" · "))
+            TileText(video.title, video.caption(showChannel = !channel))
         }
     }
 }

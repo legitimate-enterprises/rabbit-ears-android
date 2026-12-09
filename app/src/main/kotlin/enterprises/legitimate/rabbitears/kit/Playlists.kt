@@ -82,23 +82,18 @@ val PlaylistEntry.title: String
         }.orEmpty()
 
 /** What the entry stands for now: its episodes or songs, or the one thing it is. */
-val PlaylistEntry.caption: String
-    get() =
-        when (kind) {
-            PlaylistEntryKind.show,
-            PlaylistEntryKind.season -> Format.plural(itemCount, "episode")
-            PlaylistEntryKind.artist,
-            PlaylistEntryKind.album -> Format.plural(itemCount, "song")
-            PlaylistEntryKind.song ->
-                listOfNotNull(song?.artistName, song?.durationMs?.let(Format::length))
-                    .joinToString(" · ")
-            PlaylistEntryKind.episode ->
-                listOfNotNull(show?.let(Catalog::title), item?.let(Format::episodeCode))
-                    .joinToString(" · ")
-            PlaylistEntryKind.collection -> Format.plural(itemCount, "movie")
-            PlaylistEntryKind.movie ->
-                item?.metadata?.runtimeMinutes?.let(Format::runtime).orEmpty()
-        }
+fun PlaylistEntry.caption(catalog: Catalog): String =
+    when (kind) {
+        PlaylistEntryKind.artist,
+        PlaylistEntryKind.album -> Format.plural(itemCount, "song")
+        PlaylistEntryKind.song ->
+            listOfNotNull(song?.artistName, song?.durationMs?.let(Format::length))
+                .joinToString(" · ")
+        PlaylistEntryKind.collection -> Format.plural(itemCount, "movie")
+        PlaylistEntryKind.episode ->
+            Subline.episodeOut(item?.metadata?.runtimeMinutes, show?.let(Catalog::title))
+        else -> item?.let { catalog.caption(catalog.item(it.id) ?: it) }.orEmpty()
+    }
 
 /**
  * The item whose artwork stands for the entry, a song's being its album's; none for a collection.

@@ -97,7 +97,7 @@ class PlaylistEntriesTest {
         assertEquals(PlaylistEntryKind.collection, movies[0].kind)
         assertEquals("Comet saga", movies[0].collection?.name)
         assertEquals("Comet saga", movies[0].title)
-        assertEquals("1 movie", movies[0].caption)
+        assertEquals("1 movie", movies[0].caption(Catalog()))
         assertEquals(1, movies[0].collection?.movieCount)
         assertEquals("Dune", movies[1].item?.parsedTitle)
         assertEquals(uid(121), movies[1].editionId)

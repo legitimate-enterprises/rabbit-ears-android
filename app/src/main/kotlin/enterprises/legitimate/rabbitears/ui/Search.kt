@@ -37,11 +37,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
-import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.SearchResult
-import enterprises.legitimate.rabbitears.kit.Catalog
-import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
+import enterprises.legitimate.rabbitears.kit.caption
 import enterprises.legitimate.rabbitears.kit.isEmpty
 import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.kit.tv
@@ -98,14 +96,9 @@ fun Search() {
         }
         item {
             Strip("TV", found.tv) {
-                val caption =
-                    if (it.kind == ItemKind.episode)
-                        listOfNotNull(c.show(it)?.let(Catalog::title), Format.episodeCode(it))
-                            .joinToString(" · ")
-                    else c.caption(it)
                 PosterTile(
                     it,
-                    caption,
+                    c.caption(it),
                     { nav.open(Route.Details(it.id)) },
                     Modifier.width(poster),
                     kind = placeholderKind(it.kind.value),
@@ -140,7 +133,7 @@ fun Search() {
                     Held.Video(it),
                     it.posterUrl,
                     it.title,
-                    it.channelTitle,
+                    it.caption(),
                     { nav.open(Route.Video(it.id)) },
                     Modifier.width(220.dp),
                     kind = PlaceholderKind.Video,

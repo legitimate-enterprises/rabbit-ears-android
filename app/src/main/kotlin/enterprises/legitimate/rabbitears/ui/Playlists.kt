@@ -558,7 +558,12 @@ fun PlaylistScreen(id: String) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(entry.caption, fontSize = 12.sp, color = Palette.dim, maxLines = 1)
+                            Text(
+                                entry.caption(LocalNav.current.catalog.catalog),
+                                fontSize = 12.sp,
+                                color = Palette.dim,
+                                maxLines = 1,
+                            )
                         }
                     }
                 }
@@ -670,7 +675,7 @@ private fun EntryRow(
     val item = entry.itemId?.takeIf { entry.kind in TITLE_ENTRIES }?.let(catalog::item)
     MediaRow(
         entry.title,
-        entry.caption,
+        entry.caption(catalog),
         onOpen,
         {
             entry.collectionId?.let { CollectionArt(it, entry.artUrl, 48.dp, 6.dp) }

@@ -155,7 +155,7 @@ class CollectionsTest {
                     """"modifiedAt":"${Json.T}","collection":$theirs}""",
             )
         assertEquals("Dark Harbor saga", entry.title)
-        assertEquals("3 movies", entry.caption)
+        assertEquals("3 movies", entry.caption(Catalog()))
         assertNull(entry.artId)
     }
 }
