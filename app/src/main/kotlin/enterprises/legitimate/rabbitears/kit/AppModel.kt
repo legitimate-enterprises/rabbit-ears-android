@@ -274,11 +274,24 @@ class AppModel(
             .onSuccess { nameServer(it.serverName, it.timeZone, it.publicUrl?.toString()) }
     }
 
+    /** Held while [restore] runs, which the activity and Android Auto may each start. */
+    private val restoring = Mutex()
+
     /**
      * Resumes the stored session, or asks to sign in when there is none or it was revoked. With the
-     * last Me kept, it opens on that at once and takes the server's when it comes.
+     * last Me kept, it opens on that at once and takes the server's when it comes. Asked while one
+     * runs, it waits for that one instead.
      */
     suspend fun restore() {
+        if (!restoring.tryLock()) return restoring.withLock {}
+        try {
+            resumeSession()
+        } finally {
+            restoring.unlock()
+        }
+    }
+
+    private suspend fun resumeSession() {
         val server = store.server?.let(ServerEndpoint::parse)
         val token = store.token
         route()

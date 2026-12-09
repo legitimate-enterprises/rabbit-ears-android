@@ -8,6 +8,9 @@ import enterprises.legitimate.rabbitears.kit.AppModel.Phase
 import java.io.IOException
 import java.nio.file.Files
 import java.time.ZoneId
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -155,6 +158,24 @@ class AppModelTest {
             assertEquals(Phase.SignedOut, app.phase)
             assertNull(downloads.title("1"))
         }
+
+    @Test
+    fun aRestoreAskedForWhileOneRunsWaitsForItInsteadOfRunningAgain() = runBlocking {
+        store.server = "http://192.168.1.20:8477"
+        store.token = "t1"
+        server.on("GET /me", body = Json.me())
+        val held = CountDownLatch(1)
+        server.before = { if (it == "GET /me") held.await() }
+        val car = launch { app.restore() }
+        while (server.called("GET /me").isEmpty()) delay(10)
+        val activity = launch { app.restore() }
+        delay(100)
+        held.countDown()
+        car.join()
+        activity.join()
+        assertEquals(1, server.called("GET /me").size)
+        assertEquals(Phase.Browsing, app.phase)
+    }
 
     @Test
     fun aRevokedTokenSignsOut() = runBlocking {

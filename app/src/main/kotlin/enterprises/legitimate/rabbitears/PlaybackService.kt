@@ -23,6 +23,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -191,7 +192,21 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
             val answer = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
             app.scope.launch {
-                val nodes = runCatching { library()?.children(parentId) }.getOrNull().orEmpty()
+                val model = app.app
+                // A car can start the process before any activity has resumed the session.
+                if (model.phase == AppModel.Phase.Starting) runCatching { model.restore() }
+                val library = library()
+                if (library == null) {
+                    // Media3 shows this error in Android Auto in place of the tree.
+                    val error =
+                        SessionError(
+                            SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED,
+                            AutoLibrary.unavailable(model.phase),
+                        )
+                    answer.set(LibraryResult.ofError(error))
+                    return@launch
+                }
+                val nodes = runCatching { library.children(parentId) }.getOrNull().orEmpty()
                 val shown = nodes.drop(page * pageSize).take(pageSize)
                 answer.set(LibraryResult.ofItemList(shown.map(::item), params))
             }
@@ -219,7 +234,7 @@ class PlaybackService : MediaLibraryService() {
 
     /**
      * The browse tree of the profile browsing now; null signed out, at Who's watching or before the
-     * replica opens. A cold start by the car restores no session, so it browses nothing.
+     * replica opens.
      */
     private fun library(): AutoLibrary? {
         val model = app.app

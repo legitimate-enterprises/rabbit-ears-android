@@ -159,4 +159,27 @@ class AutoLibraryTest {
         assertFalse(library.play("album:${uid(99)}", player))
         assertFalse(library.play(AutoLibrary.ALBUMS, player))
     }
+
+    @Test
+    fun withNothingToBrowseTheCarSaysWhatToDoOnThePhone() {
+        val said = AppModel.Phase.entries.associateWith(AutoLibrary::unavailable)
+        assertEquals("Sign in to Rabbit Ears on your phone.", said[AppModel.Phase.SignedOut])
+        assertEquals(
+            "Sign in to Rabbit Ears on your phone.",
+            said[AppModel.Phase.ChoosingHousehold],
+        )
+        assertEquals(
+            "Choose who's watching in Rabbit Ears on your phone.",
+            said[AppModel.Phase.ChoosingProfile],
+        )
+        assertEquals("Rabbit Ears can't reach your server.", said[AppModel.Phase.Unreachable])
+        assertEquals(
+            "Open Rabbit Ears on your phone to load your library.",
+            said[AppModel.Phase.Starting],
+        )
+        assertEquals(
+            "Open Rabbit Ears on your phone to load your library.",
+            said[AppModel.Phase.Browsing],
+        )
+    }
 }

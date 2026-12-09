@@ -117,6 +117,18 @@ class AutoLibrary(
         const val ALBUMS = "albums"
         const val STATIONS = "stations"
 
+        /** What the car shows in place of the tree when the app at [phase] has none to browse. */
+        fun unavailable(phase: AppModel.Phase): String =
+            when (phase) {
+                AppModel.Phase.SignedOut,
+                AppModel.Phase.ChoosingHousehold -> "Sign in to Rabbit Ears on your phone."
+                AppModel.Phase.ChoosingProfile ->
+                    "Choose who's watching in Rabbit Ears on your phone."
+                AppModel.Phase.Unreachable -> "Rabbit Ears can't reach your server."
+                AppModel.Phase.Starting,
+                AppModel.Phase.Browsing -> "Open Rabbit Ears on your phone to load your library."
+            }
+
         private const val ALBUM = "album"
         private const val PLAYLIST = "playlist"
         private const val STATION = "station"

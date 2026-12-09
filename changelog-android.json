@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-08",
+    "changes": [
+      "Android Auto opens your library without the app having been opened first, and says what to do on the phone when there is nothing to browse."
+    ]
+  },
+  {
     "date": "2026-12-07",
     "changes": [
       "Sign-in lists only the servers on your network that answer, and drops one that goes away.",
