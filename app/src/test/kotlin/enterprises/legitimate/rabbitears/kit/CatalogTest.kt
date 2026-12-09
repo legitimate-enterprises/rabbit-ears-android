@@ -209,6 +209,36 @@ class CatalogTest {
     }
 
     @Test
+    fun aTitleIsPartialOnceItHasAPositionAndAContainerOnceAnyChildIsStarted() {
+        val c = catalog(Json.watch(1, position = 60_000L), Json.watch(3, watched = true))
+        assertEquals(WatchStatus.Partial, c.status(c.item("1")!!))
+        assertEquals(WatchStatus.Watched, c.status(c.item("3")!!))
+        assertEquals(WatchStatus.Unwatched, c.status(c.item("2")!!))
+        assertEquals(WatchStatus.Unwatched, c.status(c.item("10")!!))
+
+        val one = catalog(Json.watch(102, position = 1_590_000))
+        assertEquals("in progress, none watched", WatchStatus.Partial, one.status(one.item("10")!!))
+        assertEquals(WatchStatus.Partial, one.status(one.item("11")!!))
+        assertEquals(WatchStatus.Unwatched, one.status(one.item("12")!!))
+    }
+
+    @Test
+    fun aContainerIsWatchedOnlyOnceEveryEpisodeUnderItIs() {
+        val season = arrayOf(Json.watch(101, watched = true), Json.watch(102, watched = true))
+        val c = catalog(*season)
+        assertEquals(WatchStatus.Watched, c.status(c.item("11")!!))
+        assertEquals("other seasons remain", WatchStatus.Partial, c.status(c.item("10")!!))
+        val all =
+            catalog(
+                *season,
+                Json.watch(201, watched = true),
+                Json.watch(202, watched = true),
+                Json.watch(301, watched = true),
+            )
+        assertEquals(WatchStatus.Watched, all.status(all.item("10")!!))
+    }
+
+    @Test
     fun aShowWhoseNextEpisodeIsUnstartedHasNoBar() {
         val c = catalog(Json.watch(101, watched = true))
         assertEquals("102", c.start(c.item("10")!!)?.itemId)

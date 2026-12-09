@@ -231,6 +231,10 @@ class DownloadStore(
             it.state == TitleState.OnDevice && requests(profileId).any { r -> itemId in r.titles }
         }
 
+    /** The quality of the copy of [itemId] the profile has on the device. */
+    fun qualityOf(profileId: String, itemId: String): DownloadQuality? =
+        onDevice(profileId, itemId)?.quality
+
     /**
      * For the artwork badge: a title the profile has on the device, or the profile's request for
      * exactly [target] with every one of its titles on the device.

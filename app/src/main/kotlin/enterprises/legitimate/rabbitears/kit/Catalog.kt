@@ -123,6 +123,18 @@ class Catalog(
 
     fun isWatched(id: String) = watch[id]?.watched == true
 
+    /** A movie or episode by its own state, a show or season by its episodes'. */
+    fun status(item: Item): WatchStatus {
+        val titles =
+            if (item.kind == ItemKind.movie || item.kind == ItemKind.episode) listOf(item)
+            else episodes(item.id)
+        return watchStatus(
+            titles.size,
+            titles.count { isWatched(it.id) },
+            titles.count { !isWatched(it.id) && isInProgress(it.id) },
+        )
+    }
+
     fun isInProgress(id: String) = watch[id]?.let { it.positionMs > 0 } == true
 
     fun unwatchedCount(id: String): Int {

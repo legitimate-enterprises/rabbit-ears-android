@@ -39,34 +39,40 @@ import enterprises.legitimate.rabbitears.api.models.SmartMatch
 import enterprises.legitimate.rabbitears.kit.SmartCatalog
 import enterprises.legitimate.rabbitears.kit.SmartDraft
 import enterprises.legitimate.rabbitears.kit.SmartType
+import enterprises.legitimate.rabbitears.kit.StatusMark
+import enterprises.legitimate.rabbitears.kit.label
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
 /** The Smart badge beside a smart list's name. */
 @Composable
 fun SmartBadge() {
-    Box(
-        Modifier.background(Palette.tag, MaterialTheme.shapes.extraSmall).padding(4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painterResource(R.drawable.ic_sparkle),
-            "Smart",
-            Modifier.size(14.dp),
-            tint = Palette.text,
-        )
+    Tip(StatusMark.Smart.label) {
+        Box(
+            Modifier.background(Palette.tag, MaterialTheme.shapes.extraSmall).padding(4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_sparkle),
+                StatusMark.Smart.label,
+                Modifier.size(14.dp),
+                tint = Palette.text,
+            )
+        }
     }
 }
 
 /** A text row's Smart mark, after a smart list's name. */
 @Composable
 fun SmartMark() {
-    Icon(
-        painterResource(R.drawable.ic_sparkle),
-        "Smart",
-        Modifier.size(14.dp),
-        tint = Palette.dim,
-    )
+    Tip(StatusMark.Smart.label) {
+        Icon(
+            painterResource(R.drawable.ic_sparkle),
+            StatusMark.Smart.label,
+            Modifier.size(14.dp),
+            tint = Palette.dim,
+        )
+    }
 }
 
 /** A new list's Smart switch, off and disabled offline, where rules cannot be written. */

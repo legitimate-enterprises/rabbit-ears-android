@@ -55,6 +55,8 @@ import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.StatusMark
 import enterprises.legitimate.rabbitears.kit.TitleState
 import enterprises.legitimate.rabbitears.kit.VideoLibrary
+import enterprises.legitimate.rabbitears.kit.downloadedLabel
+import enterprises.legitimate.rabbitears.kit.label
 import enterprises.legitimate.rabbitears.kit.statusMarks
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -261,6 +263,13 @@ fun rememberPlayable(on: Boolean): Set<String>? = LocalNav.current.playable().ta
 
 @Composable fun isDownloaded(id: String) = isDownloaded(DownloadTarget(itemId = id))
 
+/** What the Downloaded mark of the title [id] says, with its resolution when known. */
+@Composable
+fun downloadedLabel(id: String): String {
+    val nav = LocalNav.current
+    return downloadedLabel(nav.downloads?.store?.qualityOf(nav.catalog.profileId, id))
+}
+
 /**
  * The marks in the artwork's bottom end corner, laid right to left in [statusMarks]' order;
  * [overBar] lifts them above a [TileBar].
@@ -268,6 +277,7 @@ fun rememberPlayable(on: Boolean): Set<String>? = LocalNav.current.playable().ta
 @Composable
 fun BoxScope.StatusBadges(
     downloaded: Boolean,
+    downloadedAs: String = StatusMark.Downloaded.label,
     shared: Boolean = false,
     overBar: Boolean = false,
     smart: Boolean = false,
@@ -279,9 +289,9 @@ fun BoxScope.StatusBadges(
     ) {
         statusMarks(downloaded, shared, smart).asReversed().forEach {
             when (it) {
-                StatusMark.Downloaded -> StatusBadge(R.drawable.ic_download, "Downloaded")
-                StatusMark.Shared -> StatusBadge(R.drawable.ic_people, "Shared")
-                StatusMark.Smart -> StatusBadge(R.drawable.ic_sparkle, "Smart", Palette.dim)
+                StatusMark.Downloaded -> StatusBadge(R.drawable.ic_download, downloadedAs)
+                StatusMark.Shared -> StatusBadge(R.drawable.ic_people, it.label)
+                StatusMark.Smart -> StatusBadge(R.drawable.ic_sparkle, it.label, Palette.dim)
             }
         }
     }
@@ -289,24 +299,28 @@ fun BoxScope.StatusBadges(
 
 /** A row's Downloaded mark, beside its trailing text. */
 @Composable
-fun DownloadedMark() {
-    Icon(
-        painterResource(R.drawable.ic_download),
-        "Downloaded",
-        Modifier.size(16.dp),
-        tint = Palette.dim,
-    )
+fun DownloadedMark(label: String = StatusMark.Downloaded.label) {
+    Tip(label) {
+        Icon(
+            painterResource(R.drawable.ic_download),
+            label,
+            Modifier.size(16.dp),
+            tint = Palette.dim,
+        )
+    }
 }
 
 @Composable
 private fun StatusBadge(icon: Int, label: String, tint: Color = Palette.accent) {
-    Box(
-        Modifier.size(22.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape).semantics {
-            contentDescription = label
-        },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(14.dp), tint = tint)
+    Tip(label) {
+        Box(
+            Modifier.size(22.dp)
+                .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), null, Modifier.size(14.dp), tint = tint)
+        }
     }
 }
 

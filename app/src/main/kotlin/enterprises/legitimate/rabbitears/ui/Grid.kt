@@ -76,6 +76,9 @@ fun Grid(kind: ItemKind) {
             GridView.Stations -> nav.stations.load(type)
         }
     }
+    // A collection's mark follows the watch state, which moves under the tab.
+    val watched = nav.app.live.watched
+    LaunchedEffect(view, watched) { if (view == GridView.Collections) nav.collections.load() }
     if (creating) NewPlaylist(type) { creating = false }
     val views =
         listOfNotNull(
@@ -164,17 +167,13 @@ fun Grid(kind: ItemKind) {
                     )
                 }
             items(titles, key = { it.id }) { item ->
-                val unwatched = c.unwatchedCount(item.id)
                 PosterTile(
                     item,
                     c.caption(item),
                     { nav.open(Route.Details(item.id)) },
                     selection = selection,
                     kind = placeholderKind(item.kind.value),
-                ) {
-                    if (tv && unwatched > 0) Badge("$unwatched new")
-                    if (!tv && unwatched > 0) UnwatchedDot()
-                }
+                )
             }
             item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.height(80.dp)) }
         }

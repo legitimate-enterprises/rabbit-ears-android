@@ -60,6 +60,23 @@ internal object CollectionRows {
             .map { collection(it, (it["movie_count"] as Long).toInt()) }
     }
 
+    /** The [watchStatus] of the movies each collection holds that the profile browses, by id. */
+    fun statuses(db: SQLiteConnection, profile: String): Map<String, WatchStatus> =
+        db.rows(
+                "SELECT cm.collection_id, COUNT(*), " +
+                    "COALESCE(SUM(w.watched = 1), 0), " +
+                    "COALESCE(SUM(COALESCE(w.watched, 0) = 0 AND COALESCE(w.position_ms, 0) > 0), 0) " +
+                    "FROM collection_movie cm " +
+                    "LEFT JOIN watch_state w ON w.item_id = cm.item_id AND w.account_id = ?1 " +
+                    "WHERE cm.item_id $BROWSED_BY GROUP BY cm.collection_id",
+                ReplicaRows.id(profile),
+                ReplicaRows.id(profile),
+            ) {
+                Uid.text(it.getBlob(0)) to
+                    watchStatus(it.getLong(1).toInt(), it.getLong(2).toInt(), it.getLong(3).toInt())
+            }
+            .toMap()
+
     /**
      * The collection's movies the profile browses, in collection order, as listCollectionMovies
      * answers.

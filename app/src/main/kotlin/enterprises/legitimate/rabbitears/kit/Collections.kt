@@ -18,6 +18,10 @@ class CollectionsModel(
     var collections by mutableStateOf<List<Collection>>(emptyList())
         private set
 
+    /** Each collection's status, by id. */
+    var statuses by mutableStateOf<Map<String, WatchStatus>>(emptyMap())
+        private set
+
     var loaded by mutableStateOf(false)
         private set
 
@@ -27,7 +31,12 @@ class CollectionsModel(
     /** Before the replica's first snapshot nothing is loaded. */
     suspend fun load() {
         try {
-            collections = replica.read { CollectionRows.list(it, profileId) }
+            val (found, status) =
+                replica.read {
+                    CollectionRows.list(it, profileId) to CollectionRows.statuses(it, profileId)
+                }
+            collections = found
+            statuses = status
             error = null
         } catch (e: Replica.Failure.Empty) {
             return

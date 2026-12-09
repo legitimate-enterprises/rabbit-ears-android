@@ -42,6 +42,8 @@ class CollectionsTest {
             db.collect(14, 7)
             db.collect(11, 8)
             db.collect(13, 8)
+            db.watch(10, 1, watched = true)
+            db.watch(14, 1, position = 1_000)
         }
         model = synced.collections()
         model.load()
@@ -72,6 +74,19 @@ class CollectionsTest {
             kid.collections.map { it.id },
         )
         assertEquals(listOf(2, 1), kid.collections.map { it.movieCount })
+    }
+
+    @Test
+    fun eachCollectionHasTheStatusOfItsMovies() = runBlocking {
+        assertEquals(
+            mapOf(
+                uid(6) to WatchStatus.Partial,
+                uid(7) to WatchStatus.Partial,
+                uid(8) to WatchStatus.Unwatched,
+                uid(5) to WatchStatus.Unwatched,
+            ),
+            model.statuses,
+        )
     }
 
     @Test

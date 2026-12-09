@@ -17,7 +17,9 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.kit.TitleKind
+import enterprises.legitimate.rabbitears.kit.WatchStatus
 import enterprises.legitimate.rabbitears.kit.resumeProgress
+import enterprises.legitimate.rabbitears.kit.status
 import kotlinx.coroutines.launch
 
 /** A movie, show, season, episode, video, album, artist or song that a tile or row stands for. */
@@ -54,6 +56,17 @@ sealed interface Held {
     /** An artist, whose menu only stars them. */
     class Artist(override val id: String) : Held
 }
+
+/** The watched status its tile or row marks; null for what is not watched. */
+@Composable
+fun Held.status(): WatchStatus? =
+    when (this) {
+        is Held.Title -> LocalNav.current.catalog.catalog.let { it.status(it.item(id) ?: item) }
+        is Held.Video -> video.status()
+        is Held.Song,
+        is Held.Album,
+        is Held.Artist -> null
+    }
 
 /** The watched fraction its tile or row shows, as its menu's Play would resume. */
 @Composable

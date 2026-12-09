@@ -65,6 +65,7 @@ import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.PlaylistRun
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.SmartDraft
+import enterprises.legitimate.rabbitears.kit.StatusMark
 import enterprises.legitimate.rabbitears.kit.artId
 import enterprises.legitimate.rabbitears.kit.artUrl
 import enterprises.legitimate.rabbitears.kit.caption
@@ -75,6 +76,7 @@ import enterprises.legitimate.rabbitears.kit.isShared
 import enterprises.legitimate.rabbitears.kit.isSmart
 import enterprises.legitimate.rabbitears.kit.label
 import enterprises.legitimate.rabbitears.kit.sharedBy
+import enterprises.legitimate.rabbitears.kit.status
 import enterprises.legitimate.rabbitears.kit.title
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -847,11 +849,13 @@ fun MediaRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val progress = held?.progress()
-                if (progress == null) art()
+                val status = held?.status()
+                if (progress == null && status == null) art()
                 else
                     Box(Modifier.clip(RoundedCornerShape(6.dp))) {
                         art()
-                        TileBar(progress)
+                        status?.let { StatusDot(it, inset = 2.dp, size = 12.dp) }
+                        progress?.let { TileBar(it) }
                     }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -862,7 +866,10 @@ fun MediaRow(
                     )
                     Text(caption, fontSize = 12.sp, color = Palette.dim, maxLines = 1)
                 }
-                if (downloaded) DownloadedMark()
+                if (downloaded)
+                    DownloadedMark(
+                        held?.let { downloadedLabel(it.id) } ?: StatusMark.Downloaded.label,
+                    )
                 removeLabel?.let { IconAction(R.drawable.ic_close, it, onRemove) }
             }
         }
@@ -875,6 +882,7 @@ fun MenuAction(
     label: String,
     enabled: Boolean = true,
     note: String? = null,
+    leading: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) =
     DropdownMenuItem(
@@ -887,5 +895,6 @@ fun MenuAction(
             }
         },
         onClick,
+        leadingIcon = leading,
         enabled = enabled,
     )

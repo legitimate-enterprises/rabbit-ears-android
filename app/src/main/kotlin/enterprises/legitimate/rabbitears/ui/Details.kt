@@ -291,15 +291,12 @@ private fun Overview(item: Item) {
 }
 
 @Composable
-private fun WatchedPill(item: Item) {
+private fun WatchedAction(item: Item) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
-    val watched = nav.catalog.catalog.isWatched(item.id)
-    Pill(
-        if (watched) "Unwatched" else "Watched",
-        { scope.launch { nav.catalog.setWatched(!watched, item) } },
-        icon = R.drawable.ic_check,
-    )
+    WatchedButton(nav.catalog.catalog.status(item)) {
+        scope.launch { nav.catalog.setWatched(it, item) }
+    }
 }
 
 /** Takes a title in progress out of it, so it plays from the top; nothing when not in progress. */
@@ -533,11 +530,8 @@ private fun Movie(item: Item, editions: List<Edition>) {
                             }
                     }
                     FavoriteStar(item.id, FavoriteKind.movie)
-                    // An adult marks watched in More; a kid has no More.
-                    if (nav.app.isKid) {
-                        WatchedPill(item)
-                        DismissPill(item)
-                    }
+                    WatchedAction(item)
+                    if (nav.app.isKid) DismissPill(item)
                     together?.let { TogetherAction(it) }
                     Neighbors(related, episode = false)
                 }
@@ -667,16 +661,13 @@ private fun Show(item: Item) {
         }
         item {
             Strip("Seasons", seasons) { season ->
-                val unwatched = c.unwatchedCount(season.id)
                 PosterTile(
                     season,
                     Format.plural(c.children(season.id).size, "episode"),
                     { nav.open(Route.Details(season.id)) },
                     Modifier.width(if (wide) 140.dp else 104.dp),
                     kind = PlaceholderKind.Show,
-                ) {
-                    if (unwatched > 0) Badge("$unwatched new")
-                }
+                )
             }
         }
         occasionStrips(occasions) { if (wide) 140.dp else 104.dp }
@@ -704,6 +695,7 @@ private fun ShowActions(show: Item, target: Item?, seasons: List<Item>) {
             )
         }
         FavoriteStar(show.id, FavoriteKind.show)
+        WatchedAction(show)
         ShufflePill(c.episodes(show.id))
         (seasons.firstOrNull { it.id == target?.parentId } ?: seasons.firstOrNull())?.let { season
             ->
@@ -772,12 +764,8 @@ private fun Season(item: Item) {
                     )
                 }
                 FavoriteStar(item.id, FavoriteKind.season)
+                WatchedAction(item)
                 ShufflePill(c.episodes(item.id))
-                Pill(
-                    if (unwatched == 0) "Mark all unwatched" else "Mark all watched",
-                    { scope.launch { nav.catalog.setWatched(unwatched > 0, item) } },
-                    icon = R.drawable.ic_check,
-                )
             }
         }
     val back = "Back to ${show?.let(Catalog::title) ?: "show"}"
@@ -850,23 +838,13 @@ private fun EpisodeRow(item: Item, current: Boolean, wide: Boolean) {
                     .clip(MaterialTheme.shapes.small),
                 placeholderKind(item.kind.value),
             ) {
-                if (c.isWatched(item.id))
-                    Box(
-                        Modifier.align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .size(20.dp)
-                            .background(Color.Black.copy(alpha = 0.6f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_check),
-                            "Watched",
-                            Modifier.size(14.dp),
-                            tint = Palette.ok,
-                        )
-                    }
+                StatusDot(c.status(item))
                 c.progress(item.id)?.let { TileBar(it) }
-                StatusBadges(isDownloaded(item.id), overBar = c.progress(item.id) != null)
+                StatusBadges(
+                    isDownloaded(item.id),
+                    downloadedLabel(item.id),
+                    overBar = c.progress(item.id) != null,
+                )
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -1010,7 +988,7 @@ private fun Episode(item: Item, editions: List<Edition>) {
                             }
                     }
                     FavoriteStar(item.id, FavoriteKind.episode)
-                    if (!resuming) WatchedPill(item)
+                    WatchedAction(item)
                     together?.let { TogetherAction(it) }
                     Neighbors(related, episode = true)
                 }

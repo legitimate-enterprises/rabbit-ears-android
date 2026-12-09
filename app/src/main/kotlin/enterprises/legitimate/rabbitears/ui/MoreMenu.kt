@@ -58,9 +58,10 @@ fun MoreMenu(
 
 /**
  * The menu [MoreMenu] and a long press on a title share, with [extras] before and [after] what the
- * profile may do to it. It stars the title only when [favorite], as a long press's menu does; a
- * page's star is beside its Play. What its entries open is hosted here, outside the dropdown, so it
- * outlives the menu closing. Nothing is read until the menu opens.
+ * profile may do to it. It stars the title and marks it watched only when [favorite], as a long
+ * press's menu does; a page's star and watched button are beside its Play. What its entries open is
+ * hosted here, outside the dropdown, so it outlives the menu closing. Nothing is read until the
+ * menu opens.
  */
 @Composable
 fun ActionMenu(
@@ -86,7 +87,7 @@ fun ActionMenu(
                     !nav.app.isKid,
                     item != null && nav.catalog.catalog.isInProgress(item.id),
                 )
-                .filter { favorite || it != TitleAction.Favorite }
+                .filter { favorite || (it != TitleAction.Favorite && it != TitleAction.Watched) }
         val target =
             if (collection) DownloadTarget(collectionId = id)
             else DownloadTarget(itemId = id, editionId = editionId)
@@ -119,8 +120,8 @@ fun ActionMenu(
 }
 
 /**
- * A video's menu: Download, an adult's Mark as watched and, while it is in progress, Dismiss, Go to
- * channel and, when [favorite], its star. Both close the menu, since the video shown is not read
+ * A video's menu: Download, while it is in progress Dismiss, Go to channel and, when [favorite], an
+ * adult's Mark as watched and its star. Both close the menu, since the video shown is not read
  * again until [changed] runs.
  */
 @Composable
@@ -144,7 +145,7 @@ fun VideoMenu(
             downloading = it
         }
         val actions = titleActions(TitleKind.Video, !nav.app.isKid, video.positionMs > 0)
-        if (TitleAction.Watched in actions)
+        if (favorite && TitleAction.Watched in actions)
             MenuAction(if (video.watched) "Mark as unwatched" else "Mark as watched") {
                 close()
                 scope.launch { if (nav.youtube.setWatched(video, !video.watched)) changed() }

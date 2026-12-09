@@ -13,7 +13,10 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /** Channel: the header and every video newest first. */
-data class ChannelDetail(val channel: YouTubeChannel, val videos: List<YouTubeVideo>)
+data class ChannelDetail(val channel: YouTubeChannel, val videos: List<YouTubeVideo>) {
+    val status
+        get() = videos.status()
+}
 
 enum class VideoSort(val label: String, val api: YouTubeVideoSort) {
     Newest("Newest", YouTubeVideoSort.newest),
@@ -40,6 +43,10 @@ class YouTubeModel(
     val profileId: String,
 ) {
     var channels by mutableStateOf<List<YouTubeChannel>?>(null)
+        private set
+
+    /** Each channel's status, by id; one with no video is absent. */
+    var statuses by mutableStateOf<Map<String, WatchStatus>>(emptyMap())
         private set
 
     var error by mutableStateOf<String?>(null)
@@ -83,10 +90,14 @@ class YouTubeModel(
     }
 
     suspend fun loadChannels(sort: ChannelSort = ChannelSort.Title, reversed: Boolean = false) {
-        channels =
-            read { db, me ->
-                YouTubeRows.channels(db, me, sort = sort.api.value, reversed = reversed)
-            } ?: channels
+        read { db, me ->
+            YouTubeRows.channels(db, me, sort = sort.api.value, reversed = reversed) to
+                YouTubeRows.statuses(db, me)
+        }
+            ?.let { (found, status) ->
+                channels = found
+                statuses = status
+            }
     }
 
     suspend fun channel(id: String): ChannelDetail? = read { db, me ->
@@ -173,6 +184,11 @@ class YouTubeModel(
 /** The watched fraction Play resumes the video at; null when Play starts it from the top. */
 fun YouTubeVideo.resumeProgress(): Double? =
     durationMs?.takeIf { it > 0 && positionMs > 0 }?.let { minOf(1.0, positionMs.toDouble() / it) }
+
+fun List<YouTubeVideo>.status() =
+    watchStatus(size, count { it.watched }, count { !it.watched && it.positionMs > 0 })
+
+fun YouTubeVideo.status() = listOf(this).status()
 
 /** When a video came out: `today`, `3 days ago`, `last month`. */
 fun Format.published(day: LocalDate, today: LocalDate = LocalDate.now()): String {

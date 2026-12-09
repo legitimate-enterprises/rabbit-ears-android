@@ -30,6 +30,7 @@ import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
+import enterprises.legitimate.rabbitears.kit.WatchStatus
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
@@ -134,8 +135,18 @@ fun SelectionBar(
             }
             DropdownMenu(open, { open = false }) {
                 if (kind.watches) {
-                    MenuAction("Mark watched") { watched(true) }
-                    MenuAction("Mark unwatched") { watched(false) }
+                    MenuAction(
+                        "Mark watched",
+                        leading = { StatusGlyph(WatchStatus.Watched, 20.dp) },
+                    ) {
+                        watched(true)
+                    }
+                    MenuAction(
+                        "Mark unwatched",
+                        leading = { StatusGlyph(WatchStatus.Unwatched, 20.dp) },
+                    ) {
+                        watched(false)
+                    }
                 }
                 if (adult && kind.kidsContent) AudienceChoices(null) { mark(it) }
                 if (adult && kind.playlistKind != null) {

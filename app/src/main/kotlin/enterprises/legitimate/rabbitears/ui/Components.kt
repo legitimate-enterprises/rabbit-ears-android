@@ -184,34 +184,6 @@ fun BoxScope.PlayMark() {
     )
 }
 
-/** The goldenrod badge, such as `6 new`, in a tile's top corner. */
-@Composable
-fun BoxScope.Badge(text: String) {
-    Text(
-        text,
-        Modifier.align(Alignment.TopEnd)
-            .padding(6.dp)
-            .background(Palette.accent, RoundedCornerShape(10.dp))
-            .padding(horizontal = 7.dp, vertical = 1.dp),
-        color = Palette.onAccent,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-    )
-}
-
-@Composable
-fun BoxScope.UnwatchedDot() {
-    Box(
-        Modifier.align(Alignment.TopEnd)
-            .padding(8.dp)
-            .size(14.dp)
-            .background(Color.Black.copy(alpha = 0.4f), CircleShape)
-            .padding(2.dp)
-            .background(Palette.accent, CircleShape)
-            .semantics { contentDescription = "Unwatched" },
-    )
-}
-
 /**
  * A profile's initial on the color the server gave it, or its picture when the server has one. The
  * picture comes from the server, never from a third party.
@@ -326,6 +298,7 @@ fun PosterTile(
 ) {
     val held = Held.Title(item)
     val progress = held.progress()
+    val status = held.status()
     Hold(held, selection, onClick, modifier) { gesture ->
         Column(gesture.dimmedOffline(item.id)) {
             Art(
@@ -335,8 +308,13 @@ fun PosterTile(
                 kind,
             ) {
                 overlay()
+                status?.let { StatusDot(it) }
                 progress?.let { TileBar(it) }
-                StatusBadges(isDownloaded(item.id), overBar = progress != null)
+                StatusBadges(
+                    isDownloaded(item.id),
+                    downloadedLabel(item.id),
+                    overBar = progress != null,
+                )
             }
             TileText(Catalog.title(item), caption)
         }
@@ -370,8 +348,13 @@ fun WideTile(
                 kind,
             ) {
                 if (plays != null) PlayMark()
+                held.status()?.let { StatusDot(it) }
                 progress?.let { TileBar(it) }
-                StatusBadges(isDownloaded(held.id), overBar = progress != null)
+                StatusBadges(
+                    isDownloaded(held.id),
+                    downloadedLabel(held.id),
+                    overBar = progress != null,
+                )
             }
             TileText(title, caption)
         }

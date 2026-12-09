@@ -283,6 +283,26 @@ class YouTubeTest {
     }
 
     @Test
+    fun aChannelHasTheStatusOfItsVideos() = runBlocking {
+        val model = model(library())
+        model.loadChannels()
+        assertEquals(
+            "Empty has none; the others hold watched, in progress or untouched videos",
+            mapOf(
+                uid(60) to WatchStatus.Partial,
+                uid(61) to WatchStatus.Partial,
+                uid(63) to WatchStatus.Unwatched,
+            ),
+            model.statuses,
+        )
+        val detail = model.channel(uid(60))!!
+        assertEquals(WatchStatus.Partial, detail.status)
+        assertEquals(WatchStatus.Partial, detail.videos.first { it.id == uid(70) }.status())
+        assertEquals(WatchStatus.Watched, detail.videos.first { it.id == uid(71) }.status())
+        assertEquals(WatchStatus.Unwatched, detail.videos.first { it.id == uid(72) }.status())
+    }
+
+    @Test
     fun aChannelHasItsVideosNewestFirstAndAnEmptyOneIsFound() = runBlocking {
         val model = model(library())
         val detail = model.channel(uid(60))!!

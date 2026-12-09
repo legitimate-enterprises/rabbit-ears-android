@@ -70,6 +70,7 @@ import enterprises.legitimate.rabbitears.kit.channelArt
 import enterprises.legitimate.rabbitears.kit.channelParts
 import enterprises.legitimate.rabbitears.kit.published
 import enterprises.legitimate.rabbitears.kit.resumeProgress
+import enterprises.legitimate.rabbitears.kit.status
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -223,10 +224,8 @@ fun YouTubeTab() {
                                     artColor(channel.id),
                                     Modifier.matchParentSize().clip(CircleShape),
                                     PlaceholderKind.Channel,
-                                ) {
-                                    if (channel.unwatchedCount > 0)
-                                        Badge("${channel.unwatchedCount}")
-                                }
+                                )
+                                model.statuses[channel.id]?.let { StatusDot(it) }
                                 StatusBadges(isDownloaded(channel.id))
                             }
                             Text(
@@ -329,9 +328,13 @@ private fun VideoTile(
                 Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small),
                 PlaceholderKind.Video,
             ) {
-                if (!video.watched && progress == null) UnwatchedDot()
+                StatusDot(video.status())
                 progress?.let { TileBar(it) }
-                StatusBadges(isDownloaded(video.id), overBar = progress != null)
+                StatusBadges(
+                    isDownloaded(video.id),
+                    downloadedLabel(video.id),
+                    overBar = progress != null,
+                )
             }
             TileText(video.title, caption.joinToString(" · "))
         }
@@ -397,12 +400,9 @@ fun ChannelScreen(id: String) {
                             icon = R.drawable.ic_play,
                         )
                     }
-                    val all = channel.unwatchedCount > 0
-                    Pill(
-                        if (all) "Mark all watched" else "Mark all unwatched",
-                        { scope.launch { if (model.setWatched(channel.id, all)) version++ } },
-                        icon = R.drawable.ic_check,
-                    )
+                    WatchedButton(d.status) {
+                        scope.launch { if (model.setWatched(channel.id, it)) version++ }
+                    }
                 }
             }
             if (!nav.app.isKid)
@@ -536,11 +536,9 @@ fun VideoScreen(id: String) {
                             icon = R.drawable.ic_play,
                         )
                     FavoriteStar(v.id, FavoriteKind.video)
-                    Pill(
-                        if (v.watched) "Unwatched" else "Watched",
-                        { scope.launch { if (model.setWatched(v, !v.watched)) version++ } },
-                        icon = R.drawable.ic_check,
-                    )
+                    WatchedButton(v.status()) {
+                        scope.launch { if (model.setWatched(v, it)) version++ }
+                    }
                     if (resuming)
                         Pill("Dismiss", { scope.launch { if (model.dismiss(v)) version++ } })
                     together?.let { TogetherAction(it) }
