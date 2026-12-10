@@ -34,7 +34,7 @@ import kotlinx.serialization.Contextual
  * @param profilePath
  * @param headshotUrl Server-relative URL of the person's headshot, served by getArtwork; it changes exactly when the image does. Absent when there is none.
  * @param character Cast only.
- * @param job Crew only: Director, Writer, Screenplay or Creator.
+ * @param job Crew only: any TMDB job, such as Director, Writer, Producer or Editor, or Creator for a show's creator.
  * @param department
  */
 @Serializable
@@ -58,7 +58,7 @@ data class Credit (
     @SerialName(value = "character")
     val character: kotlin.String? = null,
 
-    /* Crew only: Director, Writer, Screenplay or Creator. */
+    /* Crew only: any TMDB job, such as Director, Writer, Producer or Editor, or Creator for a show's creator. */
     @SerialName(value = "job")
     val job: kotlin.String? = null,
 

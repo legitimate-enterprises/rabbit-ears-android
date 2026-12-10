@@ -172,7 +172,7 @@ object Json {
             """"changedAt":"$T","lastPlayedAt":"$played"}"""
 
     fun collection(id: String, name: String, movies: Int = 2) =
-        """{"id":$id,"tmdbId":1,"name":"$name","movieCount":$movies,""" +
+        """{"id":$id,"tmdbId":1,"name":"$name","movieCount":$movies,"unwatchedCount":$movies,"inProgress":false,""" +
             """"createdAt":"$T","modifiedAt":"$T"}"""
 
     fun playlist(

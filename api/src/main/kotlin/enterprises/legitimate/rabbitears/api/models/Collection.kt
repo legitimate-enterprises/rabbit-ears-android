@@ -33,6 +33,8 @@ import kotlinx.serialization.Contextual
  * @param name
  * @param tmdbId The TMDB collection id.
  * @param movieCount Its movies the active profile may see.
+ * @param unwatchedCount Of those, how many the active profile has not marked watched.
+ * @param inProgress Of those, one has a resume position for the active profile, watched or not.
  * @param createdAt
  * @param modifiedAt
  * @param overview TMDB's overview.
@@ -56,6 +58,14 @@ data class Collection (
     /* Its movies the active profile may see. */
     @SerialName(value = "movieCount")
     val movieCount: kotlin.Int,
+
+    /* Of those, how many the active profile has not marked watched. */
+    @SerialName(value = "unwatchedCount")
+    val unwatchedCount: kotlin.Int,
+
+    /* Of those, one has a resume position for the active profile, watched or not. */
+    @SerialName(value = "inProgress")
+    val inProgress: kotlin.Boolean,
 
     @Contextual @SerialName(value = "createdAt")
     val createdAt: java.time.OffsetDateTime,

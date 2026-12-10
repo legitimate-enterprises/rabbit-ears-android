@@ -47,6 +47,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param createdAt
  * @param modifiedAt
  * @param parentId
+ * @param showId A season's or episode's show, in every response that returns one; absent on other items.
+ * @param showTitle The show's title as its own item shows it, metadata.title else parsedTitle; present with showId.
  * @param path The base name unless the caller is an admin.
  * @param sortTitle Movies and shows only: what they sort and file letters by. It is the title shown (metadata.title, else parsedTitle) less one leading English article (\"the\", \"a\" or \"an\", in any case) followed by whitespace and more text, so \"The Matrix\" files under M and \"A Quiet Place\" under Q, and changes with it. Clients sort by it ignoring case, file one starting with anything but a letter A to Z under #, and show the title.
  * @param parsedYear
@@ -92,6 +94,14 @@ data class Item (
 
     @SerialName(value = "parentId")
     val parentId: kotlin.String? = null,
+
+    /* A season's or episode's show, in every response that returns one; absent on other items. */
+    @SerialName(value = "showId")
+    val showId: kotlin.String? = null,
+
+    /* The show's title as its own item shows it, metadata.title else parsedTitle; present with showId. */
+    @SerialName(value = "showTitle")
+    val showTitle: kotlin.String? = null,
 
     /* The base name unless the caller is an admin. */
     @SerialName(value = "path")

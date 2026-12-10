@@ -120,6 +120,8 @@ internal object CollectionRows {
             tmdbId = row["tmdb_id"] as Long,
             name = row["name"] as String,
             movieCount = count,
+            unwatchedCount = 0,
+            inProgress = false,
             createdAt = ReplicaRows.instant(row["created_at"] as Long),
             modifiedAt = ReplicaRows.instant(row["modified_at"] as Long),
             overview = (row["overview"] as String?)?.takeIf { it.isNotEmpty() },
