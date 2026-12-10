@@ -22,12 +22,15 @@ a self-hosted open-source media server, for phones and tablets.
 - `make test-e2e` runs the downloads, error-report and sync tests against a
   real server built at `openapi.yaml`'s version from a clone of its tag
   under `build/`, or from the checkout `RABBIT_EARS_SERVER_SRC` names.
+- Every green CI run on `main` signs the App Bundle with the upload key and
+  sends it to Google Play's Internal testing track.
 - `make deploy` tags `main` `v<M.m.N>` once CI is green there. The tag's
-  release job signs the App Bundle with the upload key and sends it to
-  Google Play's Internal testing track.
+  release job promotes that versionCode to Closed testing without a second
+  upload, and publishes the signed APK and the changelog's new entries as a
+  GitHub release.
 
-Limitations: promotion beyond Internal testing, and an app's first upload,
-are done by hand in Play Console.
+Limitations: promotion to production, and an app's first upload, are done by
+hand in Play Console.
 
 ------------------------------------------------------------------------
 ## Requirements

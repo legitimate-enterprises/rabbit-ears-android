@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests release.sh in a scratch copy against fakes of gradlew and curl, and
+# Tests release.sh, in both modes, in a scratch copy against fakes of gradlew and curl, and
 # cut-release.sh --check in a scratch repository.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -18,11 +18,10 @@ cat > "$tmp/stack/gradlew" <<'EOF'
 [ "$(cat "$ANDROID_UPLOAD_KEYSTORE_FILE")" = keystore-bytes ] || { echo "gradlew: wrong keystore" >&2; exit 1; }
 [ -n "$(find "$ANDROID_UPLOAD_KEYSTORE_FILE" -perm 600)" ] || { echo "gradlew: keystore readable by others" >&2; exit 1; }
 [ -z "${FAKE_GRADLE_FAIL:-}" ] || { echo "gradlew: build failed" >&2; exit 1; }
-[ "${*: -2}" = ':app:bundleRelease :app:assembleRelease' ] ||
-    { echo "gradlew: expected both release builds" >&2; exit 1; }
+echo "$*" >> "$FAKE_DIR/gradle"
 mkdir -p app/build/outputs/bundle/release app/build/outputs/apk/release
 echo bundle-bytes > app/build/outputs/bundle/release/app-release.aab
-echo apk-bytes > app/build/outputs/apk/release/app-release.apk
+[[ "$*" != *assembleRelease* ]] || echo apk-bytes > app/build/outputs/apk/release/app-release.apk
 EOF
 
 cat > "$tmp/bin/apksigner" <<'EOF'
@@ -32,6 +31,7 @@ EOF
 cat > "$tmp/bin/aapt" <<'EOF'
 #!/usr/bin/env bash
 [ "$1 $2" = 'dump badging' ] && [ "$(cat "$3")" = apk-bytes ] || exit 1
+echo "package: name='enterprises.legitimate.rabbitears' versionCode='7' versionName='1.0.7'"
 if [ -n "${FAKE_DEBUGGABLE:-}" ]; then
     echo application-debuggable
 fi
@@ -64,7 +64,8 @@ case "$url" in
     *"${FAKE_FAIL:-none}"*) code=403 answer='{"error":{"message":"The caller does not have permission"}}' ;;
     */token) code=200 answer='{"access_token":"fake-access-token"}' ;;
     */edits) code=200 answer='{"id":"e1"}' ;;
-    */bundles*) code=200 answer='{"versionCode":7}' ;;
+    *uploadType=media*) code=200 answer='{"versionCode":7}' ;;
+    */bundles) code=200 answer="${FAKE_BUNDLES:-{\}}" ;;
     *) code=200 answer='{}' ;;
 esac
 printf '%s\n%s' "$answer" "$code"
@@ -78,10 +79,10 @@ secrets=(
     GOOGLE_PLAY_SERVICE_ACCOUNT_KEY="$(printf '%s' "$account" | base64)"
 )
 release() {
-    rm -f "$tmp/log"
+    rm -f "$tmp/log" "$tmp/gradle"
     env -u CI -u ANDROID_UPLOAD_KEYSTORE -u ANDROID_UPLOAD_KEYSTORE_PASSWORD -u GOOGLE_PLAY_SERVICE_ACCOUNT_KEY \
         PATH="$tmp/bin:$PATH" FAKE_DIR="$tmp" RUNNER_TEMP="$tmp/runner" \
-        ANDROID_BUILD_TOOLS="$tmp/bin" GITHUB_REF_NAME=v1.20.7 "$@" "$tmp/stack/scripts/release.sh" 2>&1
+        ANDROID_BUILD_TOOLS="$tmp/bin" GITHUB_REF_NAME=v1.20.7 "$@" "$tmp/stack/scripts/release.sh" "${MODE:-promote}" 2>&1
 }
 
 apk="$tmp/stack/build/rabbit-ears-android-v1.20.7.apk"
@@ -101,24 +102,64 @@ out="$(release CI=true)" && fail "ran without secrets"
 out="$(release CI=true "${secrets[@]}" GOOGLE_PLAY_SERVICE_ACCOUNT_KEY=bm90IGpzb24=)" && fail "ran with a bad key"
 [[ "$out" == *"not a base64 service account JSON key"* ]] || fail "bad key: $out"
 
-out="$(release CI=true "${secrets[@]}" GITHUB_REF_NAME=)" && fail "ran without a tag"
+out="$(release CI=true "${secrets[@]}" GITHUB_REF_NAME=)" && fail "promoted without a tag"
 [[ "$out" == *"GITHUB_REF_NAME is not set"* ]] || fail "without a tag: $out"
-
-out="$(release CI=true "${secrets[@]}")" || fail "release: $out"
-[[ "$out" == *"versionCode 7 is on Google Play's Internal testing track"* ]] || fail "release said: $out"
-[ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived the release"
-[ "$(cat "$apk")" = apk-bytes ] || fail "the verified APK was not staged"
 
 api=https://androidpublisher.googleapis.com
 app=applications/enterprises.legitimate.rabbitears/edits
 auth="Authorization: Bearer fake-access-token"
-expected="POST https://oauth2.googleapis.com/token
-POST $api/androidpublisher/v3/$app $auth {}
-POST $api/upload/androidpublisher/v3/$app/e1/bundles?uploadType=media ${auth}Content-Type: application/octet-stream @app/build/outputs/bundle/release/app-release.aab
-PUT $api/androidpublisher/v3/$app/e1/tracks/internal $auth {\"releases\":[{\"versionCodes\":[\"7\"],\"status\":\"completed\"}]}
-POST $api/androidpublisher/v3/$app/e1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW $auth"
-[ "$(cat "$tmp/log")" = "$expected" ] || fail "requests were:
+edit_url="$api/androidpublisher/v3/$app"
+head="POST https://oauth2.googleapis.com/token
+POST $edit_url $auth {}"
+upload="POST $api/upload/androidpublisher/v3/$app/e1/bundles?uploadType=media ${auth}Content-Type: application/octet-stream @app/build/outputs/bundle/release/app-release.aab"
+list="GET $edit_url/e1/bundles $auth"
+commit="POST $edit_url/e1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW $auth"
+put() { echo "PUT $edit_url/e1/tracks/$1 $auth {\"releases\":[{\"versionCodes\":[\"7\"],\"status\":\"completed\"}]}"; }
+expect() {
+    [ "$(cat "$tmp/log")" = "$1" ] || fail "$2: requests were:
 $(cat "$tmp/log")"
+}
+
+# A push to main sends only the bundle, to Internal testing.
+rm -f "$apk"
+out="$(MODE=upload release CI=true "${secrets[@]}" GITHUB_REF_NAME=)" || fail "upload: $out"
+[[ "$out" == *"versionCode 7 is on Google Play's Internal testing track"* ]] || fail "upload said: $out"
+[ "$(cat "$tmp/gradle")" = "--quiet --no-daemon --no-configuration-cache :app:bundleRelease" ] ||
+    fail "upload built: $(cat "$tmp/gradle")"
+[ ! -e "$apk" ] || fail "an upload staged an APK"
+[ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived the upload"
+expect "$head
+$upload
+$(put internal)
+$commit" "upload"
+
+# A tag whose versionCode Play holds promotes it to Closed testing, uploading nothing.
+out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES='{"bundles":[{"versionCode":6},{"versionCode":7}]}')" ||
+    fail "promote: $out"
+[[ "$out" == *"versionCode 7 is on Google Play's Closed testing track"* ]] || fail "promote said: $out"
+[ "$(cat "$tmp/gradle")" = "--quiet --no-daemon --no-configuration-cache :app:bundleRelease :app:assembleRelease" ] ||
+    fail "promote built: $(cat "$tmp/gradle")"
+[ "$(cat "$apk")" = apk-bytes ] || fail "the verified APK was not staged"
+[ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived the promotion"
+expect "$head
+$list
+$(put alpha)
+$commit" "promote"
+
+# A tag whose versionCode Play lacks sends the bundle once, then promotes it.
+out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES='{"bundles":[{"versionCode":6}]}')" || fail "missing: $out"
+[[ "$out" == *"versionCode 7 is on Google Play's Closed testing track"* ]] || fail "missing said: $out"
+expect "$head
+$list
+$upload
+$(put alpha)
+$commit" "missing"
+out="$(release CI=true "${secrets[@]}")" || fail "no bundles: $out"
+expect "$head
+$list
+$upload
+$(put alpha)
+$commit" "no bundles on Play"
 
 # The assertion Google checks: RS256 over header.claims by the account's key.
 b64url_decode() {
@@ -137,6 +178,8 @@ printf '%s' "$claims" | b64url_decode | jq -e '.iss == "ci@example.iam.gservicea
     and .aud == "https://oauth2.googleapis.com/token" and .exp - .iat == 3600' >/dev/null ||
     fail "claims: $(printf '%s' "$claims" | b64url_decode)"
 
+out="$(release CI=true "${secrets[@]}" FAKE_FAIL=/tracks/alpha)" && fail "a refused alpha track passed"
+[[ "$out" == *"answered HTTP 403: "*"The caller does not have permission"* ]] || fail "refused alpha: $out"
 out="$(release CI=true "${secrets[@]}" FAKE_FAIL=:commit)" && fail "a refused commit passed"
 [[ "$out" == *"answered HTTP 403: "*"The caller does not have permission"* ]] || fail "refused commit: $out"
 [ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived a failed release"

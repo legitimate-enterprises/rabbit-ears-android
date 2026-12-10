@@ -1,5 +1,7 @@
 name: release
 
+# Every push to main already sent its bundle to Internal testing (ci.yaml), so
+# the tag promotes that versionCode to Closed testing and sends nothing again.
 # Play takes a versionCode once only, so a rerun after commit can only
 # recover the GitHub Release or the workflow artifact.
 #
@@ -47,7 +49,8 @@ jobs:
               gh release upload "$GITHUB_REF_NAME" "$apk"
             fi
           else
-            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "$apk"
+            scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+            gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file "$RUNNER_TEMP/notes.md" "$apk"
           fi
       # Also when Play refused it, as it refuses an app's first upload, which
       # only Play Console takes.

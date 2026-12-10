@@ -3,7 +3,8 @@
     "date": "2026-12-09",
     "changes": [
       "Movies and TV have a For filter, Anyone, Adults, Everyone or Kids, in place of the Kids filter, and it combines with Genre.",
-      "Long-pressing a badge on a poster opens the poster's menu again."
+      "Long-pressing a badge on a poster opens the poster's menu again.",
+      "An episode shows its guest stars in a Cast row, above Crew."
     ]
   },
   {

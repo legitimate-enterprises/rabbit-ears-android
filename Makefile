@@ -17,7 +17,7 @@ export GRADLE_OPTS := -Dorg.gradle.daemon=false $(GRADLE_OPTS)
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help deps server-deps emulator generate spec build run screenshot test test-unit test-e2e style lint drift format release deploy clean
+.PHONY: help deps server-deps emulator generate spec build run screenshot test test-unit test-e2e style lint drift format release upload deploy clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -83,9 +83,10 @@ screenshot: ## Save the screen of the running emulator or attached device under 
 
 test: style lint build test-unit test-e2e ## Every gate CI enforces
 
-test-unit: ## JVM unit tests, no emulator; the release script against fakes of Gradle and Google
+test-unit: ## JVM unit tests, no emulator; the release scripts against fakes of Gradle and Google, and the release notes
 	$(GRADLE) :app:testDebugUnitTest --rerun
 	scripts/release-test.sh
+	scripts/release-notes-test.sh
 
 test-e2e: server-deps ## A movie downloaded from a throwaway server at openapi.yaml's version, resumed and decoded; a replica synced from it
 	scripts/downloads-e2e.sh
@@ -99,8 +100,11 @@ format: ## ktfmt in place
 lint: drift ## Android lint and API client drift
 	$(GRADLE) :app:lintDebug
 
-release: ## CI only: build signed release binaries and send the App Bundle to Google Play
-	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh
+release: ## CI only, on a v* tag: build the signed APK and put its versionCode on Closed testing
+	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh promote
+
+upload: ## CI only, on main: build the signed App Bundle and send it to Internal testing
+	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh upload
 
 deploy: ## Tag origin/main v<version> once CI is green there, and push the tag
 	scripts/cut-release.sh --yes

@@ -92,3 +92,24 @@ jobs:
           docker rm "$id"
       - run: make deps
       - run: make test-e2e
+
+  # Play takes each versionCode once, and it is main's commit count, so only a
+  # push to main uploads, and only after every gate passed.
+  upload:
+    if: github.ref == 'refs/heads/main'
+    needs: [build, test-e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - *gradle-cache
+      - run: make deps
+      - run: make upload
+        env:
+          ANDROID_UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
