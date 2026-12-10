@@ -66,11 +66,29 @@ case "$url" in
     */edits) code=200 answer='{"id":"e1"}' ;;
     *uploadType=media*) code=200 answer='{"versionCode":7}' ;;
     */bundles) code=200 answer="${FAKE_BUNDLES:-{\}}" ;;
+    */tracks/alpha) code=200 answer="${FAKE_TRACK:-}"
+        [ -n "$answer" ] || answer='{"track":"alpha","releases":[{"versionCodes":["5"],"status":"completed"}]}' ;;
     *) code=200 answer='{}' ;;
 esac
 printf '%s\n%s' "$answer" "$code"
 EOF
 chmod +x "$tmp/stack/gradlew" "$tmp/bin/"*
+
+# The stack is a repository whose v<M.m>.<versionCode> tags hold the changelog
+# What's New is read from: (tag, changelog) pairs, oldest first.
+day() { jq -nc --arg date "$1" '{date: $date, changes: $ARGS.positional}' --args "${@:2}"; }
+long() { printf "%${1}s" | tr ' ' "$2"; }
+first="$(day 2026-01-01 First)" second="$(day 2026-02-01 Second)" third="$(day 2026-03-01 "Third a" "Third b")"
+stack_git() { git -C "$tmp/stack" -c user.name=t -c user.email=t@example.com "$@"; }
+git -C "$tmp/stack" init --quiet
+for pair in "v1.20.5|[$first]" "v1.20.7|[$third,$second,$first]" \
+    "v1.20.9|[$(day 2026-04-03 "$(long 240 a)"),$(day 2026-04-02 "$(long 240 b)"),$(day 2026-04-01 "$(long 240 c)"),$(day 2026-03-02 small)]" \
+    "v1.20.11|[$(day 2026-05-01 "$(long 499 x)"),$second]"; do
+    printf '%s\n' "${pair#*|}" > "$tmp/stack/changelog-android.json"
+    stack_git add changelog-android.json
+    stack_git commit --quiet -m "${pair%%|*}"
+    stack_git tag "${pair%%|*}"
+done
 
 account="$(jq -nc --rawfile key "$tmp/key.pem" '{client_email: "ci@example.iam.gserviceaccount.com", private_key: $key}')"
 secrets=(
@@ -114,7 +132,16 @@ POST $edit_url $auth {}"
 upload="POST $api/upload/androidpublisher/v3/$app/e1/bundles?uploadType=media ${auth}Content-Type: application/octet-stream @app/build/outputs/bundle/release/app-release.aab"
 list="GET $edit_url/e1/bundles $auth"
 commit="POST $edit_url/e1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW $auth"
-put() { echo "PUT $edit_url/e1/tracks/$1 $auth {\"releases\":[{\"versionCodes\":[\"7\"],\"status\":\"completed\"}]}"; }
+track="GET $edit_url/e1/tracks/alpha $auth"
+put() { echo "PUT $edit_url/e1/tracks/internal $auth {\"releases\":[{\"versionCodes\":[\"7\"],\"status\":\"completed\"}]}"; }
+put_alpha() {
+    echo "PUT $edit_url/e1/tracks/alpha $auth $(jq -nc --arg text "${1:-$notes}" '{releases: [{versionCodes: ["7"],
+        status: "completed", releaseNotes: [{language: "en-US", text: $text}]}]}')"
+}
+# The days newer than v1.20.5's newest, v1.20.5 being versionCode 5 on Closed testing.
+notes="· Third a
+· Third b
+· Second"
 expect() {
     [ "$(cat "$tmp/log")" = "$1" ] || fail "$2: requests were:
 $(cat "$tmp/log")"
@@ -130,7 +157,7 @@ out="$(MODE=upload release CI=true "${secrets[@]}" GITHUB_REF_NAME=)" || fail "u
 [ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived the upload"
 expect "$head
 $upload
-$(put internal)
+$(put)
 $commit" "upload"
 
 # A tag whose versionCode Play holds promotes it to Closed testing, uploading nothing.
@@ -142,24 +169,57 @@ out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES='{"bundles":[{"versionCode":
 [ "$(cat "$apk")" = apk-bytes ] || fail "the verified APK was not staged"
 [ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived the promotion"
 expect "$head
+$track
 $list
-$(put alpha)
+$(put_alpha)
 $commit" "promote"
 
 # A tag whose versionCode Play lacks sends the bundle once, then promotes it.
 out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES='{"bundles":[{"versionCode":6}]}')" || fail "missing: $out"
 [[ "$out" == *"versionCode 7 is on Google Play's Closed testing track"* ]] || fail "missing said: $out"
 expect "$head
+$track
 $list
 $upload
-$(put alpha)
+$(put_alpha)
 $commit" "missing"
 out="$(release CI=true "${secrets[@]}")" || fail "no bundles: $out"
 expect "$head
+$track
 $list
 $upload
-$(put alpha)
+$(put_alpha)
 $commit" "no bundles on Play"
+
+# What's New takes every day when Closed testing holds nothing yet.
+out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES='{"bundles":[{"versionCode":7}]}' FAKE_TRACK='{"track":"alpha"}')" ||
+    fail "empty track: $out"
+expect "$head
+$track
+$list
+$(put_alpha "$notes
+· First")
+$commit" "empty track"
+
+# Whole days up to Play's 500 characters: an overflowing day ends the text,
+# even when an older day would fit.
+out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES='{"bundles":[{"versionCode":7}]}' GITHUB_REF_NAME=v1.20.9)" ||
+    fail "limit: $out"
+[[ "$(grep '^PUT' "$tmp/log")" == "$(put_alpha "· $(long 240 a)
+· $(long 240 b)")" ]] || fail "limit: requests were:
+$(cat "$tmp/log")"
+
+refused() {
+    local env=("$1") want="$2" label="$3"
+    out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES='{"bundles":[{"versionCode":7}]}' "${env[@]}")" && fail "$label passed"
+    [[ "$out" == *"$want"* ]] || fail "$label: $out"
+    ! grep -q -e '^PUT' -e ':commit' "$tmp/log" || fail "$label reached the track or committed"
+}
+refused GITHUB_REF_NAME=v1.20.11 "the newest day in changelog-android.json, 2026-05-01, is 501 characters; Play allows 500" "an oversized day"
+refused FAKE_TRACK='{"releases":[{"versionCodes":["7"],"status":"completed"}]}' \
+    "changelog-android.json has no entry newer than 2026-03-01, the newest at v1.20.7" "no new entry"
+refused FAKE_TRACK='{"releases":[{"versionCodes":["6"],"status":"completed"}]}' \
+    "Closed testing holds versionCode 6, which no v*.*.6 tag names" "an untagged versionCode"
 
 # The assertion Google checks: RS256 over header.claims by the account's key.
 b64url_decode() {
@@ -180,6 +240,8 @@ printf '%s' "$claims" | b64url_decode | jq -e '.iss == "ci@example.iam.gservicea
 
 out="$(release CI=true "${secrets[@]}" FAKE_FAIL=/tracks/alpha)" && fail "a refused alpha track passed"
 [[ "$out" == *"answered HTTP 403: "*"The caller does not have permission"* ]] || fail "refused alpha: $out"
+out="$(release CI=true "${secrets[@]}" FAKE_FAIL=/tracks/alpha)" && fail "a refused alpha track passed"
+! grep -q '^PUT' "$tmp/log" || fail "a refused track read went on to the track"
 out="$(release CI=true "${secrets[@]}" FAKE_FAIL=:commit)" && fail "a refused commit passed"
 [[ "$out" == *"answered HTTP 403: "*"The caller does not have permission"* ]] || fail "refused commit: $out"
 [ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived a failed release"

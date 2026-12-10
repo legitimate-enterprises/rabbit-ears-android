@@ -4,9 +4,10 @@
 #   release.sh upload   a push to main: builds the signed App Bundle and sends
 #                       it to the Internal testing track.
 #   release.sh promote  a v* tag: builds the signed APK and App Bundle, puts the
-#                       APK's versionCode on the Closed testing track, and sends
-#                       the bundle first only if Play does not hold that
-#                       versionCode. Play takes each versionCode once.
+#                       APK's versionCode on the Closed testing track with
+#                       What's New, and sends the bundle first only if Play does
+#                       not hold that versionCode. Play takes each versionCode
+#                       once.
 #
 # Production is promoted by hand in Play Console.
 #
@@ -89,6 +90,39 @@ call() {
 }
 auth() { printf 'Authorization: Bearer %s\n' "$token"; }
 
+# whats_new <the Closed testing track's JSON>: the changelog days at the tag
+# newer than the newest day at the tag of the versionCode the track holds,
+# newest first, as whole days up to Play's limit. A tag is
+# v<M.m>.<versionCode>.
+whats_new() {
+    local live tag="" old='[]' result
+    live="$(jq -r '[.releases[]? | select(.status == "completed") | .versionCodes[] | tonumber] | max // empty' <<< "$1")"
+    if [ -n "$live" ]; then
+        tag="$(git tag --list "v*.*.$live")"
+        [ -n "$tag" ] && [ "$(wc -l <<< "$tag")" -eq 1 ] ||
+            die "Closed testing holds versionCode $live, which no v*.*.$live tag names"
+        # A tag from before the file existed has no entries.
+        old="$(git show "$tag:changelog-android.json" 2>/dev/null || echo '[]')"
+    fi
+    result="$(git show "$GITHUB_REF_NAME:changelog-android.json" | jq -c --argjson old "$old" --argjson limit 500 '
+        ([$old[].date] | max) as $cutoff
+        | [.[] | select($cutoff == null or .date > $cutoff)] as $newer
+        | reduce ($newer[] | [.changes[] | "· " + .] | join("\n")) as $day ({first: $newer[0].date};
+            if .over then . else
+                ((if .text then .text + "\n" else "" end) + $day) as $grown
+                # A day is whole or absent: an overflowing day ends the text, even if an older day would fit.
+                | if ($grown | length) > $limit then .over = ($grown | length) else .text = $grown end
+            end)
+        | .cutoff = $cutoff')" || die "$GITHUB_REF_NAME has no readable changelog-android.json"
+    if jq -e '.text' <<< "$result" >/dev/null; then
+        jq -r .text <<< "$result"
+    elif jq -e '.first' <<< "$result" >/dev/null; then
+        die "the newest day in changelog-android.json, $(jq -r .first <<< "$result"), is $(jq -r .over <<< "$result") characters; Play allows 500"
+    else
+        die "changelog-android.json has no entry${tag:+ newer than $(jq -r .cutoff <<< "$result"), the newest at $tag}; add an entry"
+    fi
+}
+
 account="$(printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_KEY" | base64 --decode 2>/dev/null)" || true
 email="$(printf '%s' "$account" | jq -er .client_email 2>/dev/null)" ||
     die "GOOGLE_PLAY_SERVICE_ACCOUNT_KEY is not a base64 service account JSON key"
@@ -104,6 +138,11 @@ token="$(call --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:jwt-b
     https://oauth2.googleapis.com/token | jq -er .access_token)"
 
 edit="$(call -H @<(auth) --json '{}' "$edits" | jq -er .id)"
+notes=""
+if [ "$mode" = promote ]; then
+    closed="$(call -H @<(auth) "$edits/$edit/tracks/$track")"
+    notes="$(whats_new "$closed")"
+fi
 # A tag whose main upload never happened sends the bundle once; otherwise the
 # versionCode Play already holds is promoted without a second upload.
 if [ -z "$code" ] || ! call -H @<(auth) "$edits/$edit/bundles" |
@@ -112,7 +151,8 @@ if [ -z "$code" ] || ! call -H @<(auth) "$edits/$edit/bundles" |
         "$uploads/$edit/bundles?uploadType=media" | jq -er .versionCode)"
 fi
 call -H @<(auth) -X PUT \
-    --json "$(jq -nc --arg code "$code" '{releases: [{versionCodes: [$code], status: "completed"}]}')" \
+    --json "$(jq -nc --arg code "$code" --arg notes "$notes" '{releases: [{versionCodes: [$code], status: "completed"}
+        + if $notes == "" then {} else {releaseNotes: [{language: "en-US", text: $notes}]} end]}')" \
     "$edits/$edit/tracks/$track" >/dev/null
 # A release already in review, such as a production promotion made in Play
 # Console, stays in review: the commit fails instead of cancelling it.
