@@ -904,13 +904,7 @@ private fun Episode(item: Item, editions: List<Edition>) {
     val resuming = Editions.resumes(editions, edition, watch)
     val position = watch?.positionMs ?: 0
     val scope = rememberCoroutineScope()
-    val lines =
-        listOfNotNull(
-            credits
-                ?.cast
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { cast -> "Guest stars" to cast.take(4).joinToString(", ") { it.name } },
-        )
+    val lines = emptyList<Pair<String, String>>()
     Page("Back to ${season?.let(Catalog::title) ?: "season"}") {
         item {
             Art(
@@ -1001,6 +995,7 @@ private fun Episode(item: Item, editions: List<Edition>) {
                 DetailLines(lines, media, true, verdict = verdict)
             }
         }
+        item { Cast(credits) }
         item { Crew(credits) }
         c.nextEpisodes(item)
             .takeIf { it.isNotEmpty() }
