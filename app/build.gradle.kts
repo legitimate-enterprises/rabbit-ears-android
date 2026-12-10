@@ -51,7 +51,12 @@ android {
 
     buildTypes {
         debug { signingConfig = null }
-        release { signingConfig = signingConfigs.findByName("upload") }
+        release {
+            signingConfig = signingConfigs.findByName("upload")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
     }
 
     buildFeatures {
