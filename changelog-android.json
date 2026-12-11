@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-11",
+    "changes": [
+      "An episode, a film in a collection and a YouTube video end with the next one and the previous one, in place of Previous and Next in the More menu.",
+      "Continue watching on a phone has a Details button beside Resume, which opens that movie, episode or video.",
+      "Continue watching shows how far you are along the bottom of its picture."
+    ]
+  },
+  {
     "date": "2026-12-10",
     "changes": [
       "A kid's Preferences has Playback alone: Autoplay and the skip lengths.",
