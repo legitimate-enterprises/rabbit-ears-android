@@ -83,7 +83,11 @@ stack_git() { git -C "$tmp/stack" -c user.name=t -c user.email=t@example.com "$@
 git -C "$tmp/stack" init --quiet
 for pair in "v1.20.5|[$first]" "v1.20.7|[$third,$second,$first]" \
     "v1.20.9|[$(day 2026-04-03 "$(long 240 a)"),$(day 2026-04-02 "$(long 240 b)"),$(day 2026-04-01 "$(long 240 c)"),$(day 2026-03-02 small)]" \
-    "v1.20.11|[$(day 2026-05-01 "$(long 499 x)"),$second]"; do
+    "v1.20.11|[$(day 2026-05-01 "$(long 499 x)"),$second]" \
+    "v1.20.13|[$(day 2026-03-01 "Third a" "Third b" "Third c"),$second,$first]" \
+    "v1.20.15|[$(day 2026-04-01 Fourth),$(day 2026-03-01 "Third a" "Third b" "Third c"),$second,$first]" \
+    "v1.20.17|[$(day 2026-03-01 "Third a" "Third b" "$(long 480 z)"),$second,$first]" \
+    "v1.20.19|[$(day 2026-03-01 "Third a" "Third b" "$(long 499 y)"),$second,$first]"; do
     printf '%s\n' "${pair#*|}" > "$tmp/stack/changelog-android.json"
     stack_git add changelog-android.json
     stack_git commit --quiet -m "${pair%%|*}"
@@ -211,16 +215,37 @@ $(cat "$tmp/log")"
 
 refused() {
     local env=("$1") want="$2" label="$3"
-    out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES='{"bundles":[{"versionCode":7}]}' "${env[@]}")" && fail "$label passed"
+    out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES='{"bundles":[{"versionCode":7}]}' "${env[@]}" "${@:4}")" && fail "$label passed"
     [[ "$out" == *"$want"* ]] || fail "$label: $out"
     ! grep -q -e '^PUT' -e ':commit' "$tmp/log" || fail "$label reached the track or committed"
 }
 refused GITHUB_REF_NAME=v1.20.11 "the newest day in changelog-android.json, 2026-05-01, is 501 characters; Play allows 500" "an oversized day"
 refused FAKE_TRACK='{"releases":[{"versionCodes":["7"],"status":"completed"}]}' \
-    "changelog-android.json has no entry newer than 2026-03-01, the newest at v1.20.7" "no new entry"
+    "changelog-android.json has no entry newer than 2026-03-01, the newest at v1.20.7, nor a new note on that day" \
+    "no new entry"
 refused FAKE_TRACK='{"releases":[{"versionCodes":["6"],"status":"completed"}]}' \
     "Closed testing holds versionCode 6, which neither a v*.*.6 tag nor commit 6 of v1.20.7 names" \
     "a versionCode of no tag or commit"
+
+# A second release on the day Closed testing already holds carries that day's
+# notes it lacks, with any newer day above them.
+held7='{"bundles":[{"versionCode":7}]}' track7='{"releases":[{"versionCodes":["7"],"status":"completed"}]}'
+out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES="$held7" FAKE_TRACK="$track7" GITHUB_REF_NAME=v1.20.13)" ||
+    fail "same day: $out"
+[[ "$(grep '^PUT' "$tmp/log")" == "$(put_alpha "· Third c")" ]] || fail "same day: requests were:
+$(cat "$tmp/log")"
+out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES="$held7" FAKE_TRACK="$track7" GITHUB_REF_NAME=v1.20.15)" ||
+    fail "newer day and same day: $out"
+[[ "$(grep '^PUT' "$tmp/log")" == "$(put_alpha "· Fourth
+· Third c")" ]] || fail "newer day and same day: requests were:
+$(cat "$tmp/log")"
+# The limit counts what the release publishes of the day, not the notes Play already shows.
+out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES="$held7" FAKE_TRACK="$track7" GITHUB_REF_NAME=v1.20.17)" ||
+    fail "same day under the limit: $out"
+[[ "$(grep '^PUT' "$tmp/log")" == "$(put_alpha "· $(long 480 z)")" ]] || fail "same day under the limit: requests were:
+$(cat "$tmp/log")"
+refused GITHUB_REF_NAME=v1.20.19 "the newest day in changelog-android.json, 2026-03-01, is 501 characters; Play allows 500" \
+    "an oversized same-day addition" FAKE_TRACK="$track7"
 
 # A versionCode promoted by hand has no tag; it is the count of its commit, the
 # first here, whose newest day is 2026-01-01.

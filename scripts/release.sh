@@ -92,6 +92,7 @@ auth() { printf 'Authorization: Bearer %s\n' "$token"; }
 
 # whats_new <the Closed testing track's JSON>: the changelog days at the tag
 # newer than the newest day at the tag of the versionCode the track holds,
+# plus that day's notes the held tag lacks (a second release on one day),
 # newest first, as whole days up to Play's limit. A tag is
 # v<M.m>.<versionCode>; a versionCode promoted by hand in Play Console has no
 # tag, and is read at the commit it counts, its `git rev-list --count`.
@@ -112,7 +113,10 @@ whats_new() {
     fi
     result="$(git show "$GITHUB_REF_NAME:changelog-android.json" | jq -c --argjson old "$old" --argjson limit 500 '
         ([$old[].date] | max) as $cutoff
-        | [.[] | select($cutoff == null or .date > $cutoff)] as $newer
+        | [$old[] | select(.date == $cutoff) | .changes[]] as $seen
+        | [.[] | select($cutoff == null or .date >= $cutoff)
+            | if .date == $cutoff then .changes -= $seen else . end
+            | select(.changes | length > 0)] as $newer
         | reduce ($newer[] | [.changes[] | "· " + .] | join("\n")) as $day ({first: $newer[0].date};
             if .over then . else
                 ((if .text then .text + "\n" else "" end) + $day) as $grown
@@ -125,7 +129,7 @@ whats_new() {
     elif jq -e '.first' <<< "$result" >/dev/null; then
         die "the newest day in changelog-android.json, $(jq -r .first <<< "$result"), is $(jq -r .over <<< "$result") characters; Play allows 500"
     else
-        die "changelog-android.json has no entry${tag:+ newer than $(jq -r .cutoff <<< "$result"), the newest at $tag}; add an entry"
+        die "changelog-android.json has no entry${tag:+ newer than $(jq -r .cutoff <<< "$result"), the newest at $tag, nor a new note on that day}; add an entry"
     fi
 }
 
