@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-10",
+    "changes": [
+      "A kid's Preferences has Playback alone: Autoplay and the skip lengths.",
+      "Share a Profile asks for the email of an adult in the other household.",
+      "A movie with more than one audio track offers the pick of the one to play again, in its More menu."
+    ]
+  },
+  {
     "date": "2026-12-09",
     "changes": [
       "Movies and TV have a For filter, Anyone, Adults, Everyone or Kids, in place of the Kids filter, and it combines with Genre.",
