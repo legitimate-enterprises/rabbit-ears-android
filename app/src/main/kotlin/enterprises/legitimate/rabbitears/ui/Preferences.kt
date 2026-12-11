@@ -71,10 +71,9 @@ enum class PreferenceSection(val title: String) {
         get() = if (this == Friends) Route.Friends else Route.Preferences(this)
 
     companion object {
-        /** Downloads shows where the device keeps them; Household shows to adults only. */
-        fun shown(downloads: Boolean, kid: Boolean) = entries.filter {
-            (it != Downloads || downloads) && (it != Household || !kid)
-        }
+        /** A kid sets only their own playback; Downloads shows where the device keeps them. */
+        fun shown(downloads: Boolean, kid: Boolean) =
+            if (kid) listOf(Playback) else entries.filter { it != Downloads || downloads }
     }
 }
 
@@ -156,11 +155,12 @@ private fun Sections() {
             Avatar(profile, 56.dp)
             Column {
                 Text(profile.name, style = MaterialTheme.typography.titleMedium)
-                if (profile.avatarUrl == null) Text("Color", color = Palette.secondary)
+                if (profile.avatarUrl == null && !app.isKid)
+                    Text("Color", color = Palette.secondary)
             }
         }
         // A Gravatar stands in for the color, which stays stored as it is.
-        if (profile.avatarUrl == null)
+        if (profile.avatarUrl == null && !app.isKid)
             Swatches(profile.color) {
                 scope.launch { error = failure { app.setPreferences(profile, it, null) } }
             }
@@ -225,15 +225,16 @@ private fun Sections() {
                 }
             }
         }
-        Column {
-            LinkRow(
-                "What’s new",
-                null,
-                { Text(BuildConfig.VERSION_NAME, color = Palette.secondary) },
-            ) {
-                nav.open(Route.WhatsNew)
+        if (!app.isKid)
+            Column {
+                LinkRow(
+                    "What’s new",
+                    null,
+                    { Text(BuildConfig.VERSION_NAME, color = Palette.secondary) },
+                ) {
+                    nav.open(Route.WhatsNew)
+                }
             }
-        }
     }
 }
 

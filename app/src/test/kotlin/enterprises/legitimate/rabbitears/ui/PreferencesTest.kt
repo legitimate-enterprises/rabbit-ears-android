@@ -26,11 +26,9 @@ class PreferencesTest {
     }
 
     @Test
-    fun aKidNeverSeesHousehold() {
-        assertEquals(
-            listOf(Browsing, Playback, Downloads, ThisPhone, Friends, Account),
-            PreferenceSection.shown(downloads = true, kid = true),
-        )
+    fun aKidSeesPlaybackAlone() {
+        assertEquals(listOf(Playback), PreferenceSection.shown(downloads = true, kid = true))
+        assertEquals(listOf(Playback), PreferenceSection.shown(downloads = false, kid = true))
     }
 
     @Test
