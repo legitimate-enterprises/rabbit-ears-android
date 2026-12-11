@@ -487,7 +487,7 @@ private fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp,
             .windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
     ) {
         when (route) {
-            is Route.Details -> Details(route.id)
+            is Route.Details -> key(route.id) { Details(route.id) }
             Route.Search -> Search()
             Route.YouTubeSearch -> YouTubeSearch()
             is Route.Person -> PersonScreen(route.id)
@@ -497,7 +497,7 @@ private fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp,
             is Route.Collection -> CollectionScreen(route.id)
             is Route.Occasion -> OccasionScreen(route.occasion)
             is Route.Channel -> ChannelScreen(route.id)
-            is Route.Video -> VideoScreen(route.id)
+            is Route.Video -> key(route.id) { VideoScreen(route.id) }
             is Route.Station -> StationScreen(route.id)
             is Route.StationEditor -> StationEditor(route.stationId)
             is Route.Preferences -> Preferences(route.section)

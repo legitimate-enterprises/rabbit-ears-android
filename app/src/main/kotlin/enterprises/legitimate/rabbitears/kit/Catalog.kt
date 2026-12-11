@@ -118,13 +118,6 @@ class Catalog(
         }
     }
 
-    /** The episode page's Up next: the two episodes after [episode] in its show's order. */
-    fun nextEpisodes(episode: Item): List<Item> {
-        val all = show(episode)?.let { episodes(it.id) }.orEmpty()
-        val at = all.indexOfFirst { it.id == episode.id }
-        return if (at < 0) emptyList() else all.drop(at + 1).take(2)
-    }
-
     fun isWatched(id: String) = watch[id]?.watched == true
 
     /** A movie or episode by its own state, a show or season by its episodes'. */
@@ -381,3 +374,7 @@ class Catalog(
                 .thenBy { title(it) }
     }
 }
+
+/** A details page's bottom sections, next first, one title each; none for a side with no title. */
+fun <T> neighborSections(kind: String, previous: T?, next: T?): List<Pair<String, T>> =
+    listOfNotNull(next?.let { "Next $kind" to it }, previous?.let { "Previous $kind" to it })

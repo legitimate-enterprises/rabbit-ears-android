@@ -310,11 +310,16 @@ private fun VideoTile(
     video: YouTubeVideo,
     channel: Boolean,
     selection: Selection? = null,
+    replace: Boolean = false,
     changed: () -> Unit,
 ) {
     val nav = LocalNav.current
     val progress = video.resumeProgress()
-    Hold(Held.Video(video, changed), selection, { nav.open(Route.Video(video.id)) }) { gesture ->
+    val show = {
+        val route = Route.Video(video.id)
+        if (replace) nav.replace(route) else nav.open(route)
+    }
+    Hold(Held.Video(video, changed), selection, show) { gesture ->
         Column(gesture.dimmedOffline(video.id)) {
             Art(
                 video.posterUrl,
@@ -458,6 +463,15 @@ fun VideoScreen(id: String) {
             val channel = video?.channelId ?: return@produceState
             value = model.channel(channel)?.videos.orEmpty().filter { it.id != id }.take(MORE)
         }
+    val around by
+        produceState<Pair<YouTubeVideo?, YouTubeVideo?>>(
+            null to null,
+            id,
+            version,
+            nav.app.live.watched,
+        ) {
+            value = model.neighbors(id)
+        }
     val uri = LocalUriHandler.current
     androidx.compose.foundation.lazy.LazyColumn(
         Modifier.fillMaxSize(),
@@ -575,6 +589,11 @@ fun VideoScreen(id: String) {
         item {
             Strip("More from ${v.channelTitle}", more) {
                 Box(Modifier.width(170.dp)) { VideoTile(it, channel = false) { version++ } }
+            }
+        }
+        neighborItems("video", around.first, around.second) {
+            Box(Modifier.width(170.dp)) {
+                VideoTile(it, channel = false, replace = true) { version++ }
             }
         }
     }

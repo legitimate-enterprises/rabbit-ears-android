@@ -131,14 +131,6 @@ class CatalogTest {
     }
 
     @Test
-    fun upNextIsTheTwoEpisodesAfterAcrossSeasonsAndNoneAfterTheLast() {
-        val c = catalog()
-        assertEquals(listOf("201", "202"), c.nextEpisodes(c.item("102")!!).map { it.id })
-        assertEquals(listOf("301"), c.nextEpisodes(c.item("202")!!).map { it.id })
-        assertTrue(c.nextEpisodes(c.item("301")!!).isEmpty())
-    }
-
-    @Test
     fun resumesTheEpisodeInProgressElseTheOneAfterTheLatestWatched() {
         assertEquals("101", catalog().resumeTarget("10")?.id)
         assertEquals(

@@ -124,6 +124,21 @@ class YouTubeModel(
         )
     }
 
+    /** The videos of its channel published just before and just after [id]. */
+    suspend fun neighbors(id: String): Pair<YouTubeVideo?, YouTubeVideo?> =
+        read { db, me ->
+            val (previous, next) = ReplicaRows.neighbors(db, CHANNEL_VIDEOS, VIDEO_ORDER, id, me)
+            fun video(of: String) =
+                YouTubeRows.videos(
+                        db,
+                        me,
+                        YouTubeRows.VideoFilter(id = of, audience = YouTubeRows.Audience.Open),
+                    )
+                    .first
+                    .firstOrNull()
+            previous?.let(::video) to next?.let(::video)
+        } ?: (null to null)
+
     /** Who the channel is for, any adult's to set; false when it was refused. */
     suspend fun setAudience(channelId: String, audience: Audience): Boolean = call {
         queue.setAudience(audience, channelId, profileId)

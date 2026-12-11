@@ -74,6 +74,7 @@ import enterprises.legitimate.rabbitears.kit.PlaylistRun
 import enterprises.legitimate.rabbitears.kit.Subline
 import enterprises.legitimate.rabbitears.kit.formatLine
 import enterprises.legitimate.rabbitears.kit.mergeCrew
+import enterprises.legitimate.rabbitears.kit.neighborSections
 import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.kit.playable
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -139,6 +140,23 @@ private fun LazyListScope.occasionStrips(rows: List<OccasionShelf>, width: @Comp
                     Modifier.width(width()),
                     kind = placeholderKind(it.kind.value),
                 )
+            }
+        }
+    }
+}
+
+/** The "Next <kind>" and "Previous <kind>" sections that end a video's details page. */
+internal fun <T> LazyListScope.neighborItems(
+    kind: String,
+    previous: T?,
+    next: T?,
+    card: @Composable (T) -> Unit,
+) {
+    neighborSections(kind, previous, next).forEach { (title, neighbor) ->
+        item {
+            Column(Modifier.widthIn(max = 720.dp)) {
+                SectionTitle(title, Modifier.padding(bottom = 6.dp))
+                card(neighbor)
             }
         }
     }
@@ -330,20 +348,6 @@ private fun WatchedAction(item: Item) {
     WatchedButton(nav.catalog.catalog.status(item)) {
         scope.launch { nav.catalog.setWatched(it, item) }
     }
-}
-
-/** Previous and Next, each only when that neighbor exists, opening it in place of this page. */
-@Composable
-private fun NeighborEntries(related: ItemRelated?, episode: Boolean, close: () -> Unit) {
-    val nav = LocalNav.current
-    listOfNotNull(related?.previous?.let { "Previous" to it }, related?.next?.let { "Next" to it })
-        .forEach { (word, neighbor) ->
-            val name = if (episode) Format.episodeCode(neighbor) else Catalog.title(neighbor)
-            MenuAction("$word: $name") {
-                close()
-                nav.replace(Route.Details(neighbor.id))
-            }
-        }
 }
 
 /** The editions, the one in use checked; a pick closes the menu. */
@@ -602,7 +606,6 @@ private fun Movie(item: Item, editions: List<Edition>) {
                                 EditionEntries(editions, edition, close) { picked = it.id }
                             media?.let { AudioEntries(it, audio, close) { t -> audio = t.id } }
                             together?.let { TogetherEntry(it, close) }
-                            NeighborEntries(related, episode = false, close)
                         },
                     )
                 }
@@ -663,6 +666,15 @@ private fun Movie(item: Item, editions: List<Edition>) {
         item { Crew(credits) }
         item { MovieCollections(inCollections, if (Wide) 112.dp else 84.dp) }
         if (!wide) item { DetailLines(lines, media, false, verdict = verdict, audio = audio) }
+        neighborItems("film", related?.previous, related?.next) {
+            PosterTile(
+                it,
+                c.caption(it),
+                { nav.replace(Route.Details(it.id)) },
+                Modifier.width(if (Wide) 112.dp else 84.dp),
+                kind = PlaceholderKind.Movie,
+            )
+        }
     }
 }
 
@@ -849,10 +861,14 @@ private fun Season(item: Item) {
 }
 
 @Composable
-private fun EpisodeRow(item: Item, current: Boolean, wide: Boolean) {
+private fun EpisodeRow(item: Item, current: Boolean, wide: Boolean, replace: Boolean = false) {
     val nav = LocalNav.current
     val c = nav.catalog.catalog
-    Hold(Held.Title(item), null, { nav.open(Route.Details(item.id)) }) { gesture ->
+    val show = {
+        val route = Route.Details(item.id)
+        if (replace) nav.replace(route) else nav.open(route)
+    }
+    Hold(Held.Title(item), null, show) { gesture ->
         Row(
             Modifier.fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
@@ -1024,7 +1040,6 @@ private fun Episode(item: Item, editions: List<Edition>) {
                             if (choosing)
                                 EditionEntries(editions, edition, close) { picked = it.id }
                             together?.let { TogetherEntry(it, close) }
-                            NeighborEntries(related, episode = true, close)
                         },
                     )
                 }
@@ -1034,15 +1049,8 @@ private fun Episode(item: Item, editions: List<Edition>) {
         }
         item { Cast(credits) }
         item { Crew(credits) }
-        c.nextEpisodes(item)
-            .takeIf { it.isNotEmpty() }
-            ?.let { next ->
-                item {
-                    Column(Modifier.widthIn(max = 720.dp)) {
-                        SectionTitle("Next episode", Modifier.padding(bottom = 6.dp))
-                        next.forEach { EpisodeRow(it, current = false, wide = Wide) }
-                    }
-                }
-            }
+        neighborItems("episode", related?.previous, related?.next) {
+            EpisodeRow(it, current = false, wide = Wide, replace = true)
+        }
     }
 }
