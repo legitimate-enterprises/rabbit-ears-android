@@ -60,6 +60,9 @@ class WatchTogetherModel(
         private set
 
     private var output: VideoOutput? = null
+
+    /** Whether the stream in play is a transcode, read at each correction as quality can change. */
+    private var transcoding: () -> Boolean = { false }
     private var startRequested = false
     private var bestTrip = Long.MAX_VALUE
     // The latest round trip of a request that was not held, reported so the server leads no
@@ -236,8 +239,9 @@ class WatchTogetherModel(
     }
 
     /** The player this device shows; it is brought to the shared state at once. */
-    fun attach(output: VideoOutput) {
+    fun attach(output: VideoOutput, transcoding: () -> Boolean = { false }) {
         this.output = output
+        this.transcoding = transcoding
         current?.let(::follow)
     }
 
@@ -353,7 +357,8 @@ class WatchTogetherModel(
         if (now() < dueAt + if (force) 0L else SETTLE_MS) return
         if (!force && (!c.playing || output.isPaused)) return
         val shared = sharedPositionMs()
-        if (abs(output.positionMs - shared) <= DRIFT_MS) return
+        if (abs(output.positionMs - shared) <= if (transcoding()) TRANSCODE_DRIFT_MS else DRIFT_MS)
+            return
         output.seek(shared)
         dueAt = now()
     }
@@ -384,6 +389,8 @@ class WatchTogetherModel(
     companion object {
         /** A playing player this far from the shared position seeks to it. */
         const val DRIFT_MS = 500L
+        /** A transcode's seek flushes its buffer and can restart the encoder, so it drifts more. */
+        const val TRANSCODE_DRIFT_MS = 3_000L
         /** Quick answers sampled for the clock before polls are held. */
         const val SAMPLES = 3
         /** A held poll answered unchanged after at least this long ran out its hold. */

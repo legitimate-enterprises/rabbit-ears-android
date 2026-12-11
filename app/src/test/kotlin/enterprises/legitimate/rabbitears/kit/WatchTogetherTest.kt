@@ -255,6 +255,24 @@ class WatchTogetherTest {
     }
 
     @Test
+    fun aTranscodeToleratesThreeSecondsOfDriftAndADirectPlayHalfASecond() = runBlocking {
+        server.on(
+            "GET /watch-together",
+            body = Json.page(together(helga, mary, playing = true, position = 60_000)),
+        )
+        model.refresh()
+        val transcode = Output().apply { positionMs = 58_000 }
+        model.attach(transcode) { true }
+        assertTrue(transcode.seeks.isEmpty())
+        transcode.positionMs = 64_000
+        model.attach(transcode) { true }
+        assertEquals(listOf(60_000L), transcode.seeks)
+        val direct = Output().apply { positionMs = 59_000 }
+        model.attach(direct) { false }
+        assertEquals(listOf(60_000L), direct.seeks)
+    }
+
+    @Test
     fun aLobbyLeavesThePlayerAlone() = runBlocking {
         server.on("POST /watch-together", 201, together(mary, started = false))
         model.open()

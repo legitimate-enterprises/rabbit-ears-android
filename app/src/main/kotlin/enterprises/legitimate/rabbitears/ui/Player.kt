@@ -204,7 +204,14 @@ private fun PlayerScreen(route: Route.Player) {
     val together = nav.together(route.itemId)
     val synced = together?.inSync == true
     val ready = model.stream != null
-    LaunchedEffect(synced, ready) { if (synced && ready) together?.attach(output) }
+    LaunchedEffect(synced, ready) {
+        if (synced && ready)
+            together?.attach(output) {
+                model.stream?.entry?.verdict.let {
+                    it == Verdict.video_transcode || it == Verdict.audio_transcode
+                }
+            }
+    }
     LaunchedEffect(synced) { if (synced) together?.run() }
     DisposableEffect(together) {
         together?.onLeft = { nav.app.live.notice = it }
