@@ -334,6 +334,7 @@ private fun ShareProfile(model: FriendsModel, close: () -> Unit) {
         picked != null,
         { email -> picked?.let { model.offer(it, email) } },
         close,
+        "Email of an adult in the other household",
     ) {
         Column(Modifier.selectableGroup()) {
             model.offerable.forEach { profile ->
@@ -358,6 +359,7 @@ private fun EmailSheet(
     ready: Boolean,
     send: suspend (String) -> String?,
     close: () -> Unit,
+    label: String = "Email",
     above: @Composable () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -378,7 +380,7 @@ private fun EmailSheet(
                     error = null
                 },
                 Modifier.fillMaxWidth(),
-                label = { Text("Email") },
+                label = { Text(label) },
                 placeholder = { Text("name@example.com") },
                 singleLine = true,
                 keyboardOptions =
