@@ -1,5 +1,7 @@
 package enterprises.legitimate.rabbitears.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,12 +33,20 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +56,8 @@ import enterprises.legitimate.rabbitears.api.apis.TogetherApi.ScopeLeaveWatchTog
 import enterprises.legitimate.rabbitears.api.models.WatchTogether
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherKind
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherMember
+import enterprises.legitimate.rabbitears.kit.HoldMark
+import enterprises.legitimate.rabbitears.kit.HoldRow
 import enterprises.legitimate.rabbitears.kit.WatchTogetherModel
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -260,5 +274,64 @@ fun SyncChip(label: String, onLeave: () -> Unit) {
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
         )
+    }
+}
+
+/**
+ * Over the paused player while a hold lasts: who is yet to be ready. With [finishing] every row is
+ * ticked and the card fades out over the ticks' time. It takes no touches, so the controls beneath
+ * stay usable.
+ */
+@Composable
+fun WaitingForEveryone(rows: List<HoldRow>, finishing: Boolean, modifier: Modifier = Modifier) {
+    val shown by
+        animateFloatAsState(
+            if (finishing) 0f else 1f,
+            tween(WatchTogetherModel.READY_TICKED_MS.toInt()),
+            label = "waiting",
+        )
+    Box(
+        modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = shown }
+            .background(Color.Black.copy(alpha = 0.6f)),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            Modifier.padding(top = 72.dp, start = 24.dp, end = 24.dp)
+                .widthIn(max = 380.dp)
+                .background(Palette.raised, RoundedCornerShape(20.dp))
+                .padding(20.dp),
+        ) {
+            Text("Waiting for everyone", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Playback starts when everyone is ready.",
+                Modifier.padding(top = 4.dp, bottom = 12.dp),
+                color = Palette.secondary,
+                fontSize = 14.sp,
+            )
+            rows.forEach { row ->
+                Row(
+                    Modifier.height(32.dp).alpha(if (row.dimmed) 0.45f else 1f).semantics(true) {},
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LaunchMark(
+                        spinning = row.mark == HoldMark.Spinner,
+                        done = row.mark == HoldMark.Ready,
+                        diameter = 20.dp,
+                    )
+                    Text(
+                        buildAnnotatedString {
+                            append(row.name)
+                            withStyle(SpanStyle(color = Palette.dim)) { append(" ${row.details}") }
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontSize = 15.sp,
+                    )
+                }
+            }
+        }
     }
 }

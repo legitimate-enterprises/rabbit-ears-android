@@ -417,6 +417,25 @@ class PlayerModelTest {
     }
 
     @Test
+    fun aSyncJumpIsReportedWithItsDrift() = runBlocking {
+        started()
+        server.on("POST /playback/sessions/7/events", body = update("continue", stream()))
+        model.syncJumped(61_000, -1_500)
+        val body = server.called("POST /playback/sessions/7/events").single().body
+        assertTrue(body.contains(""""kind":"sync_jump""""))
+        assertTrue(body.contains(""""positionMs":61000"""))
+        assertTrue(body.contains(""""driftMs":-1500"""))
+    }
+
+    @Test
+    fun aStartAskedNotToPlayLoadsPaused() = runBlocking {
+        server.on("POST /playback/sessions", 201, stream())
+        model.start(startMs = 30_000, play = false)
+        assertEquals(1, output.loads.size)
+        assertTrue(output.isPaused)
+    }
+
+    @Test
     fun telemetryNamesARungOnlyWhenBothAreKnown() {
         val plain = Telemetry.sample(-1, 2_000, 0, 1080, -1)
         assertNull(plain.rungHeight)

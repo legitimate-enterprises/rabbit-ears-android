@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -221,14 +222,14 @@ private fun LaunchList(steps: LaunchSteps) {
 
 /** A row's mark: a ring, a spinner over it while it is the current row, a tick once done. */
 @Composable
-private fun LaunchMark(spinning: Boolean, done: Boolean) {
+internal fun LaunchMark(spinning: Boolean, done: Boolean, diameter: Dp = 16.dp) {
     val spin by
         animateFloatAsState(if (spinning) 1f else 0f, tween(LaunchPace.SLIDE), label = "spin")
     val tick by animateFloatAsState(if (done) 1f else 0f, tween(LaunchPace.SLIDE), label = "tick")
     val turn by
         rememberInfiniteTransition("spinner")
             .animateFloat(0f, 360f, infiniteRepeatable(tween(800, easing = LinearEasing)), "turn")
-    Canvas(Modifier.size(16.dp)) {
+    Canvas(Modifier.size(diameter)) {
         val line = 1.5.dp.toPx()
         drawCircle(Palette.tonal, style = Stroke(line))
         if (spin > 0f)

@@ -67,6 +67,7 @@ class WatchTogetherTest {
         effectiveAt: Long = 1_000_000,
         serverTime: Long = 1_000_000,
         endedBy: String? = null,
+        hold: String? = null,
     ) =
         """{"id":"5","itemId":"101","kind":"movie","title":"Dune","status":"$status",""" +
             """"started":$started,"members":[${members.joinToString(",")}],""" +
@@ -75,7 +76,26 @@ class WatchTogetherTest {
             """"serverTimeMs":$serverTime,"effectiveAtMs":$effectiveAt,"effectivePositionMs":$position""" +
             (pausedBy?.let { ""","pausedById":"$it","pausedByName":"Helga"""" } ?: "") +
             (endedBy?.let { ""","endedById":"$it","endedByName":"Helga"""" } ?: "") +
+            (hold?.let { ""","hold":$it""" } ?: "") +
             "}"
+
+    private fun hold(vararg devices: String, id: String = "h1", position: Long = 30_000) =
+        """{"id":"$id","positionMs":$position,"devices":[${devices.joinToString(",")}]}"""
+
+    private fun row(
+        account: String,
+        name: String,
+        status: String,
+        here: Boolean = false,
+        device: String? = null,
+    ) =
+        """{"accountId":"$account","name":"$name","status":"$status","thisDevice":$here""" +
+            (device?.let { ""","deviceName":"$it"""" } ?: "") +
+            "}"
+
+    private val sent = { path: String -> server.called("PUT /watch-together/5/$path") }
+
+    private fun reports() = sent("readiness").map { it.body }
 
     @Test
     fun someoneElsesOpenOneOffersJoinWithNoCountdown() = runBlocking {
@@ -365,7 +385,7 @@ class WatchTogetherTest {
         assertEquals(60_000L, model.offsetMs)
         model.poll(held = true)
         assertEquals(
-            listOf(null, "after=2&rttMs=0"),
+            listOf("waits=true", "after=2&rttMs=0&waits=true"),
             server.called("GET /watch-together/5").map { it.query },
         )
     }
@@ -382,11 +402,15 @@ class WatchTogetherTest {
         model.poll(held = true)
         model.play()
         assertEquals(
-            listOf(null, "rttMs=0"),
+            listOf("waits=true", "rttMs=0&waits=true"),
             server.called("PUT /watch-together/5/state").map { it.query },
         )
         assertEquals(
-            listOf("after=2&rttMs=0", "rttMs=0", "after=2&rttMs=0"),
+            listOf(
+                "after=2&rttMs=0&waits=true",
+                "rttMs=0&waits=true",
+                "after=2&rttMs=0&waits=true",
+            ),
             server.called("GET /watch-together/5").map { it.query },
         )
     }
@@ -423,6 +447,256 @@ class WatchTogetherTest {
         assertTrue(output.isPaused)
         assertTrue(server.called("PUT /watch-together/5/state").single().body.contains("8000"))
         assertEquals(listOf(Triple(false, 8_000L, 1_000L)), output.scheduled)
+    }
+
+    private fun lobbyWithAHold(position: Long = 30_000, vararg devices: String) =
+        together(
+            helga,
+            mary,
+            started = false,
+            position = position,
+            version = 2,
+            hold =
+                hold(
+                    *devices.ifEmpty {
+                        arrayOf(
+                            row("1", "Helga", "ready"),
+                            row("2", "Mary", "opening", here = true),
+                        )
+                    },
+                    position = position,
+                ),
+        )
+
+    @Test
+    fun aJoinAsksToBeWaitedFor() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(open("5", helga)))
+        model.refresh()
+        server.on("POST /watch-together/5/join", body = together(helga, mary))
+        model.join()
+        assertEquals("waits=true", server.called("POST /watch-together/5/join").single().query)
+        server.on("GET /watch-together", body = Json.page(open("5", helga)))
+        val banner = WatchTogetherInvites(server.api()).also { it.refresh() }
+        banner.join(banner.banner!!)
+        assertEquals("waits=true", server.called("POST /watch-together/5/join").last().query)
+    }
+
+    @Test
+    fun aHoldOpensThePlayerOnceAtItsPositionEvenFromTheLobby() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary, started = false)))
+        model.refresh()
+        val starts = mutableListOf<Long>()
+        model.onStart = { starts += it }
+        server.on("GET /watch-together/5", body = lobbyWithAHold())
+        model.poll()
+        model.poll()
+        assertEquals(listOf(30_000L), starts)
+        assertFalse("a hold from the lobby is not the lobby", model.lobby)
+    }
+
+    @Test
+    fun theAttachedPlayerPausesAndHoldsTheExactFrameEvenOnATranscode() = runBlocking {
+        server.on(
+            "GET /watch-together",
+            body = Json.page(together(helga, mary, playing = true, position = 60_000)),
+        )
+        model.refresh()
+        server.on("PUT /watch-together/5/readiness", body = lobbyWithAHold(90_000))
+        val output =
+            Output().apply {
+                positionMs = 60_000
+                isPaused = false
+            }
+        model.attach(output) { true }
+        server.on("GET /watch-together/5", body = lobbyWithAHold(90_000))
+        model.poll()
+        assertTrue(output.isPaused)
+        assertEquals(listOf(90_000L), output.seeks)
+        output.positionMs = 90_030
+        model.tick()
+        assertEquals("within a frame stays", listOf(90_000L), output.seeks)
+        output.positionMs = 90_100
+        model.tick()
+        assertEquals(listOf(90_000L, 90_000L), output.seeks)
+    }
+
+    @Test
+    fun aPlayerBufferingOnTheWrongPositionIsSoughtOncePerHoldNotWhileItLoads() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary)))
+        model.refresh()
+        server.on("PUT /watch-together/5/readiness", body = lobbyWithAHold(90_000))
+        val output = Output().apply { isBuffering = true }
+        model.attach(output)
+        server.on("GET /watch-together/5", body = lobbyWithAHold(90_000))
+        model.poll()
+        assertEquals(listOf(90_000L), output.seeks)
+        output.positionMs = 1_000
+        model.tick()
+        assertEquals("still loading: not asked again", listOf(90_000L), output.seeks)
+    }
+
+    @Test
+    fun readinessIsReportedOnFirstSightAndOnEveryChange() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(lobbyWithAHold()))
+        model.refresh()
+        server.on("PUT /watch-together/5/readiness", body = lobbyWithAHold())
+        model.tick()
+        model.tick()
+        model.opened()
+        model.tick()
+        val output = Output().apply { isBuffering = true }
+        model.attach(output)
+        model.tick()
+        output.isBuffering = false
+        model.tick()
+        model.tick()
+        server.on(
+            "GET /watch-together/5",
+            body =
+                lobbyWithAHold(70_000, row("2", "Mary", "ready", here = true)).replace("h1", "h2"),
+        )
+        model.poll()
+        model.tick()
+        assertEquals(
+            listOf("opening", "starting", "buffering", "ready").map {
+                """{"holdId":"h1","status":"$it"}"""
+            } + """{"holdId":"h2","status":"ready"}""",
+            reports(),
+        )
+    }
+
+    @Test
+    fun noHoldNoReport() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary)))
+        model.refresh()
+        model.tick()
+        assertTrue(reports().isEmpty())
+    }
+
+    @Test
+    fun theOverlayShowsOnlyAfterASecondAndVanishesAtOnceOnACancel() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary)))
+        model.refresh()
+        server.on("PUT /watch-together/5/readiness", body = lobbyWithAHold())
+        server.on("GET /watch-together/5", body = lobbyWithAHold())
+        model.poll()
+        model.tick()
+        clock += 1_000
+        model.tick()
+        assertFalse(model.waiting)
+        clock += 1
+        model.tick()
+        assertTrue(model.waiting)
+        server.on(
+            "GET /watch-together/5",
+            body = together(helga, mary, version = 3, position = 30_000),
+        )
+        model.poll()
+        assertFalse(model.waiting)
+    }
+
+    @Test
+    fun theOverlayNamesTheProfileAndDeviceAndDimsWhatIsNotResponding() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary)))
+        model.refresh()
+        server.on(
+            "GET /watch-together/5",
+            body =
+                lobbyWithAHold(
+                    30_000,
+                    row("1", "Helga", "ready"),
+                    row("2", "Mary", "opening", here = true, device = "Pixel"),
+                    row("2", "Mary", "starting", device = "iPad"),
+                    row("3", "Jason", "buffering"),
+                    row("4", "Wren", "not_responding"),
+                ),
+        )
+        model.poll()
+        assertEquals(
+            listOf(
+                HoldRow("Helga", "(ready)", HoldMark.Ready, false),
+                HoldRow("Mary · Pixel", "(opening the player)", HoldMark.Ring, false),
+                HoldRow("Mary · iPad", "(starting the stream)", HoldMark.Spinner, false),
+                HoldRow("Jason", "(buffering)", HoldMark.Spinner, false),
+                HoldRow("Wren", "(not responding)", HoldMark.Ring, true),
+            ),
+            model.holdRows,
+        )
+    }
+
+    @Test
+    fun everyoneReadyTicksTheRowsForHalfASecondThenClearsAndAQuickHoldNeverShows() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary)))
+        model.refresh()
+        server.on("PUT /watch-together/5/readiness", body = lobbyWithAHold())
+        server.on("GET /watch-together/5", body = lobbyWithAHold())
+        model.poll()
+        server.on(
+            "GET /watch-together/5",
+            body = together(helga, mary, playing = true, position = 30_000, version = 3),
+        )
+        model.poll()
+        model.tick()
+        assertFalse("under a second: never shown", model.waiting)
+        server.on(
+            "GET /watch-together/5",
+            body =
+                lobbyWithAHold(40_000)
+                    .replace("h1", "h2")
+                    .replace(""""version":2""", """"version":4"""),
+        )
+        model.poll()
+        clock += 1_500
+        model.tick()
+        assertTrue(model.waiting)
+        server.on(
+            "GET /watch-together/5",
+            body = together(helga, mary, playing = true, position = 40_000, version = 5),
+        )
+        model.poll()
+        assertTrue(model.waiting)
+        assertTrue(model.holdRows.all { it.mark == HoldMark.Ready && it.details == "(ready)" })
+        clock += 499
+        model.tick()
+        assertTrue(model.waiting)
+        clock += 1
+        model.tick()
+        assertFalse(model.waiting)
+    }
+
+    @Test
+    fun pausingDuringAHoldCancelsItAndASeekSendsAPlay() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary)))
+        model.refresh()
+        val output = Output().apply { positionMs = 30_000 }
+        model.attach(output)
+        server.on("GET /watch-together/5", body = lobbyWithAHold())
+        model.poll()
+        server.on("PUT /watch-together/5/state", body = lobbyWithAHold())
+        model.pause()
+        model.seek(40_000)
+        val bodies = sent("state").map { it.body }
+        assertTrue(bodies[0].contains(""""playing":false"""))
+        assertTrue(bodies[1].contains(""""playing":true"""))
+        assertTrue(bodies[1].contains("40000"))
+    }
+
+    @Test
+    fun aCorrectingJumpIsReportedWithItsDriftAndHoldingAPositionIsNot() = runBlocking {
+        val jumps = mutableListOf<Pair<Long, Long>>()
+        model.onJump = { to, drift -> jumps += to to drift }
+        server.on(
+            "GET /watch-together",
+            body = Json.page(together(helga, mary, playing = true, position = 60_000)),
+        )
+        model.refresh()
+        model.attach(Output().apply { positionMs = 64_000 }) { false }
+        model.attach(Output().apply { positionMs = 59_000 }) { false }
+        assertEquals(listOf(60_000L to 4_000L, 60_000L to -1_000L), jumps)
+        server.on("PUT /watch-together/5/readiness", body = lobbyWithAHold(90_000))
+        server.on("GET /watch-together/5", body = lobbyWithAHold(90_000))
+        model.poll()
+        assertEquals(2, jumps.size)
     }
 
     private val invites = WatchTogetherInvites(server.api())

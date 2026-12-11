@@ -212,14 +212,21 @@ private fun PlayerScreen(route: Route.Player) {
                 }
             }
     }
-    LaunchedEffect(synced) { if (synced) together?.run() }
+    LaunchedEffect(synced) {
+        if (synced) {
+            together?.opened()
+            together?.run()
+        }
+    }
     DisposableEffect(together) {
+        together?.onJump = { to, drift -> scope.launch { model.syncJumped(to, drift) } }
         together?.onLeft = { nav.app.live.notice = it }
         together?.onEnded = { notice ->
             nav.back()
             notice?.let { nav.app.live.notice = it }
         }
         onDispose {
+            together?.onJump = null
             together?.onLeft = null
             together?.onEnded = null
             together?.detach()
@@ -248,7 +255,8 @@ private fun PlayerScreen(route: Route.Player) {
     val begin = { startMs: Long ->
         sessions.launch {
             nav.music?.yieldToVideo()
-            model.start(startMs, route.audioTrackId)
+            // Everyone waits on a hold, so the stream loads paused on it.
+            model.start(startMs, route.audioTrackId, play = together?.holding != true)
         }
     }
     // A title still playing on another device of the profile is asked about before it plays here.
@@ -419,6 +427,8 @@ private fun PlayerScreen(route: Route.Player) {
                     ),
             )
         }
+        if (together?.waiting == true && !pip)
+            WaitingForEveryone(together.holdRows, together.finishing)
         if (fade > 0f && !pip) {
             Controls(
                 fade,
@@ -475,7 +485,11 @@ private fun PlayerScreen(route: Route.Player) {
                 onCommit = seek,
                 onToggle = {
                     if (synced)
-                        scope.launch { if (output.playing) together?.pause() else together?.play() }
+                        scope.launch {
+                            // Play or pause while held is a pause, which cancels the start.
+                            if (output.playing || together?.holding == true) together?.pause()
+                            else together?.play()
+                        }
                     else if (output.playing) {
                         output.pause()
                         scope.launch { model.reportPosition() }

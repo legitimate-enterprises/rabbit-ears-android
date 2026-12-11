@@ -264,7 +264,7 @@ class PlayerModel(
 
     fun chapter(ms: Long): String? = chapters.at(ms).takeIf { it >= 0 }?.let(chapters::name)
 
-    suspend fun start(startMs: Long, audioTrackId: String? = null) {
+    suspend fun start(startMs: Long, audioTrackId: String? = null, play: Boolean = true) {
         this.audioTrackId = audioTrackId
         error = null
         if (station == null && local != null && (preferLocal || offline?.isUnreachable == true))
@@ -314,7 +314,7 @@ class PlayerModel(
             runCatching { api.call { playback.endPlayback(started.sessionId, startMs) } }
             return
         }
-        load(started)
+        load(started, play)
         catchUp(facts)
         if (stopped) return
         reporter?.cancel()
@@ -384,6 +384,14 @@ class PlayerModel(
         if (isLocal) return
         val session = stream?.sessionId ?: return
         val event = PlaybackEvent(PlaybackEventKind.stall, output.positionMs)
+        update(telemetry = true) { playback.reportPlaybackEvent(session, event) }
+    }
+
+    /** The player seeked to the Watch together's shared position to correct its drift. */
+    suspend fun syncJumped(positionMs: Long, driftMs: Long) {
+        if (isLocal) return
+        val session = stream?.sessionId ?: return
+        val event = PlaybackEvent(PlaybackEventKind.sync_jump, positionMs, driftMs = driftMs)
         update(telemetry = true) { playback.reportPlaybackEvent(session, event) }
     }
 

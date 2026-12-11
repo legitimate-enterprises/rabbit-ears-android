@@ -6,8 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.apis.TogetherApi.ScopeLeaveWatchTogether
 import enterprises.legitimate.rabbitears.api.models.WatchTogether
+import enterprises.legitimate.rabbitears.api.models.WatchTogetherHold
+import enterprises.legitimate.rabbitears.api.models.WatchTogetherHoldDevice
+import enterprises.legitimate.rabbitears.api.models.WatchTogetherHoldStatus
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherInput
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherMember
+import enterprises.legitimate.rabbitears.api.models.WatchTogetherReadinessInput
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherStateInput
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherStatus
 import kotlin.math.abs
@@ -15,6 +19,21 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+/** What a hold row's mark shows: an empty ring, a spinner over it, or a tick. */
+enum class HoldMark {
+    Ring,
+    Spinner,
+    Ready,
+}
+
+/** One device's row in "Waiting for everyone". */
+data class HoldRow(
+    val name: String,
+    val details: String,
+    val mark: HoldMark,
+    val dimmed: Boolean,
+)
 
 /**
  * Watch together on one title, from its details screen through the player. The server holds the
@@ -55,6 +74,20 @@ class WatchTogetherModel(
      */
     var onEnded: ((String?) -> Unit)? = null
 
+    /**
+     * Told when the player jumps to correct its drift: where it went and how far it was from there
+     * before, positive ahead.
+     */
+    var onJump: ((toMs: Long, driftMs: Long) -> Unit)? = null
+
+    /** Whether "Waiting for everyone" shows, once a hold has lasted [WAIT_SHOWN_AFTER_MS]. */
+    var waiting by mutableStateOf(false)
+        private set
+
+    /** Every device is ready and playback is starting; the rows are ticked until they clear. */
+    var finishing by mutableStateOf(false)
+        private set
+
     /** The server's clock less this device's, in milliseconds. */
     var offsetMs = 0L
         private set
@@ -64,6 +97,15 @@ class WatchTogetherModel(
     /** Whether the stream in play is a transcode, read at each correction as quality can change. */
     private var transcoding: () -> Boolean = { false }
     private var startRequested = false
+    // The player screen is up, though its stream may not have loaded.
+    private var playerOpen = false
+    private var reported: Pair<String, WatchTogetherReadinessInput.Status>? = null
+    private var reportRetryAt = 0L
+    private var holdSeenAt = 0L
+    private var finishedAt = 0L
+    private var lastHold: WatchTogetherHold? = null
+    // The hold whose position the player has been sent to.
+    private var settledHold: String? = null
     private var bestTrip = Long.MAX_VALUE
     // The latest round trip of a request that was not held, reported so the server leads no
     // further ahead than this device needs.
@@ -78,7 +120,15 @@ class WatchTogetherModel(
 
     /** In one no member has played yet. */
     val lobby: Boolean
-        get() = current?.started == false
+        get() = current?.let { !it.started && it.hold == null } == true
+
+    /** Everyone waits for the slowest device to load. */
+    val holding: Boolean
+        get() = current?.hold != null
+
+    /** The rows of "Waiting for everyone", in the server's order. */
+    val holdRows: List<HoldRow>
+        get() = (current?.hold ?: lastHold)?.devices.orEmpty().map { holdRow(it, finishing) }
 
     /** "Watch Together · 3 here". */
     val lobbyHeading: String
@@ -142,6 +192,12 @@ class WatchTogetherModel(
                 output?.let { correct(it) }
             }
         }
+        val ticks = launch {
+            while (isActive) {
+                delay(TICK_MS)
+                tick()
+            }
+        }
         while (isActive) {
             when {
                 current == null -> {
@@ -166,6 +222,71 @@ class WatchTogetherModel(
             }
         }
         corrections.cancel()
+        ticks.cancel()
+    }
+
+    /**
+     * Keeps a hold: this player on its frame, its readiness reported to the server on first sight
+     * and on every change, and the overlay up or down.
+     */
+    suspend fun tick() {
+        val c = current ?: return
+        val hold = c.hold
+        if (hold == null) {
+            if (finishing && now() - finishedAt >= READY_TICKED_MS) {
+                finishing = false
+                waiting = false
+            }
+            return
+        }
+        output?.let { holdTo(it, hold) }
+        if (now() - holdSeenAt > WAIT_SHOWN_AFTER_MS) waiting = true
+        report(c.id, hold)
+    }
+
+    private suspend fun report(id: String, hold: WatchTogetherHold) {
+        val status = readiness(hold)
+        if (reported == hold.id to status || now() < reportRetryAt) return
+        reported = hold.id to status
+        try {
+            receive(
+                api.call {
+                    together.reportWatchTogetherReadiness(
+                        id,
+                        WatchTogetherReadinessInput(hold.id, status),
+                    )
+                },
+            )
+        } catch (e: Exception) {
+            // Asked again, a second on, until the server has heard it.
+            reported = null
+            reportRetryAt = now() + REPORT_RETRY_MS
+            if (ApiError.from(e)?.status == 404) endedElsewhere(null)
+        }
+    }
+
+    private fun readiness(hold: WatchTogetherHold): WatchTogetherReadinessInput.Status {
+        val output =
+            output
+                ?: return if (playerOpen) WatchTogetherReadinessInput.Status.starting
+                else WatchTogetherReadinessInput.Status.opening
+        val onFrame = abs(output.positionMs - hold.positionMs) <= HOLD_DRIFT_MS
+        return if (output.isPaused && !output.isBuffering && onFrame)
+            WatchTogetherReadinessInput.Status.ready
+        else WatchTogetherReadinessInput.Status.buffering
+    }
+
+    /**
+     * Pauses on the hold's position to the frame, whatever the stream: a transcode's drift
+     * allowance would leave this device ahead of or behind the others at the start. A player still
+     * loading is sent once per hold and left to finish.
+     */
+    private fun holdTo(output: VideoOutput, hold: WatchTogetherHold) {
+        if (!output.isPaused) output.pause()
+        val first = settledHold != hold.id
+        if (!first && output.isBuffering) return
+        settledHold = hold.id
+        if (abs(output.positionMs - hold.positionMs) > HOLD_DRIFT_MS) output.seek(hold.positionMs)
     }
 
     suspend fun refresh() {
@@ -196,7 +317,7 @@ class WatchTogetherModel(
      */
     suspend fun join(id: String, positionMs: Long): Boolean {
         onStart = null
-        act { together.joinWatchTogether(id) }
+        act { together.joinWatchTogether(id, waits = true) }
         if (!inSync) return false
         send(true, positionMs)
         return inSync
@@ -204,7 +325,7 @@ class WatchTogetherModel(
 
     suspend fun join() {
         val id = invite?.id ?: return
-        act { together.joinWatchTogether(id) }
+        act { together.joinWatchTogether(id, waits = true) }
     }
 
     /**
@@ -226,7 +347,12 @@ class WatchTogetherModel(
         return try {
             val sent = now()
             val next = api.call {
-                together.getWatchTogether(c.id, if (held) c.version else null, latestTrip)
+                together.getWatchTogether(
+                    c.id,
+                    if (held) c.version else null,
+                    latestTrip,
+                    waits = true,
+                )
             }
             if (!held) clock(next, sent)
             receive(next)
@@ -245,8 +371,14 @@ class WatchTogetherModel(
         current?.let(::follow)
     }
 
+    /** The player screen is up; until its stream loads this device is starting it. */
+    fun opened() {
+        playerOpen = true
+    }
+
     fun detach() {
         output = null
+        playerOpen = false
     }
 
     /** Plays for every member, each one's player opening if it has none, at one instant. */
@@ -259,9 +391,14 @@ class WatchTogetherModel(
         send(false, at)
     }
 
+    /**
+     * A seek while playing or held asks everyone to play from there, which holds again. A held
+     * player is left to the new hold's position.
+     */
     suspend fun seek(ms: Long) {
-        output?.seek(ms)
-        send(current?.playing ?: false, ms)
+        val c = current
+        if (c?.hold == null) output?.seek(ms)
+        send(c != null && (c.playing || c.hold != null), ms)
     }
 
     private fun position() = output?.positionMs ?: sharedPositionMs()
@@ -275,6 +412,7 @@ class WatchTogetherModel(
                     id,
                     WatchTogetherStateInput(playing, maxOf(0, positionMs)),
                     latestTrip,
+                    waits = true,
                 )
                 .also { clock(it, sent) }
         }
@@ -315,9 +453,25 @@ class WatchTogetherModel(
             val left = c!!.members.filter { m -> next.members.none { key(it) == key(m) } }
             if (left.isNotEmpty()) onLeft?.invoke("${joined(left.map(::name))} left")
         }
+        held(c, next)
         current = next
         invite = null
         follow(next)
+    }
+
+    /** The overlay's bookkeeping as a hold begins, changes or ends. */
+    private fun held(before: WatchTogether?, next: WatchTogether) {
+        val hold = next.hold
+        if (hold != null) {
+            if (before?.hold == null) holdSeenAt = now()
+            lastHold = hold
+            finishing = false
+            return
+        }
+        if (before?.hold != null && next.playing && waiting) {
+            finishing = true
+            finishedAt = now()
+        } else if (!finishing) waiting = false
     }
 
     /**
@@ -325,15 +479,20 @@ class WatchTogetherModel(
      * state at its instant, or at once if that has passed.
      */
     private fun follow(state: WatchTogether) {
-        if (!state.started) return
-        if (!state.playing) startRequested = false
+        val hold = state.hold
+        if (!state.started && hold == null) return
+        if (!state.playing && hold == null) startRequested = false
         val output = output
         if (output == null) {
-            if (state.playing && !startRequested) {
+            if ((state.playing || hold != null) && !startRequested) {
                 startRequested = true
-                onStart?.invoke(sharedPositionMs())
+                onStart?.invoke(hold?.positionMs ?: sharedPositionMs())
             }
             return
+        }
+        if (hold != null) {
+            dueAt = 0
+            return holdTo(output, hold)
         }
         val wait = state.effectiveAtMs - (now() + offsetMs)
         if (wait > 0) {
@@ -357,15 +516,21 @@ class WatchTogetherModel(
         if (now() < dueAt + if (force) 0L else SETTLE_MS) return
         if (!force && (!c.playing || output.isPaused)) return
         val shared = sharedPositionMs()
-        if (abs(output.positionMs - shared) <= if (transcoding()) TRANSCODE_DRIFT_MS else DRIFT_MS)
-            return
+        val drift = output.positionMs - shared
+        if (abs(drift) <= if (transcoding()) TRANSCODE_DRIFT_MS else DRIFT_MS) return
         output.seek(shared)
         dueAt = now()
+        onJump?.invoke(shared, drift)
     }
 
     private fun end() {
         current = null
         startRequested = false
+        reported = null
+        settledHold = null
+        lastHold = null
+        waiting = false
+        finishing = false
     }
 
     private fun endedElsewhere(notice: String?) {
@@ -386,6 +551,24 @@ class WatchTogetherModel(
 
     private fun key(m: WatchTogetherMember) = m.accountId to m.deviceName
 
+    private fun holdRow(d: WatchTogetherHoldDevice, ready: Boolean): HoldRow {
+        val status = if (ready) WatchTogetherHoldStatus.ready else d.status
+        val (details, mark) =
+            when (status) {
+                WatchTogetherHoldStatus.opening -> "(opening the player)" to HoldMark.Ring
+                WatchTogetherHoldStatus.starting -> "(starting the stream)" to HoldMark.Spinner
+                WatchTogetherHoldStatus.buffering -> "(buffering)" to HoldMark.Spinner
+                WatchTogetherHoldStatus.ready -> "(ready)" to HoldMark.Ready
+                WatchTogetherHoldStatus.not_responding -> "(not responding)" to HoldMark.Ring
+            }
+        return HoldRow(
+            listOfNotNull(d.name, d.deviceName).joinToString(" · "),
+            details,
+            mark,
+            status == WatchTogetherHoldStatus.not_responding,
+        )
+    }
+
     companion object {
         /** A playing player this far from the shared position seeks to it. */
         const val DRIFT_MS = 500L
@@ -397,6 +580,16 @@ class WatchTogetherModel(
         const val HELD_MS = 1_000L
         /** After a change or a correcting seek, the player is left this long before the next. */
         const val SETTLE_MS = 3_000L
+        /** A held player is on its frame within this, about one at 24 frames a second. */
+        const val HOLD_DRIFT_MS = 40L
+        /** A hold shorter than this never shows "Waiting for everyone". */
+        const val WAIT_SHOWN_AFTER_MS = 1_000L
+        /** With playback starting, the rows stay ticked, fading, this long. */
+        const val READY_TICKED_MS = 500L
+        /** How often a hold's player position and readiness are looked at. */
+        const val TICK_MS = 250L
+        /** A readiness report the server did not take is sent again after this. */
+        const val REPORT_RETRY_MS = 1_000L
     }
 }
 
@@ -427,7 +620,7 @@ class WatchTogetherInvites(private val api: Api) {
     /** Null once joined, else why not. */
     suspend fun join(t: WatchTogether): String? =
         try {
-            api.call { together.joinWatchTogether(t.id) }
+            api.call { together.joinWatchTogether(t.id, waits = true) }
             refresh()
             null
         } catch (e: Exception) {
