@@ -34,6 +34,13 @@ class MediaSummary(
     val audio: List<Track> = tracks.filter { it.kind == TrackKind.audio }
     val subtitles: List<Track> = tracks.filter { it.kind == TrackKind.subtitle }
     val defaultAudio: Track? = audio.firstOrNull { it.isDefault } ?: audio.firstOrNull()
+
+    /** The tracks a movie offers to start with; none unless there is more than one. */
+    val audioChoices: List<Track> = audio.takeIf { it.size > 1 }.orEmpty()
+
+    /** The [picked] track while this file has it, else the default. */
+    fun audioTrack(picked: String?): Track? = audio.firstOrNull { it.id == picked } ?: defaultAudio
+
     val chapters = Chapters(chapters)
     val chapterCount = chapters.size
 

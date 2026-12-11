@@ -58,6 +58,7 @@ import enterprises.legitimate.rabbitears.api.models.ItemCredits
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.ItemRelated
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.Track
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import enterprises.legitimate.rabbitears.kit.CapabilityGroup
 import enterprises.legitimate.rabbitears.kit.Catalog
@@ -367,6 +368,30 @@ private fun EditionEntries(
     }
 }
 
+/** With more than one audio track, a movie's pick of the one the player starts with. */
+@Composable
+private fun AudioEntries(
+    media: MediaSummary,
+    picked: String?,
+    close: () -> Unit,
+    onPick: (Track) -> Unit,
+) {
+    if (media.audioChoices.isEmpty()) return
+    val current = media.audioTrack(picked)
+    Text(
+        "Audio",
+        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        color = Palette.dim,
+        style = MaterialTheme.typography.labelMedium,
+    )
+    media.audioChoices.forEach {
+        Checked(media.label(it), it.id == current?.id) {
+            close()
+            onPick(it)
+        }
+    }
+}
+
 /** Play or Resume of a show's or season's [target]; Resume keeps the saved position. */
 @Composable
 private fun PlayTargetPill(target: PlayTarget, modifier: Modifier) {
@@ -470,6 +495,7 @@ private fun DetailLines(
     episode: Boolean,
     title: Boolean = true,
     verdict: Verdict? = null,
+    audio: String? = null,
 ) {
     if (lines.isEmpty() && media == null) return
     val key = if (Wide) 74.dp else 92.dp
@@ -477,7 +503,7 @@ private fun DetailLines(
         if (title) SectionTitle("Details", Modifier.padding(bottom = 6.dp))
         lines.forEach { (k, v) -> KeyValue(k, key) { Text(v) } }
         media ?: return
-        media.defaultAudio?.let { KeyValue("Audio", key) { Text(media.label(it)) } }
+        media.audioTrack(audio)?.let { KeyValue("Audio", key) { Text(media.label(it)) } }
         if (media.subtitles.isNotEmpty()) KeyValue("Subtitles", key) { Text(media.subtitleLine) }
         media.videoLine?.let { video ->
             KeyValue("Video", key) { Text(verdictLine(video, verdict, " on this device")) }
@@ -512,6 +538,8 @@ private fun Movie(item: Item, editions: List<Edition>) {
     val fileId = Editions.described(editions, edition)
     val media = media(item.id, fileId)
     val verdict = verdict(item.id)
+    // An audio pick names a track of the described file, so it goes when the file does.
+    var audio by remember(item.id, fileId) { mutableStateOf<String?>(null) }
     val resuming = Editions.resumes(editions, edition, watch)
     val position = watch?.positionMs ?: 0
     val progress = c.progress(item.id).takeIf { resuming }
@@ -541,6 +569,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
                                     nav.play(
                                         item.id,
                                         if (resuming) position else 0,
+                                        audio,
                                         editionId = editionId,
                                     )
                                 },
@@ -562,7 +591,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
                             if (resuming)
                                 MenuAction("Start over") {
                                     close()
-                                    nav.play(item.id, 0, editionId = editionId)
+                                    nav.play(item.id, 0, audio, editionId = editionId)
                                 }
                             if (nav.app.isKid && c.isInProgress(item.id))
                                 MenuAction("Dismiss") {
@@ -571,6 +600,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
                                 }
                             if (choosing)
                                 EditionEntries(editions, edition, close) { picked = it.id }
+                            media?.let { AudioEntries(it, audio, close) { t -> audio = t.id } }
                             together?.let { TogetherEntry(it, close) }
                             NeighborEntries(related, episode = false, close)
                         },
@@ -591,7 +621,14 @@ private fun Movie(item: Item, editions: List<Edition>) {
                         Titles(emptyList(), c.detailTitle(item), c.rating(item), meta, big = true)
                         actions()
                         Overview(item)
-                        DetailLines(lines, media, false, title = false, verdict = verdict)
+                        DetailLines(
+                            lines,
+                            media,
+                            false,
+                            title = false,
+                            verdict = verdict,
+                            audio = audio,
+                        )
                     }
                 }
             }
@@ -625,7 +662,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
         item { Cast(credits) }
         item { Crew(credits) }
         item { MovieCollections(inCollections, if (Wide) 112.dp else 84.dp) }
-        if (!wide) item { DetailLines(lines, media, false, verdict = verdict) }
+        if (!wide) item { DetailLines(lines, media, false, verdict = verdict, audio = audio) }
     }
 }
 

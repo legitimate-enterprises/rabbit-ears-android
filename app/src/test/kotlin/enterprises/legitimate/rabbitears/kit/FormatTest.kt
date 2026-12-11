@@ -50,6 +50,23 @@ class FormatTest {
         assertEquals("English · 7.1", media.label(media.audio.first()))
         assertEquals("English, English SDH, Spanish (forced)", media.subtitleLine)
         assertEquals("Dune.Part.Two.2024.2160p.mkv · 24.1 GB", media.fileLine)
+        assertEquals(listOf("2", "3"), media.audioChoices.map { it.id })
+        assertEquals("3", media.audioTrack(null)?.id)
+        assertEquals("2", media.audioTrack("2")?.id)
+        assertEquals("3", media.audioTrack("gone")?.id)
+    }
+
+    @Test
+    fun oneAudioTrackOffersNoPick() {
+        val file =
+            """{"id":"1","itemId":"7","path":"/m.mkv","sizeBytes":1,"fileModifiedAt":"${Json.T}","createdAt":"${Json.T}","modifiedAt":"${Json.T}","chapters":[],"tracks":[
+            {"id":"2","streamIndex":1,"kind":"audio","codec":"ac3","isDefault":true,"isForced":false,"language":"en","channels":6}]}"""
+        val media =
+            MediaSummary(
+                Serializer.kotlinxSerializationJson.decodeFromString(MediaFile.serializer(), file),
+            )
+        assertEquals(emptyList<Any>(), media.audioChoices)
+        assertEquals("2", media.audioTrack(null)?.id)
     }
 
     /** Each track as `language[/title][/forced]`. */
