@@ -31,6 +31,7 @@ import enterprises.legitimate.rabbitears.api.models.Error
 import enterprises.legitimate.rabbitears.api.models.WatchTogether
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherInput
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherPage
+import enterprises.legitimate.rabbitears.api.models.WatchTogetherReadinessInput
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherStateInput
 
 import kotlinx.serialization.SerialName
@@ -62,11 +63,12 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /watch-together/{watchTogetherId}
      * The shared state. Members ask again, with &#x60;after&#x60;, as soon as each answer arrives, while waiting, on details and in the player.
-     * Plain HTTP long polling, so every client can follow along, Roku included. With &#x60;after&#x60;, the answer waits until &#x60;version&#x60; passes it or the Watch together ends, at most 25 seconds, then answers the state as it stands; without, it answers at once. Each poll by a member marks that member present; a member unseen for 30 seconds is not present, and a Watch together none of whose members has polled for 60 seconds ends.  Every play, pause and seek takes effect on every member at one instant, &#x60;effectiveAtMs&#x60;, a lead after it was sent: from then the player is at &#x60;effectivePositionMs&#x60;, advancing while &#x60;playing&#x60;. The lead is what the slowest present member needs to hear of the change and act on it, at least 0.3 second and at most 1 second; it need not be a whole second, and a client must not assume one. A member says what it needs with &#x60;rttMs&#x60; and &#x60;floorMs&#x60; on each poll and each action, and one that sends neither, as a client written before them does, needs the full second. A client estimates its offset from the server&#39;s clock from the &#x60;serverTimeMs&#x60; of a few answers without &#x60;after&#x60;, taking the one with the shortest round trip as answered at its midpoint. A change whose instant is still ahead is applied at that instant on the client&#39;s estimate of the server&#39;s clock, the sender&#39;s own player included; one already past is applied at once at the position it has run on to. While playing, a player more than 0.5 seconds from the shared position seeks to it. A member who is not in the player opens it, and starts its own playback session at the shared position, when &#x60;playing&#x60; turns true. &#x60;version&#x60; rises with every change, a member joining or leaving included. A member that reads &#x60;ended&#x60; closes its player: someone ended it for all, as &#x60;endedByName&#x60; says. Only the profiles that find it and may see its title see it; others get 404. A member who may no longer see the title gets 404 too, and has left it. 
+     * Plain HTTP long polling, so every client can follow along, Roku included. With &#x60;after&#x60;, the answer waits until &#x60;version&#x60; passes it or the Watch together ends, at most 25 seconds, then answers the state as it stands; without, it answers at once. Each poll by a member marks that member present; a member unseen for 30 seconds is not present, and a Watch together none of whose members has polled for 60 seconds ends.  Every play, pause and seek takes effect on every member at one instant, &#x60;effectiveAtMs&#x60;, a lead after it was sent: from then the player is at &#x60;effectivePositionMs&#x60;, advancing while &#x60;playing&#x60;. The lead is what the slowest present member needs to hear of the change and act on it, at least 0.3 second and at most 1 second; it need not be a whole second, and a client must not assume one. A member says what it needs with &#x60;rttMs&#x60; and &#x60;floorMs&#x60; on each poll and each action, and one that sends neither, as a client written before them does, needs the full second. A client estimates its offset from the server&#39;s clock from the &#x60;serverTimeMs&#x60; of a few answers without &#x60;after&#x60;, taking the one with the shortest round trip as answered at its midpoint. A change whose instant is still ahead is applied at that instant on the client&#39;s estimate of the server&#39;s clock, the sender&#39;s own player included; one already past is applied at once at the position it has run on to. While playing, a player more than 0.5 seconds from the shared position seeks to it. A member who is not in the player opens it, and starts its own playback session at the shared position, when &#x60;playing&#x60; turns true. &#x60;version&#x60; rises with every change, a member joining or leaving included. A member that reads &#x60;ended&#x60; closes its player: someone ended it for all, as &#x60;endedByName&#x60; says. Only the profiles that find it and may see its title see it; others get 404. A member who may no longer see the title gets 404 too, and has left it.  Waiting for everyone. A play from paused, a seek while playing, and a device that waits joining one that plays each start a hold rather than playing: &#x60;hold&#x60; appears, every player sits paused on &#x60;hold.positionMs&#x60; (the state reads paused there, so a client that knows nothing of holds pauses too) and loads, and once every device in &#x60;hold.devices&#x60; is &#x60;ready&#x60;, everyone plays from that position at &#x60;effectiveAtMs&#x60;, the usual lead away. There is no timeout. A hold waits only for the member devices that wait for everyone: one waits from its first poll, action or join sent with &#x60;waits&#x3D;true&#x60;, or its first readiness report, until it leaves. Every other member device, as every client written before holds, is listed &#x60;ready&#x60; and never waited for; with no device that waits, a play plays at once as before. While a hold is in progress a play within 0.5 seconds of its position changes nothing, a play elsewhere is a seek that starts a new hold with a new &#x60;id&#x60;, and a pause cancels it, leaving everyone paused (a client sends a pause for its viewer pressing play or pause during a hold). A seek while paused does not hold; the next play does. A member device that waits opens its player when a hold appears, as it does when &#x60;playing&#x60; turns true, and reports its status with reportWatchTogetherReadiness.  Check-ins. Each poll, action and readiness report of a device that waits is its check-in. While a hold is in progress a held poll answers within 2 seconds, changed or not, so a device that polls on as each answer arrives checks in at least that often. A device that waits and has not checked in for 5 seconds is listed &#x60;not_responding&#x60; and still waited for; after 30 seconds it is neither listed nor waited for. Every status change in a hold raises &#x60;version&#x60;, so a held poll hears it at once; &#x60;not_responding&#x60;, which only time brings, shows in the next answer. 
      * @param watchTogetherId 
      * @param after The &#x60;version&#x60; the client holds; the answer waits for a later one. (optional)
      * @param rttMs The member&#39;s latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. (optional)
      * @param floorMs The least lead, in milliseconds, the member&#39;s player needs to start on time, for a platform that starts imprecisely. Used with &#x60;rttMs&#x60;. (optional)
+     * @param waits &#x60;true&#x60; says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; &#x60;false&#x60; or none changes nothing. (optional)
      * @return WatchTogether
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -76,8 +78,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getWatchTogether(watchTogetherId: kotlin.String, after: kotlin.Int? = null, rttMs: kotlin.Int? = null, floorMs: kotlin.Int? = null) : WatchTogether {
-        val localVarResponse = getWatchTogetherWithHttpInfo(watchTogetherId = watchTogetherId, after = after, rttMs = rttMs, floorMs = floorMs)
+    fun getWatchTogether(watchTogetherId: kotlin.String, after: kotlin.Int? = null, rttMs: kotlin.Int? = null, floorMs: kotlin.Int? = null, waits: kotlin.Boolean? = null) : WatchTogether {
+        val localVarResponse = getWatchTogetherWithHttpInfo(watchTogetherId = watchTogetherId, after = after, rttMs = rttMs, floorMs = floorMs, waits = waits)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as WatchTogether
@@ -97,19 +99,20 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /watch-together/{watchTogetherId}
      * The shared state. Members ask again, with &#x60;after&#x60;, as soon as each answer arrives, while waiting, on details and in the player.
-     * Plain HTTP long polling, so every client can follow along, Roku included. With &#x60;after&#x60;, the answer waits until &#x60;version&#x60; passes it or the Watch together ends, at most 25 seconds, then answers the state as it stands; without, it answers at once. Each poll by a member marks that member present; a member unseen for 30 seconds is not present, and a Watch together none of whose members has polled for 60 seconds ends.  Every play, pause and seek takes effect on every member at one instant, &#x60;effectiveAtMs&#x60;, a lead after it was sent: from then the player is at &#x60;effectivePositionMs&#x60;, advancing while &#x60;playing&#x60;. The lead is what the slowest present member needs to hear of the change and act on it, at least 0.3 second and at most 1 second; it need not be a whole second, and a client must not assume one. A member says what it needs with &#x60;rttMs&#x60; and &#x60;floorMs&#x60; on each poll and each action, and one that sends neither, as a client written before them does, needs the full second. A client estimates its offset from the server&#39;s clock from the &#x60;serverTimeMs&#x60; of a few answers without &#x60;after&#x60;, taking the one with the shortest round trip as answered at its midpoint. A change whose instant is still ahead is applied at that instant on the client&#39;s estimate of the server&#39;s clock, the sender&#39;s own player included; one already past is applied at once at the position it has run on to. While playing, a player more than 0.5 seconds from the shared position seeks to it. A member who is not in the player opens it, and starts its own playback session at the shared position, when &#x60;playing&#x60; turns true. &#x60;version&#x60; rises with every change, a member joining or leaving included. A member that reads &#x60;ended&#x60; closes its player: someone ended it for all, as &#x60;endedByName&#x60; says. Only the profiles that find it and may see its title see it; others get 404. A member who may no longer see the title gets 404 too, and has left it. 
+     * Plain HTTP long polling, so every client can follow along, Roku included. With &#x60;after&#x60;, the answer waits until &#x60;version&#x60; passes it or the Watch together ends, at most 25 seconds, then answers the state as it stands; without, it answers at once. Each poll by a member marks that member present; a member unseen for 30 seconds is not present, and a Watch together none of whose members has polled for 60 seconds ends.  Every play, pause and seek takes effect on every member at one instant, &#x60;effectiveAtMs&#x60;, a lead after it was sent: from then the player is at &#x60;effectivePositionMs&#x60;, advancing while &#x60;playing&#x60;. The lead is what the slowest present member needs to hear of the change and act on it, at least 0.3 second and at most 1 second; it need not be a whole second, and a client must not assume one. A member says what it needs with &#x60;rttMs&#x60; and &#x60;floorMs&#x60; on each poll and each action, and one that sends neither, as a client written before them does, needs the full second. A client estimates its offset from the server&#39;s clock from the &#x60;serverTimeMs&#x60; of a few answers without &#x60;after&#x60;, taking the one with the shortest round trip as answered at its midpoint. A change whose instant is still ahead is applied at that instant on the client&#39;s estimate of the server&#39;s clock, the sender&#39;s own player included; one already past is applied at once at the position it has run on to. While playing, a player more than 0.5 seconds from the shared position seeks to it. A member who is not in the player opens it, and starts its own playback session at the shared position, when &#x60;playing&#x60; turns true. &#x60;version&#x60; rises with every change, a member joining or leaving included. A member that reads &#x60;ended&#x60; closes its player: someone ended it for all, as &#x60;endedByName&#x60; says. Only the profiles that find it and may see its title see it; others get 404. A member who may no longer see the title gets 404 too, and has left it.  Waiting for everyone. A play from paused, a seek while playing, and a device that waits joining one that plays each start a hold rather than playing: &#x60;hold&#x60; appears, every player sits paused on &#x60;hold.positionMs&#x60; (the state reads paused there, so a client that knows nothing of holds pauses too) and loads, and once every device in &#x60;hold.devices&#x60; is &#x60;ready&#x60;, everyone plays from that position at &#x60;effectiveAtMs&#x60;, the usual lead away. There is no timeout. A hold waits only for the member devices that wait for everyone: one waits from its first poll, action or join sent with &#x60;waits&#x3D;true&#x60;, or its first readiness report, until it leaves. Every other member device, as every client written before holds, is listed &#x60;ready&#x60; and never waited for; with no device that waits, a play plays at once as before. While a hold is in progress a play within 0.5 seconds of its position changes nothing, a play elsewhere is a seek that starts a new hold with a new &#x60;id&#x60;, and a pause cancels it, leaving everyone paused (a client sends a pause for its viewer pressing play or pause during a hold). A seek while paused does not hold; the next play does. A member device that waits opens its player when a hold appears, as it does when &#x60;playing&#x60; turns true, and reports its status with reportWatchTogetherReadiness.  Check-ins. Each poll, action and readiness report of a device that waits is its check-in. While a hold is in progress a held poll answers within 2 seconds, changed or not, so a device that polls on as each answer arrives checks in at least that often. A device that waits and has not checked in for 5 seconds is listed &#x60;not_responding&#x60; and still waited for; after 30 seconds it is neither listed nor waited for. Every status change in a hold raises &#x60;version&#x60;, so a held poll hears it at once; &#x60;not_responding&#x60;, which only time brings, shows in the next answer. 
      * @param watchTogetherId 
      * @param after The &#x60;version&#x60; the client holds; the answer waits for a later one. (optional)
      * @param rttMs The member&#39;s latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. (optional)
      * @param floorMs The least lead, in milliseconds, the member&#39;s player needs to start on time, for a platform that starts imprecisely. Used with &#x60;rttMs&#x60;. (optional)
+     * @param waits &#x60;true&#x60; says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; &#x60;false&#x60; or none changes nothing. (optional)
      * @return ApiResponse<WatchTogether?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getWatchTogetherWithHttpInfo(watchTogetherId: kotlin.String, after: kotlin.Int?, rttMs: kotlin.Int?, floorMs: kotlin.Int?) : ApiResponse<WatchTogether?> {
-        val localVariableConfig = getWatchTogetherRequestConfig(watchTogetherId = watchTogetherId, after = after, rttMs = rttMs, floorMs = floorMs)
+    fun getWatchTogetherWithHttpInfo(watchTogetherId: kotlin.String, after: kotlin.Int?, rttMs: kotlin.Int?, floorMs: kotlin.Int?, waits: kotlin.Boolean?) : ApiResponse<WatchTogether?> {
+        val localVariableConfig = getWatchTogetherRequestConfig(watchTogetherId = watchTogetherId, after = after, rttMs = rttMs, floorMs = floorMs, waits = waits)
 
         return request<Unit, WatchTogether>(
             localVariableConfig
@@ -123,9 +126,10 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * @param after The &#x60;version&#x60; the client holds; the answer waits for a later one. (optional)
      * @param rttMs The member&#39;s latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. (optional)
      * @param floorMs The least lead, in milliseconds, the member&#39;s player needs to start on time, for a platform that starts imprecisely. Used with &#x60;rttMs&#x60;. (optional)
+     * @param waits &#x60;true&#x60; says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; &#x60;false&#x60; or none changes nothing. (optional)
      * @return RequestConfig
      */
-    fun getWatchTogetherRequestConfig(watchTogetherId: kotlin.String, after: kotlin.Int?, rttMs: kotlin.Int?, floorMs: kotlin.Int?) : RequestConfig<Unit> {
+    fun getWatchTogetherRequestConfig(watchTogetherId: kotlin.String, after: kotlin.Int?, rttMs: kotlin.Int?, floorMs: kotlin.Int?, waits: kotlin.Boolean?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
@@ -137,6 +141,9 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
                 }
                 if (floorMs != null) {
                     put("floorMs", listOf(floorMs.toString()))
+                }
+                if (waits != null) {
+                    put("waits", listOf(waits.toString()))
                 }
             }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
@@ -155,8 +162,9 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * POST /watch-together/{watchTogetherId}/join
      * The active profile joins on this device.
-     * Any number may join, in the lobby or once it plays; a member who joins one that plays opens its player at the shared position. One that has ended answers 409, as does a device that is already a member. A member&#39;s profile on another device may join. Joining takes the active profile out of any other Watch together it is in. One on a title the active profile may not see answers 404. 
+     * Any number may join, in the lobby or once it plays; a member who joins one that plays opens its player at the shared position. One that has ended answers 409, as does a device that is already a member. A member&#39;s profile on another device may join. Joining takes the active profile out of any other Watch together it is in. One on a title the active profile may not see answers 404. With &#x60;waits&#x3D;true&#x60;, joining one that plays holds everyone at the shared position until this device is ready, as getWatchTogether has it. 
      * @param watchTogetherId 
+     * @param waits &#x60;true&#x60; says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; &#x60;false&#x60; or none changes nothing. (optional)
      * @return WatchTogether
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -166,8 +174,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun joinWatchTogether(watchTogetherId: kotlin.String) : WatchTogether {
-        val localVarResponse = joinWatchTogetherWithHttpInfo(watchTogetherId = watchTogetherId)
+    fun joinWatchTogether(watchTogetherId: kotlin.String, waits: kotlin.Boolean? = null) : WatchTogether {
+        val localVarResponse = joinWatchTogetherWithHttpInfo(watchTogetherId = watchTogetherId, waits = waits)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as WatchTogether
@@ -187,16 +195,17 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * POST /watch-together/{watchTogetherId}/join
      * The active profile joins on this device.
-     * Any number may join, in the lobby or once it plays; a member who joins one that plays opens its player at the shared position. One that has ended answers 409, as does a device that is already a member. A member&#39;s profile on another device may join. Joining takes the active profile out of any other Watch together it is in. One on a title the active profile may not see answers 404. 
+     * Any number may join, in the lobby or once it plays; a member who joins one that plays opens its player at the shared position. One that has ended answers 409, as does a device that is already a member. A member&#39;s profile on another device may join. Joining takes the active profile out of any other Watch together it is in. One on a title the active profile may not see answers 404. With &#x60;waits&#x3D;true&#x60;, joining one that plays holds everyone at the shared position until this device is ready, as getWatchTogether has it. 
      * @param watchTogetherId 
+     * @param waits &#x60;true&#x60; says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; &#x60;false&#x60; or none changes nothing. (optional)
      * @return ApiResponse<WatchTogether?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun joinWatchTogetherWithHttpInfo(watchTogetherId: kotlin.String) : ApiResponse<WatchTogether?> {
-        val localVariableConfig = joinWatchTogetherRequestConfig(watchTogetherId = watchTogetherId)
+    fun joinWatchTogetherWithHttpInfo(watchTogetherId: kotlin.String, waits: kotlin.Boolean?) : ApiResponse<WatchTogether?> {
+        val localVariableConfig = joinWatchTogetherRequestConfig(watchTogetherId = watchTogetherId, waits = waits)
 
         return request<Unit, WatchTogether>(
             localVariableConfig
@@ -207,11 +216,17 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * To obtain the request config of the operation joinWatchTogether
      *
      * @param watchTogetherId 
+     * @param waits &#x60;true&#x60; says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; &#x60;false&#x60; or none changes nothing. (optional)
      * @return RequestConfig
      */
-    fun joinWatchTogetherRequestConfig(watchTogetherId: kotlin.String) : RequestConfig<Unit> {
+    fun joinWatchTogetherRequestConfig(watchTogetherId: kotlin.String, waits: kotlin.Boolean?) : RequestConfig<Unit> {
         val localVariableBody = null
-        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (waits != null) {
+                    put("waits", listOf(waits.toString()))
+                }
+            }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
         localVariableHeaders["Accept"] = "application/json"
 
@@ -486,13 +501,11 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     }
 
     /**
-     * PUT /watch-together/{watchTogetherId}/state
-     * Play, pause or seek from any member; it applies to all.
-     * A member sends this the moment its viewer plays, pauses or seeks, with its own position; the answer is the new shared state, which takes effect at its &#x60;effectiveAtMs&#x60;. Play together on details sends a play at the shared position, and the first play starts it, with one member or many. Pausing records who paused. One that has ended answers 409; a profile that is not a member, 403. 
+     * PUT /watch-together/{watchTogetherId}/readiness
+     * This device&#39;s status in the hold in progress, sent on every change of it.
+     * A member device that waits for everyone sends its status whenever it changes while &#x60;hold&#x60; is present, and once when it first sees a hold: &#x60;opening&#x60; until its player is open for this hold, &#x60;starting&#x60; while the player is open but the server is still preparing a stream with nothing to load yet, &#x60;buffering&#x60; while it loads at &#x60;hold.positionMs&#x60;, and &#x60;ready&#x60; once it is paused on that position able to start at once. A device that has not reported in a hold is &#x60;opening&#x60;. The report is a check-in and makes the device one that waits. A report naming a hold no longer in progress, or sent with no hold, changes nothing. The last device to be ready starts everyone, and the answer then reads playing. The answer is the shared state. One that has ended answers 409; a device that is not a member, 403. 
      * @param watchTogetherId 
-     * @param watchTogetherStateInput 
-     * @param rttMs The member&#39;s latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. (optional)
-     * @param floorMs The least lead, in milliseconds, the member&#39;s player needs to start on time, for a platform that starts imprecisely. Used with &#x60;rttMs&#x60;. (optional)
+     * @param watchTogetherReadinessInput 
      * @return WatchTogether
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -502,8 +515,88 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun setWatchTogetherState(watchTogetherId: kotlin.String, watchTogetherStateInput: WatchTogetherStateInput, rttMs: kotlin.Int? = null, floorMs: kotlin.Int? = null) : WatchTogether {
-        val localVarResponse = setWatchTogetherStateWithHttpInfo(watchTogetherId = watchTogetherId, watchTogetherStateInput = watchTogetherStateInput, rttMs = rttMs, floorMs = floorMs)
+    fun reportWatchTogetherReadiness(watchTogetherId: kotlin.String, watchTogetherReadinessInput: WatchTogetherReadinessInput) : WatchTogether {
+        val localVarResponse = reportWatchTogetherReadinessWithHttpInfo(watchTogetherId = watchTogetherId, watchTogetherReadinessInput = watchTogetherReadinessInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as WatchTogether
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * PUT /watch-together/{watchTogetherId}/readiness
+     * This device&#39;s status in the hold in progress, sent on every change of it.
+     * A member device that waits for everyone sends its status whenever it changes while &#x60;hold&#x60; is present, and once when it first sees a hold: &#x60;opening&#x60; until its player is open for this hold, &#x60;starting&#x60; while the player is open but the server is still preparing a stream with nothing to load yet, &#x60;buffering&#x60; while it loads at &#x60;hold.positionMs&#x60;, and &#x60;ready&#x60; once it is paused on that position able to start at once. A device that has not reported in a hold is &#x60;opening&#x60;. The report is a check-in and makes the device one that waits. A report naming a hold no longer in progress, or sent with no hold, changes nothing. The last device to be ready starts everyone, and the answer then reads playing. The answer is the shared state. One that has ended answers 409; a device that is not a member, 403. 
+     * @param watchTogetherId 
+     * @param watchTogetherReadinessInput 
+     * @return ApiResponse<WatchTogether?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun reportWatchTogetherReadinessWithHttpInfo(watchTogetherId: kotlin.String, watchTogetherReadinessInput: WatchTogetherReadinessInput) : ApiResponse<WatchTogether?> {
+        val localVariableConfig = reportWatchTogetherReadinessRequestConfig(watchTogetherId = watchTogetherId, watchTogetherReadinessInput = watchTogetherReadinessInput)
+
+        return request<WatchTogetherReadinessInput, WatchTogether>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation reportWatchTogetherReadiness
+     *
+     * @param watchTogetherId 
+     * @param watchTogetherReadinessInput 
+     * @return RequestConfig
+     */
+    fun reportWatchTogetherReadinessRequestConfig(watchTogetherId: kotlin.String, watchTogetherReadinessInput: WatchTogetherReadinessInput) : RequestConfig<WatchTogetherReadinessInput> {
+        val localVariableBody = watchTogetherReadinessInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.PUT,
+            path = "/watch-together/{watchTogetherId}/readiness".replace("{"+"watchTogetherId"+"}", encodeURIComponent(watchTogetherId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * PUT /watch-together/{watchTogetherId}/state
+     * Play, pause or seek from any member; it applies to all.
+     * A member sends this the moment its viewer plays, pauses or seeks, with its own position; the answer is the new shared state, which takes effect at its &#x60;effectiveAtMs&#x60;. Play together on details sends a play at the shared position, and the first play starts it, with one member or many. Pausing records who paused. With a device that waits for everyone, a play or seek holds instead, as getWatchTogether has it. One that has ended answers 409; a profile that is not a member, 403. 
+     * @param watchTogetherId 
+     * @param watchTogetherStateInput 
+     * @param rttMs The member&#39;s latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. (optional)
+     * @param floorMs The least lead, in milliseconds, the member&#39;s player needs to start on time, for a platform that starts imprecisely. Used with &#x60;rttMs&#x60;. (optional)
+     * @param waits &#x60;true&#x60; says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; &#x60;false&#x60; or none changes nothing. (optional)
+     * @return WatchTogether
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun setWatchTogetherState(watchTogetherId: kotlin.String, watchTogetherStateInput: WatchTogetherStateInput, rttMs: kotlin.Int? = null, floorMs: kotlin.Int? = null, waits: kotlin.Boolean? = null) : WatchTogether {
+        val localVarResponse = setWatchTogetherStateWithHttpInfo(watchTogetherId = watchTogetherId, watchTogetherStateInput = watchTogetherStateInput, rttMs = rttMs, floorMs = floorMs, waits = waits)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as WatchTogether
@@ -523,19 +616,20 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * PUT /watch-together/{watchTogetherId}/state
      * Play, pause or seek from any member; it applies to all.
-     * A member sends this the moment its viewer plays, pauses or seeks, with its own position; the answer is the new shared state, which takes effect at its &#x60;effectiveAtMs&#x60;. Play together on details sends a play at the shared position, and the first play starts it, with one member or many. Pausing records who paused. One that has ended answers 409; a profile that is not a member, 403. 
+     * A member sends this the moment its viewer plays, pauses or seeks, with its own position; the answer is the new shared state, which takes effect at its &#x60;effectiveAtMs&#x60;. Play together on details sends a play at the shared position, and the first play starts it, with one member or many. Pausing records who paused. With a device that waits for everyone, a play or seek holds instead, as getWatchTogether has it. One that has ended answers 409; a profile that is not a member, 403. 
      * @param watchTogetherId 
      * @param watchTogetherStateInput 
      * @param rttMs The member&#39;s latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. (optional)
      * @param floorMs The least lead, in milliseconds, the member&#39;s player needs to start on time, for a platform that starts imprecisely. Used with &#x60;rttMs&#x60;. (optional)
+     * @param waits &#x60;true&#x60; says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; &#x60;false&#x60; or none changes nothing. (optional)
      * @return ApiResponse<WatchTogether?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun setWatchTogetherStateWithHttpInfo(watchTogetherId: kotlin.String, watchTogetherStateInput: WatchTogetherStateInput, rttMs: kotlin.Int?, floorMs: kotlin.Int?) : ApiResponse<WatchTogether?> {
-        val localVariableConfig = setWatchTogetherStateRequestConfig(watchTogetherId = watchTogetherId, watchTogetherStateInput = watchTogetherStateInput, rttMs = rttMs, floorMs = floorMs)
+    fun setWatchTogetherStateWithHttpInfo(watchTogetherId: kotlin.String, watchTogetherStateInput: WatchTogetherStateInput, rttMs: kotlin.Int?, floorMs: kotlin.Int?, waits: kotlin.Boolean?) : ApiResponse<WatchTogether?> {
+        val localVariableConfig = setWatchTogetherStateRequestConfig(watchTogetherId = watchTogetherId, watchTogetherStateInput = watchTogetherStateInput, rttMs = rttMs, floorMs = floorMs, waits = waits)
 
         return request<WatchTogetherStateInput, WatchTogether>(
             localVariableConfig
@@ -549,9 +643,10 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * @param watchTogetherStateInput 
      * @param rttMs The member&#39;s latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. (optional)
      * @param floorMs The least lead, in milliseconds, the member&#39;s player needs to start on time, for a platform that starts imprecisely. Used with &#x60;rttMs&#x60;. (optional)
+     * @param waits &#x60;true&#x60; says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; &#x60;false&#x60; or none changes nothing. (optional)
      * @return RequestConfig
      */
-    fun setWatchTogetherStateRequestConfig(watchTogetherId: kotlin.String, watchTogetherStateInput: WatchTogetherStateInput, rttMs: kotlin.Int?, floorMs: kotlin.Int?) : RequestConfig<WatchTogetherStateInput> {
+    fun setWatchTogetherStateRequestConfig(watchTogetherId: kotlin.String, watchTogetherStateInput: WatchTogetherStateInput, rttMs: kotlin.Int?, floorMs: kotlin.Int?, waits: kotlin.Boolean?) : RequestConfig<WatchTogetherStateInput> {
         val localVariableBody = watchTogetherStateInput
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
@@ -560,6 +655,9 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
                 }
                 if (floorMs != null) {
                     put("floorMs", listOf(floorMs.toString()))
+                }
+                if (waits != null) {
+                    put("waits", listOf(waits.toString()))
                 }
             }
         val localVariableHeaders: MutableMap<String, String> = mutableMapOf()

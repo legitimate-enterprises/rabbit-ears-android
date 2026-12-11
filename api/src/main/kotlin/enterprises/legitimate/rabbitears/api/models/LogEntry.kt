@@ -25,6 +25,7 @@ package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.ClientErrorOrigin
 import enterprises.legitimate.rabbitears.api.models.LogLevel
+import enterprises.legitimate.rabbitears.api.models.LogPart
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -39,7 +40,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param at
  * @param level
  * @param source Subsystem: scan, tmdb, playback, transcode, task, auth, http or server; client for an entry a client app reported.
- * @param message
+ * @param message The message as plain text, with the objects it names by name, or by id when they have none.
+ * @param parts The message as text and references to the objects it names, in order, when the server logged it so. References come only from the server; names and text are never parsed for them.
  * @param sessionId
  * @param itemId
  * @param ffmpegCommand The exact command line an encoder was started with.
@@ -63,8 +65,13 @@ data class LogEntry (
     @SerialName(value = "source")
     val source: kotlin.String,
 
+    /* The message as plain text, with the objects it names by name, or by id when they have none. */
     @SerialName(value = "message")
     val message: kotlin.String,
+
+    /* The message as text and references to the objects it names, in order, when the server logged it so. References come only from the server; names and text are never parsed for them. */
+    @SerialName(value = "parts")
+    val parts: kotlin.collections.List<LogPart>? = null,
 
     @SerialName(value = "sessionId")
     val sessionId: kotlin.String? = null,

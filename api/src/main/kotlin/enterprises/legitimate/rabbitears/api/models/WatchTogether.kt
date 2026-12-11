@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.WatchTogetherHold
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherKind
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherMember
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherStatus
@@ -47,7 +48,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param joinMsLeft Milliseconds to joinBy at serverTime while waiting, else 0.
  * @param playing
  * @param positionMs The shared position at serverTime.
- * @param version Rises on every join, leave, play, pause, seek and end.
+ * @param version Rises on every join, leave, play, pause, seek and end, and on every hold's start, end and status change.
  * @param serverTime When the server answered.
  * @param openedAt
  * @param serverTimeMs serverTime in Unix milliseconds, for estimating the offset from the server's clock.
@@ -58,6 +59,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param endedAt
  * @param endedById The member who ended it for all, as Helga ended Watch Together.
  * @param endedByName
+ * @param hold
  */
 @Serializable
 
@@ -104,7 +106,7 @@ data class WatchTogether (
     @SerialName(value = "positionMs")
     val positionMs: kotlin.Long,
 
-    /* Rises on every join, leave, play, pause, seek and end. */
+    /* Rises on every join, leave, play, pause, seek and end, and on every hold's start, end and status change. */
     @SerialName(value = "version")
     val version: kotlin.Int,
 
@@ -142,7 +144,10 @@ data class WatchTogether (
     val endedById: kotlin.String? = null,
 
     @SerialName(value = "endedByName")
-    val endedByName: kotlin.String? = null
+    val endedByName: kotlin.String? = null,
+
+    @SerialName(value = "hold")
+    val hold: WatchTogetherHold? = null
 
 ) {
 

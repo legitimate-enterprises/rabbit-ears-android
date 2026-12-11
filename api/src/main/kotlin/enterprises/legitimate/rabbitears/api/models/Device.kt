@@ -41,6 +41,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param householdId
  * @param createdAt
  * @param modifiedAt
+ * @param profileId The household profile in use; absent when the device acts as its adult (accountId).
  * @param lastSeenAt
  * @param model As the device last reported it in X-Device-Model; absent when never reported.
  * @param appVersion As the device last reported it in X-Client-Version; absent when never reported.
@@ -70,6 +71,10 @@ data class Device (
 
     @Contextual @SerialName(value = "modifiedAt")
     val modifiedAt: java.time.OffsetDateTime,
+
+    /* The household profile in use; absent when the device acts as its adult (accountId). */
+    @SerialName(value = "profileId")
+    val profileId: kotlin.String? = null,
 
     @Contextual @SerialName(value = "lastSeenAt")
     val lastSeenAt: java.time.OffsetDateTime? = null,

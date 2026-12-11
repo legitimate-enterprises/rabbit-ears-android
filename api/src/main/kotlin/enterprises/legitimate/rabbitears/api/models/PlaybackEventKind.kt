@@ -29,7 +29,9 @@ import kotlinx.serialization.Serializable
 
 
 /**
- * Values: stall,client_failure
+ * `sync_jump`: the player seeked on its own to the shared position of the Watch together it is in, to correct its drift; `positionMs` is where it went.
+ *
+ * Values: stall,client_failure,sync_jump
  */
 @Serializable
 enum class PlaybackEventKind(val value: kotlin.String) {
@@ -38,7 +40,10 @@ enum class PlaybackEventKind(val value: kotlin.String) {
     stall("stall"),
 
     @SerialName(value = "client_failure")
-    client_failure("client_failure");
+    client_failure("client_failure"),
+
+    @SerialName(value = "sync_jump")
+    sync_jump("sync_jump");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use

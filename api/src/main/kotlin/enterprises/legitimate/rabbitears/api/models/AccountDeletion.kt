@@ -35,19 +35,19 @@ import kotlinx.serialization.encoding.Encoder
 /**
  * What deleting the active adult's own account takes with it. The account always goes with everything of its own: its devices, watch state, playlists with their shares and the stations that play them, the shares it was given, its stations, its single sign-on links, its device links and its Watch together. 
  *
- * @param outcome account: the household stays as it is. transfer: the account owns the household, which passes to `newOwnerName`, its adult who joined it earliest; its kids stay. household: the account is the household's only adult, so the household goes too, with its kids, the adults invited to it and everything of theirs, but for the kids and adults another household holds too, who stay with all of theirs. refused: the account is the server's only admin and stays until another account is made an admin. 
- * @param kidNames The kids deleted with the household, never one another household holds; empty unless the household goes.
+ * @param outcome account: the household stays as it is. transfer: the account owns the household, which passes to `newOwnerName`, its adult who joined it earliest; its kids stay. household: the account is the household's only adult, so the household goes too, with its kids, the adults invited to it and everything of theirs, those another household holds too among them. refused: the account is the server's only admin and stays until another account is made an admin. 
+ * @param kidNames The kids deleted with the household; empty unless the household goes.
  * @param newOwnerName The adult the household passes to, on transfer.
  */
 @Serializable
 
 data class AccountDeletion (
 
-    /* account: the household stays as it is. transfer: the account owns the household, which passes to `newOwnerName`, its adult who joined it earliest; its kids stay. household: the account is the household's only adult, so the household goes too, with its kids, the adults invited to it and everything of theirs, but for the kids and adults another household holds too, who stay with all of theirs. refused: the account is the server's only admin and stays until another account is made an admin.  */
+    /* account: the household stays as it is. transfer: the account owns the household, which passes to `newOwnerName`, its adult who joined it earliest; its kids stay. household: the account is the household's only adult, so the household goes too, with its kids, the adults invited to it and everything of theirs, those another household holds too among them. refused: the account is the server's only admin and stays until another account is made an admin.  */
     @SerialName(value = "outcome")
     val outcome: AccountDeletion.Outcome,
 
-    /* The kids deleted with the household, never one another household holds; empty unless the household goes. */
+    /* The kids deleted with the household; empty unless the household goes. */
     @SerialName(value = "kidNames")
     val kidNames: kotlin.collections.List<kotlin.String>,
 
@@ -58,7 +58,7 @@ data class AccountDeletion (
 ) {
 
     /**
-     * account: the household stays as it is. transfer: the account owns the household, which passes to `newOwnerName`, its adult who joined it earliest; its kids stay. household: the account is the household's only adult, so the household goes too, with its kids, the adults invited to it and everything of theirs, but for the kids and adults another household holds too, who stay with all of theirs. refused: the account is the server's only admin and stays until another account is made an admin. 
+     * account: the household stays as it is. transfer: the account owns the household, which passes to `newOwnerName`, its adult who joined it earliest; its kids stay. household: the account is the household's only adult, so the household goes too, with its kids, the adults invited to it and everything of theirs, those another household holds too among them. refused: the account is the server's only admin and stays until another account is made an admin. 
      *
      * Values: account,transfer,household,refused
      */

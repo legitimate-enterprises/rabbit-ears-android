@@ -35,6 +35,7 @@ import enterprises.legitimate.rabbitears.api.models.YouTubeChannelSort
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannelWatchInput
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideoPage
+import enterprises.legitimate.rabbitears.api.models.YouTubeVideoRelated
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideoSort
 
 import kotlinx.serialization.SerialName
@@ -202,6 +203,79 @@ open class YoutubeApi(basePath: kotlin.String = defaultBasePath, client: Call.Fa
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/youtube/videos/{videoId}".replace("{"+"videoId"+"}", encodeURIComponent(videoId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /youtube/videos/{videoId}/related
+     * The videos before and after one in its channel, as the active profile browses.
+     * Not found while a kid is active who may not see its channel.
+     * @param videoId 
+     * @return YouTubeVideoRelated
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getYouTubeVideoRelated(videoId: kotlin.String) : YouTubeVideoRelated {
+        val localVarResponse = getYouTubeVideoRelatedWithHttpInfo(videoId = videoId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as YouTubeVideoRelated
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /youtube/videos/{videoId}/related
+     * The videos before and after one in its channel, as the active profile browses.
+     * Not found while a kid is active who may not see its channel.
+     * @param videoId 
+     * @return ApiResponse<YouTubeVideoRelated?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getYouTubeVideoRelatedWithHttpInfo(videoId: kotlin.String) : ApiResponse<YouTubeVideoRelated?> {
+        val localVariableConfig = getYouTubeVideoRelatedRequestConfig(videoId = videoId)
+
+        return request<Unit, YouTubeVideoRelated>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getYouTubeVideoRelated
+     *
+     * @param videoId 
+     * @return RequestConfig
+     */
+    fun getYouTubeVideoRelatedRequestConfig(videoId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/youtube/videos/{videoId}/related".replace("{"+"videoId"+"}", encodeURIComponent(videoId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

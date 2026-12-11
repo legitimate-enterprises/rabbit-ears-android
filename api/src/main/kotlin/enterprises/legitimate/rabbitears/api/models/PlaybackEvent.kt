@@ -37,6 +37,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param kind
  * @param positionMs
  * @param reason The player's own error text.
+ * @param driftMs For `sync_jump`: how far the player was from the shared position before it, positive ahead, negative behind.
  */
 @Serializable
 
@@ -50,7 +51,11 @@ data class PlaybackEvent (
 
     /* The player's own error text. */
     @SerialName(value = "reason")
-    val reason: kotlin.String? = null
+    val reason: kotlin.String? = null,
+
+    /* For `sync_jump`: how far the player was from the shared position before it, positive ahead, negative behind. */
+    @SerialName(value = "driftMs")
+    val driftMs: kotlin.Long? = null
 
 ) {
 

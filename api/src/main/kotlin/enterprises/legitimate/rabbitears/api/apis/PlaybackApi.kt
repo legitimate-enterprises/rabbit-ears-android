@@ -543,8 +543,8 @@ open class PlaybackApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * POST /playback/sessions/{sessionId}/events
-     * A stall, or a client failure that marks the entry in use bad and moves down the plan.
-     * 
+     * A stall, a Watch together sync jump, or a client failure that marks the entry in use bad and moves down the plan.
+     * Stall counts in throughput reports taken within a few seconds after a sync jump, or after the server&#39;s encoder for the session started, do not count toward the floor rung.
      * @param sessionId 
      * @param playbackEvent 
      * @return PlaybackUpdate
@@ -576,8 +576,8 @@ open class PlaybackApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * POST /playback/sessions/{sessionId}/events
-     * A stall, or a client failure that marks the entry in use bad and moves down the plan.
-     * 
+     * A stall, a Watch together sync jump, or a client failure that marks the entry in use bad and moves down the plan.
+     * Stall counts in throughput reports taken within a few seconds after a sync jump, or after the server&#39;s encoder for the session started, do not count toward the floor rung.
      * @param sessionId 
      * @param playbackEvent 
      * @return ApiResponse<PlaybackUpdate?>
@@ -696,7 +696,7 @@ open class PlaybackApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * PUT /playback/sessions/{sessionId}/throughput
      * Telemetry, sent every 10 seconds and on every stall.
-     * A position in the body is recorded as a position report is, before the floor decision. Telemetry, like a position report, keeps the session live: one with neither for 30 minutes is ended.
+     * A position in the body is recorded as a position report is, before the floor decision. In Auto, three reports in a row on the ladder&#39;s bottom rung with the stall count rising across them answer restart with a 240p floor rung under the ladder; once it is in, three in a row measuring at least twice the bottom standard rung&#39;s bitrate, with no new stall, answer restart without it. Telemetry, like a position report, keeps the session live: one with neither for 30 minutes is ended.
      * @param sessionId 
      * @param throughputTelemetry 
      * @return PlaybackUpdate
@@ -729,7 +729,7 @@ open class PlaybackApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * PUT /playback/sessions/{sessionId}/throughput
      * Telemetry, sent every 10 seconds and on every stall.
-     * A position in the body is recorded as a position report is, before the floor decision. Telemetry, like a position report, keeps the session live: one with neither for 30 minutes is ended.
+     * A position in the body is recorded as a position report is, before the floor decision. In Auto, three reports in a row on the ladder&#39;s bottom rung with the stall count rising across them answer restart with a 240p floor rung under the ladder; once it is in, three in a row measuring at least twice the bottom standard rung&#39;s bitrate, with no new stall, answer restart without it. Telemetry, like a position report, keeps the session live: one with neither for 30 minutes is ended.
      * @param sessionId 
      * @param throughputTelemetry 
      * @return ApiResponse<PlaybackUpdate?>

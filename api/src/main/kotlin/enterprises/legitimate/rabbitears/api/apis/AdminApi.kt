@@ -40,6 +40,7 @@ import enterprises.legitimate.rabbitears.api.models.Attention
 import enterprises.legitimate.rabbitears.api.models.Conversion
 import enterprises.legitimate.rabbitears.api.models.ConversionPage
 import enterprises.legitimate.rabbitears.api.models.Device
+import enterprises.legitimate.rabbitears.api.models.DeviceHouseholdInput
 import enterprises.legitimate.rabbitears.api.models.DeviceInput
 import enterprises.legitimate.rabbitears.api.models.DeviceLinkPage
 import enterprises.legitimate.rabbitears.api.models.DevicePage
@@ -50,7 +51,9 @@ import enterprises.legitimate.rabbitears.api.models.FolderPage
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.GenreInput
 import enterprises.legitimate.rabbitears.api.models.Household
+import enterprises.legitimate.rabbitears.api.models.HouseholdAdultInput
 import enterprises.legitimate.rabbitears.api.models.HouseholdInput
+import enterprises.legitimate.rabbitears.api.models.HouseholdInvite
 import enterprises.legitimate.rabbitears.api.models.HouseholdPage
 import enterprises.legitimate.rabbitears.api.models.IdentityReview
 import enterprises.legitimate.rabbitears.api.models.IdentityReviewInput
@@ -68,6 +71,7 @@ import enterprises.legitimate.rabbitears.api.models.Library
 import enterprises.legitimate.rabbitears.api.models.LibraryInput
 import enterprises.legitimate.rabbitears.api.models.LogEntryPage
 import enterprises.legitimate.rabbitears.api.models.LogLevel
+import enterprises.legitimate.rabbitears.api.models.MakeAdultInput
 import enterprises.legitimate.rabbitears.api.models.MediaFile
 import enterprises.legitimate.rabbitears.api.models.MediaFileInput
 import enterprises.legitimate.rabbitears.api.models.Occasion
@@ -77,6 +81,7 @@ import enterprises.legitimate.rabbitears.api.models.PasswordInput
 import enterprises.legitimate.rabbitears.api.models.Person
 import enterprises.legitimate.rabbitears.api.models.PersonInput
 import enterprises.legitimate.rabbitears.api.models.Platform
+import enterprises.legitimate.rabbitears.api.models.ProfileInput
 import enterprises.legitimate.rabbitears.api.models.SearchResult
 import enterprises.legitimate.rabbitears.api.models.SeekPreview
 import enterprises.legitimate.rabbitears.api.models.SeekPreviewPage
@@ -715,6 +720,160 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.POST,
             path = "/households",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /households/{householdId}/adults
+     * Adds an adult to any household, as its owner does with addHouseholdAdult. They join with the code, then sign in to this household with their email and password.
+     * 
+     * @param householdId 
+     * @param householdAdultInput 
+     * @return HouseholdInvite
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun createHouseholdAdult(householdId: kotlin.String, householdAdultInput: HouseholdAdultInput) : HouseholdInvite {
+        val localVarResponse = createHouseholdAdultWithHttpInfo(householdId = householdId, householdAdultInput = householdAdultInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as HouseholdInvite
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /households/{householdId}/adults
+     * Adds an adult to any household, as its owner does with addHouseholdAdult. They join with the code, then sign in to this household with their email and password.
+     * 
+     * @param householdId 
+     * @param householdAdultInput 
+     * @return ApiResponse<HouseholdInvite?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun createHouseholdAdultWithHttpInfo(householdId: kotlin.String, householdAdultInput: HouseholdAdultInput) : ApiResponse<HouseholdInvite?> {
+        val localVariableConfig = createHouseholdAdultRequestConfig(householdId = householdId, householdAdultInput = householdAdultInput)
+
+        return request<HouseholdAdultInput, HouseholdInvite>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation createHouseholdAdult
+     *
+     * @param householdId 
+     * @param householdAdultInput 
+     * @return RequestConfig
+     */
+    fun createHouseholdAdultRequestConfig(householdId: kotlin.String, householdAdultInput: HouseholdAdultInput) : RequestConfig<HouseholdAdultInput> {
+        val localVariableBody = householdAdultInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/households/{householdId}/adults".replace("{"+"householdId"+"}", encodeURIComponent(householdId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /households/{householdId}/kids
+     * Adds a kid to any household, as createProfile does to the device household. Missing ceilings under ratings are suggested from the birthday.
+     * 
+     * @param householdId 
+     * @param profileInput 
+     * @return Account
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun createHouseholdKid(householdId: kotlin.String, profileInput: ProfileInput) : Account {
+        val localVarResponse = createHouseholdKidWithHttpInfo(householdId = householdId, profileInput = profileInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as Account
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /households/{householdId}/kids
+     * Adds a kid to any household, as createProfile does to the device household. Missing ceilings under ratings are suggested from the birthday.
+     * 
+     * @param householdId 
+     * @param profileInput 
+     * @return ApiResponse<Account?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun createHouseholdKidWithHttpInfo(householdId: kotlin.String, profileInput: ProfileInput) : ApiResponse<Account?> {
+        val localVariableConfig = createHouseholdKidRequestConfig(householdId = householdId, profileInput = profileInput)
+
+        return request<ProfileInput, Account>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation createHouseholdKid
+     *
+     * @param householdId 
+     * @param profileInput 
+     * @return RequestConfig
+     */
+    fun createHouseholdKidRequestConfig(householdId: kotlin.String, profileInput: ProfileInput) : RequestConfig<ProfileInput> {
+        val localVariableBody = profileInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/households/{householdId}/kids".replace("{"+"householdId"+"}", encodeURIComponent(householdId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -1887,7 +2046,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * DELETE /households/{householdId}/members/{accountId}
-     * Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who&#39;s watching, and an adult&#39;s own devices there sign out. A kid leaving the household its &#x60;householdId&#x60; names gets another it is in as that; an adult leaving their own household is left without one, as their household&#39;s deletion leaves its owner. A profile&#39;s only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404.
+     * Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who&#39;s watching, and an adult&#39;s own devices there sign out. A kid leaving the household its &#x60;householdId&#x60; names gets another it is in as that; an adult leaving their own household is left without one. A profile&#39;s only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404.
      * 
      * @param householdId 
      * @param accountId 
@@ -1919,7 +2078,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * DELETE /households/{householdId}/members/{accountId}
-     * Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who&#39;s watching, and an adult&#39;s own devices there sign out. A kid leaving the household its &#x60;householdId&#x60; names gets another it is in as that; an adult leaving their own household is left without one, as their household&#39;s deletion leaves its owner. A profile&#39;s only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404.
+     * Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who&#39;s watching, and an adult&#39;s own devices there sign out. A kid leaving the household its &#x60;householdId&#x60; names gets another it is in as that; an adult leaving their own household is left without one. A profile&#39;s only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404.
      * 
      * @param householdId 
      * @param accountId 
@@ -5623,6 +5782,158 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/tasks",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /accounts/{accountId}/make-adult
+     * Turns a kid of any household into a pending adult of their own household (&#x60;householdId&#x60;), as makeProfileAdult does: they keep their watch state, leave every other household, and join with the code like any added adult. An adult answers 409.
+     * 
+     * @param accountId 
+     * @param makeAdultInput 
+     * @return HouseholdInvite
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun makeAccountAdult(accountId: kotlin.String, makeAdultInput: MakeAdultInput) : HouseholdInvite {
+        val localVarResponse = makeAccountAdultWithHttpInfo(accountId = accountId, makeAdultInput = makeAdultInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as HouseholdInvite
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /accounts/{accountId}/make-adult
+     * Turns a kid of any household into a pending adult of their own household (&#x60;householdId&#x60;), as makeProfileAdult does: they keep their watch state, leave every other household, and join with the code like any added adult. An adult answers 409.
+     * 
+     * @param accountId 
+     * @param makeAdultInput 
+     * @return ApiResponse<HouseholdInvite?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun makeAccountAdultWithHttpInfo(accountId: kotlin.String, makeAdultInput: MakeAdultInput) : ApiResponse<HouseholdInvite?> {
+        val localVariableConfig = makeAccountAdultRequestConfig(accountId = accountId, makeAdultInput = makeAdultInput)
+
+        return request<MakeAdultInput, HouseholdInvite>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation makeAccountAdult
+     *
+     * @param accountId 
+     * @param makeAdultInput 
+     * @return RequestConfig
+     */
+    fun makeAccountAdultRequestConfig(accountId: kotlin.String, makeAdultInput: MakeAdultInput) : RequestConfig<MakeAdultInput> {
+        val localVariableBody = makeAdultInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/accounts/{accountId}/make-adult".replace("{"+"accountId"+"}", encodeURIComponent(accountId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * PUT /accounts/{accountId}/household
+     * Makes a household a profile&#39;s own, as &#x60;householdId&#x60;, in place of the one it had, which it leaves as deleteHouseholdMember does; another household it is in stays. A kid and a joined, unrevoked adult move; a household&#39;s owner, a pending adult and a revoked one answer 409. A profile whose own household it is already is left as it is.
+     * 
+     * @param accountId 
+     * @param deviceHouseholdInput 
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun moveAccountHousehold(accountId: kotlin.String, deviceHouseholdInput: DeviceHouseholdInput) : Unit {
+        val localVarResponse = moveAccountHouseholdWithHttpInfo(accountId = accountId, deviceHouseholdInput = deviceHouseholdInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * PUT /accounts/{accountId}/household
+     * Makes a household a profile&#39;s own, as &#x60;householdId&#x60;, in place of the one it had, which it leaves as deleteHouseholdMember does; another household it is in stays. A kid and a joined, unrevoked adult move; a household&#39;s owner, a pending adult and a revoked one answer 409. A profile whose own household it is already is left as it is.
+     * 
+     * @param accountId 
+     * @param deviceHouseholdInput 
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun moveAccountHouseholdWithHttpInfo(accountId: kotlin.String, deviceHouseholdInput: DeviceHouseholdInput) : ApiResponse<Unit?> {
+        val localVariableConfig = moveAccountHouseholdRequestConfig(accountId = accountId, deviceHouseholdInput = deviceHouseholdInput)
+
+        return request<DeviceHouseholdInput, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation moveAccountHousehold
+     *
+     * @param accountId 
+     * @param deviceHouseholdInput 
+     * @return RequestConfig
+     */
+    fun moveAccountHouseholdRequestConfig(accountId: kotlin.String, deviceHouseholdInput: DeviceHouseholdInput) : RequestConfig<DeviceHouseholdInput> {
+        val localVariableBody = deviceHouseholdInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.PUT,
+            path = "/accounts/{accountId}/household".replace("{"+"accountId"+"}", encodeURIComponent(accountId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
