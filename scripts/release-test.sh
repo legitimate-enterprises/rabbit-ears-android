@@ -219,7 +219,20 @@ refused GITHUB_REF_NAME=v1.20.11 "the newest day in changelog-android.json, 2026
 refused FAKE_TRACK='{"releases":[{"versionCodes":["7"],"status":"completed"}]}' \
     "changelog-android.json has no entry newer than 2026-03-01, the newest at v1.20.7" "no new entry"
 refused FAKE_TRACK='{"releases":[{"versionCodes":["6"],"status":"completed"}]}' \
-    "Closed testing holds versionCode 6, which no v*.*.6 tag names" "an untagged versionCode"
+    "Closed testing holds versionCode 6, which neither a v*.*.6 tag nor commit 6 of v1.20.7 names" \
+    "a versionCode of no tag or commit"
+
+# A versionCode promoted by hand has no tag; it is the count of its commit, the
+# first here, whose newest day is 2026-01-01.
+out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES='{"bundles":[{"versionCode":7}]}' \
+    FAKE_TRACK='{"releases":[{"versionCodes":["1"],"status":"completed"}]}')" || fail "untagged: $out"
+expect "$head
+$track
+$list
+$(put_alpha)
+$commit" "an untagged versionCode"
+refused FAKE_TRACK='{"releases":[{"versionCodes":["2"],"status":"completed"}]}' \
+    "changelog-android.json has no entry newer than 2026-03-01" "an untagged versionCode with no new entry"
 
 # The assertion Google checks: RS256 over header.claims by the account's key.
 b64url_decode() {

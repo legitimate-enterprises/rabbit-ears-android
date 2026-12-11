@@ -93,14 +93,20 @@ auth() { printf 'Authorization: Bearer %s\n' "$token"; }
 # whats_new <the Closed testing track's JSON>: the changelog days at the tag
 # newer than the newest day at the tag of the versionCode the track holds,
 # newest first, as whole days up to Play's limit. A tag is
-# v<M.m>.<versionCode>.
+# v<M.m>.<versionCode>; a versionCode promoted by hand in Play Console has no
+# tag, and is read at the commit it counts, its `git rev-list --count`.
 whats_new() {
     local live tag="" old='[]' result
     live="$(jq -r '[.releases[]? | select(.status == "completed") | .versionCodes[] | tonumber] | max // empty' <<< "$1")"
     if [ -n "$live" ]; then
         tag="$(git tag --list "v*.*.$live")"
-        [ -n "$tag" ] && [ "$(wc -l <<< "$tag")" -eq 1 ] ||
-            die "Closed testing holds versionCode $live, which no v*.*.$live tag names"
+        if [ -z "$tag" ]; then
+            tag="$(git rev-list --reverse "$GITHUB_REF_NAME" | sed -n "${live}p")"
+            [ -n "$tag" ] && [ "$(git rev-list --count "$tag")" = "$live" ] ||
+                die "Closed testing holds versionCode $live, which neither a v*.*.$live tag nor commit $live of $GITHUB_REF_NAME names"
+        fi
+        [ "$(wc -l <<< "$tag")" -eq 1 ] ||
+            die "Closed testing holds versionCode $live, which more than one v*.*.$live tag names"
         # A tag from before the file existed has no entries.
         old="$(git show "$tag:changelog-android.json" 2>/dev/null || echo '[]')"
     fi
