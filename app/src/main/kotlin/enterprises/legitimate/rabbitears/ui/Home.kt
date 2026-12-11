@@ -411,24 +411,10 @@ private fun Hero(
                             icon = R.drawable.ic_play,
                             enabled = playable,
                         )
-                        if (wide) Pill("Details", details)
-                        progress?.let {
-                            Box(
-                                Modifier.padding(start = 4.dp)
-                                    .then(if (wide) Modifier.width(280.dp) else Modifier.weight(1f))
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(Color.White.copy(alpha = 0.3f)),
-                            ) {
-                                Box(
-                                    Modifier.fillMaxWidth(it.toFloat())
-                                        .height(4.dp)
-                                        .background(Palette.accent),
-                                )
-                            }
-                        }
+                        Pill("Details", details)
                     }
                 }
             }
+            progress?.let { TileBar(it, track = Color.White.copy(alpha = 0.18f)) }
         }
     }

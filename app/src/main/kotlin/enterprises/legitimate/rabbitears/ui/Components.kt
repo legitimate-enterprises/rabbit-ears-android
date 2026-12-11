@@ -164,12 +164,13 @@ fun RatingBadge(text: String) {
 fun BoxScope.TileBar(
     fraction: Double,
     label: String? = "${(fraction.coerceIn(0.0, 1.0) * 100).roundToInt()} percent watched",
+    track: Color = Color.Black.copy(alpha = 0.45f),
 ) {
     Box(
         Modifier.align(Alignment.BottomStart)
             .fillMaxWidth()
             .height(4.dp)
-            .background(Color.Black.copy(alpha = 0.45f))
+            .background(track)
             .then(
                 if (label == null) Modifier else Modifier.semantics { contentDescription = label },
             ),
