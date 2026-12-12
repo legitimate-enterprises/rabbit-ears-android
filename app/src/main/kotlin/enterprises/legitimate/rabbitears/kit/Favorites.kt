@@ -33,32 +33,64 @@ class FavoritesModel(val replica: Replica, val queue: ActionQueue, val profileId
         starred =
             runCatching {
                 replica.read { db ->
-                    db.rows(
-                        "SELECT f.item_id, i.kind FROM favorite f JOIN item i ON i.id = f.item_id " +
-                            "WHERE f.account_id = ?1 AND f.item_id IN " +
-                            "(SELECT item_id FROM profile_item_open WHERE account_id = ?1) " +
-                            "ORDER BY f.created_at DESC, f.item_id",
-                        me,
-                    ) {
-                        val kind = it.getText(1)
-                        FavoriteKind.entries
-                            .firstOrNull { k -> k.value == kind }
-                            ?.let { k -> Uid.text(it.getBlob(0)) to k }
-                    }
+                    val items =
+                        db.rows(
+                            "SELECT f.item_id, i.kind, f.created_at FROM favorite f " +
+                                "JOIN item i ON i.id = f.item_id " +
+                                "WHERE f.account_id = ?1 AND f.item_id IN " +
+                                "(SELECT item_id FROM profile_item_open WHERE account_id = ?1)",
+                            me,
+                        ) {
+                            val kind = it.getText(1)
+                            FavoriteKind.entries
+                                .firstOrNull { k -> k.value == kind }
+                                ?.let { k -> Star(Uid.text(it.getBlob(0)), k, it.getLong(2)) }
+                        }
+                    val playlists =
+                        db.rows(
+                            "SELECT playlist_id, created_at FROM favorite_playlist " +
+                                "WHERE account_id = ?1 AND playlist_id IN " +
+                                "(SELECT playlist_id FROM profile_playlist WHERE account_id = ?1)",
+                            me,
+                        ) {
+                            Star(Uid.text(it.getBlob(0)), FavoriteKind.playlist, it.getLong(1))
+                        }
+                    val seen = CollectionRows.list(db, profileId).map { it.id }.toSet()
+                    val collections =
+                        db.rows(
+                                "SELECT collection_id, created_at FROM favorite_collection " +
+                                    "WHERE account_id = ?1",
+                                me,
+                            ) {
+                                Star(
+                                    Uid.text(it.getBlob(0)),
+                                    FavoriteKind.collection,
+                                    it.getLong(1),
+                                )
+                            }
+                            .filter { it.id in seen }
+                    (items.filterNotNull() + playlists + collections).sortedWith(
+                        compareByDescending<Star> { it.at }.thenBy { it.id },
+                    )
                 }
             }
                 .getOrNull()
                 .orEmpty()
-                .filterNotNull()
-                .toMap()
+                .associate { it.id to it.kind }
     }
 
-    /** Stars [id] when [on], else unstars it, here at once and on the server when it is reached. */
-    suspend fun set(id: String, on: Boolean) {
+    private class Star(val id: String, val kind: FavoriteKind, val at: Long)
+
+    /**
+     * Stars [id] when [on], else unstars it, here at once and on the server when it is reached.
+     * [kind] says a playlist or a collection, whose stars the replica keeps apart from items'.
+     */
+    suspend fun set(id: String, on: Boolean, kind: FavoriteKind? = null) {
         try {
             // A screen or menu that closes mid-write must still read the star back.
             withContext(NonCancellable) {
-                if (on) queue.putFavorite(id, profileId) else queue.deleteFavorite(id, profileId)
+                if (on) queue.putFavorite(id, profileId, kind)
+                else queue.deleteFavorite(id, profileId, kind)
             }
             error = null
         } catch (e: Exception) {
@@ -68,5 +100,5 @@ class FavoritesModel(val replica: Replica, val queue: ActionQueue, val profileId
     }
 
     /** Stars [id] unless it is starred, else unstars it. */
-    suspend fun toggle(id: String) = set(id, id !in this)
+    suspend fun toggle(id: String, kind: FavoriteKind? = null) = set(id, id !in this, kind)
 }

@@ -193,6 +193,7 @@ class CatalogModel(
             Replica.Group.Playlists,
             Replica.Group.Stations,
             Replica.Group.Favorites -> {}
+            Replica.Group.Progress -> {}
         }
     }
 

@@ -43,6 +43,7 @@ class Replica(val directory: File) {
         Stations,
         Household,
         Favorites,
+        Progress,
     }
 
     sealed class Failure(message: String) : Exception(message) {
@@ -552,7 +553,8 @@ class Replica(val directory: File) {
                         "profile_offer_in",
                         "profile_offer_decline",
                     ),
-                Group.Favorites to listOf("favorite"),
+                Group.Favorites to listOf("favorite", "favorite_playlist", "favorite_collection"),
+                Group.Progress to listOf("playlist_progress", "collection_progress"),
             )
 
         /**

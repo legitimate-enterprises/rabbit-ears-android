@@ -25,7 +25,18 @@ data class PlaylistRun(
     val playlistId: String?,
     val rows: List<PlaylistPlayOrderItem>,
     val index: Int = 0,
+    /** A TMDB collection the rows are the movies of; with no [playlistId] either, a shuffle. */
+    val collectionId: String? = null,
+    /** The name of the playlist or collection, which Up next says the row is in. */
+    val name: String? = null,
 ) {
+    /** Where the row is in its playlist or collection, as `5 of 27 in Name`; null for a shuffle. */
+    val place: String?
+        get() =
+            name
+                ?.takeIf { playlistId != null || collectionId != null }
+                ?.let { placeIn(index, rows.size, it) }
+
     val itemId: String
         get() = rows[index].itemId
 

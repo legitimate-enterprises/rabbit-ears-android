@@ -42,6 +42,10 @@ class LiveFeed {
     var favorites by mutableIntStateOf(0)
         private set
 
+    /** Moves of the profile's place in a playlist or collection. */
+    var progress by mutableIntStateOf(0)
+        private set
+
     /** A line shown for a few seconds over whatever is up, as "Moved to Living Room". */
     var notice by mutableStateOf<String?>(null)
 
@@ -62,6 +66,7 @@ class LiveFeed {
         if (batch.isEmpty() || EventKind.playlist in kinds) playlists++
         if (batch.isEmpty() || EventKind.watch_together in kinds) together++
         if (batch.isEmpty() || EventKind.household in kinds) household++
+        if (batch.isEmpty() || EventKind.progress in kinds) progress++
         batches.tryEmit(batch)
     }
 
@@ -74,6 +79,7 @@ class LiveFeed {
             Replica.Group.Stations -> stations++
             Replica.Group.Household -> household++
             Replica.Group.Favorites -> favorites++
+            Replica.Group.Progress -> progress++
         }
     }
 
@@ -114,7 +120,7 @@ class LiveFeed {
         val RETRIED = setOf(408, 429)
 
         /** The kinds followed besides the first five, which the server sends only when named. */
-        val FOLLOWED = listOf(EventKind.library, EventKind.household)
+        val FOLLOWED = listOf(EventKind.library, EventKind.household, EventKind.progress)
     }
 }
 
