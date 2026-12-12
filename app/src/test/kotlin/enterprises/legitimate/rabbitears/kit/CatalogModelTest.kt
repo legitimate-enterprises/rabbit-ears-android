@@ -114,6 +114,40 @@ class CatalogModelTest {
     }
 
     @Test
+    fun markingAnEpisodeMovesTheShowsNextEpisode() = runBlocking {
+        val replica = household { db ->
+            db.item(13, "episode", "Half Loop", parent = 11, season = 1, episode = 2)
+            db.item(14, "episode", "In Perpetuity", parent = 11, season = 1, episode = 3)
+            db.item(15, "episode", "The You You Are", parent = 11, season = 1, episode = 4)
+            db.watch(12, profile = 1, watched = true, played = "2026-02-01T00:00:00Z")
+        }
+        val model = loaded(replica, 1)
+        val next = { model.catalog.resumeTarget(uid(10))?.id }
+        assertEquals(uid(13), next())
+        model.setWatched(true, model.catalog.item(uid(13))!!)
+        assertEquals("watched advances past it", uid(14), next())
+        model.setWatched(false, model.catalog.item(uid(13))!!)
+        assertEquals("unwatched, it is next again", uid(13), next())
+    }
+
+    @Test
+    fun anEpisodeInProgressStaysTheShowsNextWhateverIsMarked() = runBlocking {
+        val playing = household { db ->
+            db.item(13, "episode", "Half Loop", parent = 11, season = 1, episode = 2)
+            db.item(14, "episode", "In Perpetuity", parent = 11, season = 1, episode = 3)
+            db.item(15, "episode", "The You You Are", parent = 11, season = 1, episode = 4)
+            db.watch(12, profile = 1, watched = true, played = "2026-02-01T00:00:00Z")
+            db.watch(15, profile = 1, position = 60_000, played = "2026-01-01T00:00:00Z")
+        }
+        val resuming = loaded(playing, 1)
+        assertEquals(uid(15), resuming.catalog.resumeTarget(uid(10))?.id)
+        resuming.setWatched(true, resuming.catalog.item(uid(13))!!)
+        assertEquals(uid(15), resuming.catalog.resumeTarget(uid(10))?.id)
+        resuming.setWatched(false, resuming.catalog.item(uid(13))!!)
+        assertEquals(uid(15), resuming.catalog.resumeTarget(uid(10))?.id)
+    }
+
+    @Test
     fun theSortTitleTheServerSendsIsWhatByTitleReads() = runBlocking {
         val replica = fixture.v1 { db ->
             db.account(1, "Avery")
