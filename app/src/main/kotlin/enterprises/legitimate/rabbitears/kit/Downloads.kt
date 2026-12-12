@@ -5,8 +5,8 @@ import enterprises.legitimate.rabbitears.api.models.Download
 import enterprises.legitimate.rabbitears.api.models.DownloadBatchInput
 import enterprises.legitimate.rabbitears.api.models.DownloadBatchTitle
 import enterprises.legitimate.rabbitears.api.models.DownloadInput
-import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadResolveInput
+import enterprises.legitimate.rabbitears.api.models.DownloadResolveTitle
 import enterprises.legitimate.rabbitears.api.models.DownloadSyncInput
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
@@ -26,14 +26,16 @@ data class DownloadPlan(
     val profileId: String,
     val target: DownloadTarget,
     val name: String,
-    /** Its first title's library's quality, which a refresh asks at first. */
-    val quality: DownloadQuality,
     val resolved: List<DownloadTitle>,
     val count: Int,
     /** Bytes beyond what the device already holds. */
     val bytes: Long,
     val big: Boolean,
 )
+
+/** The titles a target stands for to a profile, expanded on the device from its replica. */
+typealias DownloadExpansion =
+    suspend (profileId: String, target: DownloadTarget) -> List<DownloadSeed>
 
 /**
  * Downloads for every profile of this device: asks the server what a request holds, claims and
@@ -49,18 +51,15 @@ class Downloads(
 ) {
     fun request(profileId: String, target: DownloadTarget) = store.request(profileId, target)
 
-    /**
-     * What downloading [target] would keep, each title at its library's quality; [probe] is the
-     * quality it is asked at first, which saves asking again when every title is kept at it.
-     */
+    /** What downloading [target] would keep, each title at its library's quality. */
     suspend fun plan(
         api: Api,
         profileId: String,
         target: DownloadTarget,
         name: String,
-        probe: DownloadQuality,
+        expand: DownloadExpansion,
     ): DownloadPlan {
-        val resolved = resolve(api, profileId, target, probe)
+        val resolved = resolve(api, profileId, expand(profileId, target))
         val container = target.itemId == null || resolved.none { it.itemId == target.itemId }
         val kept = store.kept(profileId, container, resolved)
         val bytes = store.newBytes(kept)
@@ -68,8 +67,6 @@ class Downloads(
             profileId,
             target,
             name,
-            resolved.firstOrNull()?.let { store.quality(profileId, it.libraryId, it.kind) }
-                ?: probe,
             resolved,
             kept.size,
             bytes,
@@ -84,7 +81,7 @@ class Downloads(
                 plan.profileId,
                 store.settings(plan.profileId).copy(dontAskBig = true),
             )
-        store.put(plan.profileId, plan.target, plan.name, plan.quality, plan.resolved)
+        store.put(plan.profileId, plan.target, plan.name, plan.resolved)
         schedule()
     }
 
@@ -153,10 +150,10 @@ class Downloads(
 
     /**
      * Lets go of the claims of titles that went unfetched, then claims every waiting title that
-     * fits and holds no claim, in one batch per profile and quality, in the order they are fetched,
-     * so the server converts them back to back while earlier ones transfer. [asked] holds the
-     * titles already sent this run. A title the batch could not claim fails as its own claim would;
-     * a batch the server did not answer leaves its titles to be claimed at their turn.
+     * fits and holds no claim, each at its own quality, in one batch per profile, in the order they
+     * are fetched, so the server converts them back to back while earlier ones transfer. [asked]
+     * holds the titles already sent this run. A title the batch could not claim fails as its own
+     * claim would; a batch the server did not answer leaves its titles to be claimed at their turn.
      */
     private suspend fun claimAhead(
         api: Api,
@@ -179,15 +176,19 @@ class Downloads(
                 .fitting()
                 .filter { it.claim == null && it.itemId !in asked }
                 .mapNotNull { title -> claimant(title.itemId, active, kids)?.let { it to title } }
-                .groupBy({ (profile, title) -> profile to title.quality }, { it.second })
-        for ((key, titles) in groups) {
-            val (profileId, quality) = key
+                .groupBy({ (profile, _) -> profile }, { it.second })
+        for ((profileId, titles) in groups) {
             for (chunk in titles.chunked(BATCH_LIMIT)) {
                 asked += chunk.map { it.itemId }
                 val input =
                     DownloadBatchInput(
-                        chunk.map { DownloadBatchTitle(it.itemId, it.editionId) },
-                        quality,
+                        chunk.map {
+                            DownloadBatchTitle(
+                                it.itemId,
+                                editionId = it.editionId,
+                                quality = it.quality,
+                            )
+                        },
                         snapshot(api),
                     )
                 val results =
@@ -394,36 +395,26 @@ class Downloads(
         return api.call { downloads.createDownload(profileId, input) }
     }
 
-    /**
-     * The titles of [target] in its order, each as the answer at its library's quality has it:
-     * asked at [probe], then once more at each other quality one of them is kept at.
-     */
+    /** What the server would keep of [seeds], each at its library's quality, in one request. */
     private suspend fun resolve(
         api: Api,
         profileId: String,
-        target: DownloadTarget,
-        probe: DownloadQuality,
-    ): List<DownloadTitle> {
-        val first = resolveAt(api, profileId, target, probe)
-        val wanted = first.associate {
-            it.itemId to store.quality(profileId, it.libraryId, it.kind)
+        seeds: List<DownloadSeed>,
+    ): List<DownloadTitle> =
+        seeds.chunked(RESOLVE_LIMIT).flatMap { chunk ->
+            val input =
+                DownloadResolveInput(
+                    snapshot(api),
+                    chunk.map {
+                        DownloadResolveTitle(
+                            it.itemId,
+                            store.quality(profileId, it.libraryId, it.kind),
+                            it.editionId,
+                        )
+                    },
+                )
+            api.call { downloads.resolveDownloads(profileId, input) }.titles
         }
-        val again =
-            (wanted.values.toSet() - probe).associateWith { quality ->
-                resolveAt(api, profileId, target, quality).associateBy { it.itemId }
-            }
-        return first.map { again[wanted[it.itemId]]?.get(it.itemId) ?: it }
-    }
-
-    private suspend fun resolveAt(
-        api: Api,
-        profileId: String,
-        target: DownloadTarget,
-        quality: DownloadQuality,
-    ): List<DownloadTitle> {
-        val input = DownloadResolveInput(listOf(target), quality, snapshot(api))
-        return api.call { downloads.resolveDownloads(profileId, input) }.titles
-    }
 
     /**
      * While online as the profile: removes what it may no longer see, and brings each request up to
@@ -431,7 +422,7 @@ class Downloads(
      * unauthorized everything; a proxy's 401 or 404 deletes nothing. What already waits is fetched
      * whether or not the rest went through.
      */
-    suspend fun sync(api: Api, profileId: String) {
+    suspend fun sync(api: Api, profileId: String, expand: DownloadExpansion) {
         try {
             try {
                 val ids = store.titles(profileId).map { it.itemId }
@@ -453,24 +444,34 @@ class Downloads(
                 }
                 return
             }
-            refresh(api, profileId)
+            refresh(api, profileId, expand)
         } finally {
             schedule()
         }
     }
 
-    /** Re-resolves each of the profile's requests; one whose target is gone goes. */
-    private suspend fun refresh(api: Api, profileId: String) {
+    /**
+     * Expands and resolves each of the profile's requests again. One whose target the replica no
+     * longer has goes; a request the server did not answer stays as it is.
+     */
+    private suspend fun refresh(api: Api, profileId: String, expand: DownloadExpansion) {
         for (request in store.requests(profileId)) {
-            val resolved =
+            val seeds =
                 try {
-                    resolve(api, profileId, request.target, request.quality)
+                    expand(profileId, request.target)
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     if (ApiError.from(e)?.code == "not_found") store.remove(request.id)
                     continue
                 }
-            store.put(profileId, request.target, request.name, request.quality, resolved)
+            val resolved =
+                try {
+                    resolve(api, profileId, seeds)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    continue
+                }
+            store.put(profileId, request.target, request.name, resolved)
         }
     }
 
@@ -479,6 +480,8 @@ class Downloads(
         const val SYNC_LIMIT = 5000
         /** The most titles the server claims in one batch. */
         const val BATCH_LIMIT = 5000
+        /** The most titles the server resolves in one request. */
+        const val RESOLVE_LIMIT = 5000
         private const val CONFLICT = 409
         private const val NOT_FOUND = 404
 

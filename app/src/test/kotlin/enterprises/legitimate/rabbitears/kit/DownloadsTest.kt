@@ -12,7 +12,6 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
-import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -105,9 +104,24 @@ class DownloadsTest {
     private fun asked(call: FakeServer.Call) =
         Regex(""""itemId":"?(\w+)""").findAll(call.body).map { it.groupValues[1] }.toList()
 
-    private suspend fun filed(target: DownloadTarget = DownloadTarget(itemId = "1")) {
-        val plan = downloads.plan(api, "1", target, "Dune", DownloadQuality.original)
-        downloads.add(plan)
+    /** The items the device expands any target to; a movie of library 1 each. */
+    private var expanding = listOf("1")
+
+    private fun seed(
+        id: String,
+        edition: String? = null,
+        library: String = "1",
+        kind: String = "movie",
+    ) = DownloadSeed(id, DownloadTitle.Kind.valueOf(kind), library, edition)
+
+    private val expand: DownloadExpansion = { _, _ -> expanding.map { seed(it) } }
+
+    private suspend fun filed(
+        target: DownloadTarget = DownloadTarget(itemId = "1"),
+        vararg ids: String,
+    ) {
+        if (ids.isNotEmpty()) expanding = ids.toList()
+        downloads.add(downloads.plan(api, "1", target, "Dune", expand))
     }
 
     @Test
@@ -202,7 +216,7 @@ class DownloadsTest {
             "POST /profiles/1/downloads/resolve",
             body = resolution(title("1"), title("2"), title("3")),
         )
-        filed(DownloadTarget(collectionId = "9"))
+        filed(DownloadTarget(collectionId = "9"), "1", "2", "3")
         server.on(
             "POST /profiles/1/downloads/batch",
             body =
@@ -239,7 +253,7 @@ class DownloadsTest {
             "POST /profiles/1/downloads/resolve",
             body = resolution(title("1"), title("2"), title("3")),
         )
-        filed(DownloadTarget(collectionId = "9"))
+        filed(DownloadTarget(collectionId = "9"), "1", "2", "3")
         server.on(
             "POST /profiles/1/downloads/batch",
             body = batch(claimed("1", "5"), refused("2", "conflict"), refused("3", "not_found")),
@@ -287,7 +301,7 @@ class DownloadsTest {
                         sizeBytes = 1,
                     )
                 }
-        store.put("1", DownloadTarget(playlistId = "3"), "Mix", DownloadQuality.original, many)
+        store.put("1", DownloadTarget(playlistId = "3"), "Mix", many)
         server.on("POST /profiles/1/downloads/batch", body = batch())
         downloads.run(api, { "1" }, emptySet(), unmetered = false)
         val batches = server.called("POST /profiles/1/downloads/batch").map(::asked)
@@ -301,7 +315,7 @@ class DownloadsTest {
             "POST /profiles/1/downloads/resolve",
             body = resolution(title("1"), title("2"), title("3")),
         )
-        filed(DownloadTarget(collectionId = "9"))
+        filed(DownloadTarget(collectionId = "9"), "1", "2", "3")
         server.on(
             "POST /profiles/1/downloads/batch",
             body =
@@ -347,7 +361,6 @@ class DownloadsTest {
             profileId,
             DownloadTarget(itemId = itemId),
             "T$itemId",
-            DownloadQuality.original,
             listOf(
                 DownloadTitle(
                     itemId,
@@ -505,7 +518,7 @@ class DownloadsTest {
     @Test
     fun aDeviceAtWhosWatchingStopsAndKeepsItsPlace() = runBlocking {
         server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1"), title("2")))
-        filed(DownloadTarget(collectionId = "9"))
+        filed(DownloadTarget(collectionId = "9"), "1", "2")
         server.error("POST /profiles/1/downloads", 403, "device_locked")
         assertFalse(downloads.run(api, { "1" }, emptySet(), unmetered = true))
         assertEquals(1, server.called("POST /profiles/1/downloads").size)
@@ -527,7 +540,7 @@ class DownloadsTest {
     fun a401TheServerDidNotSendKeepsEveryDownload() = runBlocking {
         val proxied = "<html>401 Authorization Required</html>"
         server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1"), title("2")))
-        filed(DownloadTarget(collectionId = "9"))
+        filed(DownloadTarget(collectionId = "9"), "1", "2")
         store.setTitle("1") { it.copy(state = TitleState.OnDevice, file = "1.mp4") }
         store.media("1.mp4").apply { parentFile?.mkdirs() }.writeText("media")
 
@@ -541,7 +554,7 @@ class DownloadsTest {
         assertEquals(TitleState.Pending, store.title("2")?.state)
 
         server.on("POST /profiles/1/downloads/sync", 401, proxied)
-        downloads.sync(api, "1")
+        downloads.sync(api, "1", expand)
         assertEquals(TitleState.OnDevice, store.title("1")?.state)
         assertTrue(store.media("1.mp4").exists())
         assertEquals(1, store.requests("1").size)
@@ -555,12 +568,12 @@ class DownloadsTest {
         filed(DownloadTarget(collectionId = "9"))
         store.setTitle("1") { it.copy(state = TitleState.OnDevice, file = "1.mp4") }
         server.on("POST /profiles/1/downloads/sync", 404, proxied)
-        downloads.sync(api, "1")
+        downloads.sync(api, "1", expand)
         assertEquals(TitleState.OnDevice, store.title("1")?.state)
 
         server.on("POST /profiles/1/downloads/sync", body = """{"keep":[1],"remove":[]}""")
         server.on("POST /profiles/1/downloads/resolve", 404, proxied)
-        downloads.sync(api, "1")
+        downloads.sync(api, "1", expand)
         assertEquals(1, store.requests("1").size)
         assertEquals(TitleState.OnDevice, store.title("1")?.state)
     }
@@ -569,59 +582,40 @@ class DownloadsTest {
     fun aBigPlanSaysSoAndDontAskAgainIsKept() = runBlocking {
         val many = (1..51).map { title("$it", size = 1) }.toTypedArray()
         server.on("POST /profiles/1/downloads/resolve", body = resolution(*many))
-        val plan =
-            downloads.plan(
-                api,
-                "1",
-                DownloadTarget(playlistId = "3"),
-                "Mix",
-                DownloadQuality.original,
-            )
+        expanding = (1..51).map { "$it" }
+        val plan = downloads.plan(api, "1", DownloadTarget(playlistId = "3"), "Mix", expand)
         assertEquals(51, plan.count)
         assertEquals(51L, plan.bytes)
         assertTrue(plan.big)
         downloads.add(plan, dontAskAgain = true)
         assertFalse(
-            downloads
-                .plan(api, "1", DownloadTarget(playlistId = "4"), "Mix", DownloadQuality.original)
-                .big,
+            downloads.plan(api, "1", DownloadTarget(playlistId = "4"), "Mix", expand).big,
         )
     }
 
     /**
-     * A playlist of a movie and an episode: asked for at 1080p, the episode's library is kept at
-     * 720p by default, so it is asked for again at that and taken from that answer.
+     * A playlist of a movie and an episode, whose libraries are kept at 1080p and, by default,
+     * 720p: one request names each at its own quality, with the edition a row plays.
      */
     @Test
-    fun aPlanKeepsEachTitleAtItsLibrarysQuality() = runBlocking {
-        server.respond = { request ->
-            if (!request.url.encodedPath.endsWith("/downloads/resolve")) null
-            else {
-                val body = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
-                val quality = Regex(""""quality":"(\w+)"""").find(body)!!.groupValues[1]
-                val size = if (quality == "1080p") 100L else 40L
-                200 to
-                    resolution(
-                        title("1", size = size).replace("original", quality),
-                        """{"itemId":2,"kind":"episode","libraryId":"2","available":true,""" +
-                            """"watched":false,"positionMs":0,"sizeBytes":$size,"quality":"$quality"}""",
-                    )
-            }
-        }
-        val plan =
-            downloads.plan(
-                api,
-                "1",
-                DownloadTarget(playlistId = "3"),
-                "Mix",
-                DownloadQuality._1080p,
-            )
-        assertEquals(
-            listOf("1080p", "720p"),
-            server.called("POST /profiles/1/downloads/resolve").map {
-                Regex(""""quality":"(\w+)"""").find(it.body)!!.groupValues[1]
-            },
+    fun aPlanAsksOnceWithEachTitleAtItsLibrarysQuality() = runBlocking {
+        server.on(
+            "POST /profiles/1/downloads/resolve",
+            body =
+                resolution(
+                    title("1", size = 100).replace("original", "1080p"),
+                    """{"itemId":2,"kind":"episode","libraryId":"2","available":true,""" +
+                        """"watched":false,"positionMs":0,"sizeBytes":40,"quality":"720p"}""",
+                ),
         )
+        val plan =
+            downloads.plan(api, "1", DownloadTarget(playlistId = "3"), "Mix") { _, _ ->
+                listOf(seed("1", edition = "7"), seed("2", library = "2", kind = "episode"))
+            }
+        val asked = server.called("POST /profiles/1/downloads/resolve").single().body
+        assertTrue(asked, """{"itemId":"1","quality":"1080p","editionId":"7"}""" in asked)
+        assertTrue(asked, """{"itemId":"2","quality":"720p","editionId":null}""" in asked)
+        assertTrue(asked, """"targets":null,"quality":null""" in asked)
         assertEquals(140L, plan.bytes)
         downloads.add(plan)
         assertEquals(DownloadQuality._1080p, store.title("1")?.quality)
@@ -629,14 +623,24 @@ class DownloadsTest {
     }
 
     @Test
+    fun aTargetThatExpandsToNothingAsksTheServerNothing() = runBlocking {
+        val plan =
+            downloads.plan(api, "1", DownloadTarget(collectionId = "9"), "Films") { _, _ ->
+                emptyList()
+            }
+        assertEquals(0, plan.count)
+        assertTrue(server.called("POST /profiles/1/downloads/resolve").isEmpty())
+    }
+
+    @Test
     fun syncDropsWhatTheProfileMayNoLongerSee() = runBlocking {
         server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1"), title("2")))
-        filed(DownloadTarget(collectionId = "9"))
+        filed(DownloadTarget(collectionId = "9"), "1", "2")
         server.on("POST /profiles/1/downloads/sync", body = """{"keep":[1],"remove":[2]}""")
         server.on("GET /collections/9", 404)
         // A refresh that fails leaves what sync dropped.
         server.on("POST /profiles/1/downloads/resolve", 500, "{}")
-        downloads.sync(api, "1")
+        downloads.sync(api, "1", expand)
         assertNull("the server no longer lets it be seen", store.title("2"))
         assertEquals(listOf("1"), store.requests("1").single().titles)
     }
@@ -647,7 +651,8 @@ class DownloadsTest {
         filed(DownloadTarget(collectionId = "9"))
         server.on("POST /profiles/1/downloads/sync", body = """{"keep":[1],"remove":[]}""")
         server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1"), title("2")))
-        downloads.sync(api, "1")
+        expanding = listOf("1", "2")
+        downloads.sync(api, "1", expand)
         assertEquals(listOf("1", "2"), store.requests("1").single().titles)
     }
 
@@ -656,18 +661,32 @@ class DownloadsTest {
         server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1")))
         filed()
         server.error("POST /profiles/1/downloads/sync", 404, "not_found")
-        downloads.sync(api, "1")
+        downloads.sync(api, "1", expand)
         assertTrue(store.requests("1").isEmpty())
     }
 
     @Test
-    fun aTargetGoneFromTheServerTakesItsRequest() = runBlocking {
+    fun aTargetGoneFromTheLibraryTakesItsRequest() = runBlocking {
         server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1")))
         filed(DownloadTarget(collectionId = "9"))
         server.on("POST /profiles/1/downloads/sync", body = """{"keep":[1],"remove":[]}""")
-        server.error("POST /profiles/1/downloads/resolve", 404, "not_found")
-        downloads.sync(api, "1")
+        downloads.sync(api, "1") { _, _ -> throw ApiError(404, "not_found", "Gone.") }
         assertTrue(store.requests("1").isEmpty())
+        assertTrue(
+            "the server was not asked",
+            server.called("POST /profiles/1/downloads/resolve").size == 1,
+        )
+    }
+
+    @Test
+    fun aLibraryNotLoadedKeepsTheRequestsAsTheyAre() = runBlocking {
+        server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1")))
+        filed(DownloadTarget(collectionId = "9"))
+        server.on("POST /profiles/1/downloads/sync", body = """{"keep":[1],"remove":[]}""")
+        downloads.sync(api, "1") { _, _ ->
+            throw IllegalStateException("The library has not loaded.")
+        }
+        assertEquals(1, store.requests("1").size)
     }
 
     @Test
@@ -676,7 +695,7 @@ class DownloadsTest {
         filed()
         val before = scheduled
         server.on("POST /profiles/1/downloads/sync", 500, "{}")
-        downloads.sync(api, "1")
+        downloads.sync(api, "1", expand)
         assertEquals(before + 1, scheduled)
     }
 }

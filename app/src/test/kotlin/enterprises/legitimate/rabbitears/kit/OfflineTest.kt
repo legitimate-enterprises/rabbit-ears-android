@@ -1,7 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
-import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle.Kind
@@ -58,7 +57,6 @@ class OfflineTest {
             me,
             DownloadTarget(itemId = uid(target)),
             "x",
-            DownloadQuality.original,
             titles.map { (id, kind) ->
                 DownloadTitle(
                     uid(id),

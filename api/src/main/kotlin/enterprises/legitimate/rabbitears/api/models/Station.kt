@@ -45,8 +45,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param id
  * @param name
  * @param kind
- * @param ownerId The adult profile that owns it.
- * @param householdId The owner's household.
+ * @param ownerId The adult profile that owns it; outside an admin operation, 00000000-0000-7000-8000-000000000000, which names no row, when the active profile does not see the owner.
+ * @param householdId The owner's household; 00000000-0000-7000-8000-000000000000 whenever ownerId is.
  * @param playlistId The owner's playlist it plays. A station made without a playlistId owns its own playlist, which no playlist listing shows; the owner edits what the station plays through that playlist's entries (addPlaylistEntry, replacePlaylistEntry, removePlaylistEntry), and deleting the station deletes it.
  * @param order
  * @param visibility
@@ -76,12 +76,14 @@ data class Station (
     @Contextual @SerialName(value = "kind")
     val kind: PlaylistKind,
 
-    /* The adult profile that owns it. */
+    /* The adult profile that owns it; outside an admin operation, 00000000-0000-7000-8000-000000000000, which names no row, when the active profile does not see the owner. */
     @SerialName(value = "ownerId")
+    @Deprecated(message = "This property is deprecated.")
     val ownerId: kotlin.String,
 
-    /* The owner's household. */
+    /* The owner's household; 00000000-0000-7000-8000-000000000000 whenever ownerId is. */
     @SerialName(value = "householdId")
+    @Deprecated(message = "This property is deprecated.")
     val householdId: kotlin.String,
 
     /* The owner's playlist it plays. A station made without a playlistId owns its own playlist, which no playlist listing shows; the owner edits what the station plays through that playlist's entries (addPlaylistEntry, replacePlaylistEntry, removePlaylistEntry), and deleting the station deletes it. */

@@ -60,6 +60,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param endedById The member who ended it for all, as Helga ended Watch Together.
  * @param endedByName
  * @param hold
+ * @param createdBy The profile that opened it; absent when none did, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
+ * @param modifiedBy The profile whose join, play, pause, seek, leave or end last changed it; absent when none did, as when it ended for want of a poll, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
  */
 @Serializable
 
@@ -147,7 +149,15 @@ data class WatchTogether (
     val endedByName: kotlin.String? = null,
 
     @SerialName(value = "hold")
-    val hold: WatchTogetherHold? = null
+    val hold: WatchTogetherHold? = null,
+
+    /* The profile that opened it; absent when none did, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
+    @SerialName(value = "createdBy")
+    val createdBy: kotlin.String? = null,
+
+    /* The profile whose join, play, pause, seek, leave or end last changed it; absent when none did, as when it ended for want of a poll, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
+    @SerialName(value = "modifiedBy")
+    val modifiedBy: kotlin.String? = null
 
 ) {
 

@@ -31,7 +31,7 @@ import kotlinx.serialization.Serializable
 /**
  * The kinds of item a profile favorites.
  *
- * Values: movie,show,season,episode,artist,album,song,video
+ * Values: movie,show,season,episode,artist,album,song,video,channel
  */
 @Serializable
 enum class FavoriteKind(val value: kotlin.String) {
@@ -58,7 +58,10 @@ enum class FavoriteKind(val value: kotlin.String) {
     song("song"),
 
     @SerialName(value = "video")
-    video("video");
+    video("video"),
+
+    @SerialName(value = "channel")
+    channel("channel");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use

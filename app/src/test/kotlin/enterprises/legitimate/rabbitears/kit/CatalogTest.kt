@@ -123,6 +123,16 @@ class CatalogTest {
     private fun catalog(vararg watch: String) = Catalog(items, watch.map(::watch))
 
     @Test
+    fun forSetsAMoviesOrShowsOwnAudienceAndASeasonsOrEpisodesShows() {
+        val c = catalog()
+        listOf("1", "10", "20").forEach { assertEquals(it, c.audienceOwner(c.item(it)!!)?.id) }
+        listOf("11", "13", "101", "201", "301").forEach {
+            assertEquals("10", c.audienceOwner(c.item(it)!!)?.id)
+        }
+        assertEquals("20", c.audienceOwner(c.item("401")!!)?.id)
+    }
+
+    @Test
     fun ordersSeasonsWithSpecialsLastAndEpisodesByNumber() {
         val c = catalog()
         assertEquals(listOf("11", "12", "13"), c.children("10").map { it.id })

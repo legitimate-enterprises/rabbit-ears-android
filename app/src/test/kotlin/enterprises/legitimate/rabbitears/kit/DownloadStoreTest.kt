@@ -18,7 +18,6 @@ import org.junit.Test
 class DownloadStoreTest {
     private val dir = Files.createTempDirectory("downloads").toFile()
     private val store = DownloadStore(dir)
-    private val q = DownloadQuality.original
 
     private fun title(
         id: String,
@@ -51,9 +50,9 @@ class DownloadStoreTest {
     fun aTitleIsBadgedOnTheDeviceAndAContainerOnceAllOfItsRequestIs() {
         val mix = DownloadTarget(playlistId = "5")
         val set = DownloadTarget(collectionId = "9")
-        store.put("1", item("30"), "Album", q, listOf(title("7"), title("8")))
-        store.put("1", mix, "Mix", q, listOf(title("7")))
-        store.put("1", set, "Dune", q, listOf(title("8")))
+        store.put("1", item("30"), "Album", listOf(title("7"), title("8")))
+        store.put("1", mix, "Mix", listOf(title("7")))
+        store.put("1", set, "Dune", listOf(title("8")))
         assertFalse(store.badged("1", item("30")))
         assertFalse(store.badged("1", item("7")))
 
@@ -77,11 +76,10 @@ class DownloadStoreTest {
                 "1",
                 DownloadTarget(playlistId = "5"),
                 "Mix",
-                q,
                 listOf(title("7"), title("8")),
             )
-        val album = store.put("1", item("30"), "Album", q, listOf(title("7")))
-        val kid = store.put("2", item("7"), "Song", q, listOf(title("7")))
+        val album = store.put("1", item("30"), "Album", listOf(title("7")))
+        val kid = store.put("2", item("7"), "Song", listOf(title("7")))
         fetched("7")
         assertEquals(1, store.state.titles.keys.count { it == "7" })
         assertEquals(3, refs("7"))
@@ -105,10 +103,10 @@ class DownloadStoreTest {
     fun aStandingRequestTakesWhatArrivesAndDropsWhatLeaves() {
         val show = DownloadTarget(itemId = "10")
         val episodes = { ids: List<String> -> ids.map { title(it, Kind.episode) } }
-        val first = store.put("1", show, "Severance", q, episodes(listOf("101", "102")))
+        val first = store.put("1", show, "Severance", episodes(listOf("101", "102")))
         assertTrue(first.container)
         fetched("101")
-        val again = store.put("1", show, "Severance", q, episodes(listOf("102", "103")))
+        val again = store.put("1", show, "Severance", episodes(listOf("102", "103")))
         assertEquals(first.id, again.id)
         assertEquals(listOf("102", "103"), again.titles)
         assertNull(store.title("101"))
@@ -120,7 +118,7 @@ class DownloadStoreTest {
 
     @Test
     fun aSingleTitleIsNoContainer() {
-        assertFalse(store.put("1", item("1"), "Dune", q, listOf(title("1", Kind.movie))).container)
+        assertFalse(store.put("1", item("1"), "Dune", listOf(title("1", Kind.movie))).container)
     }
 
     @Test
@@ -133,7 +131,6 @@ class DownloadStoreTest {
                 "1",
                 item("10"),
                 "Show",
-                q,
                 listOf(
                     title("101", Kind.episode, tv, watched = true),
                     title("102", Kind.episode, tv),
@@ -145,7 +142,6 @@ class DownloadStoreTest {
                 "1",
                 item("20"),
                 "Kept",
-                q,
                 listOf(title("201", Kind.episode, otherTv, watched = true)),
             )
         assertEquals(listOf("201"), kept.titles)
@@ -187,7 +183,7 @@ class DownloadStoreTest {
     @Test
     fun aWatchedTitleAskedForByItselfStays() {
         val episode =
-            store.put("1", item("101"), "E1", q, listOf(title("101", Kind.episode, watched = true)))
+            store.put("1", item("101"), "E1", listOf(title("101", Kind.episode, watched = true)))
         assertEquals(listOf("101"), episode.titles)
         store.finished("1", "101")
         assertTrue(store.title("101") != null)
@@ -206,7 +202,7 @@ class DownloadStoreTest {
 
     @Test
     fun newBytesCountOnlyWhatIsNotStored() {
-        store.put("1", item("1"), "A", q, listOf(title("1", size = 300)))
+        store.put("1", item("1"), "A", listOf(title("1", size = 300)))
         assertEquals(50, store.newBytes(listOf(title("1", size = 300), title("2", size = 50))))
     }
 
@@ -219,14 +215,13 @@ class DownloadStoreTest {
             "1",
             DownloadTarget(playlistId = "1"),
             "P",
-            q,
             listOf(title("1", size = 1200), title("2", size = 300)),
         )
         assertEquals("2", store.next()?.itemId)
         assertEquals(TitleState.WaitingForSpace, store.title("1")?.state)
 
         free = Long.MAX_VALUE
-        store.put("1", item("3"), "Big", q, listOf(title("3", size = 100L * 1024 * 1024 * 1024)))
+        store.put("1", item("3"), "Big", listOf(title("3", size = 100L * 1024 * 1024 * 1024)))
         store.setTitle("1") { it.copy(state = TitleState.OnDevice) }
         store.setTitle("2") { it.copy(state = TitleState.OnDevice) }
         assertEquals("no allowance holds a title back", "3", store.next()?.itemId)
@@ -236,7 +231,7 @@ class DownloadStoreTest {
     fun aTitleThatWouldFillTheDiskWaitsForSpaceWhateverTheAllowance() {
         var free = DownloadStore.RESERVE_BYTES + 150
         val store = DownloadStore(dir, free = { free })
-        store.put("1", item("1"), "A", q, listOf(title("1", size = 200)))
+        store.put("1", item("1"), "A", listOf(title("1", size = 200)))
         assertNull(store.next())
         assertEquals(TitleState.WaitingForSpace, store.title("1")?.state)
 
@@ -247,7 +242,7 @@ class DownloadStoreTest {
     @Test
     fun aPartialFileOnlyNeedsRoomForWhatIsLeft() {
         val store = DownloadStore(dir, free = { DownloadStore.RESERVE_BYTES + 50 })
-        store.put("1", item("1"), "A", q, listOf(title("1", size = 200)))
+        store.put("1", item("1"), "A", listOf(title("1", size = 200)))
         store.setTitle("1") { it.copy(file = "1.m4a") }
         store.media("1.m4a.part").apply { parentFile!!.mkdirs() }.writeBytes(ByteArray(180))
         assertEquals("1", store.next()?.itemId)
@@ -255,7 +250,7 @@ class DownloadStoreTest {
 
     @Test
     fun aFailedTitleWaitsForRetry() {
-        store.put("1", item("1"), "A", q, listOf(title("1")))
+        store.put("1", item("1"), "A", listOf(title("1")))
         store.setTitle("1") { it.copy(state = TitleState.Failed, error = "x") }
         assertNull(store.next())
         store.retry("1")
@@ -264,8 +259,8 @@ class DownloadStoreTest {
 
     @Test
     fun signingOutWipesEveryFileAndRequest() {
-        store.put("1", item("1"), "A", q, listOf(title("1")))
-        store.put("2", item("2"), "B", q, listOf(title("2")))
+        store.put("1", item("1"), "A", listOf(title("1")))
+        store.put("2", item("2"), "B", listOf(title("2")))
         fetched("1")
         store.wipe()
         assertTrue(store.state.requests.isEmpty())
@@ -280,7 +275,7 @@ class DownloadStoreTest {
         val hold = CountDownLatch(1)
         val writer = Executors.newSingleThreadExecutor()
         val held = DownloadStore(dir, writer = writer)
-        held.put("1", item("1"), "A", q, listOf(title("1")))
+        held.put("1", item("1"), "A", listOf(title("1")))
         held.media("1.m4a").apply { parentFile!!.mkdirs() }.writeText("audio")
         held.setTitle("1") { it.copy(file = "1.m4a", state = TitleState.OnDevice) }
         writer.execute { hold.await() }
@@ -300,9 +295,9 @@ class DownloadStoreTest {
 
     @Test
     fun aProfileTheServerNoLongerKnowsLosesOnlyItsOwn() {
-        store.put("1", item("1"), "A", q, listOf(title("1")))
-        store.put("2", item("1"), "A", q, listOf(title("1")))
-        store.put("2", item("2"), "B", q, listOf(title("2")))
+        store.put("1", item("1"), "A", listOf(title("1")))
+        store.put("2", item("1"), "A", listOf(title("1")))
+        store.put("2", item("2"), "B", listOf(title("2")))
         store.wipe("2")
         assertEquals(1, refs("1"))
         assertNull(store.title("2"))
@@ -310,7 +305,7 @@ class DownloadStoreTest {
 
     @Test
     fun syncDropsWhatTheProfileMayNoLongerSee() {
-        store.put("1", DownloadTarget(playlistId = "1"), "P", q, listOf(title("1"), title("2")))
+        store.put("1", DownloadTarget(playlistId = "1"), "P", listOf(title("1"), title("2")))
         store.drop("1", listOf("2"))
         assertEquals(listOf("1"), store.requests("1").single().titles)
         assertNull(store.title("2"))
@@ -318,7 +313,7 @@ class DownloadStoreTest {
 
     @Test
     fun stateSurvivesARestart() {
-        store.put("1", item("1"), "A", q, listOf(title("1")))
+        store.put("1", item("1"), "A", listOf(title("1")))
         store.setSettings("1", ProfileDownloadSettings(preferLocal = false))
         store.flush()
         val again = DownloadStore(dir)
@@ -353,7 +348,6 @@ class DownloadStoreTest {
             "1",
             DownloadTarget(playlistId = "1"),
             "P",
-            q,
             listOf(title("1", Kind.movie, library = "2"), title("2", Kind.episode)),
         )
         assertEquals(DownloadQuality._480p, store.title("1")?.quality)
@@ -377,7 +371,7 @@ class DownloadStoreTest {
     fun changesAreWrittenByTheWriterAndSeveralShareOneWrite() {
         val queued = mutableListOf<Runnable>()
         val store = DownloadStore(dir, writer = { queued += it })
-        store.put("1", item("1"), "A", q, listOf(title("1")))
+        store.put("1", item("1"), "A", listOf(title("1")))
         store.setSettings("1", ProfileDownloadSettings(preferLocal = false))
         assertFalse("the caller's thread writes nothing", File(dir, "state.json").exists())
         assertEquals(1, queued.size)
@@ -390,11 +384,11 @@ class DownloadStoreTest {
 
     @Test
     fun aChangeThatChangesNothingWritesNothing() {
-        store.put("1", item("1"), "A", q, listOf(title("1")))
+        store.put("1", item("1"), "A", listOf(title("1")))
         store.flush()
         val written = File(dir, "state.json").apply { setLastModified(1_000) }
 
-        store.put("1", item("1"), "A", q, listOf(title("1")))
+        store.put("1", item("1"), "A", listOf(title("1")))
         store.setDevice(store.device)
         store.setTitle("1") { it }
         store.flush()
@@ -403,7 +397,7 @@ class DownloadStoreTest {
 
     @Test
     fun progressStaysInMemoryButANewEtagIsWrittenAtOnce() {
-        store.put("1", item("1"), "A", q, listOf(title("1")))
+        store.put("1", item("1"), "A", listOf(title("1")))
         store.setTitle("1") { it.copy(file = "1.m4a", etag = "\"e1\"") }
         store.flush()
         val written = File(dir, "state.json").apply { setLastModified(1_000) }
@@ -420,7 +414,7 @@ class DownloadStoreTest {
 
     @Test
     fun aTitleLeftDownloadingByADeadProcessResumesWhereItStopped() {
-        store.put("1", item("1"), "A", q, listOf(title("1")))
+        store.put("1", item("1"), "A", listOf(title("1")))
         store.setTitle("1") {
             it.copy(
                 state = TitleState.Downloading,
@@ -442,8 +436,8 @@ class DownloadStoreTest {
 
     @Test
     fun removingAllDownloadsKeepsWhatEachProfileAndTheDeviceChose() {
-        store.put("1", item("1"), "A", q, listOf(title("1")))
-        store.put("2", item("2"), "B", q, listOf(title("2")))
+        store.put("1", item("1"), "A", listOf(title("1")))
+        store.put("2", item("2"), "B", listOf(title("2")))
         fetched("1")
         store.setSettings("1", ProfileDownloadSettings(dontAskBig = true))
         store.setDevice(DeviceDownloadSettings(wifiOnly = false, keepsWatched = false))
@@ -460,7 +454,7 @@ class DownloadStoreTest {
 
     @Test
     fun wipingWithSettingsAlsoResetsWhatWasChosen() {
-        store.put("1", item("1"), "A", q, listOf(title("1")))
+        store.put("1", item("1"), "A", listOf(title("1")))
         store.setSettings("1", ProfileDownloadSettings(dontAskBig = true))
         store.setDevice(DeviceDownloadSettings(wifiOnly = false, keepsWatched = false))
         store.wipe(settings = true)

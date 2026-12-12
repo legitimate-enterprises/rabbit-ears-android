@@ -1,7 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
-import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 import enterprises.legitimate.rabbitears.api.models.Playlist
@@ -140,7 +139,6 @@ class ProfileSwitchTest {
             uid(1),
             DownloadTarget(playlistId = uid(40)),
             "Fran's mix",
-            DownloadQuality.original,
             listOf(
                 DownloadTitle(
                     uid(20),

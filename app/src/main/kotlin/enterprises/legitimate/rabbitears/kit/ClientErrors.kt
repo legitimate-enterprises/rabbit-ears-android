@@ -69,13 +69,13 @@ class ClientErrors(
      * the server answers, its rate limit's included.
      */
     suspend fun sendReport(api: Api, text: String) {
-        // shortcut: sent without level=troubleshooting until the app adopts API 0.49.0
         val entry =
             ClientError(
                 at = OffsetDateTime.ofInstant(Instant.ofEpochMilli(now()), ZoneOffset.UTC),
                 message = Troubleshooting.MESSAGE,
                 context = Troubleshooting.CONTEXT,
                 detail = bounded(text, Troubleshooting.DETAIL_LIMIT),
+                level = ClientError.Level.troubleshooting,
             )
         api.call {
             system.reportClientErrors(ClientErrorBatch(appVersion, osVersion, listOf(entry)))

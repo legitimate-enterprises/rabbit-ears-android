@@ -30,7 +30,7 @@ import kotlinx.serialization.Contextual
 
 /**
  * @param itemId
- * @param positionMs
+ * @param positionMs Where to resume; a position under 5 s is stored as 0.
  * @param watched Per title, whichever edition was played.
  * @param playCount
  * @param changedAt The instant of the write that set it, as the client gave it; the latest wins.
@@ -44,6 +44,7 @@ data class WatchState (
     @SerialName(value = "itemId")
     val itemId: kotlin.String,
 
+    /* Where to resume; a position under 5 s is stored as 0. */
     @SerialName(value = "positionMs")
     val positionMs: kotlin.Long,
 

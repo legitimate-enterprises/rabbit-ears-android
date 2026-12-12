@@ -7,6 +7,7 @@ import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import enterprises.legitimate.rabbitears.api.models.StationOnAir
 import enterprises.legitimate.rabbitears.api.models.StationOrder
@@ -15,7 +16,6 @@ import enterprises.legitimate.rabbitears.api.models.StationProgram
 import enterprises.legitimate.rabbitears.api.models.StationStatus
 import enterprises.legitimate.rabbitears.api.models.StationTimeRange
 import enterprises.legitimate.rabbitears.api.models.StationTiming
-import enterprises.legitimate.rabbitears.api.models.StationV3
 import enterprises.legitimate.rabbitears.api.models.StationVisibility
 import java.time.Duration
 import java.time.Instant
@@ -91,7 +91,7 @@ object Stations {
     }
 
     /** Home's On now tile names a station with its kind: `Movies: Marvel`. */
-    fun onNowName(station: StationV3): String =
+    fun onNowName(station: Station): String =
         "${
             when (station.kind) {
                 PlaylistKind.movies -> "Movies"
@@ -101,7 +101,7 @@ object Stations {
         }: ${station.name}"
 
     /** What a screen reader says of that tile, which tunes in: `Watch Movies: Marvel`. */
-    fun onNowLabel(station: StationV3): String =
+    fun onNowLabel(station: Station): String =
         "${if (station.kind == PlaylistKind.music) "Listen to" else "Watch"} ${onNowName(station)}"
 
     /**
@@ -153,7 +153,7 @@ class StationsModel(
         delay(maxOf(0, Duration.between(Instant.now(), it).toMillis()))
     },
 ) {
-    var stations by mutableStateOf<List<StationV3>>(emptyList())
+    var stations by mutableStateOf<List<Station>>(emptyList())
         private set
 
     var loaded by mutableStateOf(false)
@@ -175,10 +175,10 @@ class StationsModel(
     /**
      * The stations of [kind] the profile owns and may add to: one on rules plays what they match.
      */
-    fun mine(kind: PlaylistKind) = of(kind).filter { it.mine && it.smart != true }
+    fun mine(kind: PlaylistKind) = of(kind).filter { it.mine == true && it.smart != true }
 
     /** A new private station of [kind], continuous and in order, with its own empty contents. */
-    suspend fun create(name: String, kind: PlaylistKind): StationV3? =
+    suspend fun create(name: String, kind: PlaylistKind): Station? =
         save(null, StationForm(kind = kind).also { it.name = name }.input)
 
     /** Reads one kind's stations, or every station without [kind]. */
@@ -190,7 +190,7 @@ class StationsModel(
     }
 
     /** One station, read again, replacing its copy; null when unseen, and gone from [stations]. */
-    suspend fun get(id: String): StationV3? {
+    suspend fun get(id: String): Station? {
         val read = read(id = id) ?: return null
         val fresh = read.firstOrNull()
         if (fresh != null) replace(fresh) else stations = stations.filter { it.id != id }
@@ -211,7 +211,7 @@ class StationsModel(
      * when it has no name or the write could not be queued. A range equal to one the station has
      * keeps its id. The server's refusal arrives as the queue's notice.
      */
-    suspend fun save(id: String?, input: StationInput): StationV3? {
+    suspend fun save(id: String?, input: StationInput): Station? {
         fieldErrors = emptyMap()
         if (input.name.isBlank()) return null
         val stored = id?.let { read(id = it)?.firstOrNull() }
@@ -228,7 +228,7 @@ class StationsModel(
     }
 
     /** Queued: gone here at once, and from the server when the queue reaches it. */
-    suspend fun delete(station: StationV3): Boolean = write {
+    suspend fun delete(station: Station): Boolean = write {
         queue.deleteStation(station.id, profileId)
         stations = stations.filter { it.id != station.id }
     }
@@ -237,14 +237,14 @@ class StationsModel(
      * Reschedule now, queued: the new schedule arrives once the server has made it; until then the
      * station reads as it stood. Null when it could not be queued.
      */
-    suspend fun reschedule(station: StationV3): StationV3? {
+    suspend fun reschedule(station: Station): Station? {
         if (!write { queue.rescheduleStation(station.id, profileId) }) return null
         return get(station.id)
     }
 
     private fun newId() = ClientErrors.uuid7(now().toEpochMilli())
 
-    private suspend fun read(kind: PlaylistKind? = null, id: String? = null): List<StationV3>? {
+    private suspend fun read(kind: PlaylistKind? = null, id: String? = null): List<Station>? {
         val zone = zone()
         val read = read { db, at -> StationRows.stations(db, profileId, kind, id, at, zone) }
         wake(read.orEmpty())
@@ -256,7 +256,7 @@ class StationsModel(
      * moment among [read] moves the stations count once, so every screen showing them reads them
      * again.
      */
-    private fun wake(read: List<StationV3>) {
+    private fun wake(read: List<Station>) {
         val at = now()
         val next =
             read
@@ -275,7 +275,7 @@ class StationsModel(
         }
     }
 
-    private fun replace(fresh: StationV3) {
+    private fun replace(fresh: Station) {
         stations =
             if (stations.any { it.id == fresh.id })
                 stations.map { if (it.id == fresh.id) fresh else it }
@@ -329,7 +329,7 @@ class StationsModel(
 
 /** The station editor: values and the request they become. */
 class StationForm(
-    private val station: StationV3? = null,
+    private val station: Station? = null,
     kind: PlaylistKind = PlaylistKind.movies,
 ) {
     var name by mutableStateOf(station?.name.orEmpty())
@@ -392,7 +392,7 @@ class StationForm(
  */
 class StationTuner(
     private val api: Api,
-    val station: StationV3,
+    val station: Station,
     private val scope: CoroutineScope,
     private val read: suspend () -> StationOnAir?,
     private val clock: () -> Instant = Instant::now,

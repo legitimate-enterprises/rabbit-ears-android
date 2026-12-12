@@ -67,6 +67,16 @@ suspend fun ActionQueue.setProfilePreferences(preferences: ProfilePreferences, p
                 preferences.skipBackSeconds?.value?.toLong(),
                 id,
             )
+            preferences.audioLanguage?.let {
+                db.execute("UPDATE account SET audio_language = NULLIF(?, '') WHERE id = ?", it, id)
+            }
+            preferences.subtitleLanguage?.let {
+                db.execute(
+                    "UPDATE account SET subtitle_language = NULLIF(?, '') WHERE id = ?",
+                    it,
+                    id,
+                )
+            }
             preferences.color?.let {
                 db.execute("UPDATE account_card SET color = ? WHERE id = ?", it, id)
             }

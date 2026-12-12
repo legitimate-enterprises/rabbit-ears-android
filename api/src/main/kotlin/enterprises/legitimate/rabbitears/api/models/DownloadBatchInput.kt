@@ -37,8 +37,8 @@ import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param titles
- * @param quality
  * @param snapshot
+ * @param quality Every title's quality, when no title carries one.
  */
 @Serializable
 
@@ -47,11 +47,13 @@ data class DownloadBatchInput (
     @SerialName(value = "titles")
     val titles: kotlin.collections.List<DownloadBatchTitle>,
 
-    @Contextual @SerialName(value = "quality")
-    val quality: DownloadQuality,
-
     @SerialName(value = "snapshot")
-    val snapshot: CapabilitySnapshot
+    val snapshot: CapabilitySnapshot,
+
+    /* Every title's quality, when no title carries one. */
+    @Contextual @SerialName(value = "quality")
+    @Deprecated(message = "This property is deprecated.")
+    val quality: DownloadQuality? = null
 
 ) {
 

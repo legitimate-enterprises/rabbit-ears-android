@@ -29,7 +29,9 @@ import kotlinx.serialization.Serializable
 
 
 /**
- * Values: debug,info,warn,error
+ * Severity, in ascending order, except troubleshooting: a report a person sent from a client's Troubleshooting page, which is no severity.
+ *
+ * Values: debug,info,warn,error,troubleshooting
  */
 @Serializable
 enum class LogLevel(val value: kotlin.String) {
@@ -44,7 +46,10 @@ enum class LogLevel(val value: kotlin.String) {
     warn("warn"),
 
     @SerialName(value = "error")
-    error("error");
+    error("error"),
+
+    @SerialName(value = "troubleshooting")
+    troubleshooting("troubleshooting");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use

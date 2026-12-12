@@ -66,6 +66,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param skipForwardSeconds Always present. How far a player's skip forward control jumps; 10 for a new profile. Set with setProfilePreferences.
  * @param skipBackSeconds Always present. How far a player's skip back control jumps; 10 for a new profile. Set with setProfilePreferences.
  * @param homeRows On getMe, listProfiles and the profile operations: every kind of Home row after continue_watching, each once, in the order getHome shows them, with whether it does. A kind the profile set nothing for, as one a later server adds, follows the rest, on, in getHome's default order; a new profile has every one on in that order. Set with setProfilePreferences.
+ * @param audioLanguage The profile's default audio language; absent while blank, as for a new profile. Set with setProfilePreferences. A client that chooses the audio track itself, as for direct play, plays the first audio track in this language, compared ignoring case, when the file has one, else the file's default audio track; blank, the file's default. startPlayback, startStationPlayback, createDownload and resolveDownloads pick so when the request names no audio track.
+ * @param subtitleLanguage The profile's default subtitle language; absent while blank, as for a new profile. Set with setProfilePreferences. A client that chooses subtitles itself, with it set: when the audio played is in another language, turns on the first subtitle track in this language that is not forced; when the audio is in this language, or its language is absent or und, turns on the first forced track in this language; and otherwise, or when there is no such track, leaves subtitles off. Languages compare ignoring case. Blank, it turns on only a forced track, one in the audio's language first. startPlayback and startStationPlayback pick so when the request names no subtitle track, and createDownload and resolveDownloads so for a bitmap track to burn in. selectPlaybackTracks does not: there, no subtitleTrackId leaves only a forced track.
  * @param revokedAt
  * @param createdBy The profile that created it; absent when none did, as for what the server made, or when that profile is gone.
  * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone.
@@ -170,6 +172,14 @@ data class Account (
     /* On getMe, listProfiles and the profile operations: every kind of Home row after continue_watching, each once, in the order getHome shows them, with whether it does. A kind the profile set nothing for, as one a later server adds, follows the rest, on, in getHome's default order; a new profile has every one on in that order. Set with setProfilePreferences. */
     @SerialName(value = "homeRows")
     val homeRows: kotlin.collections.List<HomeRowSetting>? = null,
+
+    /* The profile's default audio language; absent while blank, as for a new profile. Set with setProfilePreferences. A client that chooses the audio track itself, as for direct play, plays the first audio track in this language, compared ignoring case, when the file has one, else the file's default audio track; blank, the file's default. startPlayback, startStationPlayback, createDownload and resolveDownloads pick so when the request names no audio track. */
+    @SerialName(value = "audioLanguage")
+    val audioLanguage: kotlin.String? = null,
+
+    /* The profile's default subtitle language; absent while blank, as for a new profile. Set with setProfilePreferences. A client that chooses subtitles itself, with it set: when the audio played is in another language, turns on the first subtitle track in this language that is not forced; when the audio is in this language, or its language is absent or und, turns on the first forced track in this language; and otherwise, or when there is no such track, leaves subtitles off. Languages compare ignoring case. Blank, it turns on only a forced track, one in the audio's language first. startPlayback and startStationPlayback pick so when the request names no subtitle track, and createDownload and resolveDownloads so for a bitmap track to burn in. selectPlaybackTracks does not: there, no subtitleTrackId leaves only a forced track. */
+    @SerialName(value = "subtitleLanguage")
+    val subtitleLanguage: kotlin.String? = null,
 
     @Contextual @SerialName(value = "revokedAt")
     val revokedAt: java.time.OffsetDateTime? = null,

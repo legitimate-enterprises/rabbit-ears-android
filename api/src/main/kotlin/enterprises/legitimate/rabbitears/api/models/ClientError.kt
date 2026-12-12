@@ -27,13 +27,18 @@ package enterprises.legitimate.rabbitears.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param at When it happened on the device.
  * @param message What went wrong, in the words of the error or the screen. Stored cut to 1000 characters.
  * @param context Where: the screen or operation, as home, details or playback.start. Stored cut to 100 characters.
  * @param id Chosen by the client, once per error, and kept when it is sent again; absent, the server chooses one.
- * @param detail More to go on, such as a stack trace or the failing request's operationId and status. Stored cut to 4000 characters.
+ * @param detail More to go on, such as a stack trace or the failing request's operationId and status, or a troubleshooting report's text. Stored cut to 4000 characters.
+ * @param level troubleshooting for a report a person chose to send from the client's Troubleshooting page, whose message is its title and whose detail is its text; error, as sent before this field, for an error. Absent, error.
  */
 @Serializable
 
@@ -55,12 +60,26 @@ data class ClientError (
     @SerialName(value = "id")
     val id: kotlin.String? = null,
 
-    /* More to go on, such as a stack trace or the failing request's operationId and status. Stored cut to 4000 characters. */
+    /* More to go on, such as a stack trace or the failing request's operationId and status, or a troubleshooting report's text. Stored cut to 4000 characters. */
     @SerialName(value = "detail")
-    val detail: kotlin.String? = null
+    val detail: kotlin.String? = null,
+
+    /* troubleshooting for a report a person chose to send from the client's Troubleshooting page, whose message is its title and whose detail is its text; error, as sent before this field, for an error. Absent, error. */
+    @SerialName(value = "level")
+    val level: ClientError.Level? = Level.error
 
 ) {
 
+    /**
+     * troubleshooting for a report a person chose to send from the client's Troubleshooting page, whose message is its title and whose detail is its text; error, as sent before this field, for an error. Absent, error.
+     *
+     * Values: error,troubleshooting
+     */
+    @Serializable
+    enum class Level(val value: kotlin.String) {
+        @SerialName(value = "error") error("error"),
+        @SerialName(value = "troubleshooting") troubleshooting("troubleshooting");
+    }
 
 }
 

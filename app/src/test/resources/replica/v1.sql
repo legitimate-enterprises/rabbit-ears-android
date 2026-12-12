@@ -20,9 +20,10 @@ CREATE TABLE server_info (id INTEGER, name TEXT, metadata_source TEXT, metadata_
 CREATE TABLE collection (id BLOB, tmdb_id INTEGER, name TEXT, overview TEXT, poster_path TEXT, backdrop_path TEXT, created_at INTEGER, modified_at INTEGER, PRIMARY KEY (id));
 CREATE TABLE collection_movie (collection_id BLOB, item_id BLOB, PRIMARY KEY (collection_id, item_id));
 CREATE TABLE household (id BLOB, name TEXT, adult_id BLOB, created_at INTEGER, modified_at INTEGER, created_by BLOB, modified_by BLOB, PRIMARY KEY (id));
-CREATE TABLE account (id BLOB, kind TEXT, email TEXT COLLATE NOCASE, name TEXT, is_admin INTEGER, household_id BLOB, birthday TEXT, filter_mode TEXT, movie_ceiling TEXT, tv_ceiling TEXT, revoked_at INTEGER, created_at INTEGER, modified_at INTEGER, created_by BLOB, modified_by BLOB, hide_kids_content INTEGER, color TEXT, no_autoplay INTEGER, skip_forward_seconds INTEGER, skip_back_seconds INTEGER, has_pin, pending, PRIMARY KEY (id));
+CREATE TABLE account (id BLOB, kind TEXT, email TEXT COLLATE NOCASE, name TEXT, is_admin INTEGER, household_id BLOB, birthday TEXT, filter_mode TEXT, movie_ceiling TEXT, tv_ceiling TEXT, revoked_at INTEGER, created_at INTEGER, modified_at INTEGER, created_by BLOB, modified_by BLOB, hide_kids_content INTEGER, color TEXT, no_autoplay INTEGER, skip_forward_seconds INTEGER, skip_back_seconds INTEGER, audio_language TEXT, subtitle_language TEXT, has_pin, pending, PRIMARY KEY (id));
 CREATE TABLE account_card (id BLOB, name TEXT, kind TEXT, color TEXT, household_id BLOB, revoked_at INTEGER, pending, PRIMARY KEY (id));
 CREATE TABLE friend_card (id BLOB, email TEXT COLLATE NOCASE, PRIMARY KEY (id));
+CREATE TABLE account_visible (profile_id BLOB, account_id BLOB, PRIMARY KEY (profile_id, account_id));
 CREATE TABLE household_member (household_id BLOB, account_id BLOB, PRIMARY KEY (household_id, account_id));
 CREATE TABLE adult_link (a_id BLOB, b_id BLOB, tv INTEGER, created_at INTEGER, PRIMARY KEY (a_id, b_id));
 CREATE TABLE friendship (a_id BLOB, b_id BLOB, created_at INTEGER, PRIMARY KEY (a_id, b_id));
@@ -52,7 +53,6 @@ CREATE TABLE holiday (key TEXT, name TEXT, PRIMARY KEY (key));
 CREATE TABLE holiday_date (key TEXT, day TEXT, PRIMARY KEY (key, day));
 CREATE TABLE holiday_color (key TEXT, position INTEGER, color TEXT, PRIMARY KEY (key, position));
 CREATE TABLE replica_meta (schema INTEGER, version INTEGER, household_id BLOB);
-CREATE TABLE account_visible (profile_id BLOB, account_id BLOB, PRIMARY KEY (profile_id, account_id));
 CREATE VIEW item_file AS
   SELECT e.item_id, ef.edition_id, ef.media_file_id FROM edition e JOIN edition_file ef ON ef.edition_id = e.id
 /* item_file(item_id,edition_id,media_file_id) */;
@@ -496,6 +496,7 @@ CREATE VIEW music_song AS SELECT s.id AS item_id, al.parsed_title AS album_title
 	FROM item s JOIN item al ON al.id = s.parent_id JOIN item ar ON ar.id = al.parent_id LEFT JOIN item pa ON pa.id = s.artist_id WHERE s.kind = 'song'
 /* music_song(item_id,album_title,album_artist_id,performer_id,artist_name,duration_ms,year,codec,unavailable,clean) */;
 CREATE INDEX account_household ON account(household_id, id);
+CREATE INDEX account_visible_account ON account_visible(account_id);
 CREATE INDEX adult_link_b ON adult_link(b_id);
 CREATE INDEX collection_movie_item ON collection_movie(item_id);
 CREATE INDEX cover_item ON cover(item_id);

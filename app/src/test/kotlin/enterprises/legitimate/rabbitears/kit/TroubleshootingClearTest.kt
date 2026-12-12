@@ -1,6 +1,5 @@
 package enterprises.legitimate.rabbitears.kit
 
-import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 import enterprises.legitimate.rabbitears.kit.AppModel.Phase
@@ -77,7 +76,6 @@ class TroubleshootingClearTest {
             uid(1),
             DownloadTarget(itemId = uid(20)),
             "Dune",
-            DownloadQuality.original,
             listOf(
                 DownloadTitle(
                     uid(20),

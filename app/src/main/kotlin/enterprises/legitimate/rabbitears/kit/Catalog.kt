@@ -105,6 +105,9 @@ class Catalog(
     fun show(item: Item): Item? =
         generateSequence(item) { parent(it) }.firstOrNull { it.kind == ItemKind.show }
 
+    /** The movie or show whose audience [item]'s For sets: a season's or episode's show. */
+    fun audienceOwner(item: Item): Item? = if (item.kind == ItemKind.movie) item else show(item)
+
     /** Every episode under a show or season, in viewing order with specials last. */
     fun episodes(id: String): List<Item> {
         val item = item(id) ?: return emptyList()

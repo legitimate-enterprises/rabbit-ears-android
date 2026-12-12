@@ -43,6 +43,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param skipForwardSeconds The active profile's own, or an adult's for a kid of the household.
  * @param skipBackSeconds The active profile's own, or an adult's for a kid of the household.
  * @param homeRows Replaces the profile's Home rows, in this order; a kind left out follows them, on, in getHome's default order, so an empty list restores the defaults. A kind listed twice is a bad_request. The active profile's own, or an adult's for a kid of the household.
+ * @param audioLanguage Sets Account.audioLanguage; an empty string blanks it. The active profile's own, or an adult's for a kid of the household.
+ * @param subtitleLanguage Sets Account.subtitleLanguage; an empty string blanks it. The active profile's own, or an adult's for a kid of the household.
  */
 @Serializable
 
@@ -70,7 +72,15 @@ data class ProfilePreferences (
 
     /* Replaces the profile's Home rows, in this order; a kind left out follows them, on, in getHome's default order, so an empty list restores the defaults. A kind listed twice is a bad_request. The active profile's own, or an adult's for a kid of the household. */
     @SerialName(value = "homeRows")
-    val homeRows: kotlin.collections.List<HomeRowSetting>? = null
+    val homeRows: kotlin.collections.List<HomeRowSetting>? = null,
+
+    /* Sets Account.audioLanguage; an empty string blanks it. The active profile's own, or an adult's for a kid of the household. */
+    @SerialName(value = "audioLanguage")
+    val audioLanguage: kotlin.String? = null,
+
+    /* Sets Account.subtitleLanguage; an empty string blanks it. The active profile's own, or an adult's for a kid of the household. */
+    @SerialName(value = "subtitleLanguage")
+    val subtitleLanguage: kotlin.String? = null
 
 ) {
 

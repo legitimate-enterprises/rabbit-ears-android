@@ -222,15 +222,18 @@ class OfflineWritesTest {
         app.setPreferences(avery, color = "#2e6b5b", autoplay = false)
         app.setPreferences(app.activeProfile!!, hideKidsContent = true)
         app.setPreferences(app.activeProfile!!, skipForward = SkipSeconds._30)
+        app.setPreferences(app.activeProfile!!, audioLanguage = "fra", subtitleLanguage = "eng")
 
         val now = app.activeProfile!!
+        assertEquals("fra", now.audioLanguage)
+        assertEquals("eng", now.subtitleLanguage)
         assertEquals("#2E6B5B", now.color)
         assertEquals(false, now.autoplay)
         assertEquals(true, now.hideKidsContent)
         assertEquals(SkipSeconds._30, now.skipForwardSeconds)
-        assertEquals(listOf(3L), queued(app.sync!!))
+        assertEquals(listOf(4L), queued(app.sync!!))
         assertEquals(
-            List(3) { "setProfilePreferences PUT /profiles/${uid(1)}/preferences" },
+            List(4) { "setProfilePreferences PUT /profiles/${uid(1)}/preferences" },
             reconnect(app),
         )
         val bodies = synchronized(sent) { sent.flatMap { b -> b.actions.map { "${it.body}" } } }
@@ -240,7 +243,20 @@ class OfflineWritesTest {
                     """"color":"#2E6B5B","hideKidsContent":null,"autoplay":false""",
                     """"hideKidsContent":true""",
                     """"skipForwardSeconds":30""",
+                    """"audioLanguage":"fra","subtitleLanguage":"eng"""",
                 ),
             )) assertTrue(body, set in body)
+    }
+
+    @Test
+    fun aBlankLanguageClearsOnlyThatLanguageAndAnAbsentOneKeepsIt() = runBlocking {
+        val app = offline {}
+        app.setPreferences(app.activeProfile!!, audioLanguage = "fra", subtitleLanguage = "eng")
+        app.setPreferences(app.activeProfile!!, audioLanguage = "")
+        assertNull(app.activeProfile!!.audioLanguage)
+        assertEquals("eng", app.activeProfile!!.subtitleLanguage)
+        app.setPreferences(app.activeProfile!!, autoplay = true)
+        assertEquals("eng", app.activeProfile!!.subtitleLanguage)
+        assertNull(app.activeProfile!!.audioLanguage)
     }
 }

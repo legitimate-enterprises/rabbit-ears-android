@@ -1,6 +1,5 @@
 package enterprises.legitimate.rabbitears.kit
 
-import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 import enterprises.legitimate.rabbitears.api.models.Me
@@ -131,7 +130,6 @@ class AppModelTest {
                 "1",
                 DownloadTarget(itemId = "1"),
                 "Dune",
-                DownloadQuality.original,
                 listOf(dune),
             )
             downloads.setTitle("1") { it.copy(state = TitleState.OnDevice, file = "1.mp4") }
@@ -610,7 +608,6 @@ class AppModelTest {
             "1",
             DownloadTarget(itemId = "1"),
             "Dune",
-            DownloadQuality.original,
             listOf(dune),
         )
         downloads.setTitle("1") { it.copy(state = TitleState.OnDevice, file = "1.mp4") }
@@ -651,21 +648,18 @@ class AppModelTest {
                 "2",
                 DownloadTarget(itemId = "22"),
                 "B",
-                DownloadQuality.original,
                 listOf(title("22")),
             )
             downloads.put(
                 "3",
                 DownloadTarget(itemId = "1"),
                 "Dune",
-                DownloadQuality.original,
                 listOf(title("1")),
             )
             downloads.put(
                 "3",
                 DownloadTarget(itemId = "21"),
                 "A",
-                DownloadQuality.original,
                 listOf(title("21")),
             )
             downloads.setTitle("21") { it.copy(state = TitleState.OnDevice, file = "21.mp4") }

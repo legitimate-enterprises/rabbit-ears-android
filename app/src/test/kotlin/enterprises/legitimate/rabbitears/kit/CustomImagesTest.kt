@@ -112,7 +112,7 @@ class CustomImagesTest {
     fun anImageRequestKeepsItsPlaylist() {
         val station =
             Serializer.kotlinxSerializationJson.decodeFromString<
-                enterprises.legitimate.rabbitears.api.models.StationV3,
+                enterprises.legitimate.rabbitears.api.models.Station,
             >(
                 StationJson.station("5", StationJson.onAir("off_schedule")),
             )

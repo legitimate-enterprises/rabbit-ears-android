@@ -15,7 +15,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -236,7 +235,7 @@ class TroubleshootingTest {
         assertEquals("troubleshooting", entry.getValue("context").jsonPrimitive.content)
         assertEquals("Troubleshooting details", entry.getValue("message").jsonPrimitive.content)
         assertEquals(4000, entry.getValue("detail").jsonPrimitive.content.length)
-        assertFalse("level" in entry)
+        assertEquals("troubleshooting", entry.getValue("level").jsonPrimitive.content)
         assertTrue("the report is not queued as an error", errors.entries.isEmpty())
         assertTrue("nor listed among the errors reported", errors.recent.isEmpty())
     }

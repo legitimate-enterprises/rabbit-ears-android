@@ -121,8 +121,8 @@ import enterprises.legitimate.rabbitears.SystemCaptions
 import enterprises.legitimate.rabbitears.api.apis.TogetherApi.ScopeLeaveWatchTogether
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackSession
+import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationStatus
-import enterprises.legitimate.rabbitears.api.models.StationV3
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import enterprises.legitimate.rabbitears.kit.CaptionStyle
 import enterprises.legitimate.rabbitears.kit.Captions
@@ -191,6 +191,8 @@ private fun PlayerScreen(route: Route.Player) {
             preferLocal = store?.settings(nav.catalog.profileId)?.preferLocal == true,
             offline = nav.catalog.offline,
             queue = nav.catalog.queue,
+            audioLanguage = nav.app.activeProfile?.audioLanguage,
+            subtitleLanguage = nav.app.activeProfile?.subtitleLanguage,
         )
     }
     val catalog = nav.catalog.catalog
@@ -1136,7 +1138,7 @@ private fun rememberPictureInPicture(activity: Activity): Boolean {
 
 /** A station plays at its live position: no pause, seek, skip or next, and no watch state. */
 @Composable
-private fun StationPlayerScreen(station: StationV3) {
+private fun StationPlayerScreen(station: Station) {
     val nav = LocalNav.current
     val context = LocalContext.current
     val activity = LocalActivity.current

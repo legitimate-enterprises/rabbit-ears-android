@@ -19,7 +19,7 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
  */
 internal object PlaylistRows {
     /** Sync schema 1's id of an owner the household may not see, which names no row. */
-    private const val NOBODY = "00000000-0000-7000-8000-000000000000"
+    const val NOBODY = "00000000-0000-7000-8000-000000000000"
 
     /** Whether the item in [column] is one the profile bound at ?1 may see. */
     fun seen(column: String) = "$column IN (SELECT item_id FROM profile_item WHERE account_id = ?1)"

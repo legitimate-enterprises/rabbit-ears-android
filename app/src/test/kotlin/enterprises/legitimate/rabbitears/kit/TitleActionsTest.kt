@@ -16,7 +16,7 @@ import org.junit.Test
 
 class TitleActionsTest {
     @Test
-    fun anAdultFilesAMovieEverywhereAndASeasonOrEpisodeOnlyAsWatchedAndListed() {
+    fun anAdultFilesAMovieOrShowEverywhereAndASeasonOrEpisodeAsTheirShow() {
         assertEquals(
             listOf(Watched, Favorite, Playlist, Station, KidsContent),
             titleActions(TitleKind.Movie, adult = true),
@@ -27,15 +27,18 @@ class TitleActionsTest {
         )
         listOf(TitleKind.Season, TitleKind.Episode).forEach {
             assertEquals(
-                listOf(Watched, Favorite, Playlist, Station),
+                listOf(Watched, Favorite, Playlist, Station, KidsContent),
                 titleActions(it, adult = true),
             )
         }
     }
 
     @Test
-    fun aVideoIsOnlyWatchedAndStarredAndNothingElseFromYouTubeIsListed() {
-        assertEquals(listOf(Watched, Favorite), titleActions(TitleKind.Video, adult = true))
+    fun aVideoIsWatchedStarredAndForItsChannelAndNothingElseFromYouTubeIsListed() {
+        assertEquals(
+            listOf(Watched, Favorite, KidsContent),
+            titleActions(TitleKind.Video, adult = true),
+        )
     }
 
     @Test
@@ -45,11 +48,11 @@ class TitleActionsTest {
             titleActions(TitleKind.Movie, adult = true, inProgress = true),
         )
         assertEquals(
-            listOf(Watched, Dismiss, Favorite, Playlist, Station),
+            listOf(Watched, Dismiss, Favorite, Playlist, Station, KidsContent),
             titleActions(TitleKind.Episode, adult = true, inProgress = true),
         )
         assertEquals(
-            listOf(Watched, Dismiss, Favorite),
+            listOf(Watched, Dismiss, Favorite, KidsContent),
             titleActions(TitleKind.Video, adult = true, inProgress = true),
         )
         listOf(TitleKind.Show, TitleKind.Season).forEach {
@@ -75,7 +78,7 @@ class TitleActionsTest {
     }
 
     @Test
-    fun eachTitleStarsAsItsOwnKindAndAChannelIsNoKindThatStars() {
+    fun eachTitleStarsAsItsOwnKind() {
         assertEquals(
             listOf(
                 FavoriteKind.movie,
@@ -87,7 +90,17 @@ class TitleActionsTest {
             TitleKind.entries.map { it.favoriteKind },
         )
         assertEquals(
-            listOf("movie", "show", "season", "episode", "artist", "album", "song", "video"),
+            listOf(
+                "movie",
+                "show",
+                "season",
+                "episode",
+                "artist",
+                "album",
+                "song",
+                "video",
+                "channel",
+            ),
             FavoriteKind.entries.map { it.value },
         )
     }

@@ -16,6 +16,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -121,6 +122,12 @@ class ExoOutput(context: Context) : VideoOutput {
 
     override var onFailure: ((String) -> Unit)? = null
     override var onStall: (() -> Unit)? = null
+    override var onAudioLanguage: ((String?) -> Unit)? = null
+
+    override fun preferAudio(language: String?) {
+        player.trackSelectionParameters =
+            player.trackSelectionParameters.buildUpon().setPreferredAudioLanguage(language).build()
+    }
 
     var onEnded: (() -> Unit)? = null
 
@@ -146,6 +153,15 @@ class ExoOutput(context: Context) : VideoOutput {
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     playing = isPlaying
+                }
+
+                override fun onTracksChanged(tracks: Tracks) {
+                    val audio =
+                        tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+                    val selected = audio?.let { g ->
+                        (0 until g.length).firstOrNull { g.isTrackSelected(it) }
+                    }
+                    onAudioLanguage?.invoke(selected?.let { audio.getTrackFormat(it).language })
                 }
 
                 override fun onPlaybackStateChanged(state: Int) {

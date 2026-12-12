@@ -8,7 +8,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,7 +45,7 @@ class HomeModelTest {
     private fun Api.base() = endpoint.base
 
     private fun answer(profile: Int, home: String) =
-        server.on("GET /v3/profiles/${uid(profile)}/home", body = home)
+        server.on("GET /profiles/${uid(profile)}/home", body = home)
 
     /** Each row as its kind and its entries' ids. */
     private fun shown(model: HomeModel) =
@@ -96,16 +95,16 @@ class HomeModelTest {
         )
         assertEquals(1_000L, model.rows.first().propertyEntries.single().watchState?.positionMs)
         assertTrue(model.loaded)
-        val asked = server.called("GET /v3/profiles/${uid(1)}/home").single()
+        val asked = server.called("GET /profiles/${uid(1)}/home").single()
         assertEquals("the device's own day", "date=2026-12-24", asked.query)
     }
 
     /**
-     * getHomeV3's path is under the API's base, as the server serves it; its stations say whether
-     * they are the profile's, without an owner it may not see.
+     * getHome's path is under the API's base, as the server serves it; its stations say whether
+     * they are the profile's.
      */
     @Test
-    fun homeIsAskedOfTheV3OperationUnderTheApiBase() = runBlocking {
+    fun homeIsAskedUnderTheApiBase() = runBlocking {
         val paths = mutableListOf<String>()
         server.respond = {
             paths += it.url.encodedPath
@@ -113,14 +112,12 @@ class HomeModelTest {
         }
         val station =
             StationJson.station("\"${uid(30)}\"", StationJson.onAir("off_schedule"), mine = false)
-                .replace("\"ownerId\":\"1\",\"householdId\":\"1\",", "")
         answer(1, home(row("on_now", """{"station":$station}""")))
         val model = model(household())
         model.load()
-        assertEquals(listOf("/api/v2/v3/profiles/${uid(1)}/home"), paths)
+        assertEquals(listOf("/api/v2/profiles/${uid(1)}/home"), paths)
         val read = model.rows.single().propertyEntries.single().station!!
-        assertFalse(read.mine)
-        assertNull(read.ownerId)
+        assertEquals(false, read.mine)
     }
 
     @Test
@@ -279,7 +276,7 @@ class HomeModelTest {
         model.refresh(HomeCause(watched = 1, rest = listOf("b")))
         assertEquals(
             listOf(null, null),
-            server.called("GET /v3/profiles/${uid(1)}/home").map { call ->
+            server.called("GET /profiles/${uid(1)}/home").map { call ->
                 call.query?.split('&')?.firstOrNull { it.startsWith("rows=") }
             },
         )
@@ -291,7 +288,7 @@ class HomeModelTest {
         keep(replica, home(row("recently_added", entry(20))))
         val model = model(replica)
         for (status in listOf(500 to "internal", 403 to "forbidden")) {
-            server.error("GET /v3/profiles/${uid(1)}/home", status.first, status.second)
+            server.error("GET /profiles/${uid(1)}/home", status.first, status.second)
             model.load()
             assertEquals(
                 "${status.first}",

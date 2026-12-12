@@ -446,9 +446,11 @@ class YouTubeTest {
         val model = model(replica)
         val robin = model(replica, profile = 2)
         val kid = model(replica, profile = 3)
+        assertEquals("unmarked, adults", Audience.adults, model.audience(uid(60)))
         assertTrue(model.setAudience(uid(60), Audience.kids))
         assertTrue("queued, not sent", server.calls.isEmpty())
         assertEquals(Audience.kids, model.channel(uid(60))?.channel?.audience)
+        assertEquals(Audience.kids, model.audience(uid(60)))
         robin.loadChannels()
         assertEquals("not browsed hiding kids'", ids(63), robin.channels!!.map { it.id })
 

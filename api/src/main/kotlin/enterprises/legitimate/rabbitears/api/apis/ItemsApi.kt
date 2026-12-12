@@ -55,6 +55,7 @@ import enterprises.legitimate.rabbitears.api.models.OccasionMemberPage
 import enterprises.legitimate.rabbitears.api.models.OccasionPage
 import enterprises.legitimate.rabbitears.api.models.Resolution
 import enterprises.legitimate.rabbitears.api.models.SearchResult
+import enterprises.legitimate.rabbitears.api.models.TrackLanguages
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -1827,6 +1828,76 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/occasions",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /track-languages
+     * The languages of the library&#39;s audio and subtitle tracks, for a profile&#39;s language pickers.
+     * 
+     * @return TrackLanguages
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listTrackLanguages() : TrackLanguages {
+        val localVarResponse = listTrackLanguagesWithHttpInfo()
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as TrackLanguages
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /track-languages
+     * The languages of the library&#39;s audio and subtitle tracks, for a profile&#39;s language pickers.
+     * 
+     * @return ApiResponse<TrackLanguages?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listTrackLanguagesWithHttpInfo() : ApiResponse<TrackLanguages?> {
+        val localVariableConfig = listTrackLanguagesRequestConfig()
+
+        return request<Unit, TrackLanguages>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listTrackLanguages
+     *
+     * @return RequestConfig
+     */
+    fun listTrackLanguagesRequestConfig() : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/track-languages",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

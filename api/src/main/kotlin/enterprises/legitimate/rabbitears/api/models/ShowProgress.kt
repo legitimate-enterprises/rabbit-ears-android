@@ -35,7 +35,7 @@ import kotlinx.serialization.Contextual
  * @param unwatched Episodes not marked watched.
  * @param inProgress An episode has a resume position, watched or not.
  * @param lastPlayedAt Latest across the show's episodes; absent when none was played.
- * @param nextEpisodeId Of the episodes watched or in progress, the latest played is next if it is in progress, else the first unwatched episode after it, else none and this is absent. With no episode watched or in progress, the first episode.
+ * @param nextEpisodeId The episode in progress, the latest played of several. Else the first unwatched episode after the latest played watched one, or none and this is absent. With no episode watched or in progress, the first episode. putWatchState and putWatchStates count as playing: marking an episode watched moves this to the first unwatched one after it, unless another is in progress, and marking one unwatched makes it this when it is the first unwatched one after the latest played watched one and none is in progress.
  */
 @Serializable
 
@@ -63,7 +63,7 @@ data class ShowProgress (
     @Contextual @SerialName(value = "lastPlayedAt")
     val lastPlayedAt: java.time.OffsetDateTime? = null,
 
-    /* Of the episodes watched or in progress, the latest played is next if it is in progress, else the first unwatched episode after it, else none and this is absent. With no episode watched or in progress, the first episode. */
+    /* The episode in progress, the latest played of several. Else the first unwatched episode after the latest played watched one, or none and this is absent. With no episode watched or in progress, the first episode. putWatchState and putWatchStates count as playing: marking an episode watched moves this to the first unwatched one after it, unless another is in progress, and marking one unwatched makes it this when it is the first unwatched one after the latest played watched one and none is in progress. */
     @SerialName(value = "nextEpisodeId")
     val nextEpisodeId: kotlin.String? = null
 

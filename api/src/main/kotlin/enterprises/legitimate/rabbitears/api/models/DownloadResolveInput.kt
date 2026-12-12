@@ -25,6 +25,7 @@ package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
 import enterprises.legitimate.rabbitears.api.models.DownloadQuality
+import enterprises.legitimate.rabbitears.api.models.DownloadResolveTitle
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 
 import kotlinx.serialization.Serializable
@@ -36,22 +37,31 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * @param targets
- * @param quality
+ * Either titles, or the deprecated targets with quality.
+ *
  * @param snapshot
+ * @param titles
+ * @param targets
+ * @param quality Every target's quality; only with targets.
  */
 @Serializable
 
 data class DownloadResolveInput (
 
-    @SerialName(value = "targets")
-    val targets: kotlin.collections.List<DownloadTarget>,
-
-    @Contextual @SerialName(value = "quality")
-    val quality: DownloadQuality,
-
     @SerialName(value = "snapshot")
-    val snapshot: CapabilitySnapshot
+    val snapshot: CapabilitySnapshot,
+
+    @SerialName(value = "titles")
+    val titles: kotlin.collections.List<DownloadResolveTitle>? = null,
+
+    @SerialName(value = "targets")
+    @Deprecated(message = "This property is deprecated.")
+    val targets: kotlin.collections.List<DownloadTarget>? = null,
+
+    /* Every target's quality; only with targets. */
+    @Contextual @SerialName(value = "quality")
+    @Deprecated(message = "This property is deprecated.")
+    val quality: DownloadQuality? = null
 
 ) {
 

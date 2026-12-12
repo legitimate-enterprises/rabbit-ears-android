@@ -61,6 +61,7 @@ class FavoritesTest {
                             1 to 7,
                             2 to 8,
                             70 to 9,
+                            60 to 10,
                         ),
                     2 to mapOf(20 to 1, 30 to 2),
                     3 to mapOf(20 to 1, 30 to 2, 1 to 3, 2 to 4),
@@ -108,8 +109,9 @@ class FavoritesTest {
         assertEquals(listOf(uid(50)), avery.of(FavoriteKind.album))
         assertEquals(listOf(2, 1).map(::uid), avery.of(FavoriteKind.song))
         assertEquals(listOf(uid(70)), avery.of(FavoriteKind.video))
+        assertEquals(listOf(uid(60)), avery.of(FavoriteKind.channel))
         assertTrue(uid(30) in avery)
-        assertFalse(uid(60) in avery)
+        assertTrue(uid(60) in avery)
 
         val kit = loaded(3)
         assertEquals(

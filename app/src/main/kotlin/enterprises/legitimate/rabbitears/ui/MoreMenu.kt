@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -92,18 +93,20 @@ fun ActionMenu(
     val scope = rememberCoroutineScope()
     DropdownMenu(open, close) {
         val shown = item?.let { nav.catalog.catalog.item(it.id) ?: it }
-        if (choosingFor && shown != null) {
+        // A season's or episode's For is its show's.
+        val marked = shown?.let { nav.catalog.catalog.audienceOwner(it) }
+        if (choosingFor && marked != null) {
             AudienceLevel(
-                shown.shownAudience ?: Audience.adults,
+                marked.shownAudience ?: Audience.adults,
                 { choosingFor = false },
                 {
                     close()
-                    scope.launch { nav.catalog.setAudience(shown, it) }
+                    scope.launch { nav.catalog.setAudience(marked, it) }
                 },
-                if (shown.audience != null) {
+                if (marked.audience != null) {
                     {
                         close()
-                        scope.launch { nav.catalog.useRating(shown.id) }
+                        scope.launch { nav.catalog.useRating(marked.id) }
                     }
                 } else null,
             )
@@ -142,8 +145,8 @@ fun ActionMenu(
                 }
         }
         after?.invoke(close)
-        if (shown != null && TitleAction.KidsContent in actions)
-            AudienceRow(shown.shownAudience ?: Audience.adults) { choosingFor = true }
+        if (marked != null && TitleAction.KidsContent in actions)
+            AudienceRow(marked.shownAudience ?: Audience.adults) { choosingFor = true }
     }
     adding?.let { AddTo(it, kind, id, collection, editionId) { adding = null } }
     downloading?.let { DownloadDialog(it) { downloading = null } }
@@ -151,8 +154,8 @@ fun ActionMenu(
 
 /**
  * A video's menu: Download, while it is in progress Dismiss, Go to channel and, when [favorite], an
- * adult's Mark as watched and its star. Both close the menu, since the video shown is not read
- * again until [changed] runs.
+ * adult's Mark as watched and its star, and last, for an adult, who its channel is for. Each closes
+ * the menu, since the video shown is not read again until [changed] runs.
  */
 @Composable
 fun VideoMenu(
@@ -166,7 +169,33 @@ fun VideoMenu(
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     var downloading by remember { mutableStateOf<DownloadAsk?>(null) }
+    var choosingFor by remember { mutableStateOf(false) }
+    LaunchedEffect(open) { if (!open) choosingFor = false }
+    val actions = titleActions(TitleKind.Video, !nav.app.isKid, video.positionMs > 0)
+    // Who the channel is for, read only once the menu opens.
+    val channelFor by
+        produceState<Audience?>(null, open, video.channelId) {
+            value =
+                if (open && TitleAction.KidsContent in actions)
+                    nav.youtube.audience(video.channelId)
+                else null
+        }
     DropdownMenu(open, close) {
+        channelFor
+            ?.takeIf { choosingFor }
+            ?.let { shown ->
+                AudienceLevel(
+                    shown,
+                    { choosingFor = false },
+                    { audience ->
+                        close()
+                        scope.launch {
+                            if (nav.youtube.setAudience(video.channelId, audience)) changed()
+                        }
+                    },
+                )
+                return@DropdownMenu
+            }
         extras?.invoke(close)
         DownloadMenuItem(
             DownloadAsk(DownloadTarget(itemId = video.id), video.title, false),
@@ -174,7 +203,6 @@ fun VideoMenu(
         ) {
             downloading = it
         }
-        val actions = titleActions(TitleKind.Video, !nav.app.isKid, video.positionMs > 0)
         if (favorite && TitleAction.Watched in actions)
             MenuAction(if (video.watched) "Mark as unwatched" else "Mark as watched") {
                 close()
@@ -191,6 +219,7 @@ fun VideoMenu(
         }
         if (favorite && TitleAction.Favorite in actions)
             FavoriteMenuItem(video.id, TitleKind.Video.favoriteKind)
+        channelFor?.let { AudienceRow(it) { choosingFor = true } }
     }
     downloading?.let { DownloadDialog(it) { downloading = null } }
 }

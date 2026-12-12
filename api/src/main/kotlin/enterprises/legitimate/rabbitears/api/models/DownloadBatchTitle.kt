@@ -23,16 +23,22 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param itemId
  * @param id The new download's id, a UUIDv7 the client chose; absent, the server chooses one. Used only when a new download is made: a file already claimed answers its download, with that download's id. An id already in use by another download answers 409, as that title's error conflict.
  * @param editionId An edition of the item; absent is the default.
  * @param audioTrackId The audio a conversion keeps; absent is the default track.
+ * @param quality Required unless the batch's deprecated quality is given, and absent when it is.
  */
 @Serializable
 
@@ -51,7 +57,11 @@ data class DownloadBatchTitle (
 
     /* The audio a conversion keeps; absent is the default track. */
     @SerialName(value = "audioTrackId")
-    val audioTrackId: kotlin.String? = null
+    val audioTrackId: kotlin.String? = null,
+
+    /* Required unless the batch's deprecated quality is given, and absent when it is. */
+    @Contextual @SerialName(value = "quality")
+    val quality: DownloadQuality? = null
 
 ) {
 

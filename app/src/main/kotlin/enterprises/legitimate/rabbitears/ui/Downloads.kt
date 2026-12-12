@@ -52,6 +52,7 @@ import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.LibraryEntry
 import enterprises.legitimate.rabbitears.kit.StatusMark
 import enterprises.legitimate.rabbitears.kit.TitleState
+import enterprises.legitimate.rabbitears.kit.downloadExpansion
 import enterprises.legitimate.rabbitears.kit.downloadedLabel
 import enterprises.legitimate.rabbitears.kit.label
 import enterprises.legitimate.rabbitears.kit.statusMarks
@@ -120,8 +121,14 @@ fun DownloadDialog(ask: DownloadAsk, onDone: () -> Unit) {
     }
     LaunchedEffect(ask) {
         try {
-            val probe = if (ask.music) DownloadQuality.aac256 else DownloadQuality._1080p
-            val p = downloads.plan(api, profileId, ask.target, ask.name, probe)
+            val p =
+                downloads.plan(
+                    api,
+                    profileId,
+                    ask.target,
+                    ask.name,
+                    nav.catalog.replica.downloadExpansion(),
+                )
             when {
                 p.count == 0 -> error = "Nothing here can be downloaded now."
                 p.big -> plan = p

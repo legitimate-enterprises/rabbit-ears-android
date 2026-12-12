@@ -29,13 +29,14 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * @param positionMs
+ * @param positionMs A position under 5 s is stored as 0.
  * @param paused
  */
 @Serializable
 
 data class PositionReport (
 
+    /* A position under 5 s is stored as 0. */
     @SerialName(value = "positionMs")
     val positionMs: kotlin.Long,
 

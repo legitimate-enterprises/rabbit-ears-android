@@ -3,6 +3,7 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import enterprises.legitimate.rabbitears.api.models.StationOnAir
 import enterprises.legitimate.rabbitears.api.models.StationOrder
@@ -10,7 +11,6 @@ import enterprises.legitimate.rabbitears.api.models.StationProgram
 import enterprises.legitimate.rabbitears.api.models.StationStatus
 import enterprises.legitimate.rabbitears.api.models.StationTimeRange
 import enterprises.legitimate.rabbitears.api.models.StationTiming
-import enterprises.legitimate.rabbitears.api.models.StationV3
 import enterprises.legitimate.rabbitears.api.models.StationVisibility
 import enterprises.legitimate.rabbitears.api.models.Weekday
 import java.io.IOException
@@ -183,7 +183,7 @@ class StationCaptionTest {
 
 class HomeOnNowTileTest {
     private fun station(kind: String, name: String) =
-        StationJson.decode<StationV3>(
+        StationJson.decode<Station>(
             StationJson.station("1", StationJson.onAir("off_schedule"), name = name, kind = kind),
         )
 
@@ -254,11 +254,11 @@ class StationsModelTest {
     }
 
     /**
-     * Another household's station arrives with its playlist and programs, its owner unseen: no
-     * owner_id, and the placeholder in account_id and household_id, which names no one.
+     * Another household's station arrives with its playlist and programs, its owner unseen, and is
+     * not mine.
      */
     @Test
-    fun aServerWideStationOfAnotherHouseholdReadsWithoutItsOwner() = runBlocking {
+    fun aServerWideStationOfAnotherHouseholdIsNotMine() = runBlocking {
         val replica = fixture.stationHousehold { db ->
             db.station(14, "Far Away", owner = null, visibility = "server")
             db.entry(6, station = 14, item = 22)
@@ -268,9 +268,7 @@ class StationsModelTest {
         val model = stationsModel(replica)
         assertEquals(ids(8, 14, 5, 11, 10), list(model))
         val far = model.get(uid(14))!!
-        assertNull(far.ownerId)
-        assertNull(far.householdId)
-        assertFalse(far.mine)
+        assertEquals(false, far.mine)
         assertTrue(model.mine(PlaylistKind.movies).none { it.id == uid(14) })
         assertEquals(uid(22), far.onAir.now?.itemId)
         assertEquals(
@@ -285,29 +283,19 @@ class StationsModelTest {
         assertNull("another household's own", model.get(uid(15)))
     }
 
-    /**
-     * Mine is owner_id being the profile; another's owner is named only to a profile that sees them
-     * through account_visible.
-     */
+    /** Mine is owner_id being the profile; no owner is named, whomever the profile sees. */
     @Test
-    fun aStationIsMineByItsOwnerIdAndNamesOnlyAnOwnerTheProfileSees() = runBlocking {
+    fun aStationIsMineByItsOwnerAndNamesNoOwner() = runBlocking {
         val replica = fixture.stationHousehold()
         val avery = stationsModel(replica)
         val robin = stationsModel(replica, profile = 2)
-        assertTrue(avery.get(uid(5))!!.mine)
-        val big = robin.get(uid(5))!!
-        assertFalse(big.mine)
-        assertEquals(uid(1), big.ownerId)
-        assertEquals(uid(7), big.householdId)
-        val zebra = avery.get(uid(10))!!
-        assertFalse(zebra.mine)
-        assertNull("Avery does not see Remy", zebra.ownerId)
-        assertNull(zebra.householdId)
-        val friends = robin.get(uid(10))!!
-        assertEquals(uid(5), friends.ownerId)
-        assertEquals(uid(9), friends.householdId)
-        replica.write { db -> db.execute("DELETE FROM account_card WHERE id = ?", idBytes(5)) }
-        assertNull("a deleted account is no one", robin.get(uid(10))!!.ownerId)
+        assertEquals(true, avery.get(uid(5))!!.mine)
+        assertEquals(false, robin.get(uid(5))!!.mine)
+        assertEquals(false, avery.get(uid(10))!!.mine)
+        for (station in listOf(avery.get(uid(5))!!, robin.get(uid(5))!!, robin.get(uid(10))!!)) {
+            assertEquals(PlaylistRows.NOBODY, station.ownerId)
+            assertEquals(PlaylistRows.NOBODY, station.householdId)
+        }
     }
 
     @Test
@@ -315,9 +303,7 @@ class StationsModelTest {
         val station = stationsModel(fixture.stationHousehold()).get(uid(5))!!
         assertEquals("The Big Screen", station.name)
         assertEquals(PlaylistKind.movies, station.kind)
-        assertEquals(uid(1), station.ownerId)
-        assertEquals(uid(7), station.householdId)
-        assertTrue(station.mine)
+        assertEquals(true, station.mine)
         assertEquals(uid(105), station.playlistId)
         assertEquals(StationOrder.random, station.order)
         assertEquals(StationVisibility.household, station.visibility)
@@ -615,9 +601,7 @@ class StationsModelWriteTest {
         val made = model.save(null, form.input)!!
         assertEquals("Late show", made.name)
         assertEquals(PlaylistKind.tv, made.kind)
-        assertEquals(uid(1), made.ownerId)
-        assertEquals(uid(7), made.householdId)
-        assertTrue(made.mine)
+        assertEquals(true, made.mine)
         assertEquals(StationOrder.random, made.order)
         assertEquals(StationVisibility.household, made.visibility)
         assertEquals(StationTiming.half_hour, made.timing)
@@ -959,7 +943,7 @@ class StationFormTest {
     @Test
     fun theEditorReadsAStationAndWritesItBack() {
         val station =
-            StationJson.decode<StationV3>(
+            StationJson.decode<Station>(
                 StationJson.station(
                     "3",
                     onAir,
@@ -991,7 +975,7 @@ class StationFormTest {
     @Test
     fun continuousSendsNoDaysOrTimesAndAServerStationKeepsItsVisibility() {
         val station =
-            StationJson.decode<StationV3>(
+            StationJson.decode<Station>(
                 StationJson.station(
                     "3",
                     onAir,

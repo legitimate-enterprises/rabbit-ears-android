@@ -36,7 +36,6 @@ data class DownloadRequest(
     val profileId: String,
     val target: DownloadTarget,
     val name: String,
-    val quality: DownloadQuality,
     val container: Boolean,
     val titles: List<String>,
 )
@@ -281,7 +280,6 @@ class DownloadStore(
         profileId: String,
         target: DownloadTarget,
         name: String,
-        quality: DownloadQuality,
         resolved: List<DownloadTitle>,
     ): DownloadRequest {
         var made: DownloadRequest? = null
@@ -297,7 +295,6 @@ class DownloadStore(
                         profileId,
                         target,
                         name,
-                        quality,
                         container,
                         keep.map { it.itemId },
                     )

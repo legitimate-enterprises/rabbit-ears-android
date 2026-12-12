@@ -725,6 +725,9 @@ class AppModel(
         autoplay: Boolean? = null,
         skipForward: SkipSeconds? = null,
         skipBack: SkipSeconds? = null,
+        /** A language, or blank to clear it. */
+        audioLanguage: String? = null,
+        subtitleLanguage: String? = null,
     ) {
         val queue = sync?.queue ?: throw AppError.SignedOut
         try {
@@ -735,6 +738,8 @@ class AppModel(
                     autoplay,
                     skipForward,
                     skipBack,
+                    audioLanguage = audioLanguage,
+                    subtitleLanguage = subtitleLanguage,
                 ),
                 profile.id,
             )
@@ -806,6 +811,8 @@ class AppModel(
             val autoplay: Boolean,
             val forward: Long?,
             val back: Long?,
+            val audio: String?,
+            val subtitle: String?,
         )
         val replica = sync?.replica?.takeIf { !it.isEmpty } ?: return me
         val rows =
@@ -816,7 +823,8 @@ class AppModel(
                             val id = Uid.bytes(profile.id) ?: return@mapNotNull null
                             db.rows(
                                     "SELECT color, hide_kids_content, no_autoplay, " +
-                                        "skip_forward_seconds, skip_back_seconds " +
+                                        "skip_forward_seconds, skip_back_seconds, " +
+                                        "audio_language, subtitle_language " +
                                         "FROM account WHERE id = ?",
                                     id,
                                 ) {
@@ -826,6 +834,8 @@ class AppModel(
                                         it.isNull(2) || it.getLong(2) == 0L,
                                         if (it.isNull(3)) null else it.getLong(3),
                                         if (it.isNull(4)) null else it.getLong(4),
+                                        if (it.isNull(5)) null else it.getText(5),
+                                        if (it.isNull(6)) null else it.getText(6),
                                     )
                                 }
                                 .firstOrNull()
@@ -843,6 +853,8 @@ class AppModel(
                 autoplay = row.autoplay,
                 skipForwardSeconds = skip(row.forward) ?: profile.skipForwardSeconds,
                 skipBackSeconds = skip(row.back) ?: profile.skipBackSeconds,
+                audioLanguage = row.audio?.takeIf { it.isNotEmpty() },
+                subtitleLanguage = row.subtitle?.takeIf { it.isNotEmpty() },
                 hideKidsContent =
                     if (profile.kind == AccountKind.adult) row.hide else profile.hideKidsContent,
             )

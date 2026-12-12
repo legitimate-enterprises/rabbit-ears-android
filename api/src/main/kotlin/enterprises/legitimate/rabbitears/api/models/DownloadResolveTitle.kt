@@ -23,21 +23,34 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
-import enterprises.legitimate.rabbitears.api.models.HomeRowV3
+import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
- * @param rows
+ * @param itemId
+ * @param quality
+ * @param editionId An edition of the item; absent is the default.
  */
 @Serializable
 
-data class HomeV3 (
+data class DownloadResolveTitle (
 
-    @SerialName(value = "rows")
-    val rows: kotlin.collections.List<HomeRowV3>
+    @SerialName(value = "itemId")
+    val itemId: kotlin.String,
+
+    @Contextual @SerialName(value = "quality")
+    val quality: DownloadQuality,
+
+    /* An edition of the item; absent is the default. */
+    @SerialName(value = "editionId")
+    val editionId: kotlin.String? = null
 
 ) {
 

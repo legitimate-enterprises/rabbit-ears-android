@@ -26,8 +26,14 @@ class PlayerModelTest {
             ThroughputTelemetry(5_000_000, 12_000, 1, rungHeight = 720, rungBitrate = 4_000_000)
         override var onFailure: ((String) -> Unit)? = null
         override var onStall: (() -> Unit)? = null
+        override var onAudioLanguage: ((String?) -> Unit)? = null
 
         val goals = mutableListOf<Long>()
+        val preferred = mutableListOf<String?>()
+
+        override fun preferAudio(language: String?) {
+            preferred += language
+        }
 
         override fun load(url: String, startMs: Long, hls: Boolean, bufferGoalMs: Long) {
             loads += Triple(url, startMs, hls)
@@ -117,6 +123,90 @@ class PlayerModelTest {
         )
         assertEquals(PillText(listOf("4K", "HDR"), "Direct play", "38 Mb/s"), model.pill)
     }
+
+    private fun withLanguages(audio: String?, subtitle: String? = null) =
+        PlayerModel(
+            server.api(),
+            "1",
+            "101",
+            output,
+            capabilities,
+            scope,
+            audioLanguage = audio,
+            subtitleLanguage = subtitle,
+        )
+
+    @Test
+    fun aFilePlayedWholePlaysTheTrackInTheProfilesAudioLanguageAndAStreamTheServerMadeDoesNot() =
+        runBlocking {
+            server.on("POST /playback/sessions", 201, stream())
+            withLanguages("fra").start(0)
+            assertEquals(listOf<String?>("fra"), output.preferred)
+
+            server.on("POST /playback/sessions", 201, stream(kind = "hls", verdict = "remux"))
+            withLanguages("fra").start(0)
+            assertEquals("the server picked its audio", listOf<String?>("fra"), output.preferred)
+
+            server.on("POST /playback/sessions", 201, stream())
+            withLanguages(null).start(0)
+            withLanguages("").start(0)
+            assertEquals("blank is the file's default", listOf<String?>("fra"), output.preferred)
+        }
+
+    @Test
+    fun aCopyOnTheDeviceShowsTheTrackTheProfilesSubtitleLanguageAsksForBySoundInPlay() =
+        runBlocking {
+            val dir = java.nio.file.Files.createTempDirectory("subs").toFile()
+            fun track(id: String, language: String, forced: Boolean, text: String) =
+                StoredSubtitle(id, language, null, forced, "$id.vtt") to
+                    java.io.File(dir, "$id.vtt").apply {
+                        writeText("WEBVTT\n\n00:00:00.000 --> 00:00:09.000\n$text\n")
+                    }
+            val copy =
+                LocalCopy(
+                    java.io.File(dir, "m.mp4").apply { writeText("media") },
+                    listOf(
+                        track("1", "eng", true, "forced english"),
+                        track("2", "eng", false, "full english"),
+                        track("3", "fra", false, "full french"),
+                    ),
+                    null,
+                    null,
+                )
+            // The audio language lands after the load, and the subtitles are read again on the
+            // model's scope.
+            suspend fun shows(expected: String?, subtitle: String?, audio: String?) {
+                output.onAudioLanguage = null
+                val model =
+                    PlayerModel(
+                        server.api(),
+                        "1",
+                        "101",
+                        output,
+                        capabilities,
+                        scope,
+                        local = copy,
+                        preferLocal = true,
+                        subtitleLanguage = subtitle,
+                    )
+                model.start(0)
+                output.onAudioLanguage?.invoke(audio)
+                if (expected == null) kotlinx.coroutines.delay(200)
+                else
+                    kotlinx.coroutines.withTimeout(5_000) {
+                        while (model.cue(1_000) != expected) kotlinx.coroutines.delay(10)
+                    }
+                assertEquals("$subtitle under $audio", expected, model.cue(1_000))
+            }
+            shows("full english", "eng", "fra")
+            shows("forced english", "eng", "eng")
+            shows("forced english", "eng", null)
+            shows("forced english", "eng", "und")
+            shows("full french", "fra", "eng")
+            shows(null, "fra", "fra")
+            shows(null, "deu", "eng")
+            shows("forced english", null, "fra")
+        }
 
     @Test
     fun theStreamIsLoadedToHoldTheForwardBufferItNames() = runBlocking {

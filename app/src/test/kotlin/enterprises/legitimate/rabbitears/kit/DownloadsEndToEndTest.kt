@@ -4,6 +4,7 @@ import enterprises.legitimate.rabbitears.api.apis.AdminApi
 import enterprises.legitimate.rabbitears.api.models.Download
 import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
+import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 import enterprises.legitimate.rabbitears.api.models.FolderInput
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.LibraryInput
@@ -70,14 +71,14 @@ class DownloadsEndToEndTest {
                 { Snapshot.snapshot(facts, it.endpoint, QualityChoice.Original) },
                 pollMs = 500,
             )
+        store.setSettings(
+            profile,
+            ProfileDownloadSettings(qualities = mapOf(LIBRARY to DownloadQuality.original)),
+        )
         val plan =
-            downloader.plan(
-                api,
-                profile,
-                DownloadTarget(itemId = movie),
-                "Toy Story",
-                DownloadQuality.original,
-            )
+            downloader.plan(api, profile, DownloadTarget(itemId = movie), "Toy Story") { _, _ ->
+                listOf(DownloadSeed(movie, DownloadTitle.Kind.movie, LIBRARY))
+            }
         assertEquals(1, plan.count)
         downloader.add(plan)
         assertTrue(scheduled > 0)
@@ -128,7 +129,9 @@ class DownloadsEndToEndTest {
         assertEquals(output, 0, ffmpeg.exitValue())
 
         // The profile may still see it, so sync keeps it.
-        downloader.sync(api, profile)
+        downloader.sync(api, profile) { _, _ ->
+            listOf(DownloadSeed(movie, DownloadTitle.Kind.movie, LIBRARY))
+        }
         assertEquals(TitleState.OnDevice, store.title(movie)?.state)
         assertTrue(store.local(profile, movie) != null)
     }
@@ -169,14 +172,11 @@ class DownloadsEndToEndTest {
                 { Snapshot.snapshot(facts, it.endpoint, QualityChoice.Original) },
                 pollMs = 500,
             )
+        val listed = api.call { music.listMusicSongs(albumId = album) }.items
         val plan =
-            downloader.plan(
-                api,
-                profile,
-                DownloadTarget(itemId = album),
-                "First Light",
-                DownloadQuality.aac256,
-            )
+            downloader.plan(api, profile, DownloadTarget(itemId = album), "First Light") { _, _ ->
+                listed.map { DownloadSeed(it.id, DownloadTitle.Kind.song, it.libraryId) }
+            }
         assertEquals(SONGS, plan.count)
         downloader.add(plan)
 
@@ -289,6 +289,7 @@ class DownloadsEndToEndTest {
         const val CONVERT_TRIES = 120
         /** The songs of the fixtures' album: FLAC, MP3 and AAC. */
         const val SONGS = 3
+        const val LIBRARY = "e2e-library"
         /** MediaCodecInfo's AVCProfileHigh and AVCLevel51. */
         const val AVC_HIGH = 8
         const val AVC_LEVEL_51 = 0x4000

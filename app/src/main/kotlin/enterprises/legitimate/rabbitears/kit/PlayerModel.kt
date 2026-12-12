@@ -52,6 +52,17 @@ interface VideoOutput {
 
     fun telemetry(): ThroughputTelemetry
 
+    /**
+     * Plays the first audio track in [language] over the file's default, for a file played whole;
+     * called before [load].
+     */
+    fun preferAudio(language: String?) = Unit
+
+    /** Told the language of the audio track in play, null when the track has none. */
+    var onAudioLanguage: ((String?) -> Unit)?
+        get() = null
+        set(_) = Unit
+
     var onFailure: ((String) -> Unit)?
     var onStall: (() -> Unit)?
 }
@@ -130,6 +141,9 @@ class PlayerModel(
     private val offline: OfflineLibrary? = null,
     /** Where a local copy's watch state goes, sent on once the server answers. */
     private val queue: ActionQueue? = null,
+    /** The profile's default languages, blank (null) as the server holds them while unset. */
+    private val audioLanguage: String? = null,
+    private val subtitleLanguage: String? = null,
 ) {
     var stream by mutableStateOf<PlaybackStream?>(null)
         private set
@@ -155,6 +169,7 @@ class PlayerModel(
 
     private var cues by mutableStateOf(emptyList<SubtitleCue>())
     private var audioTrackId: String? = null
+    private var audioPlayed: String? = null
     private var sent: CapabilitySnapshot? = null
     private var reporter: Job? = null
     private var stopped = false
@@ -167,6 +182,13 @@ class PlayerModel(
         output.onFailure = { reason -> scope.launch { playerFailed(reason) } }
         output.onStall = { scope.launch { stalled() } }
         capabilities.onChange = { group -> scope.launch { capabilitiesChanged(group) } }
+        output.onAudioLanguage = { language ->
+            val before = localPick()
+            audioPlayed = language
+            // A copy on the device has no server to pick its subtitles by the audio in play.
+            if (isLocal && subtitleChoice == SubtitleChoice.ForcedOnly && localPick() != before)
+                scope.launch { loadCues() }
+        }
     }
 
     val pill: PillText?
@@ -530,6 +552,9 @@ class PlayerModel(
     private suspend fun load(stream: PlaybackStream, play: Boolean = true) {
         this.stream = stream
         rungInUse = null
+        // The server picks the audio of a stream it makes; a file played whole is picked here.
+        if (stream.streamKind == PlaybackStream.StreamKind.file && !audioLanguage.isNullOrEmpty())
+            output.preferAudio(audioLanguage)
         output.load(
             api.endpoint.resolveStream(stream.streamUrl),
             if (stream.live == true) -1 else stream.positionMs,
@@ -549,6 +574,10 @@ class PlayerModel(
         if (stream?.mediaFileId == fileId) media = MediaSummary(file)
     }
 
+    private fun localPick() = stream?.let {
+        AutoSubtitles.pick(it.sidecars, subtitleLanguage, audioPlayed)
+    }
+
     private suspend fun loadCues() {
         cues = emptyList()
         val stream = stream ?: return
@@ -556,7 +585,9 @@ class PlayerModel(
             when (val choice = subtitleChoice) {
                 SubtitleChoice.Off -> return
                 SubtitleChoice.ForcedOnly ->
-                    stream.sidecars.firstOrNull { it.forced } ?: stream.sidecars.firstOrNull()
+                    // The server's own pick is the one sidecar of a stream it makes.
+                    if (isLocal) localPick()
+                    else stream.sidecars.firstOrNull { it.forced } ?: stream.sidecars.firstOrNull()
                 is SubtitleChoice.Track -> stream.sidecars.firstOrNull { it.trackId == choice.id }
             } ?: return
         val text = api.call { LocalPlayback.text(this, wanted.url) } ?: return

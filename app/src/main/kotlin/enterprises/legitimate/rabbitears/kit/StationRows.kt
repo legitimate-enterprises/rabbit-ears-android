@@ -4,13 +4,13 @@ import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationOnAir
 import enterprises.legitimate.rabbitears.api.models.StationOrder
 import enterprises.legitimate.rabbitears.api.models.StationProgram
 import enterprises.legitimate.rabbitears.api.models.StationStatus
 import enterprises.legitimate.rabbitears.api.models.StationTimeRange
 import enterprises.legitimate.rabbitears.api.models.StationTiming
-import enterprises.legitimate.rabbitears.api.models.StationV3
 import enterprises.legitimate.rabbitears.api.models.StationVisibility
 import enterprises.legitimate.rabbitears.api.models.Weekday
 import java.time.Instant
@@ -19,9 +19,9 @@ import java.time.ZoneId
 import java.util.Locale
 
 /**
- * Stations and their programs from the replica, as getStationV3, listStationsV3 and
- * listStationSchedule answer them for one profile. Days and time ranges are read in [ZoneId] zone,
- * the server's, as it reads them.
+ * Stations and their programs from the replica, as getStation, listStations and listStationSchedule
+ * answer them for one profile. Days and time ranges are read in [ZoneId] zone, the server's, as it
+ * reads them.
  */
 object StationRows {
     /**
@@ -35,12 +35,10 @@ object StationRows {
         id: String? = null,
         now: Instant,
         zone: ZoneId,
-    ): List<StationV3> {
+    ): List<Station> {
         val rows =
             db.rows(
-                "SELECT s.id, s.owner_id = ?1 AS mine, CASE WHEN s.owner_id = ?1 OR EXISTS " +
-                    "(SELECT 1 FROM ${ReplicaRows.visibleCard("?1", "s.owner_id")}) THEN s.owner_id " +
-                    "END AS owner_id, s.owner_household_id, s.playlist_id, p.kind, s.name, " +
+                "SELECT s.id, s.owner_id = ?1 AS mine, s.playlist_id, p.kind, s.name, " +
                     "s.shuffled, s.visibility, s.timing, s.rating, s.created_at, s.modified_at, " +
                     "s.created_by, s.modified_by, " +
                     "EXISTS (SELECT 1 FROM smart_list l WHERE l.playlist_id = s.playlist_id) AS smart " +
@@ -109,9 +107,8 @@ object StationRows {
         profile: String,
         now: Instant,
         zone: ZoneId,
-    ): StationV3? {
+    ): Station? {
         val id = Uid.text(row["id"] as ByteArray)
-        val owner = (row["owner_id"] as ByteArray?)?.let(Uid::text)
         val kind = PlaylistKind.entries.firstOrNull { it.value == row["kind"] } ?: return null
         val visibility =
             StationVisibility.entries.firstOrNull { it.value == row["visibility"] } ?: return null
@@ -146,13 +143,14 @@ object StationRows {
                 }
                 .firstOrNull()
         val rating = row["rating"] as String?
-        return StationV3(
+        return Station(
             id = id,
             name = row["name"] as String,
             kind = kind,
             mine = row["mine"] == 1L,
-            ownerId = owner,
-            householdId = owner?.let { (row["owner_household_id"] as ByteArray?)?.let(Uid::text) },
+            // Deprecated, unread: `mine` replaces them.
+            ownerId = PlaylistRows.NOBODY,
+            householdId = PlaylistRows.NOBODY,
             playlistId = Uid.text(row["playlist_id"] as ByteArray),
             order = if (row["shuffled"] == 1L) StationOrder.random else StationOrder.playlist,
             visibility = visibility,

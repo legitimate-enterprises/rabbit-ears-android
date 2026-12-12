@@ -23,30 +23,26 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
-import enterprises.legitimate.rabbitears.api.models.StationV3
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * @param items
- * @param total Rows matching the request, ignoring limit and offset.
- * @param nextOffset
+ * Every language of the library's audio and of its subtitle tracks, each once and sorted, leaving out tracks without one, with und, and with any code a LanguageCode cannot hold.
+ *
+ * @param audio
+ * @param subtitle
  */
 @Serializable
 
-data class StationPageV3 (
+data class TrackLanguages (
 
-    @SerialName(value = "items")
-    val items: kotlin.collections.List<StationV3>,
+    @SerialName(value = "audio")
+    val audio: kotlin.collections.List<kotlin.String>,
 
-    /* Rows matching the request, ignoring limit and offset. */
-    @SerialName(value = "total")
-    val total: kotlin.Int,
-
-    @SerialName(value = "nextOffset")
-    val nextOffset: kotlin.Int? = null
+    @SerialName(value = "subtitle")
+    val subtitle: kotlin.collections.List<kotlin.String>
 
 ) {
 

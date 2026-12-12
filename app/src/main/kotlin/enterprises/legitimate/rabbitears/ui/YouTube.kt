@@ -130,8 +130,12 @@ fun YouTubeTab() {
             (playable == null || it.id in playable) &&
                 (ListFilter.Favorites !in filters.on || it.id in starred)
         }
+    val starredChannels = nav.favorites.of(FavoriteKind.channel).toSet()
     val channels =
-        model.channels?.filter { ListFilter.Unwatched !in filters.on || it.unwatchedCount > 0 }
+        model.channels?.filter {
+            (ListFilter.Unwatched !in filters.on || it.unwatchedCount > 0) &&
+                (ListFilter.Favorites !in filters.on || it.id in starredChannels)
+        }
     val reload: suspend () -> Unit = {
         coroutineScope {
             launch { model.loadChannels(channelSort, reversed.value) }
@@ -145,7 +149,7 @@ fun YouTubeTab() {
                 ChannelSort.entries.map {
                     Option(it.label, it == channelSort) { channelSort = it }
                 },
-                listOf(ListFilter.Unwatched),
+                listOf(ListFilter.Unwatched, ListFilter.Favorites),
                 "Show ${Format.plural(channels?.size ?: 0, "channel")}",
                 downloaded = false,
                 reverse = reversed,
@@ -393,6 +397,7 @@ fun ChannelScreen(id: String) {
                     WatchedButton(d.status) {
                         scope.launch { if (model.setWatched(channel.id, it)) version++ }
                     }
+                    FavoriteStar(channel.id, FavoriteKind.channel)
                     ChannelMore(channel) { version++ }
                 }
             }

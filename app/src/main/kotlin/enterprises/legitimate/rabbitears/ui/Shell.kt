@@ -74,6 +74,7 @@ import enterprises.legitimate.rabbitears.kit.Replica
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
 import enterprises.legitimate.rabbitears.kit.SyncSession
 import enterprises.legitimate.rabbitears.kit.TitleState
+import enterprises.legitimate.rabbitears.kit.downloadExpansion
 import enterprises.legitimate.rabbitears.kit.keepArt
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.delay
@@ -225,7 +226,9 @@ private fun Browse(app: AppModel) {
     val scope = rememberCoroutineScope()
     LaunchReports(app, nav, session)
     // Back online, what the profile downloaded is brought up to date.
-    LaunchedEffect(nav, app.offline) { if (!app.offline) downloads.sync(api, profile.id) }
+    LaunchedEffect(nav, app.offline) {
+        if (!app.offline) downloads.sync(api, profile.id, session.replica.downloadExpansion())
+    }
     // Both read the replica, so again once the first snapshot or a library change lands.
     LaunchedEffect(nav, downloads.store.state, app.live.library) { nav.readPlayable() }
     val onDevice =

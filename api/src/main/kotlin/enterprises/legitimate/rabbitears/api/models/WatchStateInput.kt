@@ -30,7 +30,7 @@ import kotlinx.serialization.Contextual
 
 /**
  * @param watched
- * @param positionMs
+ * @param positionMs A position under 5 s is stored as 0.
  * @param editionId The edition, of this item, positionMs was reached in; absent is the default edition.
  * @param at When the change happened, as a device that played offline knows it; absent is now, and a time ahead of the server's is taken as now. The change applies only over a state that changed no later, and is lastPlayedAt; otherwise the stored state stays and is the answer.
  */
@@ -41,6 +41,7 @@ data class WatchStateInput (
     @SerialName(value = "watched")
     val watched: kotlin.Boolean,
 
+    /* A position under 5 s is stored as 0. */
     @SerialName(value = "positionMs")
     val positionMs: kotlin.Long? = 0L,
 

@@ -1,9 +1,9 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import enterprises.legitimate.rabbitears.api.models.StationOrder
-import enterprises.legitimate.rabbitears.api.models.StationV3
 import enterprises.legitimate.rabbitears.api.models.StationVisibility
 import enterprises.legitimate.rabbitears.api.models.SyncTouched
 
@@ -72,7 +72,7 @@ suspend fun ActionQueue.createStation(
 suspend fun ActionQueue.replaceStation(
     id: String,
     input: StationInput,
-    stored: StationV3?,
+    stored: Station?,
     profileId: String,
 ) {
     val sent = input.copy(id = null, ownPlaylistId = null)

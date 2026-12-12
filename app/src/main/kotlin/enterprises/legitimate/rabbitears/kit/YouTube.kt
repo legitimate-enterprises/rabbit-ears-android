@@ -139,6 +139,12 @@ class YouTubeModel(
             previous?.let(::video) to next?.let(::video)
         } ?: (null to null)
 
+    /** Who the channel is for, as its page shows; null when it can't be read. */
+    suspend fun audience(channelId: String): Audience? = read { db, me ->
+        found(YouTubeRows.channels(db, me, id = channelId, audience = YouTubeRows.Audience.Open))
+            .shownAudience
+    }
+
     /** Who the channel is for, any adult's to set; false when it was refused. */
     suspend fun setAudience(channelId: String, audience: Audience): Boolean = call {
         queue.setAudience(audience, channelId, profileId)
