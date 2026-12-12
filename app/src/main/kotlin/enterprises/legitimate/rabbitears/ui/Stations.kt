@@ -87,6 +87,7 @@ import kotlinx.coroutines.launch
 
 fun programArt(p: StationProgram): String? =
     p.song?.posterUrl
+        ?: p.video?.posterUrl
         ?: if (p.kind == PlaylistEntryKind.movie) p.item?.backdropUrl else p.item?.posterUrl
 
 @Composable

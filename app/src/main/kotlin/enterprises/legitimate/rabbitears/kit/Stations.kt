@@ -36,10 +36,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The program's name: a movie with its edition, an episode after its show, a song. */
+/** The program's name: a movie with its edition, an episode after its show, a song, a video. */
 val StationProgram.title: String
     get() =
         song?.title
+            ?: video?.title
             ?: Editions.titled(
                 listOfNotNull(show, item).joinToString(" · ") { Catalog.title(it) },
                 editionName,
@@ -115,14 +116,15 @@ object Stations {
     }
 
     /**
-     * A new station's timing: the hour for movies, the half hour for tv, back to back for music.
+     * A new station's timing: the hour for movies, the half hour for tv, back to back for music and
+     * youtube.
      */
     fun timing(kind: PlaylistKind): StationTiming =
         when (kind) {
             PlaylistKind.movies -> StationTiming.hour
             PlaylistKind.tv -> StationTiming.half_hour
-            PlaylistKind.music -> StationTiming.continuous
-            PlaylistKind.youtube -> StationTiming.half_hour
+            PlaylistKind.music,
+            PlaylistKind.youtube -> StationTiming.continuous
         }
 
     fun timingName(timing: StationTiming): String =

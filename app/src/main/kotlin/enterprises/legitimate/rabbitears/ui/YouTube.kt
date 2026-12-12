@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
+import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.ChannelSort
 import enterprises.legitimate.rabbitears.kit.Format
@@ -78,6 +79,8 @@ import kotlinx.coroutines.launch
 private enum class YouTubeView(val label: String) {
     Videos("Videos"),
     Channels("Channels"),
+    Playlists("Playlists"),
+    Stations("Stations"),
 }
 
 /** How many of a channel's other videos a video's page offers. */
@@ -101,8 +104,22 @@ fun YouTubeTab() {
     val filters = nav.filtersOf(list)
     var revision by remember { mutableIntStateOf(0) }
     val selection = remember { Selection() }
-    val selectKind = if (view == YouTubeView.Channels) SelectKind.Channel else SelectKind.Video
+    val selectKind =
+        when (view) {
+            YouTubeView.Videos -> SelectKind.Video
+            YouTubeView.Channels -> SelectKind.Channel
+            YouTubeView.Playlists,
+            YouTubeView.Stations -> null
+        }
     LaunchedEffect(view) { selection.end() }
+    // A kid's Playlists view shows only once something is shared with them.
+    LaunchedEffect(nav.playlists) { if (!nav.playlists.loaded) nav.playlists.load() }
+    LaunchedEffect(view) {
+        if (view == YouTubeView.Playlists) nav.playlists.load()
+        if (view == YouTubeView.Stations) nav.stations.load(PlaylistKind.youtube)
+    }
+    var creating by remember { mutableStateOf(false) }
+    if (creating) NewPlaylist(PlaylistKind.youtube) { creating = false }
     val watched = nav.app.live.watched
     LaunchedEffect(model, revision, watched, channelSort, reversed.value) {
         model.loadChannels(channelSort, reversed.value)
@@ -140,6 +157,8 @@ fun YouTubeTab() {
         coroutineScope {
             launch { model.loadChannels(channelSort, reversed.value) }
             launch { loaded.reload() }
+            if (view == YouTubeView.Playlists) launch { nav.playlists.load() }
+            if (view == YouTubeView.Stations) launch { nav.stations.load(PlaylistKind.youtube) }
         }
     }
     val controls =
@@ -182,16 +201,20 @@ fun YouTubeTab() {
                         SelectButton(selection, selectKind)
                     }
                     ViewTabs(
-                        YouTubeView.entries,
+                        YouTubeView.entries.filter {
+                            it != YouTubeView.Playlists ||
+                                nav.playlists.offersView(PlaylistKind.youtube)
+                        },
                         view,
                         { it.label },
-                        trailing = if (Wide) null else ({ PhoneControls(controls) }),
+                        trailing =
+                            if (Wide || selectKind == null) null else ({ PhoneControls(controls) }),
                     ) {
                         view = it
                     }
                 }
             }
-            if (wide) row { WideControls(controls) }
+            if (wide && selectKind != null) row { WideControls(controls) }
             model.error?.let { row { Text(it, color = Palette.accent) } }
             val none =
                 when {
@@ -206,6 +229,9 @@ fun YouTubeTab() {
                         VideoTile(it, channel = true, selection = selection) { revision++ }
                     }
                 }
+                YouTubeView.Playlists ->
+                    playlistCells(PlaylistKind.youtube, nav) { creating = true }
+                YouTubeView.Stations -> stationCells(PlaylistKind.youtube, nav, wide)
                 YouTubeView.Channels -> {
                     if (channels?.isEmpty() == true && filtered)
                         row { Text("You're all caught up.", color = Palette.dim) }

@@ -11,6 +11,7 @@ import enterprises.legitimate.rabbitears.api.models.SmartField.added
 import enterprises.legitimate.rabbitears.api.models.SmartField.album
 import enterprises.legitimate.rabbitears.api.models.SmartField.artist
 import enterprises.legitimate.rabbitears.api.models.SmartField.cast
+import enterprises.legitimate.rabbitears.api.models.SmartField.channel
 import enterprises.legitimate.rabbitears.api.models.SmartField.contentRating
 import enterprises.legitimate.rabbitears.api.models.SmartField.director
 import enterprises.legitimate.rabbitears.api.models.SmartField.duration
@@ -23,6 +24,7 @@ import enterprises.legitimate.rabbitears.api.models.SmartField.hdr
 import enterprises.legitimate.rabbitears.api.models.SmartField.lastPlayed
 import enterprises.legitimate.rabbitears.api.models.SmartField.lossless
 import enterprises.legitimate.rabbitears.api.models.SmartField.playCount
+import enterprises.legitimate.rabbitears.api.models.SmartField.published
 import enterprises.legitimate.rabbitears.api.models.SmartField.released
 import enterprises.legitimate.rabbitears.api.models.SmartField.runtime
 import enterprises.legitimate.rabbitears.api.models.SmartField.season
@@ -84,6 +86,19 @@ object SmartCatalog {
         )
     private val MUSIC =
         listOf(title, artist, album, year, genre, duration, explicit, lossless, playCount, favorite)
+    private val YOUTUBE =
+        listOf(
+            title,
+            channel,
+            duration,
+            watched,
+            playCount,
+            favorite,
+            added,
+            published,
+            lastPlayed,
+            favorited,
+        )
 
     /** The fields of a playlist of [kind]. */
     fun fields(kind: PlaylistKind): List<SmartField> =
@@ -91,7 +106,7 @@ object SmartCatalog {
             PlaylistKind.movies -> MOVIES
             PlaylistKind.tv -> TV
             PlaylistKind.music -> MUSIC
-            PlaylistKind.youtube -> listOf(title)
+            PlaylistKind.youtube -> YOUTUBE
         }
 
     fun type(field: SmartField): SmartType =
@@ -104,6 +119,7 @@ object SmartCatalog {
             duration,
             added,
             released,
+            published,
             lastPlayed,
             favorited -> SmartType.Number
             hdr,
@@ -165,8 +181,8 @@ object SmartCatalog {
             released -> "Released"
             lastPlayed -> "Last played"
             favorited -> "Favorited"
-            SmartField.channel -> "Channel"
-            SmartField.published -> "Published"
+            channel -> "Channel"
+            published -> "Published"
         }
 
     /** What [operator] reads as on [field]: is and is not are = and ≠ between numbers. */
@@ -196,6 +212,7 @@ object SmartCatalog {
             episode -> "episode"
             added,
             released,
+            published,
             lastPlayed,
             favorited -> "days"
             else -> null
@@ -455,7 +472,7 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
 
     companion object {
         private val ROW = Regex("""groups\.(\d+)\.conditions\.(\d+)\.\w+""")
-        private val DAYS_AGO = listOf(added, released, lastPlayed, favorited)
+        private val DAYS_AGO = listOf(added, released, published, lastPlayed, favorited)
         const val LIMIT_MAX = 1000
         const val GROUP_LIMIT = 20
         const val CONDITION_LIMIT = 50

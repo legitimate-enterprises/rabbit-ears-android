@@ -81,7 +81,10 @@ import enterprises.legitimate.rabbitears.kit.title
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
-/** `12 songs · 48m`, `3 movies · 6h 10m` or `40 episodes · 28h`: what playing it plays. */
+/**
+ * `12 songs · 48m`, `3 movies · 6h 10m`, `40 episodes · 28h` or `9 videos · 2h`: what playing it
+ * plays.
+ */
 fun playlistCaption(p: Playlist): String =
     listOf(
             Format.plural(
@@ -612,6 +615,8 @@ fun LazyListScope.entryRows(
                     itemId == null -> Unit
                     entry.kind == PlaylistEntryKind.artist -> nav.open(Route.Artist(itemId))
                     entry.kind == PlaylistEntryKind.album -> nav.open(Route.Album(itemId))
+                    entry.kind == PlaylistEntryKind.video -> nav.open(Route.Video(itemId))
+                    entry.kind == PlaylistEntryKind.channel -> nav.open(Route.Channel(itemId))
                     else -> nav.open(Route.Details(itemId))
                 }
             },
@@ -651,7 +656,11 @@ private suspend fun playFrom(
         }
     } else {
         val start = rows.indexOfFirst { it.entryId == entryId }.coerceAtLeast(0)
-        nav.play(rows[start].itemId, run = PlaylistRun(playlist.id, rows, start))
+        nav.play(
+            rows[start].itemId,
+            title = rows[start].video?.title,
+            run = PlaylistRun(playlist.id, rows, start),
+        )
     }
 }
 

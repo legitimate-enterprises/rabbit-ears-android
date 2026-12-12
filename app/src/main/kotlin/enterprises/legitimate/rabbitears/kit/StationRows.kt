@@ -269,11 +269,17 @@ object StationRows {
                 it.row()
             }
         fun text(value: Any?) = (value as ByteArray?)?.let(Uid::text)
-        val films = rows.filter { it["kind"] != "song" }
+        val films = rows.filter { it["kind"] != "song" && it["kind"] != "video" }
         val ids = films.map { text(it["item_id"])!! } + films.mapNotNull { text(it["show_id"]) }
         val items = ReplicaRows.items(db, ids, profile).associateBy { it.id }
         val songs =
             songs(db, profile, rows.filter { it["kind"] == "song" }.map { text(it["item_id"])!! })
+        val videos =
+            YouTubeRows.videos(
+                db,
+                profile,
+                rows.filter { it["kind"] == "video" }.map { text(it["item_id"])!! },
+            )
         return rows.mapNotNull { row ->
             val kind =
                 PlaylistEntryKind.entries.firstOrNull { it.value == row["kind"] }
@@ -299,6 +305,8 @@ object StationRows {
                 )
             if (kind == PlaylistEntryKind.song)
                 program.copy(song = songs[item] ?: return@mapNotNull null)
+            else if (kind == PlaylistEntryKind.video)
+                program.copy(video = videos[item] ?: return@mapNotNull null)
             else
                 program.copy(
                     item = items[item] ?: return@mapNotNull null,
