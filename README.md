@@ -26,8 +26,8 @@ a self-hosted open-source media server, for phones and tablets.
   sends it to Google Play's Internal testing track.
 - `make deploy` tags `main` `v<M.m.N>` once CI is green there. The tag's
   release job promotes that versionCode to Closed testing without a second
-  upload, and publishes the signed APK and the changelog's new entries as a
-  GitHub release.
+  upload and, once Play has taken it, publishes the signed APK and the
+  changelog's new entries as a GitHub release.
 
 Limitations: promotion to production, and an app's first upload, are done by
 hand in Play Console.

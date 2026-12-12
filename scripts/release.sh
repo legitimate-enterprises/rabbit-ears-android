@@ -69,9 +69,6 @@ if [ "$mode" = promote ]; then
     [[ "$badging" != *application-debuggable* ]] || die "release APK has debugging enabled"
     code="$(sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p" <<< "$badging")"
     [ -n "$code" ] || die "the release APK names no versionCode"
-    # GitHub can publish the verified APK even if Play rejects the bundle.
-    mkdir -p build
-    mv "$apk" "$release_apk"
 fi
 
 b64url() { openssl base64 -A | tr '/+' '_-' | tr -d '='; }
@@ -167,4 +164,9 @@ call -H @<(auth) -X PUT \
 # A release already in review, such as a production promotion made in Play
 # Console, stays in review: the commit fails instead of cancelling it.
 call -H @<(auth) --data '' "$edits/$edit:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW" >/dev/null
+# The APK GitHub publishes is staged only once Play has taken the release.
+if [ "$mode" = promote ]; then
+    mkdir -p build
+    mv "$apk" "$release_apk"
+fi
 echo "versionCode $code is on Google Play's $track_name track"

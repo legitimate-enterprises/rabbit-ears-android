@@ -283,10 +283,10 @@ out="$(release CI=true "${secrets[@]}" FAKE_FAIL=/tracks/alpha)" && fail "a refu
 out="$(release CI=true "${secrets[@]}" FAKE_FAIL=:commit)" && fail "a refused commit passed"
 [[ "$out" == *"answered HTTP 403: "*"The caller does not have permission"* ]] || fail "refused commit: $out"
 [ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived a failed release"
-[ "$(cat "$apk")" = apk-bytes ] || fail "the Play refusal withheld the APK"
+[ ! -e "$apk" ] || fail "a refused commit left an APK ready to publish"
 
 out="$(release CI=true "${secrets[@]}" FAKE_FAIL=/token)" && fail "a refused token passed"
-[ "$(cat "$apk")" = apk-bytes ] || fail "the token refusal withheld the APK"
+[ ! -e "$apk" ] || fail "a refused token left an APK ready to publish"
 
 for fault in FAKE_UNSIGNED FAKE_DEBUGGABLE; do
     out="$(release CI=true "${secrets[@]}" "$fault=1")" && fail "$fault passed"
