@@ -167,6 +167,7 @@ internal object PlaylistRows {
         val songs = songs(db, profile, itemIds)
         val albums = albums(db, profile, itemIds)
         val artists = artists(db, profile, itemIds)
+        val videos = YouTubeRows.videos(db, Uid.text(profile), itemIds.map(Uid::text))
         val collections =
             CollectionRows.collections(
                 db,
@@ -217,6 +218,12 @@ internal object PlaylistRows {
                 PlaylistEntryKind.song -> named.copy(song = songs[itemId])
                 PlaylistEntryKind.album -> named.copy(album = albums[itemId])
                 PlaylistEntryKind.artist -> named.copy(artist = artists[itemId])
+                PlaylistEntryKind.video -> named.copy(video = videos[itemId])
+                PlaylistEntryKind.channel ->
+                    named.copy(
+                        channel =
+                            YouTubeRows.channels(db, Uid.text(profile), id = itemId).firstOrNull(),
+                    )
                 else -> named.copy(item = items[itemId]?.first, show = items[itemId]?.second)
             }
         }
@@ -241,6 +248,7 @@ internal object PlaylistRows {
         val ids = rows.map { it["item_id"] as ByteArray }
         val songs = songs(db, profile, ids)
         val items = catalogItems(db, profile, ids)
+        val videos = YouTubeRows.videos(db, Uid.text(profile), ids.map(Uid::text))
         val names = mutableMapOf<String, String?>()
         return rows.mapNotNull { row ->
             val itemBytes = row["item_id"] as ByteArray
@@ -254,6 +262,8 @@ internal object PlaylistRows {
                 names.getOrPut(Uid.text(e)) { Editions.name(e, itemBytes, db) }
             }
             val song = songs[itemId]
+            val video = videos[itemId]
+            val film = song == null && video == null
             PlaylistPlayOrderItem(
                 entryId = Uid.text(row["entry_id"] as ByteArray),
                 itemId = itemId,
@@ -261,9 +271,10 @@ internal object PlaylistRows {
                 editionId = editionId,
                 editionName = editionName,
                 durationMs = if (song != null) song.durationMs else row["runtime_ms"] as Long?,
-                item = if (song == null) items[itemId]?.first else null,
-                show = if (song == null) items[itemId]?.second else null,
+                item = if (film) items[itemId]?.first else null,
+                show = if (film) items[itemId]?.second else null,
                 song = song,
+                video = video,
             )
         }
     }

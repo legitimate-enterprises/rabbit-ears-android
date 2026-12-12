@@ -184,6 +184,14 @@ object YouTubeRows {
         return rows.take(filter.limit) to filter.offset + filter.limit
     }
 
+    /** The videos of [ids] the profile browses, by id. */
+    fun videos(db: SQLiteConnection, profile: String, ids: Collection<String>) =
+        if (ids.isEmpty()) emptyMap()
+        else
+            videos(db, profile, VideoFilter(onDevice = ids.toSet(), limit = ids.size))
+                .first
+                .associateBy { it.id }
+
     /** How many videos match [filter], past its page. */
     fun countVideos(db: SQLiteConnection, profile: String, filter: VideoFilter): Int =
         db.rows("SELECT COUNT(*) ${videosFrom(filter)}", *arguments(profile, filter)) {

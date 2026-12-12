@@ -87,6 +87,7 @@ import kotlinx.coroutines.launch
 
 fun programArt(p: StationProgram): String? =
     p.song?.posterUrl
+        ?: p.video?.posterUrl
         ?: if (p.kind == PlaylistEntryKind.movie) p.item?.backdropUrl else p.item?.posterUrl
 
 @Composable
@@ -264,6 +265,7 @@ private fun kindName(kind: PlaylistKind) =
         PlaylistKind.movies -> "Movies station"
         PlaylistKind.tv -> "TV station"
         PlaylistKind.music -> "Music station"
+        PlaylistKind.youtube -> "YouTube station"
     }
 
 fun kindLabel(kind: PlaylistKind) =
@@ -271,6 +273,7 @@ fun kindLabel(kind: PlaylistKind) =
         PlaylistKind.movies -> "Movies"
         PlaylistKind.tv -> "TV"
         PlaylistKind.music -> "Music"
+        PlaylistKind.youtube -> "YouTube"
     }
 
 private fun visibilityName(v: StationVisibility) =

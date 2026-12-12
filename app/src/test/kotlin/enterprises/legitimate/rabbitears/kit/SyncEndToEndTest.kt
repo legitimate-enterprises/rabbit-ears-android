@@ -828,7 +828,9 @@ class SyncEndToEndTest {
             val titles = videos.map { it.id } + movie
             var followed = 0
             for (id in titles) {
-                val answer = api.call { profiles.getUpNextWithHttpInfo(profile, id, null, null) }
+                val answer = api.call {
+                    profiles.getUpNextWithHttpInfo(profile, id, null, null, null)
+                }
                 val served =
                     ((answer as? Success<*>)?.data as? UpNext)?.let {
                         UpNextPlay(it.title, it.itemId, null, it.editionId)

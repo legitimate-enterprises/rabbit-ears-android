@@ -42,7 +42,7 @@ data class PlaylistRun(
         get() =
             rows[index].let {
                 UpNextPlay(
-                    it.item?.let(Catalog::title) ?: it.song?.title ?: "",
+                    it.item?.let(Catalog::title) ?: it.song?.title ?: it.video?.title ?: "",
                     it.itemId,
                     this,
                     it.editionId,
@@ -78,10 +78,12 @@ val PlaylistEntry.title: String
             PlaylistEntryKind.season ->
                 listOfNotNull(show, item).joinToString(" · ") { Catalog.title(it) }
             PlaylistEntryKind.collection -> collection?.name
+            PlaylistEntryKind.video -> video?.title
+            PlaylistEntryKind.channel -> channel?.title
             else -> item?.let { Editions.titled(Catalog.title(it), editionName) }
         }.orEmpty()
 
-/** What the entry stands for now: its episodes or songs, or the one thing it is. */
+/** What the entry stands for now: its episodes, songs or videos, or the one thing it is. */
 fun PlaylistEntry.caption(catalog: Catalog): String =
     when (kind) {
         PlaylistEntryKind.artist,
@@ -90,6 +92,10 @@ fun PlaylistEntry.caption(catalog: Catalog): String =
             listOfNotNull(song?.artistName, song?.durationMs?.let(Format::length))
                 .joinToString(" · ")
         PlaylistEntryKind.collection -> Format.plural(itemCount, "movie")
+        PlaylistEntryKind.channel -> Format.plural(itemCount, "video")
+        PlaylistEntryKind.video ->
+            listOfNotNull(video?.channelTitle, video?.durationMs?.let(Format::minutes))
+                .joinToString(" · ")
         PlaylistEntryKind.episode ->
             Subline.episodeOut(item?.metadata?.runtimeMinutes, show?.let(Catalog::title))
         else -> item?.let { catalog.caption(catalog.item(it.id) ?: it) }.orEmpty()
@@ -109,6 +115,8 @@ val PlaylistEntry.artUrl: String?
             ?: album?.posterUrl
             ?: song?.posterUrl
             ?: collection?.posterUrl
+            ?: video?.posterUrl
+            ?: channel?.posterUrl
 
 /** Whether the profile owns the playlist, and so alone renames, deletes and shares it. */
 val Playlist.isOwned: Boolean
@@ -136,8 +144,9 @@ val Playlist.sharedBy: String?
 
 /**
  * The active profile's playlists and those shared with it, read from the replica. Each holds one
- * type, movies, tv or music, and its entries take that type's items; kids own none and only read.
- * Each write is queued, so it shows at once and reaches the server when the queue flushes.
+ * type, movies, tv, music or youtube, and its entries take that type's items; kids own none and
+ * only read. Each write is queued, so it shows at once and reaches the server when the queue
+ * flushes.
  */
 class PlaylistsModel(
     val api: Api,
@@ -427,6 +436,7 @@ class PlaylistsModel(
                 PlaylistKind.movies to setOf("movie"),
                 PlaylistKind.tv to setOf("show", "season", "episode"),
                 PlaylistKind.music to setOf("artist", "album", "song"),
+                PlaylistKind.youtube to setOf("video", "channel"),
             )
 
         private fun name(name: String): String? =
