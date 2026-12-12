@@ -91,7 +91,7 @@ class AutoLibraryTest {
             library(profile = 3) { db ->
                     db.watch(10, 3, played = "2026-05-02T00:00:00Z")
                     db.execute(
-                        "UPDATE playlist SET account_id = ? WHERE id = ?",
+                        "UPDATE playlist SET account_id = ?1, owner_id = ?1 WHERE id = ?2",
                         idBytes(3),
                         idBytes(3),
                     )

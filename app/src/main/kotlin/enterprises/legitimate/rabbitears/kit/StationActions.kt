@@ -1,9 +1,9 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
-import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import enterprises.legitimate.rabbitears.api.models.StationOrder
+import enterprises.legitimate.rabbitears.api.models.StationV3
 import enterprises.legitimate.rabbitears.api.models.StationVisibility
 import enterprises.legitimate.rabbitears.api.models.SyncTouched
 
@@ -35,8 +35,8 @@ suspend fun ActionQueue.createStation(
         call = { stations.createStation(sent) },
         apply = { db, ms ->
             db.execute(
-                "INSERT INTO playlist(id, account_id, name, kind, created_at, modified_at, " +
-                    "created_by, modified_by, station_owned) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?2, ?2, 1)",
+                "INSERT INTO playlist(id, account_id, owner_id, name, kind, created_at, modified_at, " +
+                    "created_by, modified_by, station_owned) VALUES (?1, ?2, ?2, ?3, ?4, ?5, ?5, ?2, ?2, 1)",
                 bytes(ownPlaylist),
                 bytes(profileId),
                 sent.name,
@@ -44,9 +44,11 @@ suspend fun ActionQueue.createStation(
                 ms,
             )
             db.execute(
-                "INSERT INTO station(id, account_id, playlist_id, name, shuffled, visibility, " +
-                    "created_at, modified_at, created_by, modified_by, timing, household_id) " +
-                    "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?2, ?2, ?8, " +
+                "INSERT INTO station(id, account_id, owner_id, playlist_id, name, shuffled, " +
+                    "visibility, created_at, modified_at, created_by, modified_by, timing, " +
+                    "household_id, owner_household_id) " +
+                    "VALUES (?1, ?2, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?2, ?2, ?8, " +
+                    "(SELECT household_id FROM account WHERE id = ?2), " +
                     "(SELECT household_id FROM account WHERE id = ?2))",
                 bytes(id),
                 bytes(profileId),
@@ -70,7 +72,7 @@ suspend fun ActionQueue.createStation(
 suspend fun ActionQueue.replaceStation(
     id: String,
     input: StationInput,
-    stored: Station?,
+    stored: StationV3?,
     profileId: String,
 ) {
     val sent = input.copy(id = null, ownPlaylistId = null)

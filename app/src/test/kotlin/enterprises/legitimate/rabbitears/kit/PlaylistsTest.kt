@@ -92,6 +92,35 @@ class PlaylistsTest {
         assertNull(model.error)
     }
 
+    /**
+     * Owned is owner_id being the profile; an owner is named only to a profile that sees them, and
+     * the placeholder account_id of an owner the household may not see is no one's.
+     */
+    @Test
+    fun aPlaylistIsOwnedByItsOwnerIdAndNamesOnlyAnOwnerTheProfileSees() = runBlocking {
+        synced.replica.write { db ->
+            db.playlist(10, "Unseen", owner = null)
+            db.share(10, 1, "write")
+            db.execute("DELETE FROM account_visible WHERE profile_id = ?", idBytes(1))
+        }
+        model.load()
+        val unseen = model.playlists.single { it.id == uid(10) }
+        assertEquals(PlaylistAccess.write, unseen.access)
+        assertNull(unseen.ownerName)
+        assertFalse(unseen.isOwned)
+        assertNull("Avery no longer sees Ann", model.playlists.single { it.id == uid(5) }.ownerName)
+        assertEquals(PlaylistAccess.owner, model.playlists.single { it.id == uid(4) }.access)
+        synced.replica.write { db ->
+            db.visible(1, 9)
+            db.execute("DELETE FROM account_card WHERE id = ?", idBytes(9))
+        }
+        model.load()
+        assertNull(
+            "a deleted account is no one",
+            model.playlists.single { it.id == uid(5) }.ownerName,
+        )
+    }
+
     @Test
     fun aSharedPlaylistSaysWhoAndWhatTheProfileMayDo() {
         val (night, ours, _, theirs) = model.playlists

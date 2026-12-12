@@ -1,8 +1,8 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.MusicSong
-import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationStatus
+import enterprises.legitimate.rabbitears.api.models.StationV3
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
@@ -28,7 +28,7 @@ import org.junit.rules.Timeout
  * A tuner whose clock stands at 20:20 UTC and whose waits are held until the test lets them pass,
  * so each wait's length can be read and its end chosen.
  */
-class HeldTuner(server: FakeServer, station: Station, scope: CoroutineScope) {
+class HeldTuner(server: FakeServer, station: StationV3, scope: CoroutineScope) {
     val waits = Channel<Long>(Channel.UNLIMITED)
     val wake = Channel<Unit>()
     val tuner =
@@ -36,8 +36,8 @@ class HeldTuner(server: FakeServer, station: Station, scope: CoroutineScope) {
             server.api(),
             station,
             scope,
-            // The replica's stand-in: what getStation answers.
-            { server.api().call { stations.getStation(station.id) }.onAir },
+            // The replica's stand-in: what getStationV3 answers.
+            { server.api().call { stations.getStationV3(station.id) }.onAir },
             { Instant.parse("2025-01-03T20:20:00Z") },
         ) {
             waits.send(it)
@@ -100,7 +100,7 @@ class StationPlayerTest {
         val later =
             StationJson.program("9", "Later", "2025-01-03T21:30:00Z", "2025-01-03T23:00:00Z")
         val between = StationJson.onAir("between_programs", next = later)
-        server.on("GET /stations/3", 200, StationJson.station("3", between))
+        server.on("GET /v3/stations/3", 200, StationJson.station("3", between))
         model.start(0)
         assertTrue(
             server.called("POST /stations/3/playback").single().body.contains("\"live\":true"),
@@ -120,7 +120,7 @@ class StationPlayerTest {
     @Test
     fun aLiveStreamsEndWaitsForItsProgramsEndThenAsksAgain() = runBlocking {
         server.on("POST /stations/3/playback", 201, live(onAir))
-        server.on("GET /stations/3", 200, StationJson.station("3", onAir))
+        server.on("GET /v3/stations/3", 200, StationJson.station("3", onAir))
         server.on("DELETE /playback/sessions/7", 204)
         model.start(0)
         held.waits.receive()
@@ -225,7 +225,7 @@ class StationPlayerTest {
     fun offTheAirShowsWhyAndAsksAgainAtResumesAt() = runBlocking {
         server.on("POST /stations/3/playback", 409, StationJson.offAir(StationJson.NOW_ENDS))
         server.on(
-            "GET /stations/3",
+            "GET /v3/stations/3",
             body =
                 StationJson.station(
                     "3",
@@ -268,7 +268,7 @@ class StationPlayerTest {
     fun offScheduleWithNothingAheadDoesNotAskAgain() = runBlocking {
         server.on("POST /stations/3/playback", 409, StationJson.offAir(null))
         server.on(
-            "GET /stations/3",
+            "GET /v3/stations/3",
             body = StationJson.station("3", StationJson.onAir("off_schedule")),
         )
         model.start(0)
@@ -312,7 +312,7 @@ class StationPlayerTest {
     fun anAnswerThatLandsWhileStandingByAsksNothingMore() = runBlocking {
         server.on("POST /stations/3/playback", 409, StationJson.offAir(StationJson.NOW_ENDS))
         server.on(
-            "GET /stations/3",
+            "GET /v3/stations/3",
             body =
                 StationJson.station(
                     "3",
@@ -371,7 +371,7 @@ class MusicStationTest {
             listOf(song("22", "Slow Tide"), song("23", "Low Light"), song("24", "Paper Moon")),
         )
     private val station =
-        StationJson.decode<Station>(
+        StationJson.decode<StationV3>(
             StationJson.station("5", onAir, name = "Kitchen Radio", kind = "music"),
         )
     private val held = HeldTuner(server, station, scope)

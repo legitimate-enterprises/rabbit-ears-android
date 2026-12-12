@@ -94,7 +94,7 @@ sealed interface Route {
     data object WhatsNew : Route
 
     /** Tuned in to a movies or TV station; a music station plays in the music player. */
-    data class Tune(val station: enterprises.legitimate.rabbitears.api.models.Station) : Route
+    data class Tune(val station: enterprises.legitimate.rabbitears.api.models.StationV3) : Route
 
     data class Video(val id: String) : Route
 }

@@ -5,9 +5,9 @@ import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
 import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.FolderInput
-import enterprises.legitimate.rabbitears.api.models.HomeRow
 import enterprises.legitimate.rabbitears.api.models.HomeRowKind
 import enterprises.legitimate.rabbitears.api.models.HomeRowSetting
+import enterprises.legitimate.rabbitears.api.models.HomeRowV3
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.LibraryInput
@@ -16,8 +16,8 @@ import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SetupRequest
-import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationProgram
+import enterprises.legitimate.rabbitears.api.models.StationV3
 import enterprises.legitimate.rabbitears.api.models.UpNext
 import enterprises.legitimate.rabbitears.api.models.WatchStateInput
 import java.io.File
@@ -512,7 +512,7 @@ class SyncEndToEndTest {
             model.load()
             assertNull(model.error)
             val listed = pages { offset ->
-                api.call { stations.listStations(limit = 200, offset = offset ?: 0) }
+                api.call { stations.listStationsV3(limit = 200, offset = offset ?: 0) }
                     .let { it.items to it.nextOffset }
             }
             val next = listed.single { it.id == made.id }.onAir.next
@@ -884,8 +884,8 @@ class SyncEndToEndTest {
             val today = LocalDate.now()
             val model = HomeModel(api, session.replica, profile) { today }
             model.load()
-            val served = api.call { profiles.getHome(profile, today) }.rows
-            fun HomeRow.ids() = propertyEntries.map {
+            val served = api.call { profiles.getHomeV3(profile, today) }.rows
+            fun HomeRowV3.ids() = propertyEntries.map {
                 it.item?.id ?: it.video?.id ?: it.station?.id
             }
             assertEquals(served.map { it.kind to it.ids() }, model.rows.map { it.kind to it.ids() })
@@ -911,7 +911,7 @@ class SyncEndToEndTest {
             session.queue.setHomeRows(set, profile)
             assertEquals(ActionQueue.Flush.Done, session.queue.flush())
             assertEquals(set, api.call { auth.getMe() }.account.homeRows)
-            val arranged = api.call { profiles.getHome(profile, today) }.rows
+            val arranged = api.call { profiles.getHomeV3(profile, today) }.rows
             assertEquals(
                 listOf(HomeRowKind.continue_watching, HomeRowKind.new_videos),
                 arranged.map { it.kind }.distinct().take(2),
@@ -960,7 +960,7 @@ class SyncEndToEndTest {
     }
 
     /** A station as both read it, what is on as of the read left out. */
-    private fun station(it: Station) =
+    private fun station(it: StationV3) =
         listOf(
             it.copy(
                 onAir =

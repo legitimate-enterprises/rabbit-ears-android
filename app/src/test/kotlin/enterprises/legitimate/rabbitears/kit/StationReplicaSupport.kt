@@ -14,12 +14,13 @@ import kotlinx.coroutines.awaitCancellation
  * A station of [owner]'s on its own playlist, of the same id plus 100, of [kind]; [days] are
  * time.Weekday numbers, Sunday 0, and [times] minutes of the day, each range's id the station's
  * times ten plus its index. Its household is the owner's, as the server ships it, or [household]
- * for an owner the replica lacks.
+ * for an owner the replica lacks. A null [owner] is one the household may not see: owner_id and
+ * owner_household_id NULL, account_id and household_id the placeholder uid(0).
  */
 fun SQLiteConnection.station(
     id: Int,
     name: String,
-    owner: Int = 1,
+    owner: Int? = 1,
     kind: String = "movies",
     visibility: String = "household",
     timing: String = "hour",
@@ -32,19 +33,21 @@ fun SQLiteConnection.station(
     household: Int? = null,
 ) {
     execute(
-        "INSERT INTO playlist(id, account_id, name, kind, created_at, modified_at, station_owned) " +
-            "VALUES (?, ?, ?, ?, 0, 0, 1)",
+        "INSERT INTO playlist(id, account_id, owner_id, name, kind, created_at, modified_at, " +
+            "station_owned) VALUES (?1, COALESCE(?2, ?5), ?2, ?3, ?4, 0, 0, 1)",
         idBytes(id + 100),
-        idBytes(owner),
+        owner?.let(::idBytes),
         name,
         kind,
+        idBytes(0),
     )
     execute(
-        "INSERT INTO station(id, account_id, playlist_id, name, shuffled, visibility, rating, loop, " +
-            "created_at, modified_at, timing, household_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, " +
-            "?9, ?10, COALESCE(?11, (SELECT household_id FROM account WHERE id = ?2)))",
+        "INSERT INTO station(id, account_id, owner_id, playlist_id, name, shuffled, visibility, " +
+            "rating, loop, created_at, modified_at, timing, owner_household_id) VALUES (?1, " +
+            "COALESCE(?2, ?12), ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, ?9, ?10, CASE WHEN ?2 IS NOT NULL " +
+            "THEN COALESCE(?11, (SELECT household_id FROM account WHERE id = ?2)) END)",
         idBytes(id),
-        idBytes(owner),
+        owner?.let(::idBytes),
         idBytes(id + 100),
         name,
         shuffled,
@@ -54,6 +57,12 @@ fun SQLiteConnection.station(
         ms(updated),
         timing,
         household?.let(::idBytes),
+        idBytes(0),
+    )
+    execute(
+        "UPDATE station SET household_id = COALESCE(owner_household_id, ?) WHERE id = ?",
+        idBytes(0),
+        idBytes(id),
     )
     for (day in days) execute(
         "INSERT INTO station_day(station_id, weekday) VALUES (?, ?)",
@@ -160,10 +169,11 @@ fun stationsModel(
 
 /**
  * At 15:12 UTC on Sunday 15 November 2026. Avery (1) and Robin (2) are adults of household 7, Kit
- * (3) a kid to PG and TV-Y7, Jo (4) hides kids' content, Remy (5) an adult of household 9. The Big
- * Screen (5) is Avery's, shuffled, on Mondays and Fridays, with The Lantern Keeper on; Robin's
- * Creature Double (7) is private and Attic Tunes (8) plays a song; Remy's Neighbors (9) is his
- * household's, Zebra (10) the server's, off schedule; Avery's Yard (11) is continuous and empty.
+ * (3) a kid to PG and TV-Y7, Jo (4) hides kids' content, Remy (5) an adult of household 9 whom only
+ * Robin sees, as a friend. The Big Screen (5) is Avery's, shuffled, on Mondays and Fridays, with
+ * The Lantern Keeper on; Robin's Creature Double (7) is private and Attic Tunes (8) plays a song;
+ * Remy's Neighbors (9) is his household's, Zebra (10) the server's, off schedule; Avery's Yard (11)
+ * is continuous and empty.
  */
 suspend fun ReplicaFixture.stationHousehold(rows: (SQLiteConnection) -> Unit = {}): Replica =
     v1 { db ->
@@ -173,6 +183,12 @@ suspend fun ReplicaFixture.stationHousehold(rows: (SQLiteConnection) -> Unit = {
         db.account(4, "Jo", hidingKids = true)
         db.account(5, "Remy")
         db.execute("UPDATE account SET household_id = ? WHERE id = ?", idBytes(9), idBytes(5))
+        for ((n, name) in listOf(1 to "Avery", 2 to "Robin", 3 to "Kit", 4 to "Jo")) {
+            db.card(n, name, household = 7)
+            for (other in 1..4) if (other != n) db.visible(n, other)
+        }
+        db.card(5, "Remy", household = 9)
+        db.visible(2, 5)
         db.item(20, "movie", "The Lantern Keeper", rating = "PG-13")
         db.item(21, "movie", "Salt and Ember", rating = "PG")
         db.item(22, "movie", "Moon Pie", rating = "G")

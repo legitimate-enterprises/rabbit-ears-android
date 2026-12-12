@@ -12,7 +12,7 @@ import enterprises.legitimate.rabbitears.api.models.ArtworkKind
 import enterprises.legitimate.rabbitears.api.models.CustomImageInput
 import enterprises.legitimate.rabbitears.api.models.Playlist
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
-import enterprises.legitimate.rabbitears.api.models.Station
+import enterprises.legitimate.rabbitears.api.models.StationV3
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -56,7 +56,7 @@ data class ImageRequest(val target: ImageTarget, val profileId: String, val play
         fun of(playlist: Playlist, profileId: String) =
             ImageRequest(ImageTarget.Playlist(profileId, playlist.id), profileId, playlist.id)
 
-        fun of(station: Station, profileId: String) =
+        fun of(station: StationV3, profileId: String) =
             ImageRequest(ImageTarget.Station(station.id), profileId, station.playlistId)
     }
 }

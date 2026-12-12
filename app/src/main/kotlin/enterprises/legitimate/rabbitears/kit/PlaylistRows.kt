@@ -18,6 +18,9 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
  * visible clause does.
  */
 internal object PlaylistRows {
+    /** Sync schema 1's id of an owner the household may not see, which names no row. */
+    private const val NOBODY = "00000000-0000-7000-8000-000000000000"
+
     /** Whether the item in [column] is one the profile bound at ?1 may see. */
     fun seen(column: String) = "$column IN (SELECT item_id FROM profile_item WHERE account_id = ?1)"
 
@@ -30,7 +33,7 @@ internal object PlaylistRows {
      */
     fun opens(me: String) =
         "(p.id IN (SELECT playlist_id FROM profile_playlist WHERE account_id = $me) " +
-            "OR p.station_owned AND (p.account_id = $me " +
+            "OR p.station_owned AND (p.owner_id = $me " +
             "OR p.id IN (SELECT playlist_id FROM playlist_reach WHERE account_id = $me)))"
 
     /** The playlists profile_playlist lists for the profile, by name, as listPlaylists answers. */
@@ -55,9 +58,9 @@ internal object PlaylistRows {
         val me = Uid.text(profile)
         return db.rows(
                 "SELECT q.*, ${ReplicaRows.art("poster_url", "q.art_item_id", "?1")} AS poster_url FROM (" +
-                    "SELECT p.id, p.account_id, p.name, p.kind, p.last_played_at, p.created_at, " +
+                    "SELECT p.id, p.owner_id, p.name, p.kind, p.last_played_at, p.created_at, " +
                     "p.modified_at, p.created_by, p.modified_by, " +
-                    "CASE WHEN p.account_id = ?1 THEN 'owner' " +
+                    "CASE WHEN p.owner_id = ?1 THEN 'owner' " +
                     "WHEN (SELECT MAX(ra.access = 'write') FROM playlist_reach ra " +
                     "WHERE ra.playlist_id = p.id AND ra.account_id = ?1) " +
                     "AND (SELECT kind FROM account WHERE id = ?1) <> 'kid' THEN 'write' " +
@@ -78,8 +81,7 @@ internal object PlaylistRows {
                     "OR EXISTS (SELECT 1 FROM playlist_entry ce " +
                     "WHERE ce.playlist_id = p.id AND ce.item_id = c.item_id) " +
                     "AND ${seen("c.item_id")})) AS cover_id, " +
-                    "(SELECT o.name FROM account_card o JOIN account_visible v ON v.account_id = o.id " +
-                    "AND v.profile_id = ?1 WHERE o.id = p.account_id) AS owner_name, " +
+                    "(SELECT c.name FROM ${ReplicaRows.visibleCard("?1", "p.owner_id")}) AS owner_name, " +
                     "EXISTS (SELECT 1 FROM smart_list l WHERE l.playlist_id = p.id) AS smart " +
                     "FROM playlist p WHERE $condition) q " +
                     "ORDER BY q.name COLLATE NOCASE, q.id",
@@ -98,7 +100,7 @@ internal object PlaylistRows {
                 val playlistId = Uid.text(row["id"] as ByteArray)
                 Playlist(
                     id = playlistId,
-                    profileId = Uid.text(row["account_id"] as ByteArray),
+                    profileId = (row["owner_id"] as ByteArray?)?.let(Uid::text) ?: NOBODY,
                     name = row["name"] as String,
                     access = access,
                     kind = kind,

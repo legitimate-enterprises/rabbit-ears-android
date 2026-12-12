@@ -58,12 +58,12 @@ import enterprises.legitimate.rabbitears.RabbitEarsApp
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
-import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationOnAir
 import enterprises.legitimate.rabbitears.api.models.StationOrder
 import enterprises.legitimate.rabbitears.api.models.StationProgram
 import enterprises.legitimate.rabbitears.api.models.StationTimeRange
 import enterprises.legitimate.rabbitears.api.models.StationTiming
+import enterprises.legitimate.rabbitears.api.models.StationV3
 import enterprises.legitimate.rabbitears.api.models.StationVisibility
 import enterprises.legitimate.rabbitears.api.models.Weekday
 import enterprises.legitimate.rabbitears.kit.Format
@@ -120,14 +120,14 @@ fun StationIdentity(
 }
 
 @Composable
-fun StationArt(station: Station, modifier: Modifier, onAir: StationOnAir = station.onAir) {
+fun StationArt(station: StationV3, modifier: Modifier, onAir: StationOnAir = station.onAir) {
     val program = onAir.now ?: onAir.next
     if (program == null || station.imageUrl != null)
         StationIdentity(station.name, modifier, imageUrl = station.imageUrl)
     else Art(programArt(program), artColor(station.id), modifier, PlaceholderKind.Station)
 }
 
-private fun shape(station: Station) = if (station.kind == PlaylistKind.music) 1f else 16f / 9
+private fun shape(station: StationV3) = if (station.kind == PlaylistKind.music) 1f else 16f / 9
 
 @Composable
 private fun CaptionLines(lines: List<String>) {
@@ -147,7 +147,7 @@ private fun CaptionLines(lines: List<String>) {
  * through the program it is under a play arrow, and tunes in; its long press goes to the station.
  */
 @Composable
-fun StationTile(station: Station, modifier: Modifier = Modifier, onNow: Boolean = false) {
+fun StationTile(station: StationV3, modifier: Modifier = Modifier, onNow: Boolean = false) {
     val nav = LocalNav.current
     val process = LocalContext.current.applicationContext as RabbitEarsApp
     var menu by remember { mutableStateOf(false) }
@@ -192,7 +192,7 @@ fun StationTile(station: Station, modifier: Modifier = Modifier, onNow: Boolean 
 }
 
 @Composable
-private fun StationRow(station: Station) {
+private fun StationRow(station: StationV3) {
     val nav = LocalNav.current
     Row(
         Modifier.fillMaxWidth().clickable { nav.open(Route.Station(station.id)) },
@@ -250,7 +250,7 @@ fun LazyGridScope.stationCells(kind: PlaylistKind, nav: Navigator, wide: Boolean
 }
 
 /** Plays a station: a music one in the music player, which outlives this screen. */
-fun tuneIn(nav: Navigator, app: RabbitEarsApp, station: Station) {
+fun tuneIn(nav: Navigator, app: RabbitEarsApp, station: StationV3) {
     if (station.kind != PlaylistKind.music) return nav.open(Route.Tune(station))
     val music = nav.music ?: return
     val tuner =
@@ -295,7 +295,7 @@ fun StationScreen(id: String) {
     val model = nav.stations
     LaunchedEffect(id, nav.app.live.stations) { model.get(id) }
     val station = model.stations.firstOrNull { it.id == id }
-    val owned = station?.ownerId == nav.app.activeProfile?.id
+    val owned = station?.mine == true
     var version by remember { mutableStateOf(0) }
     val entries by
         produceState<List<PlaylistEntry>?>(null, station?.playlistId, version, owned) {
@@ -310,7 +310,7 @@ fun StationScreen(id: String) {
     var asking by remember { mutableStateOf(false) }
     var ruling by remember { mutableStateOf<SmartDraft?>(null) }
     var editing by remember { mutableStateOf(false) }
-    var rescheduling by remember { mutableStateOf<Station?>(null) }
+    var rescheduling by remember { mutableStateOf<StationV3?>(null) }
     rescheduling?.let { RescheduleQuestion(it) { rescheduling = null } }
     val saveRules: suspend (SmartDraft) -> Boolean = { draft ->
         val playlistId = station?.playlistId
@@ -569,7 +569,7 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
 
 /** Now ends the schedule after what is on; Later keeps it. [onDone] runs after either. */
 @Composable
-fun RescheduleQuestion(station: Station, onDone: () -> Unit) {
+fun RescheduleQuestion(station: StationV3, onDone: () -> Unit) {
     val model = LocalNav.current.stations
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -612,7 +612,7 @@ fun StationEditor(stationId: String?) {
     val form = remember(station?.id) { StationForm(station) }
     var busy by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    var rescheduling by remember { mutableStateOf<Station?>(null) }
+    var rescheduling by remember { mutableStateOf<StationV3?>(null) }
     val errors = model.fieldErrors
     val run = { block: suspend () -> Unit ->
         busy = true

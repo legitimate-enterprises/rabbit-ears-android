@@ -31,8 +31,9 @@ suspend fun ActionQueue.createPlaylist(
         call = { playlists.createPlaylist(profileId, PlaylistInput(name, kind, id)) },
         apply = { db, at ->
             db.execute(
-                "INSERT INTO playlist(id, account_id, name, kind, station_owned, created_at, " +
-                    "modified_at, created_by, modified_by) VALUES (?1, ?2, ?3, ?4, 0, ?5, ?5, ?2, ?2)",
+                "INSERT INTO playlist(id, account_id, owner_id, name, kind, station_owned, " +
+                    "created_at, modified_at, created_by, modified_by) " +
+                    "VALUES (?1, ?2, ?2, ?3, ?4, 0, ?5, ?5, ?2, ?2)",
                 ReplicaRows.id(id),
                 ReplicaRows.id(profileId),
                 name,
@@ -115,7 +116,7 @@ suspend fun ActionQueue.deletePlaylist(profileId: String, id: String) =
             val played =
                 db.rows(
                     "SELECT EXISTS (SELECT 1 FROM station s JOIN playlist p ON p.id = s.playlist_id " +
-                        "WHERE p.id = ? AND s.account_id = p.account_id)",
+                        "WHERE p.id = ? AND s.owner_id = p.owner_id)",
                     ReplicaRows.id(id),
                 ) {
                     it.getLong(0) == 1L

@@ -19,6 +19,14 @@ import java.time.ZoneOffset
  * carry them for the same rows, once this client has decoded them.
  */
 object ReplicaRows {
+    /**
+     * The card of the account in [column] when the profile bound at [me] may see it through
+     * account_visible, which never pairs a profile with itself; none for a deleted account.
+     */
+    fun visibleCard(me: String, column: String) =
+        "account_card c JOIN account_visible v ON v.account_id = c.id " +
+            "WHERE v.profile_id = $me AND c.id = $column"
+
     /** The [column] profile_art names for item [key] as the profile bound at [me] is shown it. */
     fun art(column: String, key: String, me: String) =
         "(SELECT $column FROM profile_art WHERE account_id = $me AND item_id = $key)"

@@ -169,7 +169,7 @@ object MusicRows {
                 "AND s.parent_id IN (SELECT item_id FROM profile_item WHERE account_id = ?1) " +
                 "GROUP BY s.parent_id"
         val playlists =
-            "SELECT 'playlist' AS kind, id, last_played_at AS at FROM playlist WHERE account_id = ?1 " +
+            "SELECT 'playlist' AS kind, id, last_played_at AS at FROM playlist WHERE owner_id = ?1 " +
                 "AND kind = 'music' AND NOT station_owned AND last_played_at IS NOT NULL"
         val rows =
             db.rows(

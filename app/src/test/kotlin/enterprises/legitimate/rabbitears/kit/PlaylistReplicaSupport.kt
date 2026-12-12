@@ -62,26 +62,29 @@ class SyncedReplica private constructor(val fixture: ReplicaFixture, val replica
 
 /*
  * Playlist and collection rows of sync schema 1. Instants are Unix ms; a row the owner made carries
- * the owner in created_by and modified_by.
+ * the owner in created_by and modified_by. A null owner is one the household may not see: owner_id
+ * NULL and account_id the placeholder uid(0).
  */
 
 fun SQLiteConnection.playlist(
     id: Int,
     name: String,
-    owner: Int = 1,
+    owner: Int? = 1,
     kind: String = "movies",
     played: Long? = null,
     station: Boolean = false,
 ) =
     execute(
-        "INSERT INTO playlist(id, account_id, name, kind, last_played_at, created_at, modified_at, " +
-            "created_by, modified_by, station_owned) VALUES (?1, ?2, ?3, ?4, ?5, 1000, 2000, ?2, ?2, ?6)",
+        "INSERT INTO playlist(id, account_id, owner_id, name, kind, last_played_at, created_at, " +
+            "modified_at, created_by, modified_by, station_owned) " +
+            "VALUES (?1, COALESCE(?2, ?7), ?2, ?3, ?4, ?5, 1000, 2000, ?2, ?2, ?6)",
         idBytes(id),
-        idBytes(owner),
+        owner?.let(::idBytes),
         name,
         kind,
         played,
         station,
+        idBytes(0),
     )
 
 fun SQLiteConnection.entry(
@@ -183,7 +186,7 @@ fun SQLiteConnection.music(
 
 fun SQLiteConnection.station(id: Int, owner: Int, playlist: Int) =
     execute(
-        "INSERT INTO station(id, account_id, playlist_id, name) VALUES (?, ?, ?, 'Channel')",
+        "INSERT INTO station(id, account_id, owner_id, playlist_id, name) VALUES (?1, ?2, ?2, ?3, 'Channel')",
         idBytes(id),
         idBytes(owner),
         idBytes(playlist),

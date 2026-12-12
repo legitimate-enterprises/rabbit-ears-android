@@ -4,9 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
-import enterprises.legitimate.rabbitears.api.models.HomeRow
 import enterprises.legitimate.rabbitears.api.models.HomeRowKind
 import enterprises.legitimate.rabbitears.api.models.HomeRowSetting
+import enterprises.legitimate.rabbitears.api.models.HomeRowV3
 import enterprises.legitimate.rabbitears.api.models.ProfilePreferences
 import kotlinx.coroutines.CancellationException
 
@@ -34,7 +34,7 @@ object HomeRows {
      * [rows] in the order [settings] give, without those they turn off; occasion rows move together
      * and keep their own order. With no settings, [rows] as they are.
      */
-    fun arranged(rows: List<HomeRow>, settings: List<HomeRowSetting>): List<HomeRow> {
+    fun arranged(rows: List<HomeRowV3>, settings: List<HomeRowSetting>): List<HomeRowV3> {
         if (settings.isEmpty()) return rows
         val place = settings.withIndex().associate { (i, s) -> s.kind.value to i }
         val off = settings.filter { !it.enabled }.map { it.kind.value }.toSet()

@@ -55,7 +55,7 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistShareAccess
-import enterprises.legitimate.rabbitears.api.models.Station
+import enterprises.legitimate.rabbitears.api.models.StationV3
 import enterprises.legitimate.rabbitears.kit.CustomImageModel
 import enterprises.legitimate.rabbitears.kit.Editions
 import enterprises.legitimate.rabbitears.kit.Format
@@ -279,17 +279,14 @@ fun AddTo(
     var busy by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<String?>(null) }
     var made by remember { mutableStateOf<String?>(null) }
-    var rescheduling by remember { mutableStateOf<Station?>(null) }
+    var rescheduling by remember { mutableStateOf<StationV3?>(null) }
     LaunchedEffect(model) {
         if (target == AddTarget.Playlist) model.load() else stations.load(kind)
     }
     val choices =
         if (target == AddTarget.Playlist)
             model.editable(kind).map { AddOption(it.name, playlistCaption(it), it.id) }
-        else
-            stations.mine(kind, nav.catalog.profileId).map {
-                AddOption(it.name, it.rating ?: "", it.playlistId)
-            }
+        else stations.mine(kind).map { AddOption(it.name, it.rating ?: "", it.playlistId) }
     val add = { playlistId: String, edition: String? ->
         busy = true
         chosen = playlistId
