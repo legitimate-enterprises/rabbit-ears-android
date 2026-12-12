@@ -195,6 +195,16 @@ class OfflineTest {
     }
 
     @Test
+    fun aLocalCopyOpenedAndLeftWithinFiveSecondsIsNotInProgress() = runBlocking {
+        library()
+        val model = player(2)
+        model.start(0)
+        (model.output as PlayerModelTest.Output).positionMs = 4_999
+        model.stop()
+        assertEquals(0L to false, watched(2))
+    }
+
+    @Test
     fun eachNewPositionReplacesTheOneStillQueuedSoTheLastOneAtPauseIsSent() = runBlocking {
         library()
         queue.putWatchState(true, item = uid(101), profileId = me)

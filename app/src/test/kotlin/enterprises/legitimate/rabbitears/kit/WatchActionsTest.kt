@@ -156,6 +156,28 @@ class WatchActionsTest : ActionQueueCase() {
     }
 
     @Test
+    fun aPositionUnderFiveSecondsIsStoredAsNoResumePoint() = runBlocking {
+        val replica = library(store(20, listOf(600_000, 0, 0, 9, 9, 7)))
+        val queue = queue(replica)
+        queue.putWatchState(false, positionMs = 4_999, item = uid(20), profileId = uid(1))
+        assertEquals(
+            "replaces the earlier point",
+            listOf(0L, 0, 0, now, now, 7),
+            state(replica, 20),
+        )
+        queue.putWatchState(false, positionMs = 5_000, item = uid(20), profileId = uid(1))
+        assertEquals(5_000L, state(replica, 20)?.get(0))
+        queue.putWatchState(true, positionMs = 4_999, item = uid(20), profileId = uid(1))
+        assertEquals(
+            "a watched mark keeps the rule",
+            listOf(0L, 1, 1, now, now, 7),
+            state(replica, 20),
+        )
+        queue.putWatchState(true, positionMs = 5_001, item = uid(20), profileId = uid(1))
+        assertEquals(5_001L, state(replica, 20)?.get(0))
+    }
+
+    @Test
     fun aMarkOverAStateChangedLaterChangesNothing() = runBlocking {
         val later = now + 1
         val replica = library(store(20, listOf(42, 0, 3, later, later, 6)))

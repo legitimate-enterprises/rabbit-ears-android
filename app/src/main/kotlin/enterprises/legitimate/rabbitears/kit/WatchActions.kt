@@ -25,6 +25,11 @@ sealed class WatchRefusal(message: String) : AppError(message) {
 }
 
 /**
+ * The least position kept to resume from, as the server keeps it; one short of it is stored as 0.
+ */
+internal const val MIN_RESUME_MS = 5_000L
+
+/**
  * putWatchState: marks the item, counting a play when it becomes watched, resumes at [positionMs]
  * in [edition], else the default one.
  */
@@ -60,7 +65,7 @@ suspend fun ActionQueue.putWatchState(
                     "WHERE watch_state.changed_at <= excluded.changed_at",
                 id(profileId),
                 id(item),
-                positionMs ?: 0L,
+                (positionMs ?: 0L).takeIf { it >= MIN_RESUME_MS } ?: 0L,
                 watched,
                 at,
                 edition?.let(::id),
