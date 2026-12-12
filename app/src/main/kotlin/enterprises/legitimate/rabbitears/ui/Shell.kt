@@ -353,6 +353,7 @@ fun Shell(nav: Navigator) {
     val select = nav::select
     BackHandler(nav.stack.isNotEmpty()) { nav.back() }
     val route = nav.stack.lastOrNull()
+    LaunchedEffect(route) { nav.shown(route) }
     val music = nav.music
     music?.alert?.let {
         AlertDialog(

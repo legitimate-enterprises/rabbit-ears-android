@@ -237,13 +237,9 @@ private fun PlayerScreen(route: Route.Player) {
         nav.back()
     }
     // With others still in it, closing asks first; alone in it, closing leaves it.
-    var leaving by remember { mutableStateOf(false) }
     val close: () -> Unit = {
-        when {
-            !synced -> nav.back()
-            together?.asksOnLeave == true -> leaving = true
-            else -> leave(ScopeLeaveWatchTogether.self)
-        }
+        if (!synced) nav.back()
+        else if (together?.close() == true) leave(ScopeLeaveWatchTogether.self)
     }
     val playNext = {
         nextId?.let {
@@ -540,11 +536,11 @@ private fun PlayerScreen(route: Route.Player) {
             }
         model.error?.let { ErrorCard(it) { nav.back() } }
     }
-    if (leaving && synced)
+    if (together?.asking == true && synced)
         together?.let { t ->
             LeavingSheet(
                 t.leavingBody,
-                keep = { leaving = false },
+                keep = { t.keepWatching() },
                 leave = { leave(ScopeLeaveWatchTogether.self) },
                 endForAll = { leave(ScopeLeaveWatchTogether.everyone) },
             )
