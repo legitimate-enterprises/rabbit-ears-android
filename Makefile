@@ -16,7 +16,7 @@ export GRADLE_OPTS := -Dorg.gradle.daemon=false $(GRADLE_OPTS)
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help deps server-deps generate spec build run sim screenshot test test-unit test-e2e style lint drift format release upload deploy clean
+.PHONY: help deps server-deps generate spec build run sim sims-up sims-down screenshot test test-unit test-e2e style lint drift format release upload deploy clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -70,6 +70,25 @@ run: build/app-debug.apk ## Install the debug build on the running emulator or a
 sim: build/app-debug.apk ## Install the debug build on every emulator, starting stopped ones for it and stopping them after
 	$(ANDROID) sdk install emulator
 	ANDROID="$(ANDROID)" ADB="$(ANDROID_HOME)/platform-tools/adb" scripts/sim.sh build/app-debug.apk
+
+sims-up: ## Start every configured emulator with a window, leaving running ones alone
+	@set -eu; \
+	avds=$$($(ANDROID) emulator list); \
+	[ -n "$$avds" ] || { echo "error: no Android Virtual Device exists" >&2; exit 1; }; \
+	printf '%s\n' "$$avds" | while IFS= read -r avd; do \
+		running=; \
+		serials=$$("$(ANDROID_HOME)/platform-tools/adb" devices | awk '$$1 ~ /^emulator-/ && $$2 == "device" { print $$1 }'); \
+		for serial in $$serials; do \
+			name=$$("$(ANDROID_HOME)/platform-tools/adb" -s "$$serial" emu avd name | head -n 1 | tr -d '\r'); \
+			if [ "$$name" = "$$avd" ]; then running=1; break; fi; \
+		done; \
+		if [ -z "$$running" ]; then $(ANDROID) emulator start "$$avd"; fi; \
+	done
+
+sims-down: ## Stop every running Android emulator
+	@set -eu; \
+	serials=$$("$(ANDROID_HOME)/platform-tools/adb" devices | awk '$$1 ~ /^emulator-/ { print $$1 }'); \
+	for serial in $$serials; do $(ANDROID) emulator stop "$$serial"; done
 
 $(DEBUG_KEY):
 	mkdir -p $(@D)
