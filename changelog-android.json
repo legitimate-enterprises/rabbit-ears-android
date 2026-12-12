@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-12-12",
+    "changes": [
+      "A More menu ends with For, under a divider, which opens Adults, Everyone and Kids.",
+      "The More menu no longer picks a movie's audio track.",
+      "A YouTube channel's More menu sits beside its watched button and holds Download and For.",
+      "A season's Play on a tablet spans its column, with the other buttons beneath.",
+      "Share a Profile is on Household, not Friends."
+    ]
+  },
+  {
     "date": "2026-12-11",
     "changes": [
       "Closing a Watch together's details or player leaves it; the banner rejoins it, caught up.",
