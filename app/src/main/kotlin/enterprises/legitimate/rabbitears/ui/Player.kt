@@ -193,6 +193,8 @@ private fun PlayerScreen(route: Route.Player) {
             queue = nav.catalog.queue,
             audioLanguage = nav.app.activeProfile?.audioLanguage,
             subtitleLanguage = nav.app.activeProfile?.subtitleLanguage,
+            index = route.run?.index,
+            collectionId = route.run?.collectionId,
         )
     }
     val catalog = nav.catalog.catalog

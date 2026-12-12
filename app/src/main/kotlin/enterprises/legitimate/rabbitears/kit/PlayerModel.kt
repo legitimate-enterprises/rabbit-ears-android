@@ -144,6 +144,10 @@ class PlayerModel(
     /** The profile's default languages, blank (null) as the server holds them while unset. */
     private val audioLanguage: String? = null,
     private val subtitleLanguage: String? = null,
+    /** With [playlistId], the row of its play order this plays, which moves the profile's place. */
+    private val index: Int? = null,
+    /** The TMDB collection a movie plays in, which moves the profile's place in it. */
+    private val collectionId: String? = null,
 ) {
     var stream by mutableStateOf<PlaybackStream?>(null)
         private set
@@ -320,6 +324,8 @@ class PlayerModel(
                                 audioTrackId = audioTrackId,
                                 positionMs = startMs,
                                 playlistId = playlistId,
+                                index = index.takeIf { playlistId != null },
+                                collectionId = collectionId,
                             ),
                         )
                     }

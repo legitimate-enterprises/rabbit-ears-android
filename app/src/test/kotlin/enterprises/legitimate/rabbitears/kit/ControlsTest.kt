@@ -67,6 +67,11 @@ class ControlsTest {
             controlRows(controls(Subject.Movie), true),
         )
         assertEquals(listOf(listOf(Play)), controlRows(listOf(Play), true))
+        assertEquals(
+            "with no Play, the icons stay on one row",
+            listOf(listOf(Watched, Favorite, More)),
+            controlRows(listOf(Watched, Favorite, More), true),
+        )
     }
 
     @Test

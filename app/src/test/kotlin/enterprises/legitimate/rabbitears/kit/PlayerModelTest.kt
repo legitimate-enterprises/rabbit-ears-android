@@ -227,6 +227,39 @@ class PlayerModelTest {
     }
 
     @Test
+    fun aPlaylistRowStartSendsItsIndexAndACollectionStartItsCollection() = runBlocking {
+        val inList =
+            PlayerModel(
+                server.api(),
+                "1",
+                "101",
+                output,
+                capabilities,
+                scope,
+                playlistId = "5",
+                index = 3,
+            )
+        server.on("POST /playback/sessions", 201, stream())
+        inList.start(startMs = 0)
+        val inCollection =
+            PlayerModel(
+                server.api(),
+                "1",
+                "101",
+                output,
+                capabilities,
+                scope,
+                collectionId = "9",
+            )
+        inCollection.start(startMs = 0)
+        val (list, collection) = server.called("POST /playback/sessions").map { it.body }
+        assertTrue(list.contains(""""playlistId":"5"""") && list.contains(""""index":3"""))
+        assertTrue(collection.contains(""""collectionId":"9""""))
+        assertTrue(collection.contains(""""playlistId":null"""))
+        assertTrue(collection.contains(""""index":null"""))
+    }
+
+    @Test
     fun everyShuffledRowAsksForTheBeginningWithNoPlaylist() = runBlocking {
         val run =
             PlaylistRun.shuffled(listOf("101", "102").map(::episode), kotlin.random.Random(3))!!
@@ -249,6 +282,11 @@ class PlayerModelTest {
         assertEquals(2, bodies.size)
         assertTrue(bodies.all { it.contains(""""positionMs":0""") })
         assertTrue(bodies.none { it.contains(""""playlistId":"""") })
+        assertTrue(
+            bodies.all {
+                it.contains(""""index":null""") && it.contains(""""collectionId":null""")
+            },
+        )
     }
 
     private fun episode(id: String) =

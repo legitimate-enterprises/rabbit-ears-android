@@ -87,7 +87,9 @@ fun controls(subject: Subject): List<Control> = buildList {
  * tablet they sit on one.
  */
 fun controlRows(controls: List<Control>, phone: Boolean): List<List<Control>> =
-    if (phone && controls.size > 1) listOf(controls.take(1), controls.drop(1)) else listOf(controls)
+    if (phone && controls.size > 1 && controls.first() == Control.Play)
+        listOf(controls.take(1), controls.drop(1))
+    else listOf(controls)
 
 /** The Play button's label, only ever Play or Resume. */
 fun playLabel(resuming: Boolean) = if (resuming) "Resume" else "Play"

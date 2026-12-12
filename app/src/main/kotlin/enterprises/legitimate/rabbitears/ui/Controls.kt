@@ -1,0 +1,120 @@
+package enterprises.legitimate.rabbitears.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import enterprises.legitimate.rabbitears.R
+import enterprises.legitimate.rabbitears.kit.Control
+import enterprises.legitimate.rabbitears.kit.Subject
+import enterprises.legitimate.rabbitears.kit.controlRows
+import enterprises.legitimate.rabbitears.kit.controls
+import enterprises.legitimate.rabbitears.kit.playLabel
+import enterprises.legitimate.rabbitears.ui.theme.Palette
+
+/** The goldenrod Play or Resume button of a page, as wide as its label. */
+@Composable
+fun PlayPill(
+    resuming: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) =
+    Pill(
+        playLabel(resuming),
+        onClick,
+        modifier,
+        primary = true,
+        icon = R.drawable.ic_play,
+        enabled = enabled,
+    )
+
+/** Shuffle: an icon alone, in secondary gray. */
+@Composable
+fun ShuffleButton(onClick: () -> Unit, enabled: Boolean = true) {
+    IconButton(onClick, enabled = enabled) {
+        Icon(painterResource(R.drawable.ic_shuffle), "Shuffle", tint = Palette.secondary)
+    }
+}
+
+/**
+ * A page's control row for a [subject], as [controls] and [controlRows] lay it out: on a phone Play
+ * is a row of its own and the rest are centered under it; on a tablet all sit on one. [span], the
+ * line saying what Play plays, sits between Play and Shuffle, truncated to one line, or under the
+ * row when [spanBelow]. A null [play] leaves it out, as for a show with no episodes; a null
+ * [shuffle] leaves out that button.
+ */
+@Composable
+fun ControlRow(
+    subject: Subject,
+    play: (@Composable () -> Unit)?,
+    span: String? = null,
+    spanBelow: Boolean = false,
+    shuffle: (@Composable () -> Unit)? = null,
+    watched: @Composable () -> Unit = {},
+    favorite: @Composable () -> Unit,
+    more: @Composable () -> Unit,
+    phone: Boolean = LocalWidth.current == WidthClass.Compact,
+) {
+    val shown =
+        controls(subject).filter {
+            when (it) {
+                Control.Play -> play != null
+                Control.Shuffle -> shuffle != null
+                else -> true
+            }
+        }
+    val rows = controlRows(shown, phone)
+    val spanText =
+        @Composable { modifier: Modifier ->
+            span?.let {
+                Text(
+                    it,
+                    modifier,
+                    color = Palette.secondary,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    val button =
+        @Composable { control: Control ->
+            when (control) {
+                Control.Play -> play?.invoke()
+                Control.Shuffle -> shuffle?.invoke()
+                Control.Watched -> watched()
+                Control.Favorite -> favorite()
+                Control.More -> more()
+            }
+        }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        rows.forEach { row ->
+            Row(
+                if (phone) Modifier.fillMaxWidth() else Modifier,
+                horizontalArrangement =
+                    if (phone) Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+                    else Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                row.forEach { control ->
+                    button(control)
+                    if (control == Control.Play && !spanBelow)
+                        spanText(Modifier.weight(1f, fill = false).padding(horizontal = 4.dp))
+                }
+            }
+        }
+        if (spanBelow) spanText(Modifier)
+    }
+}
