@@ -18,11 +18,11 @@ class TitleActionsTest {
     @Test
     fun anAdultFilesAMovieEverywhereAndASeasonOrEpisodeOnlyAsWatchedAndListed() {
         assertEquals(
-            listOf(Watched, Favorite, KidsContent, Playlist, Station),
+            listOf(Watched, Favorite, Playlist, Station, KidsContent),
             titleActions(TitleKind.Movie, adult = true),
         )
         assertEquals(
-            listOf(Watched, Favorite, KidsContent, Playlist, Station),
+            listOf(Watched, Favorite, Playlist, Station, KidsContent),
             titleActions(TitleKind.Show, adult = true),
         )
         listOf(TitleKind.Season, TitleKind.Episode).forEach {
@@ -41,7 +41,7 @@ class TitleActionsTest {
     @Test
     fun dismissFollowsWatchedOnlyWhileAMovieEpisodeOrVideoIsInProgress() {
         assertEquals(
-            listOf(Watched, Dismiss, Favorite, KidsContent, Playlist, Station),
+            listOf(Watched, Dismiss, Favorite, Playlist, Station, KidsContent),
             titleActions(TitleKind.Movie, adult = true, inProgress = true),
         )
         assertEquals(

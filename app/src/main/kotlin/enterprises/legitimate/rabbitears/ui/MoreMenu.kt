@@ -2,17 +2,24 @@ package enterprises.legitimate.rabbitears.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.painterResource
 import enterprises.legitimate.rabbitears.R
+import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.YouTubeChannel
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.TitleAction
@@ -23,8 +30,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The ⋮ menu of a page an adult can file: for a movie, show, season or episode [item], what
- * [titleActions] lists, then Add to playlist and Add to station. A page's own entries come first as
- * [extras]. A kid has no menu unless the page has [extras].
+ * [titleActions] lists, then Add to playlist and Add to station, and last who a movie or show is
+ * for. A page's own entries come first as [extras]. A kid has no menu unless the page has [extras].
  */
 @Composable
 fun MoreMenu(
@@ -58,10 +65,10 @@ fun MoreMenu(
 
 /**
  * The menu [MoreMenu] and a long press on a title share, with [extras] before and [after] what the
- * profile may do to it. It stars the title and marks it watched only when [favorite], as a long
- * press's menu does; a page's star and watched button are beside its Play. What its entries open is
- * hosted here, outside the dropdown, so it outlives the menu closing. Nothing is read until the
- * menu opens.
+ * profile may do to it, and who it is for under them all. It stars the title and marks it watched
+ * only when [favorite], as a long press's menu does; a page's star and watched button are beside
+ * its Play. What its entries open is hosted here, outside the dropdown, so it outlives the menu
+ * closing. Nothing is read until the menu opens.
  */
 @Composable
 fun ActionMenu(
@@ -80,7 +87,28 @@ fun ActionMenu(
     val nav = LocalNav.current
     var adding by remember { mutableStateOf<AddTarget?>(null) }
     var downloading by remember { mutableStateOf<DownloadAsk?>(null) }
+    var choosingFor by remember { mutableStateOf(false) }
+    LaunchedEffect(open) { if (!open) choosingFor = false }
+    val scope = rememberCoroutineScope()
     DropdownMenu(open, close) {
+        val shown = item?.let { nav.catalog.catalog.item(it.id) ?: it }
+        if (choosingFor && shown != null) {
+            AudienceLevel(
+                shown.shownAudience ?: Audience.adults,
+                { choosingFor = false },
+                {
+                    close()
+                    scope.launch { nav.catalog.setAudience(shown, it) }
+                },
+                if (shown.audience != null) {
+                    {
+                        close()
+                        scope.launch { nav.catalog.useRating(shown.id) }
+                    }
+                } else null,
+            )
+            return@DropdownMenu
+        }
         val actions =
             titleActions(
                     item?.let { TitleKind.of(it.kind) },
@@ -114,6 +142,8 @@ fun ActionMenu(
                 }
         }
         after?.invoke(close)
+        if (shown != null && TitleAction.KidsContent in actions)
+            AudienceRow(shown.shownAudience ?: Audience.adults) { choosingFor = true }
     }
     adding?.let { AddTo(it, kind, id, collection, editionId) { adding = null } }
     downloading?.let { DownloadDialog(it) { downloading = null } }
@@ -195,9 +225,88 @@ private fun ItemActions(shown: Item, actions: List<TitleAction>) {
         MenuAction("Dismiss") { scope.launch { nav.catalog.dismiss(item) } }
     if (TitleAction.Favorite in actions)
         FavoriteMenuItem(item.id, TitleKind.of(item.kind).favoriteKind)
-    if (TitleAction.KidsContent in actions) {
-        AudienceChoices(item.audience) { scope.launch { nav.catalog.setAudience(item, it) } }
-        if (item.audience != null)
-            MenuAction("Use rating") { scope.launch { nav.catalog.useRating(item.id) } }
+}
+
+/**
+ * A menu's last row, under a divider: who it is for, [shown], opening [AudienceLevel] in its place.
+ */
+@Composable
+fun AudienceRow(shown: Audience, divided: Boolean = true, open: () -> Unit) {
+    if (divided) HorizontalDivider(color = Palette.divider)
+    DropdownMenuItem(
+        { Text("For: ${shown.label}") },
+        open,
+        leadingIcon = { Icon(painterResource(R.drawable.ic_people), null) },
+        trailingIcon = { Icon(painterResource(R.drawable.ic_chevron_right), null) },
+    )
+}
+
+/**
+ * The menu turned to who it is for: back to the rest, then the three audiences with [shown]
+ * checked, and Use rating when [useRating] clears a mark.
+ */
+@Composable
+fun AudienceLevel(
+    shown: Audience,
+    back: () -> Unit,
+    choose: (Audience) -> Unit,
+    useRating: (() -> Unit)? = null,
+) {
+    DropdownMenuItem(
+        { Text("For") },
+        back,
+        leadingIcon = { Icon(painterResource(R.drawable.ic_chevron_left), "Back") },
+    )
+    HorizontalDivider(color = Palette.divider)
+    Audience.entries.forEach { Checked(it.label, it == shown) { choose(it) } }
+    useRating?.let {
+        HorizontalDivider(color = Palette.divider)
+        MenuAction("Use rating", onClick = it)
     }
+}
+
+/**
+ * The ⋮ of a channel's page: Download, and for an adult who the channel is for; [changed] runs
+ * after a mark is written. Unmarked, a channel is for adults.
+ */
+@Composable
+fun ChannelMore(channel: YouTubeChannel, changed: () -> Unit) {
+    val nav = LocalNav.current
+    val adult = !nav.app.isKid
+    if (!adult && nav.downloads == null) return
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    var choosingFor by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf<DownloadAsk?>(null) }
+    val close = {
+        open = false
+        choosingFor = false
+    }
+    val shown = channel.shownAudience
+    Box {
+        IconAction(R.drawable.ic_more, "More", { open = true })
+        DropdownMenu(open, close) {
+            if (choosingFor)
+                AudienceLevel(
+                    shown,
+                    { choosingFor = false },
+                    { audience ->
+                        close()
+                        scope.launch {
+                            if (nav.youtube.setAudience(channel.id, audience)) changed()
+                        }
+                    },
+                )
+            else {
+                DownloadMenuItem(
+                    DownloadAsk(DownloadTarget(itemId = channel.id), channel.title, false),
+                    close,
+                ) {
+                    downloading = it
+                }
+                if (adult) AudienceRow(shown, nav.downloads != null) { choosingFor = true }
+            }
+        }
+    }
+    downloading?.let { DownloadDialog(it) { downloading = null } }
 }

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -84,21 +83,6 @@ fun DownloadMenuItem(ask: DownloadAsk, close: () -> Unit, onDownload: (DownloadA
             close()
             onDownload(ask)
         }
-}
-
-/** A ⋮ holding only Download, for a page that has no other menu. */
-@Composable
-fun DownloadMore(ask: DownloadAsk) {
-    if (LocalNav.current.downloads == null) return
-    var open by remember { mutableStateOf(false) }
-    var asking by remember { mutableStateOf<DownloadAsk?>(null) }
-    Box {
-        IconAction(R.drawable.ic_more, "More", { open = true })
-        DropdownMenu(open, { open = false }) {
-            DownloadMenuItem(ask, { open = false }) { asking = it }
-        }
-    }
-    asking?.let { DownloadDialog(it) { asking = null } }
 }
 
 private val VIDEO_QUALITIES =

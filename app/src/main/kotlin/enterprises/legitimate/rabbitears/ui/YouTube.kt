@@ -26,9 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,8 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
-import enterprises.legitimate.rabbitears.api.models.Audience
-import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.ChannelSort
@@ -355,15 +350,7 @@ fun ChannelScreen(id: String) {
             horizontalArrangement = Arrangement.spacedBy(if (Wide) 16.dp else 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            row {
-                BackBar("Back") {
-                    detail?.let {
-                        DownloadMore(
-                            DownloadAsk(DownloadTarget(itemId = id), it.channel.title, false),
-                        )
-                    }
-                }
-            }
+            row { BackBar("Back") }
             val d =
                 detail
                     ?: return@LazyVerticalGrid row {
@@ -390,51 +377,25 @@ fun ChannelScreen(id: String) {
                 }
             }
             row {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DetailActions(
                     d.videos.firstOrNull()?.let { newest ->
-                        Pill(
-                            "Play newest",
-                            { nav.play(newest.id, newest.positionMs, title = newest.title) },
-                            primary = true,
-                            icon = R.drawable.ic_play,
-                        )
-                    }
+                        { m ->
+                            Pill(
+                                "Play newest",
+                                { nav.play(newest.id, newest.positionMs, title = newest.title) },
+                                m,
+                                primary = true,
+                                icon = R.drawable.ic_play,
+                            )
+                        }
+                    },
+                ) {
                     WatchedButton(d.status) {
                         scope.launch { if (model.setWatched(channel.id, it)) version++ }
                     }
+                    ChannelMore(channel) { version++ }
                 }
             }
-            if (!nav.app.isKid)
-                row {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text("For", Modifier.weight(1f))
-                        // Unmarked, a channel is for adults.
-                        val marked = channel.audience ?: Audience.adults
-                        SingleChoiceSegmentedButtonRow {
-                            Audience.entries.forEachIndexed { index, audience ->
-                                SegmentedButton(
-                                    audience == marked,
-                                    {
-                                        scope.launch {
-                                            if (model.setAudience(channel.id, audience)) version++
-                                        }
-                                    },
-                                    SegmentedButtonDefaults.itemShape(index, Audience.entries.size),
-                                    colors =
-                                        SegmentedButtonDefaults.colors(
-                                            activeContainerColor = Palette.accent,
-                                            activeContentColor = Palette.onAccent,
-                                        ),
-                                ) {
-                                    Text(audience.label)
-                                }
-                            }
-                        }
-                    }
-                }
             channel.overview?.let {
                 row { Text(it, color = Palette.secondary, lineHeight = 21.sp) }
             }

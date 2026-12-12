@@ -57,17 +57,17 @@ private fun filing(kind: TitleKind?, adult: Boolean): List<TitleAction> {
             listOf(
                 TitleAction.Watched,
                 TitleAction.Favorite,
-                TitleAction.KidsContent,
                 TitleAction.Playlist,
                 TitleAction.Station,
+                TitleAction.KidsContent,
             )
         TitleKind.Show ->
             listOf(
                 TitleAction.Watched,
                 TitleAction.Favorite,
-                TitleAction.KidsContent,
                 TitleAction.Playlist,
                 TitleAction.Station,
+                TitleAction.KidsContent,
             )
         TitleKind.Season,
         TitleKind.Episode ->
