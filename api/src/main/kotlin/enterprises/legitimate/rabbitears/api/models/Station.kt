@@ -40,7 +40,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * A station and what is on it. days and times are its schedule: both empty is continuous; otherwise programs start only on those days (any day when days is empty) within those times (all day when times is empty), and one still running when its window closes plays to its end. timing places each program after the one before ends. Hours, half hours, days and times are the server's local time, in Health.timeZone.  The identity image is imageUrl when present, else the client's own, drawn from the name. A client offers Edit station, Reschedule now and Delete only when ownerId is the active profile, and shows visibility server as a read-only Server. 
+ * A station and what is on it. days and times are its schedule: both empty is continuous; otherwise programs start only on those days (any day when days is empty) within those times (all day when times is empty), and one still running when its window closes plays to its end. timing places each program after the one before ends. Hours, half hours, days and times are the server's local time, in Health.timeZone.  The identity image is imageUrl when present, else the client's own, drawn from the name. A client offers Edit station, Reschedule now and Delete only when mine, and shows visibility server as a read-only Server. 
  *
  * @param id
  * @param name
@@ -57,10 +57,11 @@ import kotlinx.serialization.encoding.Encoder
  * @param createdAt
  * @param modifiedAt
  * @param smart True while rules choose what its playlist plays (getPlaylistRules on playlistId). Always sent; optional so a copy a client stored before the field existed still reads.
+ * @param mine Whether the active profile owns it. Always sent; optional so a copy a client stored before the field existed still reads.
  * @param rating For display: the highest rating of anything the playlist contains, on the MPAA scale for movies and the TV Parental Guidelines for tv. Absent for music, for an empty playlist, and when anything it contains is unrated or rated off that scale. Recalculated hourly and by rescheduleStation only. Which kids see the station does not follow it; see listStations.
  * @param imageUrl Server-relative URL of the custom image the owner set, served by getStationImage with the device token like artwork; it changes whenever the image does. Absent while none is set, and while getStationImage would not find it.
- * @param createdBy The profile that created it; absent when none did, as for what the server made, or when that profile is gone.
- * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone.
+ * @param createdBy The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
+ * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
  */
 @Serializable
 
@@ -115,6 +116,10 @@ data class Station (
     @SerialName(value = "smart")
     val smart: kotlin.Boolean? = null,
 
+    /* Whether the active profile owns it. Always sent; optional so a copy a client stored before the field existed still reads. */
+    @SerialName(value = "mine")
+    val mine: kotlin.Boolean? = null,
+
     /* For display: the highest rating of anything the playlist contains, on the MPAA scale for movies and the TV Parental Guidelines for tv. Absent for music, for an empty playlist, and when anything it contains is unrated or rated off that scale. Recalculated hourly and by rescheduleStation only. Which kids see the station does not follow it; see listStations. */
     @SerialName(value = "rating")
     val rating: kotlin.String? = null,
@@ -123,11 +128,11 @@ data class Station (
     @SerialName(value = "imageUrl")
     val imageUrl: kotlin.String? = null,
 
-    /* The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+    /* The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
     @SerialName(value = "createdBy")
     val createdBy: kotlin.String? = null,
 
-    /* The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+    /* The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
     @SerialName(value = "modifiedBy")
     val modifiedBy: kotlin.String? = null
 

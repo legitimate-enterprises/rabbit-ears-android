@@ -33,9 +33,11 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import enterprises.legitimate.rabbitears.api.models.StationPage
+import enterprises.legitimate.rabbitears.api.models.StationPageV3
 import enterprises.legitimate.rabbitears.api.models.StationPlayback
 import enterprises.legitimate.rabbitears.api.models.StationPlaybackRequest
 import enterprises.legitimate.rabbitears.api.models.StationProgramPage
+import enterprises.legitimate.rabbitears.api.models.StationV3
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -293,7 +295,9 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun getStation(stationId: kotlin.String) : Station {
+        @Suppress("DEPRECATION")
         val localVarResponse = getStationWithHttpInfo(stationId = stationId)
 
         return when (localVarResponse.responseType) {
@@ -322,7 +326,9 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun getStationWithHttpInfo(stationId: kotlin.String) : ApiResponse<Station?> {
+        @Suppress("DEPRECATION")
         val localVariableConfig = getStationRequestConfig(stationId = stationId)
 
         return request<Unit, Station>(
@@ -336,6 +342,7 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * @param stationId 
      * @return RequestConfig
      */
+    @Deprecated(message = "This operation is deprecated.")
     fun getStationRequestConfig(stationId: kotlin.String) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf()
@@ -430,6 +437,79 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/stations/{stationId}/image".replace("{"+"stationId"+"}", encodeURIComponent(stationId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /v3/stations/{stationId}
+     * 
+     * As getStation, as a StationV3. A station listStationsV3 would not list is not found.
+     * @param stationId 
+     * @return StationV3
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getStationV3(stationId: kotlin.String) : StationV3 {
+        val localVarResponse = getStationV3WithHttpInfo(stationId = stationId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as StationV3
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /v3/stations/{stationId}
+     * 
+     * As getStation, as a StationV3. A station listStationsV3 would not list is not found.
+     * @param stationId 
+     * @return ApiResponse<StationV3?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getStationV3WithHttpInfo(stationId: kotlin.String) : ApiResponse<StationV3?> {
+        val localVariableConfig = getStationV3RequestConfig(stationId = stationId)
+
+        return request<Unit, StationV3>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getStationV3
+     *
+     * @param stationId 
+     * @return RequestConfig
+     */
+    fun getStationV3RequestConfig(stationId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/v3/stations/{stationId}".replace("{"+"stationId"+"}", encodeURIComponent(stationId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -546,7 +626,9 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun listStations(kind: PlaylistKind? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : StationPage {
+        @Suppress("DEPRECATION")
         val localVarResponse = listStationsWithHttpInfo(kind = kind, limit = limit, offset = offset)
 
         return when (localVarResponse.responseType) {
@@ -577,7 +659,9 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun listStationsWithHttpInfo(kind: PlaylistKind?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<StationPage?> {
+        @Suppress("DEPRECATION")
         val localVariableConfig = listStationsRequestConfig(kind = kind, limit = limit, offset = offset)
 
         return request<Unit, StationPage>(
@@ -593,6 +677,7 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * @param offset  (optional, default to 0)
      * @return RequestConfig
      */
+    @Deprecated(message = "This operation is deprecated.")
     fun listStationsRequestConfig(kind: PlaylistKind?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
@@ -613,6 +698,96 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/stations",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /v3/stations
+     * The stations the active profile may see, by name, each with what is on.
+     * As listStations, each a StationV3. A breaking change to an operation takes its path under /v3; the operation it replaces stays, deprecated. 
+     * @param kind  (optional)
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return StationPageV3
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listStationsV3(kind: PlaylistKind? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : StationPageV3 {
+        val localVarResponse = listStationsV3WithHttpInfo(kind = kind, limit = limit, offset = offset)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as StationPageV3
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /v3/stations
+     * The stations the active profile may see, by name, each with what is on.
+     * As listStations, each a StationV3. A breaking change to an operation takes its path under /v3; the operation it replaces stays, deprecated. 
+     * @param kind  (optional)
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return ApiResponse<StationPageV3?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listStationsV3WithHttpInfo(kind: PlaylistKind?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<StationPageV3?> {
+        val localVariableConfig = listStationsV3RequestConfig(kind = kind, limit = limit, offset = offset)
+
+        return request<Unit, StationPageV3>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listStationsV3
+     *
+     * @param kind  (optional)
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return RequestConfig
+     */
+    fun listStationsV3RequestConfig(kind: PlaylistKind?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (kind != null) {
+                    put("kind", listOf(kind.toString()))
+                }
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (offset != null) {
+                    put("offset", listOf(offset.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/v3/stations",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

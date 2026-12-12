@@ -393,7 +393,7 @@ open class PlaylistsApi(basePath: kotlin.String = defaultBasePath, client: Call.
     /**
      * POST /profiles/{profileId}/playlists/{playlistId}/shares
      * Shares the playlist with one person. Only its owner shares it.
-     * The owner shares with someone they see on the calling device, as listShareCandidates lists them. Anyone else, the owner themselves, or write access for a kid answers 400; a person it is already shared with answers 409, as does a station&#39;s own playlist. A share with someone the owner no longer sees stays, and its access may still be changed or the share removed. 
+     * The owner shares with someone they see on the calling device, as listShareCandidates lists them. Anyone else, the owner themselves, or write access for a kid answers 400; a person it is already shared with answers 409, as does a station&#39;s own playlist. A share ends, as deletePlaylistShare does, when the owner and that person stop sharing a household and are not friends; a household share ends when its owner leaves the household. A share with someone the owner no longer sees otherwise, as one revoked, stays, and its access may still be changed or the share removed. 
      * @param profileId 
      * @param playlistId 
      * @param playlistShareInput 
@@ -427,7 +427,7 @@ open class PlaylistsApi(basePath: kotlin.String = defaultBasePath, client: Call.
     /**
      * POST /profiles/{profileId}/playlists/{playlistId}/shares
      * Shares the playlist with one person. Only its owner shares it.
-     * The owner shares with someone they see on the calling device, as listShareCandidates lists them. Anyone else, the owner themselves, or write access for a kid answers 400; a person it is already shared with answers 409, as does a station&#39;s own playlist. A share with someone the owner no longer sees stays, and its access may still be changed or the share removed. 
+     * The owner shares with someone they see on the calling device, as listShareCandidates lists them. Anyone else, the owner themselves, or write access for a kid answers 400; a person it is already shared with answers 409, as does a station&#39;s own playlist. A share ends, as deletePlaylistShare does, when the owner and that person stop sharing a household and are not friends; a household share ends when its owner leaves the household. A share with someone the owner no longer sees otherwise, as one revoked, stays, and its access may still be changed or the share removed. 
      * @param profileId 
      * @param playlistId 
      * @param playlistShareInput 

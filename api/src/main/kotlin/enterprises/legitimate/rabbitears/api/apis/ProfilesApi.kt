@@ -43,6 +43,7 @@ import enterprises.legitimate.rabbitears.api.models.FriendRequestInput
 import enterprises.legitimate.rabbitears.api.models.FriendRequestList
 import enterprises.legitimate.rabbitears.api.models.Home
 import enterprises.legitimate.rabbitears.api.models.HomeRowKind
+import enterprises.legitimate.rabbitears.api.models.HomeV3
 import enterprises.legitimate.rabbitears.api.models.Household
 import enterprises.legitimate.rabbitears.api.models.HouseholdAdultInput
 import enterprises.legitimate.rabbitears.api.models.HouseholdInvite
@@ -614,7 +615,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * DELETE /friends/{profileId}
      * Either friend ends a friendship, and the other is not told.
-     * Neither then offers the other as a target anew. What they shared already stays as it is: a playlist shared with the other stays shared until its owner stops sharing it, and a Watch together both are in plays on. One who is not the active adult&#39;s friend is 404. Kids get 403.
+     * Neither then offers the other as a target anew. A playlist either shared with the other stops being shared with them, as deletePlaylistShare does, unless they still share a household; a Watch together both are in plays on. One who is not the active adult&#39;s friend is 404. Kids get 403.
      * @param profileId 
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
@@ -645,7 +646,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * DELETE /friends/{profileId}
      * Either friend ends a friendship, and the other is not told.
-     * Neither then offers the other as a target anew. What they shared already stays as it is: a playlist shared with the other stays shared until its owner stops sharing it, and a Watch together both are in plays on. One who is not the active adult&#39;s friend is 404. Kids get 403.
+     * Neither then offers the other as a target anew. A playlist either shared with the other stops being shared with them, as deletePlaylistShare does, unless they still share a household; a Watch together both are in plays on. One who is not the active adult&#39;s friend is 404. Kids get 403.
      * @param profileId 
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -1296,7 +1297,9 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun getHome(profileId: kotlin.String, date: java.time.LocalDate, rows: kotlin.collections.List<HomeRowKind>? = null) : Home {
+        @Suppress("DEPRECATION")
         val localVarResponse = getHomeWithHttpInfo(profileId = profileId, date = date, rows = rows)
 
         return when (localVarResponse.responseType) {
@@ -1327,7 +1330,9 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
+    @Deprecated(message = "This operation is deprecated.")
     fun getHomeWithHttpInfo(profileId: kotlin.String, date: java.time.LocalDate, rows: kotlin.collections.List<HomeRowKind>?) : ApiResponse<Home?> {
+        @Suppress("DEPRECATION")
         val localVariableConfig = getHomeRequestConfig(profileId = profileId, date = date, rows = rows)
 
         return request<Unit, Home>(
@@ -1343,6 +1348,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * @param rows Only rows of these kinds, as &#x60;rows&#x3D;next_up&#x60;; repeated for more than one. Absent is every row. The rows named come in the same order and by the same rules; occasion rows only when occasion is named. A client refreshes continue_watching, next_up and on_now this way after a watch-state change. (optional)
      * @return RequestConfig
      */
+    @Deprecated(message = "This operation is deprecated.")
     fun getHomeRequestConfig(profileId: kotlin.String, date: java.time.LocalDate, rows: kotlin.collections.List<HomeRowKind>?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
@@ -1358,6 +1364,91 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/profiles/{profileId}/home".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /v3/profiles/{profileId}/home
+     * The profile&#39;s Home rows, in the order Home shows them.
+     * As getHome, each station a StationV3.
+     * @param profileId 
+     * @param date The calendar day where the client is, which decides the occasions.
+     * @param rows Only rows of these kinds, as getHome takes them. (optional)
+     * @return HomeV3
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getHomeV3(profileId: kotlin.String, date: java.time.LocalDate, rows: kotlin.collections.List<HomeRowKind>? = null) : HomeV3 {
+        val localVarResponse = getHomeV3WithHttpInfo(profileId = profileId, date = date, rows = rows)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as HomeV3
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /v3/profiles/{profileId}/home
+     * The profile&#39;s Home rows, in the order Home shows them.
+     * As getHome, each station a StationV3.
+     * @param profileId 
+     * @param date The calendar day where the client is, which decides the occasions.
+     * @param rows Only rows of these kinds, as getHome takes them. (optional)
+     * @return ApiResponse<HomeV3?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getHomeV3WithHttpInfo(profileId: kotlin.String, date: java.time.LocalDate, rows: kotlin.collections.List<HomeRowKind>?) : ApiResponse<HomeV3?> {
+        val localVariableConfig = getHomeV3RequestConfig(profileId = profileId, date = date, rows = rows)
+
+        return request<Unit, HomeV3>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getHomeV3
+     *
+     * @param profileId 
+     * @param date The calendar day where the client is, which decides the occasions.
+     * @param rows Only rows of these kinds, as getHome takes them. (optional)
+     * @return RequestConfig
+     */
+    fun getHomeV3RequestConfig(profileId: kotlin.String, date: java.time.LocalDate, rows: kotlin.collections.List<HomeRowKind>?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                put("date", listOf(parseDateToQueryString<java.time.LocalDate>(date)))
+                if (rows != null) {
+                    put("rows", toMultiValue(rows.toList(), "multi"))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/v3/profiles/{profileId}/home".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

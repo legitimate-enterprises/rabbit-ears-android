@@ -36,12 +36,12 @@ CREATE TABLE account_allow (account_id BLOB, item_id BLOB, PRIMARY KEY (account_
 CREATE TABLE watch_state (account_id BLOB, item_id BLOB, position_ms INTEGER, watched INTEGER, play_count INTEGER, last_played_at INTEGER, changed_at INTEGER, edition_id BLOB, PRIMARY KEY (account_id, item_id));
 CREATE TABLE favorite (account_id BLOB, item_id BLOB, created_at INTEGER, PRIMARY KEY (account_id, item_id));
 CREATE TABLE home_row (account_id BLOB, kind TEXT, position INTEGER, enabled INTEGER, PRIMARY KEY (account_id, kind));
-CREATE TABLE playlist (id BLOB, account_id BLOB, name TEXT, kind TEXT, last_played_at INTEGER, created_at INTEGER, modified_at INTEGER, created_by BLOB, modified_by BLOB, station_owned INTEGER, PRIMARY KEY (id));
+CREATE TABLE playlist (id BLOB, account_id BLOB, name TEXT, kind TEXT, last_played_at INTEGER, created_at INTEGER, modified_at INTEGER, created_by BLOB, modified_by BLOB, station_owned INTEGER, owner_id BLOB, PRIMARY KEY (id));
 CREATE TABLE playlist_entry (id BLOB, playlist_id BLOB, item_id BLOB, collection_id BLOB, rank TEXT, added_at INTEGER, edition_id BLOB, created_at INTEGER, modified_at INTEGER, created_by BLOB, modified_by BLOB, PRIMARY KEY (id));
 CREATE TABLE smart_list (id BLOB, playlist_id BLOB, created_at INTEGER, PRIMARY KEY (id));
 CREATE TABLE playlist_share (playlist_id BLOB, account_id BLOB, access TEXT, created_at INTEGER, PRIMARY KEY (playlist_id, account_id));
 CREATE TABLE playlist_household_share (playlist_id BLOB, household_id BLOB, access TEXT, created_at INTEGER, PRIMARY KEY (playlist_id, household_id));
-CREATE TABLE station (id BLOB, account_id BLOB, playlist_id BLOB, name TEXT, shuffled INTEGER, visibility TEXT, rating TEXT, loop INTEGER, created_at INTEGER, modified_at INTEGER, created_by BLOB, modified_by BLOB, timing TEXT, household_id BLOB, PRIMARY KEY (id));
+CREATE TABLE station (id BLOB, account_id BLOB, playlist_id BLOB, name TEXT, shuffled INTEGER, visibility TEXT, rating TEXT, loop INTEGER, created_at INTEGER, modified_at INTEGER, created_by BLOB, modified_by BLOB, timing TEXT, household_id BLOB, owner_id BLOB, owner_household_id BLOB, PRIMARY KEY (id));
 CREATE TABLE station_day (station_id BLOB, weekday INTEGER, PRIMARY KEY (station_id, weekday));
 CREATE TABLE station_time (id BLOB, station_id BLOB, from_minute INTEGER, to_minute INTEGER, PRIMARY KEY (id));
 CREATE TABLE station_program (id BLOB, station_id BLOB, item_id BLOB, edition_id BLOB, entry_id BLOB, loop INTEGER, position INTEGER, starts_at INTEGER, ends_at INTEGER, PRIMARY KEY (id));
@@ -52,6 +52,7 @@ CREATE TABLE holiday (key TEXT, name TEXT, PRIMARY KEY (key));
 CREATE TABLE holiday_date (key TEXT, day TEXT, PRIMARY KEY (key, day));
 CREATE TABLE holiday_color (key TEXT, position INTEGER, color TEXT, PRIMARY KEY (key, position));
 CREATE TABLE replica_meta (schema INTEGER, version INTEGER, household_id BLOB);
+CREATE TABLE account_visible (profile_id BLOB, account_id BLOB, PRIMARY KEY (profile_id, account_id));
 CREATE VIEW item_file AS
   SELECT e.item_id, ef.edition_id, ef.media_file_id FROM edition e JOIN edition_file ef ON ef.edition_id = e.id
 /* item_file(item_id,edition_id,media_file_id) */;

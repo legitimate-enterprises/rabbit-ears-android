@@ -51,8 +51,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param lastPlayedAt When playback last started with this playlistId.
  * @param posterUrl Server-relative URL of artItemId's poster, as that item's posterUrl, served by getArtwork; it changes exactly when the image does. Absent when there is none.
  * @param imageUrl Server-relative URL of the custom image the owner set, served by getPlaylistImage with the device token like artwork; it changes whenever the image does. Absent while none is set, and while getPlaylistImage would not find it; the client then shows artItemId's poster.
- * @param createdBy The profile that created it; absent when none did, as for what the server made, or when that profile is gone.
- * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone.
+ * @param createdBy The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
+ * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
  */
 @Serializable
 
@@ -116,11 +116,11 @@ data class Playlist (
     @SerialName(value = "imageUrl")
     val imageUrl: kotlin.String? = null,
 
-    /* The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+    /* The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
     @SerialName(value = "createdBy")
     val createdBy: kotlin.String? = null,
 
-    /* The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+    /* The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
     @SerialName(value = "modifiedBy")
     val modifiedBy: kotlin.String? = null
 

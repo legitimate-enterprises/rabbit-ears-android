@@ -61,8 +61,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param album
  * @param song
  * @param collection
- * @param createdBy The profile that created it; absent when none did, as for what the server made, or when that profile is gone.
- * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone.
+ * @param createdBy The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
+ * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
  */
 @Serializable
 
@@ -136,11 +136,11 @@ data class PlaylistEntry (
     @SerialName(value = "collection")
     val collection: Collection? = null,
 
-    /* The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+    /* The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
     @SerialName(value = "createdBy")
     val createdBy: kotlin.String? = null,
 
-    /* The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+    /* The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
     @SerialName(value = "modifiedBy")
     val modifiedBy: kotlin.String? = null
 

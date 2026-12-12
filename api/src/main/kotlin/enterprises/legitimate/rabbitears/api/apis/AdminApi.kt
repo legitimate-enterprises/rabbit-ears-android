@@ -2046,7 +2046,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * DELETE /households/{householdId}/members/{accountId}
-     * Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who&#39;s watching, and an adult&#39;s own devices there sign out. A kid leaving the household its &#x60;householdId&#x60; names gets another it is in as that; an adult leaving their own household is left without one. A profile&#39;s only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404.
+     * Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who&#39;s watching, and an adult&#39;s own devices there sign out. A kid leaving the household its &#x60;householdId&#x60; names gets another it is in as that; an adult leaving their own household is left without one. Playlist shares end that only the household allowed (see createPlaylistShare). A profile&#39;s only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404.
      * 
      * @param householdId 
      * @param accountId 
@@ -2078,7 +2078,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
 
     /**
      * DELETE /households/{householdId}/members/{accountId}
-     * Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who&#39;s watching, and an adult&#39;s own devices there sign out. A kid leaving the household its &#x60;householdId&#x60; names gets another it is in as that; an adult leaving their own household is left without one. A profile&#39;s only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404.
+     * Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who&#39;s watching, and an adult&#39;s own devices there sign out. A kid leaving the household its &#x60;householdId&#x60; names gets another it is in as that; an adult leaving their own household is left without one. Playlist shares end that only the household allowed (see createPlaylistShare). A profile&#39;s only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404.
      * 
      * @param householdId 
      * @param accountId 
