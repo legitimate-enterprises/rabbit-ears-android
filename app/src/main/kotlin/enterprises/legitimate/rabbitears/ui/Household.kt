@@ -62,6 +62,7 @@ internal fun HouseholdPage() {
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
     var error by remember { mutableStateOf<String?>(null) }
+    var sharing by remember { mutableStateOf(false) }
     val members = app.householdMembers
     val owns = !app.visiting
     FriendsLoad(model)
@@ -97,6 +98,8 @@ internal fun HouseholdPage() {
                 scope.launch { model.withdrawOffer(offer) }
             }
         }
+        if (model.offerable.isNotEmpty())
+            Pill("Share a Profile…", { sharing = true }, enabled = !app.offline)
         app.householdWebUrl?.let { url ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Manage your household ", color = Palette.secondary)
@@ -120,6 +123,7 @@ internal fun HouseholdPage() {
             }
         }
     }
+    if (sharing) ShareProfile(model) { sharing = false }
 }
 
 /** The name, and a Save live once [online] and the name, trimmed, is another and not blank. */

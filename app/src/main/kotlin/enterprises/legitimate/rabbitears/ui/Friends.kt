@@ -98,8 +98,6 @@ fun Friends() {
     val model = nav.friends
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
-    var sharing by remember { mutableStateOf(false) }
-    var more by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<FriendCard?>(null) }
     var showSent by remember { mutableStateOf(false) }
     FriendsLoad(model)
@@ -113,18 +111,6 @@ fun Friends() {
                     style = MaterialTheme.typography.headlineMedium,
                 )
                 Pill("Add Friend", { adding = true }, primary = true)
-                if (model.offerable.isNotEmpty())
-                    Box {
-                        IconButton({ more = true }) {
-                            Icon(painterResource(R.drawable.ic_more), "More for Friends")
-                        }
-                        DropdownMenu(more, { more = false }) {
-                            MenuAction("Share a Profile…") {
-                                more = false
-                                sharing = true
-                            }
-                        }
-                    }
             }
         }
         model.notice?.let { item { Text(it, color = Palette.secondary) } }
@@ -170,7 +156,6 @@ fun Friends() {
         }
     }
     if (adding) AddFriend(model) { adding = false }
-    if (sharing) ShareProfile(model) { sharing = false }
     removing?.let { friend ->
         AlertDialog(
             { removing = null },
@@ -321,7 +306,7 @@ private fun AddFriend(model: FriendsModel, close: () -> Unit) =
 
 /** Asks for a profile of the household and an email, and offers it as [AddFriend] asks. */
 @Composable
-private fun ShareProfile(model: FriendsModel, close: () -> Unit) {
+internal fun ShareProfile(model: FriendsModel, close: () -> Unit) {
     var picked by remember { mutableStateOf(model.offerable.singleOrNull()) }
     val name = picked?.name
     EmailSheet(
