@@ -86,6 +86,7 @@ class PlaylistSharesTest {
             )
             db.share(3, 4, "write")
             db.share(3, 9, "read")
+            db.visible(1, 4, 9)
         }
 
     private fun profile(id: Int) = model.profiles.single { it.profileId == uid(id) }
@@ -136,6 +137,30 @@ class PlaylistSharesTest {
         assertEquals(
             listOf("GET /profiles/$me/share-households"),
             synced.server.calls.map { it.route }.distinct(),
+        )
+    }
+
+    @Test
+    fun noShareShowsWithWhomTheProfileCannotSeeOrWhoseAccountIsGone() = runBlocking {
+        shared()
+        synced.replica.write { db ->
+            db.execute(
+                "INSERT INTO household(id, name, created_at) VALUES (?, 'Elsewhere', 0)",
+                idBytes(5),
+            )
+            db.householdShare(3, 5, "read")
+            db.card(6, "Unseen", household = 5)
+            db.share(3, 6, "read")
+            db.visible(1, 7)
+            db.share(3, 7, "read")
+        }
+        answer(households = listOf(household(2, "Cabin"), household(5, "Elsewhere")))
+        model.load()
+        assertEquals(listOf(4, 9).map(::uid), model.profiles.map { it.profileId })
+        assertEquals(
+            "no one the profile sees is in Elsewhere",
+            listOf(PlaylistShareAccess.write, null),
+            model.households.map(model::access),
         )
     }
 

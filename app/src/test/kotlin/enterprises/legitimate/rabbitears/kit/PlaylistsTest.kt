@@ -38,6 +38,8 @@ class PlaylistsTest {
             db.account(2, "Kit", kind = "kid", movies = "PG")
             db.card(1, "Avery", household = 7)
             db.card(9, "Ann")
+            db.visible(1, 2, 9)
+            db.visible(2, 1, 9)
             db.playlist(3, "Sunday drive", kind = "music", played = 1_800_000_000_000)
             db.playlist(4, "Movie night")
             db.playlist(5, "Theirs", owner = 9)
@@ -100,6 +102,21 @@ class PlaylistsTest {
         assertTrue(ours.isEditable)
         assertFalse(ours.isOwned)
         assertEquals(listOf(uid(6)), model.editable(PlaylistKind.tv).map { it.id })
+    }
+
+    @Test
+    fun anOwnerNotVisibleToTheProfileOrWhoseAccountIsGoneGoesUnnamed() = runBlocking {
+        synced.replica.write { db ->
+            db.card(10, "Unseen")
+            db.playlist(11, "Hers", owner = 10)
+            db.share(11, 1, "read")
+            db.visible(1, 12)
+            db.playlist(12, "Orphan", owner = 12)
+            db.share(12, 1, "read")
+        }
+        model.load()
+        val owners = listOf("Hers", "Orphan").map { n -> model.playlists.single { it.name == n } }
+        assertEquals(listOf(null, null), owners.map { it.ownerName })
     }
 
     @Test

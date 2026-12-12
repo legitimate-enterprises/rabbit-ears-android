@@ -152,6 +152,7 @@ class OfflineWritesTest {
             db.friend(11, "Cy")
             db.friendship(10, 1)
             db.friendship(1, 11)
+            db.visible(1, 10, 11)
         }
         val session = app.sync!!
         val model =

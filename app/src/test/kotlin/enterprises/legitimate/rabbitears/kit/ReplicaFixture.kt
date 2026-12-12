@@ -318,6 +318,15 @@ fun SQLiteConnection.account(
         hidingKids,
     )
 
+/** Ships the account_visible pair of [profile] and each of [accounts]. */
+fun SQLiteConnection.visible(profile: Int, vararg accounts: Int) {
+    for (account in accounts) execute(
+        "INSERT INTO account_visible(profile_id, account_id) VALUES (?, ?)",
+        idBytes(profile),
+        idBytes(account),
+    )
+}
+
 /**
  * TMDB's `/<poster>.jpg` and `/<backdrop>.jpg` as an item's art, which `profile_art` names as
  * [address] of each, the backdrop in the w1280 store.
