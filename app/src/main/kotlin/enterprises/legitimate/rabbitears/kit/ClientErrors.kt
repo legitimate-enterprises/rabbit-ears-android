@@ -41,6 +41,11 @@ class ClientErrors(
     val entries: List<ClientError>
         get() = queue.entries
 
+    /** The last [RECENT] errors taken since launch, newest last, kept in memory only. */
+    @Volatile
+    var recent: List<ClientError> = emptyList()
+        private set
+
     /** Takes one error as written, the server's minimum length aside. */
     @Synchronized
     fun report(context: String, message: String, detail: String? = null) {
@@ -53,10 +58,29 @@ class ClientErrors(
                 detail = detail?.ifEmpty { null },
             )
         write(Queue(queue.entries + entry))
+        recent = (recent + entry).takeLast(RECENT)
     }
 
     fun report(error: Throwable, context: String = where(error)) =
         report(context, describe(error), error.stackTraceToString())
+
+    /**
+     * Sends [text] as a Troubleshooting report at once, past the queue, so the caller learns what
+     * the server answers, its rate limit's included.
+     */
+    suspend fun sendReport(api: Api, text: String) {
+        // shortcut: sent without level=troubleshooting until the app adopts API 0.49.0
+        val entry =
+            ClientError(
+                at = OffsetDateTime.ofInstant(Instant.ofEpochMilli(now()), ZoneOffset.UTC),
+                message = Troubleshooting.MESSAGE,
+                context = Troubleshooting.CONTEXT,
+                detail = bounded(text, Troubleshooting.DETAIL_LIMIT),
+            )
+        api.call {
+            system.reportClientErrors(ClientErrorBatch(appVersion, osVersion, listOf(entry)))
+        }
+    }
 
     /** Sends what is queued on [scope], so the caller never waits on it. */
     fun send(api: Api) {
@@ -95,7 +119,11 @@ class ClientErrors(
     }
 
     /** Forgets everything, as the signed-in device goes. */
-    @Synchronized fun clear() = write(Queue())
+    @Synchronized
+    fun clear() {
+        write(Queue())
+        recent = emptyList()
+    }
 
     /**
      * Queues what nothing caught, then hands it to the handler already set, so the crash proceeds;
@@ -134,6 +162,9 @@ class ClientErrors(
 
         /** The most entries the server takes in one batch. */
         const val BATCH = 25
+
+        /** How many of the errors this device took Troubleshooting lists. */
+        const val RECENT = 10
 
         private val json = Serializer.kotlinxSerializationJson
 

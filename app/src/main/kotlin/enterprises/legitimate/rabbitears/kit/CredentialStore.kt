@@ -45,6 +45,9 @@ interface CredentialStore {
     fun allowPlainHttp(server: String)
 
     fun forgetPlainHttp(server: String)
+
+    /** Forgets everything kept: the session, the server and every choice. */
+    fun clear()
 }
 
 /**

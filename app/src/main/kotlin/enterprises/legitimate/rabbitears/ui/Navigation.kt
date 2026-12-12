@@ -93,6 +93,9 @@ sealed interface Route {
     /** Preferences' What's new. */
     data object WhatsNew : Route
 
+    /** Preferences' Troubleshooting. */
+    data object Troubleshooting : Route
+
     /** Tuned in to a movies or TV station; a music station plays in the music player. */
     data class Tune(val station: enterprises.legitimate.rabbitears.api.models.StationV3) : Route
 

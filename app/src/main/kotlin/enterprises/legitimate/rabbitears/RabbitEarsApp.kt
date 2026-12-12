@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import enterprises.legitimate.rabbitears.api.models.Me
 import enterprises.legitimate.rabbitears.kit.Api
 import enterprises.legitimate.rabbitears.kit.AppModel
@@ -45,7 +46,7 @@ class RabbitEarsApp : Application() {
     private val credentials by lazy { KeystoreCredentialStore(this) }
 
     private val downloadsDir by lazy { File(filesDir, "downloads") }
-    private val httpDir by lazy { File(cacheDir, "http") }
+    val httpDir by lazy { File(cacheDir, "http") }
 
     /** This device's downloads, in the app's own files, which no backup takes. */
     val downloads: Downloads by lazy {
@@ -53,14 +54,16 @@ class RabbitEarsApp : Application() {
             DownloadStore(downloadsDir, ::freeBytes),
             HttpTransfer { downloadApi()?.http ?: Api.shared },
             WorkDownloadScheduler(this) { downloads.store },
-            { api ->
-                Snapshot.snapshot(capabilities.facts(), api.endpoint, QualityChoice.Original)
-            },
+            ::capabilitySnapshot,
         )
     }
 
+    /** What this device plays, as the server hears it for a download. */
+    fun capabilitySnapshot(api: Api) =
+        Snapshot.snapshot(capabilities.facts(), api.endpoint, QualityChoice.Original)
+
     /** Bytes physically free; other apps' cache is the system's to clear, not counted as room. */
-    @Suppress("UsableSpace") private fun freeBytes(): Long = filesDir.usableSpace
+    @Suppress("UsableSpace") fun freeBytes(): Long = filesDir.usableSpace
 
     /** The music player of the adult browsing, if any. */
     var music by mutableStateOf<MusicPlayer?>(null)
@@ -97,6 +100,7 @@ class RabbitEarsApp : Application() {
                 replicaDirectory = File(noBackupFilesDir, "Replica"),
                 launching = LaunchProgress(log = { Log.i("Launch", it) }),
                 browser = LanBrowser(this),
+                forgetChoices = { getSharedPreferences("browse", MODE_PRIVATE).edit { clear() } },
             )
         // Back on a network, a sync waiting out a failure tries again at once.
         getSystemService(ConnectivityManager::class.java)

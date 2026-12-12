@@ -39,4 +39,19 @@ class MemoryCredentialStore : CredentialStore {
     override fun forgetPlainHttp(server: String) {
         plain -= server
     }
+
+    override fun clear() {
+        server = null
+        serverAddress = null
+        serverId = null
+        serverPin = null
+        serverName = null
+        serverZone = null
+        serverPublicUrl = null
+        token = null
+        dataSchema = null
+        memories.clear()
+        kinds.clear()
+        plain.clear()
+    }
 }

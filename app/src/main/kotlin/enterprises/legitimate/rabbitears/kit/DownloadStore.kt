@@ -146,7 +146,7 @@ class DownloadStore(
     private fun read(): DownloadState = runCatching {
         json.decodeFromString(DownloadState.serializer(), stateFile.readText())
     }
-        .getOrDefault(DownloadState(device = DeviceDownloadSettings(keepsWatched = true)))
+        .getOrDefault(DownloadState(device = FRESH_DEVICE))
         .let { s ->
             s.copy(
                 titles =
@@ -333,15 +333,22 @@ class DownloadStore(
     }
 
     /**
-     * Deletes everything, as on sign-out or a revoked device. The files go on the writer, after the
-     * emptied state is on disk, so nothing may bring the old state back once they are gone.
+     * Deletes everything, as on sign-out or a revoked device; the device's settings stay unless
+     * [settings] resets them too. The files go on the writer, after the emptied state is on disk,
+     * so nothing may bring the old state back once they are gone.
      */
-    fun wipe() {
-        update { DownloadState(device = it.device) }
+    fun wipe(settings: Boolean = false) {
+        update { DownloadState(device = if (settings) FRESH_DEVICE else it.device) }
         writer.execute {
             dir.listFiles()?.filter { it.isDirectory }?.forEach { it.deleteRecursively() }
         }
     }
+
+    /**
+     * Deletes every download, as removing each request would, keeping what each profile and the
+     * device chose and the household as last read.
+     */
+    fun removeAll() = update { it.copy(requests = emptyList()) }
 
     /** Deletes what one profile keeps, as when the server no longer knows it. */
     fun wipe(profileId: String) = update { s ->
@@ -529,6 +536,9 @@ class DownloadStore(
     }
 
     companion object {
+        /** A device that chose nothing, which keeps watched downloads. */
+        private val FRESH_DEVICE = DeviceDownloadSettings(keepsWatched = true)
+
         /** What a download leaves free on the disk, for the system and the phone's other uses. */
         const val RESERVE_BYTES = 2L * 1024 * 1024 * 1024
         const val BIG_COUNT = 50

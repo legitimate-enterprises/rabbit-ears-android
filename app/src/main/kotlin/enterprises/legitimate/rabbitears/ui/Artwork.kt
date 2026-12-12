@@ -57,6 +57,12 @@ class ArtworkStore(
 
     private val missing = ConcurrentHashMap.newKeySet<String>()
 
+    /** Forgets every image held in memory and every miss, so each is fetched again. */
+    fun clear() {
+        cache.evictAll()
+        missing.clear()
+    }
+
     /** The image if it is in memory now, so a tile that has it needs no placeholder or fade. */
     fun peek(path: String): ImageBitmap? = cache.get(path)
 

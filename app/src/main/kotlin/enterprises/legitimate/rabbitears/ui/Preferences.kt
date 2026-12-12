@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -91,6 +92,16 @@ enum class AccountRow(val title: String) {
             listOfNotNull(Password, if (visiting) Leave else Pin, Admin.takeIf { admin }, Delete)
 
         fun summary(rows: List<AccountRow>) = rows.joinToString(", ") { it.title }
+    }
+}
+
+/** The rows after the sections, in the order the list shows them; a kid has none. */
+enum class FooterRow(val title: String) {
+    WhatsNew("What’s new"),
+    Troubleshooting("Troubleshooting");
+
+    companion object {
+        fun shown(kid: Boolean) = if (kid) emptyList() else entries
     }
 }
 
@@ -224,14 +235,24 @@ private fun Sections() {
                 }
             }
         }
-        if (!app.isKid)
-            Column {
-                LinkRow(
-                    "What’s new",
-                    null,
-                    { Text(BuildConfig.VERSION_NAME, color = Palette.secondary) },
-                ) {
-                    nav.open(Route.WhatsNew)
+        FooterRow.shown(app.isKid)
+            .takeIf { it.isNotEmpty() }
+            ?.let { rows ->
+                Column {
+                    rows.forEach { row ->
+                        when (row) {
+                            FooterRow.WhatsNew ->
+                                LinkRow(
+                                    row.title,
+                                    null,
+                                    { Text(BuildConfig.VERSION_NAME, color = Palette.secondary) },
+                                ) {
+                                    nav.open(Route.WhatsNew)
+                                }
+                            FooterRow.Troubleshooting ->
+                                LinkRow(row.title, null) { nav.open(Route.Troubleshooting) }
+                        }
+                    }
                 }
             }
     }
@@ -269,12 +290,14 @@ internal fun LinkRow(
     title: String,
     detail: String?,
     trailing: @Composable RowScope.() -> Unit = {},
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 72.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.5f)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),

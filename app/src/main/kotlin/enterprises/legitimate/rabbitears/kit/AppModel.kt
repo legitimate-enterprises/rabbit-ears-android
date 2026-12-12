@@ -21,10 +21,12 @@ import enterprises.legitimate.rabbitears.api.models.UnlockRequest
 import java.io.File
 import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 /** The signed-in state of this device: which server, which household, which profile is watching. */
@@ -40,6 +42,8 @@ class AppModel(
     val launching: LaunchProgress = LaunchProgress(),
     /** Browses the local network for a server that moved; none rediscovers without it. */
     private val browser: Browser? = null,
+    /** Forgets the device-local choices this model does not keep, on [Clearing.Reset]. */
+    private val forgetChoices: () -> Unit = {},
 ) {
     init {
         route()
@@ -262,6 +266,10 @@ class AppModel(
         store.serverPublicUrl = public
     }
 
+    /** The server's version, as its last health answer in this launch said; none before one. */
+    var serverVersion by mutableStateOf<String?>(null)
+        private set
+
     /** The server's address from outside its network, as it last reported it. */
     val serverPublicUrl: String?
         get() = store.serverPublicUrl
@@ -278,7 +286,10 @@ class AppModel(
     /** Best effort: a server out of reach keeps the name and zone last stored. */
     private suspend fun refreshName(api: Api) {
         runCatching { api.call { system.getHealth() } }
-            .onSuccess { nameServer(it.serverName, it.timeZone, it.publicUrl?.toString()) }
+            .onSuccess {
+                nameServer(it.serverName, it.timeZone, it.publicUrl?.toString())
+                serverVersion = it.version
+            }
     }
 
     /** Held while [restore] runs, which the activity and Android Auto may each start. */
@@ -843,44 +854,129 @@ class AppModel(
         me.profiles.firstOrNull { it.id == id } ?: me.account.takeIf { it.id == id }
     }
 
-    /** Signs out here at once; telling the server waits on a server that may not answer. */
-    suspend fun signOut() {
+    /**
+     * Signs out here at once; telling the server waits on a server that may not answer. With
+     * [reset], unsent changes are dropped unsent, nothing this device kept stays, the server is
+     * told only when it was reachable, and the app returns to its first run.
+     */
+    suspend fun signOut(reset: Boolean = false) {
         val signedIn = api
+        val reachable = !offline
         store.token = null
-        downloads?.wipe()
+        downloads?.wipe(settings = reset)
         ClientErrors.shared?.clear()
         offline = false
         me = null
         activeProfile = null
         api = null
         phase = Phase.SignedOut
-        end(wipe = true)
-        runCatching { signedIn?.call { auth.signOut() } }
+        end(wipe = true, flush = !reset)
+        if (reset) {
+            store.clear()
+            route()
+            forgetChoices()
+            checked = null
+            profileMemory = ProfileMemory()
+            pinFor = null
+            link = null
+            http.cache?.let { runCatching { it.evictAll() } }
+            serverName = null
+            serverVersion = null
+        }
+        if (!reset || reachable) runCatching { signedIn?.call { auth.signOut() } }
+    }
+
+    /** The changes made here that the server has not taken yet. */
+    suspend fun unsentChanges(): Int {
+        val replica = sync?.replica?.takeIf { !it.isEmpty } ?: return 0
+        return runCatching {
+                replica.read { db ->
+                    db.rows(ActionQueue.CHANGES_QUEUED) { it.getLong(0).toInt() }.single()
+                }
+            }
+            .getOrDefault(0)
+    }
+
+    /**
+     * Removes what this device keeps from the server, as [clearing] says, and loads it again: the
+     * replica, with the changes still unsent, goes at once, and so do the HTTP cache and, for
+     * [Clearing.All], every download, while the sign-in, the profile and the choices stay. The
+     * splash shows while the snapshot comes; the server is asked for Me again, and a profile it no
+     * longer has chosen goes to Who's watching. [Clearing.Reset] signs out instead.
+     *
+     * @throws AppError.Unreachable while offline, since what goes could not come back.
+     */
+    suspend fun clear(clearing: Clearing) {
+        if (clearing == Clearing.Reset) return withContext(NonCancellable) { signOut(reset = true) }
+        val api = signedIn()
+        val profile = activeProfile ?: throw AppError.SignedOut
+        if (offline) throw AppError.Unreachable
+        val endpoint = store.server?.let(ServerEndpoint::parse) ?: throw AppError.SignedOut
+        val token = store.token ?: throw AppError.SignedOut
+        // The screens end with the splash, so nothing the caller's scope runs may end this halfway.
+        withContext(NonCancellable) {
+            launching.start(listOf(LaunchStage.Updating, LaunchStage.Loading, LaunchStage.Home))
+            phase = Phase.Starting
+            http.cache?.let { runCatching { it.evictAll() } }
+            if (clearing == Clearing.All) downloads?.removeAll()
+            connect(endpoint, token, fresh = true, flush = false, refreshed = true)
+            val fresh =
+                try {
+                    api.call { auth.getMe() }
+                } catch (e: Exception) {
+                    if (ApiError.from(e)?.code == "unauthorized") {
+                        forget()
+                        me = null
+                        activeProfile = null
+                        this@AppModel.api = null
+                        phase = Phase.SignedOut
+                    } else phase = Phase.Unreachable
+                    return@withContext
+                }
+            val active =
+                fresh.profiles.firstOrNull {
+                    it.id == profile.id && !it.pending && it.revokedAt == null
+                }
+            if (active == null || fresh.activeProfileId != profile.id || fresh.locked == true)
+                return@withContext enter(api, fresh)
+            me = fresh.also(::heard)
+            activeProfile = active
+            phase = Phase.Browsing
+        }
     }
 
     /**
      * Opens the sync of a session. A [fresh] sign-in, as to another server or household, starts
      * from no replica.
      */
-    private suspend fun connect(endpoint: ServerEndpoint, token: String, fresh: Boolean) {
+    private suspend fun connect(
+        endpoint: ServerEndpoint,
+        token: String,
+        fresh: Boolean,
+        /** Whether unsent changes get their last chance to reach the server first. */
+        flush: Boolean = true,
+        /** Whether the replica goes on purpose, for the splash to say it updates. */
+        refreshed: Boolean = false,
+    ) {
         val directory = replicaDirectory ?: return
         turnover.withLock {
-            ending(wipe = fresh)
+            ending(wipe = fresh, flush = flush)
             if (fresh) Replica(directory).wipe()
             sync =
-                SyncSession.open(directory, endpoint, token, http, live, ::signOut).also {
-                    it.replica.profile = activeProfile?.id
-                }
+                SyncSession.open(directory, endpoint, token, http, live, { signOut() }, refreshed)
+                    .also { it.replica.profile = activeProfile?.id }
         }
     }
 
-    private suspend fun end(wipe: Boolean) = turnover.withLock { ending(wipe) }
+    private suspend fun end(wipe: Boolean, flush: Boolean = true) = turnover.withLock {
+        ending(wipe, flush)
+    }
 
     /** Under [turnover]. */
-    private suspend fun ending(wipe: Boolean) {
+    private suspend fun ending(wipe: Boolean, flush: Boolean = true) {
         val ending = sync ?: return
         sync = null
-        ending.end(wipe)
+        ending.end(wipe, flush)
     }
 
     fun rememberProfiles(memory: ProfileMemory) {

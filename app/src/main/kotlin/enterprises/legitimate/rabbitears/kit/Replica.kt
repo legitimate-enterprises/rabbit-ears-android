@@ -291,6 +291,33 @@ class Replica(val directory: File) {
         }
     }
 
+    /**
+     * What the replica holds: its sync schema and version, none while empty, and the directory's
+     * bytes.
+     */
+    data class Stats(val schema: Long?, val version: Long?, val bytes: Long)
+
+    suspend fun stats(): Stats =
+        withContext(Dispatchers.IO) {
+            val bytes = directory.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+            val held =
+                if (isEmpty) null
+                else
+                    runCatching {
+                        read { db ->
+                            db.rows(
+                                    "SELECT schema, COALESCE((SELECT version FROM sync_state), " +
+                                        "version) FROM replica_meta",
+                                ) {
+                                    it.getLong(0) to it.getLong(1)
+                                }
+                                .firstOrNull()
+                        }
+                    }
+                        .getOrNull()
+            Stats(held?.first, held?.second, bytes)
+        }
+
     /** Signed out, or on another server: the replica and the unsent actions go. */
     suspend fun wipe() {
         close()

@@ -27,7 +27,10 @@ private constructor(
     val queue: ActionQueue,
     val engine: SyncEngine,
     private val live: LiveFeed,
-    /** The replica this build could not read was dropped, so the next snapshot updates it. */
+    /**
+     * The replica was dropped, because this build could not read it or on purpose, so the next
+     * snapshot updates it.
+     */
     val outdated: Boolean,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -77,11 +80,12 @@ private constructor(
 
     /**
      * Stops syncing and closes the replica, keeping its files for the next session. [wipe], for a
-     * replica no longer this device's, first gives the queue [LAST_FLUSH] to reach the server, then
-     * deletes the replica and whatever is still unsent. The queue's work ends before it returns,
-     * waited for [LAST_FLUSH] at most.
+     * replica no longer this device's, first gives the queue [LAST_FLUSH] to reach the server,
+     * unless [flush] is false and what is unsent is dropped unsent, then deletes the replica and
+     * whatever is still unsent. The queue's work ends before it returns, waited for [LAST_FLUSH] at
+     * most.
      */
-    suspend fun end(wipe: Boolean) {
+    suspend fun end(wipe: Boolean, flush: Boolean = true) {
         scope.cancel()
         // A snapshot adopted after the wipe would write the replica back.
         engine.stop()
@@ -89,7 +93,7 @@ private constructor(
         // then meets the closed replica, which takes no write.
         val stopped =
             withTimeoutOrNull(LAST_FLUSH) {
-                if (wipe && !replica.isEmpty) queue.flush()
+                if (wipe && flush && !replica.isEmpty) queue.flush()
                 queue.stop().join()
             }
         if (stopped == null) queue.stop()
@@ -137,6 +141,8 @@ private constructor(
             http: OkHttpClient,
             live: LiveFeed,
             signOut: suspend () -> Unit,
+            /** Whether the replica was just removed on purpose, which counts as [outdated]. */
+            refreshed: Boolean = false,
         ): SyncSession {
             val replica = Replica(directory)
             // One that does not open stays empty, and every read finds nothing until a snapshot.
@@ -148,7 +154,7 @@ private constructor(
                     "The replica failed to open.",
                     unopened,
                 )
-            val outdated = replica.dropOutdated()
+            val outdated = replica.dropOutdated() || refreshed
             val api = Api(endpoint, token, http)
             // The engine the queue wakes after a flush, set once both exist.
             var woken: SyncEngine? = null

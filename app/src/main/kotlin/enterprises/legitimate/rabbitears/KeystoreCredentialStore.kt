@@ -90,6 +90,8 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
 
     override fun forgetPlainHttp(server: String) = prefs.edit { remove("plainHttp:$server") }
 
+    override fun clear() = prefs.edit { clear() }
+
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (store.getKey(ALIAS, null) as? SecretKey)?.let {

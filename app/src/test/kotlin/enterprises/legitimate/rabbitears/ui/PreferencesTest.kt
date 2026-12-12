@@ -26,6 +26,16 @@ class PreferencesTest {
     }
 
     @Test
+    fun whatsNewIsFollowedByTroubleshootingAndAKidSeesNeither() {
+        assertEquals(
+            listOf(FooterRow.WhatsNew, FooterRow.Troubleshooting),
+            FooterRow.shown(kid = false),
+        )
+        assertEquals(emptyList<FooterRow>(), FooterRow.shown(kid = true))
+        assertEquals("Troubleshooting", FooterRow.Troubleshooting.title)
+    }
+
+    @Test
     fun aKidSeesPlaybackAlone() {
         assertEquals(listOf(Playback), PreferenceSection.shown(downloads = true, kid = true))
         assertEquals(listOf(Playback), PreferenceSection.shown(downloads = false, kid = true))

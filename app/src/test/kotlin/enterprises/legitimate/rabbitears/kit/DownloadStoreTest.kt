@@ -439,4 +439,32 @@ class DownloadStoreTest {
         assertEquals(40L, resumed.receivedBytes)
         assertEquals("1", again.next()?.itemId)
     }
+
+    @Test
+    fun removingAllDownloadsKeepsWhatEachProfileAndTheDeviceChose() {
+        store.put("1", item("1"), "A", q, listOf(title("1")))
+        store.put("2", item("2"), "B", q, listOf(title("2")))
+        fetched("1")
+        store.setSettings("1", ProfileDownloadSettings(dontAskBig = true))
+        store.setDevice(DeviceDownloadSettings(wifiOnly = false, keepsWatched = false))
+        store.setMe("{}")
+        store.removeAll()
+        store.flush()
+        assertTrue(store.state.requests.isEmpty())
+        assertTrue(store.state.titles.isEmpty())
+        assertFalse(store.media("1.m4a").exists())
+        assertTrue(store.settings("1").dontAskBig)
+        assertFalse(store.device.wifiOnly)
+        assertEquals("{}", store.state.me)
+    }
+
+    @Test
+    fun wipingWithSettingsAlsoResetsWhatWasChosen() {
+        store.put("1", item("1"), "A", q, listOf(title("1")))
+        store.setSettings("1", ProfileDownloadSettings(dontAskBig = true))
+        store.setDevice(DeviceDownloadSettings(wifiOnly = false, keepsWatched = false))
+        store.wipe(settings = true)
+        assertFalse(store.settings("1").dontAskBig)
+        assertEquals(DeviceDownloadSettings(wifiOnly = true, keepsWatched = true), store.device)
+    }
 }

@@ -56,6 +56,20 @@ class SyncEngine(
     var unsupported = false
         private set
 
+    /** The server's ranges from the last answer to a read of changes, none before one. */
+    @Volatile
+    var ranges: SyncRanges? = null
+        private set
+
+    /** When the last pass caught up, as epoch milliseconds; none before one has. */
+    @Volatile
+    var lastSyncMs: Long? = null
+        private set
+
+    /** Whether a pass is running now. */
+    val syncing: Boolean
+        get() = synchronized(this) { pass != null }
+
     /** A pass outlives the call that started it, for every call that joined it. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pass: Deferred<Unit>? = null
@@ -138,7 +152,10 @@ class SyncEngine(
     private suspend fun run() {
         while (!unsupported) {
             flush()
-            if (pull()) return
+            if (pull()) {
+                lastSyncMs = System.currentTimeMillis()
+                return
+            }
         }
     }
 
@@ -149,6 +166,7 @@ class SyncEngine(
             val page = api.call {
                 sync.getSyncChanges(held.schema.toInt(), held.version, held.cursor, limit = null)
             }
+            ranges = page.ranges
             if (page.mode == SyncChanges.Mode.unsupported || !supports(page.ranges, held.schema)) {
                 unsupported = true
                 return true
