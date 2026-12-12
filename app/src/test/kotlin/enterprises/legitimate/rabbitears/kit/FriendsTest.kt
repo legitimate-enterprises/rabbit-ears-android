@@ -107,12 +107,17 @@ class FriendsTest {
             db.friend(16, "Fay")
             db.friend(17, "Gus")
             db.friend(18, "Hal")
+            db.friend(19, "Unseen")
+            db.visible(1, 10, 11, 12, 13, 14, 15, 16, 17, 99)
+            db.visible(3, 18)
             // Stored either way round.
             db.friendship(1, 10)
             db.friendship(11, 1)
             db.friendship(1, 12)
             db.friendship(13, 1)
             db.friendship(3, 18)
+            db.friendship(1, 19)
+            db.friendship(99, 1)
             db.execute("INSERT INTO friend_card VALUES (?, 'zed@example.test')", idBytes(10))
             db.requestIn(40, from = 14, to = 1, created = "2026-02-01T00:00:00Z")
             db.requestIn(41, from = 16, to = 1, created = "2026-03-01T00:00:00Z")
@@ -128,6 +133,7 @@ class FriendsTest {
             )
             db.requestIn(46, from = 18, to = 3, created = "2026-03-05T00:00:00Z")
             db.requestIn(47, from = 99, to = 1, created = "2026-03-06T00:00:00Z")
+            db.requestIn(48, from = 19, to = 1, created = "2026-03-07T00:00:00Z")
             db.decline(44, by = 1)
             db.decline(46, by = 3)
             db.requestOut(50, 1, "pat@example.test", created = "2026-02-01T00:00:00Z")
@@ -197,6 +203,13 @@ class FriendsTest {
         assertEquals(listOf("Bea", "zed"), model.friends.map { it.name })
         assertEquals("#2E6B5B", model.friends.last().color)
         assertEquals(ProfileColors.PALETTE[11 % 8], model.friends.first().color)
+    }
+
+    @Test
+    fun noOneShowsWhoIsNotVisibleToTheProfileOrWhoseAccountIsGone() {
+        val hidden = listOf(19, 99).map(::uid)
+        assertTrue(model.friends.none { it.id in hidden })
+        assertTrue(model.received.none { it.fromProfileId in hidden })
     }
 
     @Test

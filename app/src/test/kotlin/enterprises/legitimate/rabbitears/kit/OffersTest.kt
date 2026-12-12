@@ -104,6 +104,11 @@ class OffersTest {
             db.offeredCard(20, "Kit")
             db.offeredCard(21, "Lou")
             db.offeredCard(22, "Revoked", revoked = true)
+            db.offeredCard(23, "Unseen")
+            db.friend(19, "Stranger")
+            db.account(24, "Unseen kid", kind = "kid")
+            db.visible(1, 2, 3, 10, 11, 20, 21, 22, 99)
+            db.visible(4, 10, 21)
             db.offerIn(40, profile = 20, from = 10, to = 1, created = "2026-02-01T00:00:00Z")
             db.offerIn(41, profile = 21, from = 11, to = 1, created = "2026-03-01T00:00:00Z")
             db.offerIn(42, profile = 22, from = 10, to = 1, created = "2026-03-02T00:00:00Z")
@@ -119,9 +124,12 @@ class OffersTest {
             db.offerIn(45, profile = 20, from = 10, to = 3, created = "2026-03-05T00:00:00Z")
             db.offerIn(46, profile = 20, from = 99, to = 1, created = "2026-03-06T00:00:00Z")
             db.offerIn(47, profile = 21, from = 10, to = 4, created = "2026-03-07T00:00:00Z")
+            db.offerIn(48, profile = 23, from = 10, to = 1, created = "2026-03-08T00:00:00Z")
+            db.offerIn(49, profile = 21, from = 19, to = 1, created = "2026-03-09T00:00:00Z")
             db.declineOffer(43, by = 1)
             db.offerOut(50, 2, 1, "pat@example.test", created = "2026-02-01T00:00:00Z")
             db.offerOut(51, 3, 3, "Lee@Example.test", created = "2026-04-01T00:00:00Z")
+            db.offerOut(53, 24, 1, "una@example.test", created = "2026-05-01T00:00:00Z")
             db.offerOut(
                 52,
                 2,
@@ -151,7 +159,8 @@ class OffersTest {
     @Test
     fun receivedAreTheActiveAdultsOwnLiveOffersNewestFirst() {
         assertEquals(
-            "not another member's, expired, declined, of a revoked profile or from a missing card",
+            "not another member's, expired, declined, of a revoked profile, from a missing card, " +
+                "or of or from someone not visible to the profile",
             listOf(41, 40).map(::uid),
             model.offersReceived.map { it.id },
         )
@@ -175,7 +184,11 @@ class OffersTest {
 
     @Test
     fun sentAreTheHouseholdsUnexpiredOffersNewestFirst() {
-        assertEquals(listOf(51, 50).map(::uid), model.offersSent.map { it.id })
+        assertEquals(
+            "not of a profile not visible to the profile",
+            listOf(51, 50).map(::uid),
+            model.offersSent.map { it.id },
+        )
         assertEquals(
             listOf("Lee@Example.test", "pat@example.test"),
             model.offersSent.map { it.email },
@@ -190,7 +203,11 @@ class OffersTest {
 
     @Test
     fun offerableAreKidsAndAdultsWhoseOwnHouseholdItIsJoinedNotRevokedByName() {
-        assertEquals(listOf("Avery", "Cy", "robin"), model.offerable.map { it.name })
+        assertEquals(
+            "the profile itself and those visible to it",
+            listOf("Avery", "Cy", "robin"),
+            model.offerable.map { it.name },
+        )
     }
 
     @Test
