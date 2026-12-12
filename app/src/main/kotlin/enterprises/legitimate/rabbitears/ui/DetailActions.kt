@@ -10,12 +10,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
- * A detail page's action row: [play], then the icon buttons in [icons]. A phone gives Play a line
- * of its own and centers the icons under it; a wider window sets them all on one line.
+ * A detail page's action row: [play], then the icon buttons in [icons]. [stacked] gives Play a line
+ * of its own and centers the icons under it, as a phone and an artwork column do; otherwise they
+ * all sit on one line.
  */
 @Composable
-fun DetailActions(play: (@Composable (Modifier) -> Unit)?, icons: @Composable () -> Unit) {
-    if (LocalWidth.current == WidthClass.Compact)
+fun DetailActions(
+    play: (@Composable (Modifier) -> Unit)?,
+    stacked: Boolean = LocalWidth.current == WidthClass.Compact,
+    icons: @Composable () -> Unit,
+) {
+    if (stacked)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             play?.invoke(Modifier.fillMaxWidth())
             Row(
