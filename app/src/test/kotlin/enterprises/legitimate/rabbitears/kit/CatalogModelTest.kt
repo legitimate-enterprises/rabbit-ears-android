@@ -576,7 +576,7 @@ class CatalogModelTest {
             """"fileModifiedAt":"${Json.T}","createdAt":"${Json.T}","modifiedAt":"${Json.T}","chapters":[],"tracks":[]}"""
 
     @Test
-    fun theLibrariesKeepWatchedNamesAreReadFromTheReplicaByNameWithoutMusic() = runBlocking {
+    fun theLibrariesDownloadsNamesAreReadFromTheReplicaByName() = runBlocking {
         val replica = household { db ->
             db.library(50, "tv")
             db.library(51, "music")
@@ -587,12 +587,13 @@ class CatalogModelTest {
         assertEquals(
             listOf(
                 "Movies" to LibraryKind.movies,
+                "Music" to LibraryKind.music,
                 "Tv" to LibraryKind.tv,
                 "Youtube" to LibraryKind.youtube,
             ),
-            model(replica, 1).videoLibraries().map { it.name to it.kind },
+            model(replica, 1).libraries().map { it.name to it.kind },
         )
-        assertEquals(uid(52), model(replica, 1).videoLibraries().first().id)
+        assertEquals(uid(52), model(replica, 1).libraries().first().id)
         assertTrue("no server call", server.calls.isEmpty())
     }
 

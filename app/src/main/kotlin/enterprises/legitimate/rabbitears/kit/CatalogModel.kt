@@ -282,15 +282,12 @@ class CatalogModel(
         .getOrNull()
         .orEmpty()
 
-    /** The movies, TV and YouTube libraries, as the replica holds them, by name. */
-    suspend fun videoLibraries(): List<VideoLibrary> = runCatching {
+    /** The libraries, as the replica holds them, by name. */
+    suspend fun libraries(): List<LibraryEntry> = runCatching {
         replica.read { db ->
-            db.rows(
-                    "SELECT id, name, kind FROM library WHERE kind != 'music' " +
-                        "ORDER BY name, id",
-                ) {
+            db.rows("SELECT id, name, kind FROM library ORDER BY name, id") {
                     val kind = LibraryKind.entries.firstOrNull { k -> k.value == it.getText(2) }
-                    kind?.let { k -> VideoLibrary(Uid.text(it.getBlob(0)), it.getText(1), k) }
+                    kind?.let { k -> LibraryEntry(Uid.text(it.getBlob(0)), it.getText(1), k) }
                 }
                 .filterNotNull()
         }
@@ -570,4 +567,4 @@ class CatalogModel(
     }
 }
 
-data class VideoLibrary(val id: String, val name: String, val kind: LibraryKind)
+data class LibraryEntry(val id: String, val name: String, val kind: LibraryKind)

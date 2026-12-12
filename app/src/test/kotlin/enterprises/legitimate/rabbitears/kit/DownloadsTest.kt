@@ -12,6 +12,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -585,6 +586,46 @@ class DownloadsTest {
                 .plan(api, "1", DownloadTarget(playlistId = "4"), "Mix", DownloadQuality.original)
                 .big,
         )
+    }
+
+    /**
+     * A playlist of a movie and an episode: asked for at 1080p, the episode's library is kept at
+     * 720p by default, so it is asked for again at that and taken from that answer.
+     */
+    @Test
+    fun aPlanKeepsEachTitleAtItsLibrarysQuality() = runBlocking {
+        server.respond = { request ->
+            if (!request.url.encodedPath.endsWith("/downloads/resolve")) null
+            else {
+                val body = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+                val quality = Regex(""""quality":"(\w+)"""").find(body)!!.groupValues[1]
+                val size = if (quality == "1080p") 100L else 40L
+                200 to
+                    resolution(
+                        title("1", size = size).replace("original", quality),
+                        """{"itemId":2,"kind":"episode","libraryId":"2","available":true,""" +
+                            """"watched":false,"positionMs":0,"sizeBytes":$size,"quality":"$quality"}""",
+                    )
+            }
+        }
+        val plan =
+            downloads.plan(
+                api,
+                "1",
+                DownloadTarget(playlistId = "3"),
+                "Mix",
+                DownloadQuality._1080p,
+            )
+        assertEquals(
+            listOf("1080p", "720p"),
+            server.called("POST /profiles/1/downloads/resolve").map {
+                Regex(""""quality":"(\w+)"""").find(it.body)!!.groupValues[1]
+            },
+        )
+        assertEquals(140L, plan.bytes)
+        downloads.add(plan)
+        assertEquals(DownloadQuality._1080p, store.title("1")?.quality)
+        assertEquals(DownloadQuality._720p, store.title("2")?.quality)
     }
 
     @Test

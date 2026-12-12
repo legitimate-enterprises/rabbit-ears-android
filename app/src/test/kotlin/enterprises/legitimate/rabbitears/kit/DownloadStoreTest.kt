@@ -127,7 +127,7 @@ class DownloadStoreTest {
     fun keepAfterWatchedIsPerLibraryAndAContainerLeavesWhatItRemoves() {
         val tv = "2"
         val otherTv = "3"
-        store.setSettings("1", ProfileDownloadSettings(keep = mapOf(otherTv to true)))
+        store.setSettings("1", ProfileDownloadSettings(keep = mapOf(tv to false, otherTv to true)))
         val show =
             store.put(
                 "1",
@@ -161,13 +161,27 @@ class DownloadStoreTest {
     }
 
     @Test
-    fun keepDefaultsFollowTheTitleKind() {
+    fun everyLibraryKeepsWatchedTitlesUntilTurnedOff() {
         assertTrue(store.keeps("1", "1", Kind.movie))
-        assertFalse(store.keeps("1", "1", Kind.episode))
-        assertFalse(store.keeps("1", "1", Kind.video))
+        assertTrue(store.keeps("1", "1", Kind.episode))
+        assertTrue(store.keeps("1", "1", Kind.video))
         store.setSettings("1", ProfileDownloadSettings(keep = mapOf("1" to false)))
         assertTrue("music always keeps", store.keeps("1", "1", Kind.song))
         assertFalse(store.keeps("1", "1", Kind.movie))
+        assertTrue("another library keeps", store.keeps("1", "2", Kind.episode))
+        store.flush()
+        assertTrue("a restart keeps the default", DownloadStore(dir).keeps("1", "2", Kind.episode))
+    }
+
+    @Test
+    fun aStateWrittenBeforeEveryLibraryKeptKeepsOnlyMoviesByDefault() {
+        val old = Files.createTempDirectory("downloads").toFile()
+        File(old, "state.json").writeText("""{"profiles":{"1":{"keep":{"2":true}}}}""")
+        val store = DownloadStore(old)
+        assertTrue(store.keeps("1", "1", Kind.movie))
+        assertFalse(store.keeps("1", "1", Kind.episode))
+        assertFalse(store.keeps("1", "1", Kind.video))
+        assertTrue("what was chosen stays", store.keeps("1", "2", Kind.episode))
     }
 
     @Test
@@ -181,7 +195,7 @@ class DownloadStoreTest {
 
     @Test
     fun aBigRequestIsAskedAboutUntilTheProfileSaysNotTo() {
-        store.setDevice(DeviceDownloadSettings(allowanceBytes = 1000))
+        val store = DownloadStore(dir, free = { 1000 })
         assertFalse(store.isBig("1", 50, 200))
         assertTrue(store.isBig("1", 51, 0))
         assertTrue(store.isBig("1", 1, 201))
@@ -197,23 +211,25 @@ class DownloadStoreTest {
     }
 
     @Test
-    fun pastTheAllowanceTitlesWaitForSpaceAndOneThatFitsGoesFirst() {
-        store.setDevice(DeviceDownloadSettings(allowanceBytes = 1000))
+    fun titlesWaitForSpaceOnlyToLeave2GBFreeAndOneThatFitsGoesFirst() {
+        assertEquals(2L * 1024 * 1024 * 1024, DownloadStore.RESERVE_BYTES)
+        var free = DownloadStore.RESERVE_BYTES + 1000
+        val store = DownloadStore(dir, free = { free })
         store.put(
             "1",
             DownloadTarget(playlistId = "1"),
             "P",
             q,
-            listOf(title("1", size = 700), title("2", size = 600), title("3", size = 200)),
+            listOf(title("1", size = 1200), title("2", size = 300)),
         )
-        store.setTitle("1") { it.copy(state = TitleState.OnDevice) }
-        assertEquals("3", store.next()?.itemId)
-        assertEquals(TitleState.WaitingForSpace, store.title("2")?.state)
-        store.setTitle("3") { it.copy(state = TitleState.OnDevice) }
-        assertNull(store.next())
-
-        store.setDevice(DeviceDownloadSettings(allowanceBytes = 2000))
         assertEquals("2", store.next()?.itemId)
+        assertEquals(TitleState.WaitingForSpace, store.title("1")?.state)
+
+        free = Long.MAX_VALUE
+        store.put("1", item("3"), "Big", q, listOf(title("3", size = 100L * 1024 * 1024 * 1024)))
+        store.setTitle("1") { it.copy(state = TitleState.OnDevice) }
+        store.setTitle("2") { it.copy(state = TitleState.OnDevice) }
+        assertEquals("no allowance holds a title back", "3", store.next()?.itemId)
     }
 
     @Test
@@ -311,30 +327,49 @@ class DownloadStoreTest {
     }
 
     @Test
-    fun qualityIsTheProfilesThenThisDevicesThenOriginal() {
-        assertEquals(DownloadQuality.original, store.quality("1"))
-        store.setDevice(store.device.copy(quality = DownloadQuality._1080p))
-        assertEquals("a profile with none of its own", DownloadQuality._1080p, store.quality("1"))
-        store.setSettings("1", store.settings("1").copy(quality = DownloadQuality._720p))
-        store.setSettings("2", store.settings("2").copy(quality = DownloadQuality.original))
-        assertEquals(DownloadQuality._720p, store.quality("1"))
-        assertEquals(DownloadQuality.original, store.quality("2"))
-        assertEquals(DownloadQuality._1080p, store.quality("3"))
-        assertEquals("the device's is left as it was", DownloadQuality._1080p, store.device.quality)
+    fun qualityIsTheProfilesForTheLibraryElseByKind() {
+        assertEquals(DownloadQuality._1080p, store.quality("1", "1", Kind.movie))
+        assertEquals(DownloadQuality._720p, store.quality("1", "1", Kind.episode))
+        assertEquals(DownloadQuality.aac256, store.quality("1", "1", Kind.song))
+        assertEquals(DownloadQuality._720p, store.quality("1", "1", Kind.video))
+        store.setSettings(
+            "1",
+            ProfileDownloadSettings(qualities = mapOf("1" to DownloadQuality._480p)),
+        )
+        assertEquals(DownloadQuality._480p, store.quality("1", "1", Kind.movie))
+        assertEquals("another library", DownloadQuality._1080p, store.quality("1", "2", Kind.movie))
+        assertEquals("another profile", DownloadQuality._1080p, store.quality("2", "1", Kind.movie))
         store.flush()
-        val again = DownloadStore(dir)
-        assertEquals(DownloadQuality._720p, again.quality("1"))
-        assertEquals(DownloadQuality.original, again.quality("2"))
+        assertEquals(DownloadQuality._480p, DownloadStore(dir).quality("1", "1", Kind.movie))
     }
 
     @Test
-    fun aStateWrittenBeforeProfileQualityReadsTheDevicesForEveryProfile() {
+    fun aStoredTitleTheServerGaveNoQualityTakesItsLibrarys() {
+        store.setSettings(
+            "1",
+            ProfileDownloadSettings(qualities = mapOf("2" to DownloadQuality._480p)),
+        )
+        store.put(
+            "1",
+            DownloadTarget(playlistId = "1"),
+            "P",
+            q,
+            listOf(title("1", Kind.movie, library = "2"), title("2", Kind.episode)),
+        )
+        assertEquals(DownloadQuality._480p, store.title("1")?.quality)
+        assertEquals(DownloadQuality._720p, store.title("2")?.quality)
+    }
+
+    @Test
+    fun aStateWrittenBeforeQualityByLibraryReadsTheDefaultsByKind() {
         val old = Files.createTempDirectory("downloads").toFile()
         File(old, "state.json")
-            .writeText("""{"profiles":{"1":{"preferLocal":false}},"device":{"quality":"1080p"}}""")
+            .writeText(
+                """{"profiles":{"1":{"preferLocal":false,"quality":"360p"}},""" +
+                    """"device":{"quality":"original","allowanceBytes":5}}""",
+            )
         val store = DownloadStore(old)
-        assertEquals(DownloadQuality._1080p, store.quality("1"))
-        assertEquals(DownloadQuality._1080p, store.quality("2"))
+        assertEquals(DownloadQuality._1080p, store.quality("1", "1", Kind.movie))
         assertFalse(store.settings("1").preferLocal)
     }
 

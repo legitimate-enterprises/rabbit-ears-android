@@ -224,6 +224,7 @@ class OfflineTest {
     @Test
     fun aTickPastNinetyPercentCountsOnePlayAndKeepsTheFileUntilPlaybackStops() = runBlocking {
         library()
+        store.setSettings(me, ProfileDownloadSettings(keep = mapOf(uid(1) to false)))
         val model = player(101)
         model.start(0)
         (model.output as PlayerModelTest.Output).positionMs = 95_000

@@ -80,23 +80,25 @@ data class StoredTitle(
 }
 
 /**
- * One profile's downloads settings on this device; [keep] is keep-after-watched by library, and a
- * null [quality] defers to [DeviceDownloadSettings.quality].
+ * One profile's downloads settings on this device; [keep] is keep-after-watched and [qualities] the
+ * quality downloads are kept at, each by library.
  */
 @Serializable
 data class ProfileDownloadSettings(
     val preferLocal: Boolean = true,
     val keep: Map<String, Boolean> = emptyMap(),
     val dontAskBig: Boolean = false,
-    val quality: DownloadQuality? = null,
+    val qualities: Map<String, DownloadQuality> = emptyMap(),
 )
 
-/** [quality] is the default of a profile with none of its own. */
+/**
+ * [keepsWatched] is whether a library no profile set keep-after-watched for keeps watched titles,
+ * whatever its kind. A state written before it existed reads false, under which only movies keep.
+ */
 @Serializable
 data class DeviceDownloadSettings(
     val wifiOnly: Boolean = true,
-    val allowanceBytes: Long = DownloadStore.DEFAULT_ALLOWANCE,
-    val quality: DownloadQuality = DownloadQuality.original,
+    val keepsWatched: Boolean = false,
 )
 
 @Serializable
@@ -144,7 +146,7 @@ class DownloadStore(
     private fun read(): DownloadState = runCatching {
         json.decodeFromString(DownloadState.serializer(), stateFile.readText())
     }
-        .getOrDefault(DownloadState())
+        .getOrDefault(DownloadState(device = DeviceDownloadSettings(keepsWatched = true)))
         .let { s ->
             s.copy(
                 titles =
@@ -206,8 +208,15 @@ class DownloadStore(
 
     fun settings(profileId: String) = state.profiles[profileId] ?: ProfileDownloadSettings()
 
-    /** The quality a download asks with first for [profileId]. */
-    fun quality(profileId: String) = settings(profileId).quality ?: device.quality
+    /** The quality [profileId] keeps a library's downloads at; unset, its kind's default. */
+    fun quality(profileId: String, libraryId: String, kind: DownloadTitle.Kind): DownloadQuality =
+        settings(profileId).qualities[libraryId]
+            ?: when (kind) {
+                DownloadTitle.Kind.movie -> DownloadQuality._1080p
+                DownloadTitle.Kind.song -> DownloadQuality.aac256
+                DownloadTitle.Kind.episode,
+                DownloadTitle.Kind.video -> DownloadQuality._720p
+            }
 
     fun setDevice(settings: DeviceDownloadSettings) = update { it.copy(device = settings) }
 
@@ -248,12 +257,12 @@ class DownloadStore(
     /** Whether a library's watched titles stay; music always does. */
     fun keeps(profileId: String, libraryId: String, kind: DownloadTitle.Kind): Boolean =
         kind == DownloadTitle.Kind.song ||
-            settings(profileId).keep[libraryId] ?: (kind == DownloadTitle.Kind.movie)
+            settings(profileId).keep[libraryId]
+                ?: (device.keepsWatched || kind == DownloadTitle.Kind.movie)
 
     /** Whether a request of [count] titles taking [bytes] more is asked about first. */
     fun isBig(profileId: String, count: Int, bytes: Long): Boolean =
-        !settings(profileId).dontAskBig &&
-            (count > BIG_COUNT || bytes * BIG_SHARE_DIVISOR > device.allowanceBytes)
+        !settings(profileId).dontAskBig && (count > BIG_COUNT || bytes * BIG_SHARE_DIVISOR > disk())
 
     /** What of [resolved] a request keeps: a container leaves out what its policy removes. */
     fun kept(profileId: String, container: Boolean, resolved: List<DownloadTitle>) =
@@ -296,7 +305,7 @@ class DownloadStore(
             val added =
                 keep
                     .filter { it.itemId !in s.titles }
-                    .associate { it.itemId to stored(it, request.quality) }
+                    .associate { it.itemId to stored(profileId, it) }
             s.copy(
                 requests =
                     if (existing == null) s.requests + request
@@ -403,50 +412,47 @@ class DownloadStore(
                 .filter { it.state == TitleState.OnDevice || it.state == TitleState.Downloading }
                 .sumOf { maxOf(it.sizeBytes, it.receivedBytes) }
 
+    /** The bytes free on the disk under [dir]. */
+    private fun disk(): Long {
+        // A disk with no directory yet has none to give.
+        dir.mkdirs()
+        return free()
+    }
+
     /** Bytes the disk can still give a download, beyond what it leaves free. */
     val freeBytes: Long
-        get() {
-            // A disk with no directory yet has none to give.
-            dir.mkdirs()
-            return free() - RESERVE_BYTES
-        }
+        get() = disk() - RESERVE_BYTES
 
     /**
-     * The next title to fetch, in request order. Titles that would pass the allowance, or fill the
-     * disk, wait for space and are passed over for one that fits; a failed one waits to be retried,
-     * and [skip] names titles to pass over.
+     * The next title to fetch, in request order. Titles that would fill the disk wait for space and
+     * are passed over for one that fits; a failed one waits to be retried, and [skip] names titles
+     * to pass over.
      */
     fun next(skip: Set<String> = emptySet()): StoredTitle? {
-        var room = device.allowanceBytes - usedBytes
         var disk = freeBytes
         var found: StoredTitle? = null
         for (title in queue()) {
             if (title.state !in WAITING || title.itemId in skip) continue
             val left = left(title)
-            val fits = title.sizeBytes <= room && left <= disk
+            val fits = left <= disk
             if (!fits || found != null) {
                 if (!fits && title.state != TitleState.WaitingForSpace)
                     setTitle(title.itemId) { it.copy(state = TitleState.WaitingForSpace) }
                 continue
             }
             found = title
-            room -= title.sizeBytes
             disk -= left
         }
         return found
     }
 
-    /** The waiting titles, in request order, that fit the allowance and the disk all together. */
+    /** The waiting titles, in request order, that fit the disk all together. */
     fun fitting(): List<StoredTitle> {
-        var room = device.allowanceBytes - usedBytes
         var disk = freeBytes
         return queue().filter { title ->
             val left = left(title)
-            val fits = title.state in WAITING && title.sizeBytes <= room && left <= disk
-            if (fits) {
-                room -= title.sizeBytes
-                disk -= left
-            }
+            val fits = title.state in WAITING && left <= disk
+            if (fits) disk -= left
             fits
         }
     }
@@ -473,7 +479,7 @@ class DownloadStore(
         )
     }
 
-    /** Back to pending after a failure, or after the allowance grew. */
+    /** Back to pending after a failure. */
     fun retry(itemId: String) =
         setTitle(itemId) { it.copy(state = TitleState.Pending, error = null) }
 
@@ -498,12 +504,12 @@ class DownloadStore(
                 }
         }
 
-    private fun stored(title: DownloadTitle, quality: DownloadQuality) =
+    private fun stored(profileId: String, title: DownloadTitle) =
         StoredTitle(
             title.itemId,
             title.kind,
             title.libraryId,
-            title.quality ?: quality,
+            title.quality ?: quality(profileId, title.libraryId, title.kind),
             title.editionId,
             title.runtimeMs,
             title.sizeBytes ?: 0,
@@ -523,11 +529,10 @@ class DownloadStore(
     }
 
     companion object {
-        const val DEFAULT_ALLOWANCE = 10L * 1024 * 1024 * 1024
         /** What a download leaves free on the disk, for the system and the phone's other uses. */
-        const val RESERVE_BYTES = 512L * 1024 * 1024
+        const val RESERVE_BYTES = 2L * 1024 * 1024 * 1024
         const val BIG_COUNT = 50
-        /** A request is a lot past a fifth of the allowance. */
+        /** A request is a lot past a fifth of the disk's free bytes. */
         const val BIG_SHARE_DIVISOR = 5
         private val NETWORK =
             setOf(TitleState.Pending, TitleState.WaitingForWifi, TitleState.WaitingForDataSaver)

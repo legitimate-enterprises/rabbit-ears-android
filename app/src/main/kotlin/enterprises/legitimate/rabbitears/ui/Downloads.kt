@@ -6,7 +6,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -20,16 +19,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,19 +43,20 @@ import androidx.core.content.ContextCompat
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
+import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.DownloadPlan
 import enterprises.legitimate.rabbitears.kit.DownloadRequest
 import enterprises.legitimate.rabbitears.kit.Format
+import enterprises.legitimate.rabbitears.kit.LibraryEntry
 import enterprises.legitimate.rabbitears.kit.StatusMark
 import enterprises.legitimate.rabbitears.kit.TitleState
-import enterprises.legitimate.rabbitears.kit.VideoLibrary
 import enterprises.legitimate.rabbitears.kit.downloadedLabel
 import enterprises.legitimate.rabbitears.kit.label
 import enterprises.legitimate.rabbitears.kit.statusMarks
 import enterprises.legitimate.rabbitears.ui.theme.Palette
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 /** A Download asked for from a More menu: what it names, and whether it is music. */
 data class DownloadAsk(val target: DownloadTarget, val name: String, val music: Boolean)
@@ -103,8 +101,8 @@ private fun label(quality: DownloadQuality) =
     }
 
 /**
- * Asks the quality, with the profile's default picked, then what the request holds; a big one is
- * confirmed with its count and size, and may stop asking for the profile.
+ * Works out what the request holds, each title at its library's quality, and files it; a big one is
+ * confirmed first with its count and size, and may stop asking for the profile.
  */
 @Composable
 fun DownloadDialog(ask: DownloadAsk, onDone: () -> Unit) {
@@ -112,23 +110,27 @@ fun DownloadDialog(ask: DownloadAsk, onDone: () -> Unit) {
     val downloads = nav.downloads ?: return onDone()
     val api = nav.catalog.api
     val profileId = nav.catalog.profileId
-    val scope = rememberCoroutineScope()
-    val choices = if (ask.music) MUSIC_QUALITIES else VIDEO_QUALITIES
-    val default = downloads.store.quality(profileId)
-    var quality by remember {
-        mutableStateOf(
-            if (default in choices) default
-            else if (ask.music) DownloadQuality.aac256 else DownloadQuality.original,
-        )
-    }
     var plan by remember { mutableStateOf<DownloadPlan?>(null) }
-    var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val notify = notificationAsker()
     val add = { p: DownloadPlan, dontAsk: Boolean ->
         notify()
         downloads.add(p, dontAsk)
         onDone()
+    }
+    LaunchedEffect(ask) {
+        try {
+            val probe = if (ask.music) DownloadQuality.aac256 else DownloadQuality._1080p
+            val p = downloads.plan(api, profileId, ask.target, ask.name, probe)
+            when {
+                p.count == 0 -> error = "Nothing here can be downloaded now."
+                p.big -> plan = p
+                else -> add(p, false)
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            error = AppError.from(e, AppError.SignedOut).message
+        }
     }
     val big = plan
     if (big != null) {
@@ -154,50 +156,9 @@ fun DownloadDialog(ask: DownloadAsk, onDone: () -> Unit) {
     }
     AlertDialog(
         onDone,
-        {
-            TextButton(
-                {
-                    busy = true
-                    error = null
-                    scope.launch {
-                        try {
-                            val p = downloads.plan(api, profileId, ask.target, ask.name, quality)
-                            when {
-                                p.count == 0 -> error = "Nothing here can be downloaded now."
-                                p.big -> plan = p
-                                else -> add(p, false)
-                            }
-                        } catch (e: Exception) {
-                            error = AppError.from(e, AppError.SignedOut).message
-                        }
-                        busy = false
-                    }
-                },
-                enabled = !busy,
-            ) {
-                Text("Download")
-            }
-        },
-        dismissButton = { TextButton(onDone) { Text("Cancel") } },
+        { TextButton(onDone) { Text(if (error == null) "Cancel" else "OK") } },
         title = { Text("Download") },
-        text = {
-            Column {
-                choices.forEach { q ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { quality = q },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            q == quality,
-                            { quality = q },
-                            colors = RadioButtonDefaults.colors(selectedColor = Palette.accent),
-                        )
-                        Text(label(q))
-                    }
-                }
-                error?.let { Text(it, color = Palette.accent) }
-            }
-        },
+        text = { Text(error ?: "Getting ${ask.name} ready…", color = Palette.secondary) },
         containerColor = Palette.raised,
     )
 }
@@ -300,8 +261,6 @@ private fun StatusBadge(icon: Int, label: String, tint: Color = Palette.accent) 
     }
 }
 
-private val ALLOWANCES = listOf(2L, 5L, 10L, 25L, 50L, 100L).map { it * 1024 * 1024 * 1024 }
-
 /**
  * Downloads' page: [profileName]'s own settings, then this device's, which every profile on it
  * shares, then the profile's downloads.
@@ -315,51 +274,24 @@ fun DownloadsPreferences(profileName: String) {
     val settings = store.settings(profileId)
     val device = store.device
     Heading("For $profileName")
-    Toggle(
-        "Play downloads",
-        "Plays what is on this phone even when your server is reachable.",
-        settings.preferLocal,
-    ) {
+    Toggle("Play downloads", "Play from downloads when possible.", settings.preferLocal) {
         store.setSettings(profileId, settings.copy(preferLocal = it))
     }
     Toggle(
         "Ask before big downloads",
-        "Over 50 titles or a fifth of the space.",
+        "Over 50 titles or 20% of free space.",
         !settings.dontAskBig,
     ) {
         store.setSettings(profileId, settings.copy(dontAskBig = !it))
     }
-    KeepAfterWatched(profileId)
-    Text("Quality", style = MaterialTheme.typography.titleMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        VIDEO_QUALITIES.forEach { q ->
-            Chip(label(q), store.quality(profileId) == q) {
-                store.setSettings(profileId, settings.copy(quality = q))
-            }
-        }
-    }
+    ByLibrary(profileId)
     Heading("On this phone, for every profile")
-    Toggle("Wi-Fi only", "Downloads only on Wi-Fi.", device.wifiOnly) {
+    Toggle("Wi-Fi only", null, device.wifiOnly) {
         store.setDevice(device.copy(wifiOnly = it))
         downloads.schedule()
     }
     Text("Room on this phone", style = MaterialTheme.typography.titleMedium)
-    Text(
-        "${Format.bytes(store.usedBytes)} of ${Format.bytes(device.allowanceBytes)} used",
-        color = Palette.secondary,
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ALLOWANCES.forEach { bytes ->
-            Chip(Format.bytes(bytes), device.allowanceBytes == bytes) {
-                store.setDevice(device.copy(allowanceBytes = bytes))
-                // A bigger allowance makes room for what waited for it.
-                store.state.titles.values
-                    .filter { it.state == TitleState.WaitingForSpace }
-                    .forEach { t -> store.retry(t.itemId) }
-                downloads.schedule()
-            }
-        }
-    }
+    Text("${Format.bytes(store.usedBytes)} used", color = Palette.secondary)
     val requests = store.requests(profileId)
     Heading("Downloaded · ${requests.size}")
     if (requests.isEmpty())
@@ -367,25 +299,59 @@ fun DownloadsPreferences(profileName: String) {
     requests.forEach { RequestRow(it) }
 }
 
-/** One switch per movies, TV and YouTube library; music always keeps. */
+private val LibraryKind.titleKind
+    get() =
+        when (this) {
+            LibraryKind.movies -> DownloadTitle.Kind.movie
+            LibraryKind.tv -> DownloadTitle.Kind.episode
+            LibraryKind.music -> DownloadTitle.Kind.song
+            LibraryKind.youtube -> DownloadTitle.Kind.video
+        }
+
+/** Keep watched for each library but music, which always keeps, and each library's quality. */
 @Composable
-private fun KeepAfterWatched(profileId: String) {
+private fun ByLibrary(profileId: String) {
     val nav = LocalNav.current
     val store = nav.downloads?.store ?: return
     val libraries by
-        produceState(emptyList<VideoLibrary>(), nav.app.live.library) {
-            value = nav.catalog.videoLibraries()
+        produceState(emptyList<LibraryEntry>(), nav.app.live.library) {
+            value = nav.catalog.libraries()
         }
     if (libraries.isEmpty()) return
-    Text("Keep watched", style = MaterialTheme.typography.titleMedium)
+    val settings = store.settings(profileId)
+    val watchable = libraries.filter { it.kind != LibraryKind.music }
+    if (watchable.isNotEmpty()) {
+        Text("Keep watched", style = MaterialTheme.typography.titleMedium)
+        watchable.forEach { library ->
+            val keeps = store.keeps(profileId, library.id, library.kind.titleKind)
+            Toggle(
+                library.name,
+                if (keeps) "Kept once watched." else "Removed once watched.",
+                keeps,
+            ) {
+                store.setSettings(
+                    profileId,
+                    settings.copy(keep = settings.keep + (library.id to it)),
+                )
+            }
+        }
+        Text("Off removes a title once watched.", color = Palette.secondary)
+    }
+    Text("Quality", style = MaterialTheme.typography.titleMedium)
     libraries.forEach { library ->
-        val settings = store.settings(profileId)
-        val keeps = settings.keep[library.id] ?: (library.kind == LibraryKind.movies)
-        Toggle(library.name, if (keeps) "Kept once watched." else "Removed once watched.", keeps) {
-            store.setSettings(profileId, settings.copy(keep = settings.keep + (library.id to it)))
+        val chosen = store.quality(profileId, library.id, library.kind.titleKind)
+        Text(library.name, color = Palette.secondary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (if (library.kind == LibraryKind.music) MUSIC_QUALITIES else VIDEO_QUALITIES).forEach {
+                Chip(label(it), it == chosen) {
+                    store.setSettings(
+                        profileId,
+                        settings.copy(qualities = settings.qualities + (library.id to it)),
+                    )
+                }
+            }
         }
     }
-    Text("Off removes a title once watched.", color = Palette.secondary)
 }
 
 /** A request with its size and where its titles stand, removable, its failures retried. */
@@ -420,7 +386,8 @@ private fun RequestRow(request: DownloadRequest) {
         Column(Modifier.weight(1f)) {
             Text(request.name.ifEmpty { "Download" }, style = MaterialTheme.typography.titleMedium)
             Text(
-                (listOf(Format.bytes(size), label(request.quality)) + states).joinToString(" · "),
+                (listOf(Format.bytes(size)) + titles.map { label(it.quality) }.distinct() + states)
+                    .joinToString(" · "),
                 color = Palette.secondary,
             )
             failed.firstNotNullOfOrNull { it.error }?.let { Text(it, color = Palette.dim) }

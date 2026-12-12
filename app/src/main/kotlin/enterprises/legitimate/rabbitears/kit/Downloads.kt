@@ -26,6 +26,7 @@ data class DownloadPlan(
     val profileId: String,
     val target: DownloadTarget,
     val name: String,
+    /** Its first title's library's quality, which a refresh asks at first. */
     val quality: DownloadQuality,
     val resolved: List<DownloadTitle>,
     val count: Int,
@@ -48,14 +49,18 @@ class Downloads(
 ) {
     fun request(profileId: String, target: DownloadTarget) = store.request(profileId, target)
 
+    /**
+     * What downloading [target] would keep, each title at its library's quality; [probe] is the
+     * quality it is asked at first, which saves asking again when every title is kept at it.
+     */
     suspend fun plan(
         api: Api,
         profileId: String,
         target: DownloadTarget,
         name: String,
-        quality: DownloadQuality,
+        probe: DownloadQuality,
     ): DownloadPlan {
-        val resolved = resolve(api, profileId, target, quality)
+        val resolved = resolve(api, profileId, target, probe)
         val container = target.itemId == null || resolved.none { it.itemId == target.itemId }
         val kept = store.kept(profileId, container, resolved)
         val bytes = store.newBytes(kept)
@@ -63,7 +68,8 @@ class Downloads(
             profileId,
             target,
             name,
-            quality,
+            resolved.firstOrNull()?.let { store.quality(profileId, it.libraryId, it.kind) }
+                ?: probe,
             resolved,
             kept.size,
             bytes,
@@ -388,7 +394,28 @@ class Downloads(
         return api.call { downloads.createDownload(profileId, input) }
     }
 
+    /**
+     * The titles of [target] in its order, each as the answer at its library's quality has it:
+     * asked at [probe], then once more at each other quality one of them is kept at.
+     */
     private suspend fun resolve(
+        api: Api,
+        profileId: String,
+        target: DownloadTarget,
+        probe: DownloadQuality,
+    ): List<DownloadTitle> {
+        val first = resolveAt(api, profileId, target, probe)
+        val wanted = first.associate {
+            it.itemId to store.quality(profileId, it.libraryId, it.kind)
+        }
+        val again =
+            (wanted.values.toSet() - probe).associateWith { quality ->
+                resolveAt(api, profileId, target, quality).associateBy { it.itemId }
+            }
+        return first.map { again[wanted[it.itemId]]?.get(it.itemId) ?: it }
+    }
+
+    private suspend fun resolveAt(
         api: Api,
         profileId: String,
         target: DownloadTarget,

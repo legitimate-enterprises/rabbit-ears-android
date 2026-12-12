@@ -198,8 +198,7 @@ private fun Sections() {
                             LinkRow(
                                 s.title,
                                 "${Format.plural(titles, "title")} · " +
-                                    "${Format.bytes(store.usedBytes)} of " +
-                                    Format.bytes(store.device.allowanceBytes),
+                                    "${Format.bytes(store.usedBytes)} used",
                             ) {
                                 open(s)
                             }
@@ -476,7 +475,7 @@ private fun HomeRowsPreferences() {
 @Composable
 internal fun Toggle(
     title: String,
-    detail: String,
+    detail: String?,
     checked: Boolean,
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
@@ -488,7 +487,7 @@ internal fun Toggle(
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(detail, color = Palette.secondary)
+            detail?.let { Text(it, color = Palette.secondary) }
         }
         Switch(
             checked,
