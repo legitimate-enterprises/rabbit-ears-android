@@ -145,8 +145,18 @@ class OffersTest {
 
     @After fun tearDown() = runBlocking { synced.remove() }
 
-    private fun friends(profile: Int, adult: Boolean = true) =
-        FriendsModel(synced.server.api(), synced.replica, synced.queue, null, uid(profile), adult)
+    /** As the app makes it, [profile] active. */
+    private fun friends(profile: Int, adult: Boolean = true): FriendsModel {
+        synced.replica.profile = uid(profile)
+        return FriendsModel(
+            synced.server.api(),
+            synced.replica,
+            synced.queue,
+            null,
+            uid(profile),
+            adult,
+        )
+    }
 
     private fun offline() {
         synced.server.before = { throw IOException("offline") }

@@ -136,7 +136,8 @@ class SyncEngineTest {
                 INSERT INTO watch_state VALUES (${sqlId(1)}, ${sqlId(1)}, 0, 0, 1700000000000),
                     (${sqlId(1)}, ${sqlId(2)}, 9, 0, 1700000000000);
                 INSERT INTO occasion_phrase VALUES (${sqlId(3)}, 'Merry'), (${sqlId(3)}, 'Jolly');
-                INSERT INTO account_card VALUES (${sqlId(2)}, 'Robin', 'kid', 'teal');
+                INSERT INTO account_card VALUES (${sqlId(2)}, 'Robin', 'kid', 'teal'),
+                    (${sqlId(4)}, 'Sam', 'kid', NULL);
                 """,
         )
         changes {
@@ -177,6 +178,7 @@ class SyncEngineTest {
                             "watch_state" to "[[${id(1)},${id(2)}]]",
                             "item_genre" to """[[${id(1)},${id(10)},"tmdb"]]""",
                             "occasion_phrase" to """[[${id(3)},"Merry"]]""",
+                            "account_card" to "[[${id(4)}]]",
                         ),
                 )
         }
@@ -196,7 +198,11 @@ class SyncEngineTest {
             rows("SELECT * FROM item_genre ORDER BY genre_id"),
         )
         assertEquals(listOf("3 Jolly"), rows("SELECT * FROM occasion_phrase"))
-        assertEquals(listOf("2 Robin kid nil"), rows("SELECT * FROM account_card"))
+        assertEquals(
+            "a people table is written under its private name",
+            listOf("2 Robin kid nil"),
+            rows("SELECT * FROM private_account_card"),
+        )
         assertEquals(listOf("8 nil"), state())
         assertEquals(listOf(uid(1)), search("cab"))
         assertEquals(listOf(uid(3)), search("dish"))
@@ -683,7 +689,10 @@ class SyncEngineTest {
                 "SELECT typeof(position_ms), position_ms, changed_at FROM watch_state ORDER BY item_id",
             ),
         )
-        assertEquals(listOf("Robin null"), rows("SELECT name, typeof(color) FROM account_card"))
+        assertEquals(
+            listOf("Robin null"),
+            rows("SELECT name, typeof(color) FROM private_account_card"),
+        )
     }
 
     @Test

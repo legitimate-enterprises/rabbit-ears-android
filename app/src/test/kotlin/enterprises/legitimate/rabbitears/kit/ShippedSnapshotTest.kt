@@ -121,8 +121,10 @@ class ShippedSnapshotTest {
 
     @Test
     fun aReplicaWithAViewThatNoLongerPreparesIsDropped() = runBlocking {
-        val replica = fixture.v1 { db ->
-            // Every column stands, but the view reads a table that has gone.
+        fixture.v1().close()
+        // Every column stands, but the view reads a table that has gone, as under a later SQLite.
+        ReplicaFixture.driver.open(java.io.File(fixture.directory, fixture.current()).path).use { db
+            ->
             db.script(
                 """
                 CREATE TABLE gone (item_id BLOB);
@@ -133,6 +135,7 @@ class ShippedSnapshotTest {
                     .trimIndent() + "\n",
             )
         }
+        val replica = fixture.open()
         assertTrue(replica.dropOutdated())
         assertTrue(replica.isEmpty)
     }

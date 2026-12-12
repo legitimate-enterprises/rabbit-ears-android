@@ -10,8 +10,11 @@ class SyncedReplica private constructor(val fixture: ReplicaFixture, val replica
     val server = FakeServer()
     val queue = ActionQueue(replica, server.api(), debounce = { awaitCancellation() })
 
-    fun playlists(profile: Int = 1, adult: Boolean = true) =
-        PlaylistsModel(server.api(), replica, queue, uid(profile), adult)
+    /** As the app makes it, [profile] active. */
+    fun playlists(profile: Int = 1, adult: Boolean = true): PlaylistsModel {
+        replica.profile = uid(profile)
+        return PlaylistsModel(server.api(), replica, queue, uid(profile), adult)
+    }
 
     fun collections(profile: Int = 1) = CollectionsModel(replica, uid(profile))
 

@@ -73,6 +73,8 @@ class PlaylistSharesTest {
     /** Ana's write share, and Ola's, a kid of Cabin, for read; Cabin's own share is for write. */
     private suspend fun shared() =
         synced.replica.write { db ->
+            // First, so the rows that follow are written through views that show them.
+            db.visible(1, 4, 9)
             db.execute(
                 "INSERT INTO household(id, name, created_at) VALUES (?, 'Cabin', 0)",
                 idBytes(2),
@@ -86,7 +88,6 @@ class PlaylistSharesTest {
             )
             db.share(3, 4, "write")
             db.share(3, 9, "read")
-            db.visible(1, 4, 9)
         }
 
     private fun profile(id: Int) = model.profiles.single { it.profileId == uid(id) }
@@ -213,6 +214,8 @@ class PlaylistSharesTest {
 
     @Test
     fun aProfileIsSharedChangedAndUnsharedAndAKidOnlyViews() = runBlocking {
+        // A candidate is someone the profile sees.
+        synced.replica.write { db -> db.visible(1, 4, 5) }
         answer(
             candidates =
                 listOf(

@@ -155,6 +155,7 @@ fun stationsModel(
     zone: ZoneId = ZoneOffset.UTC,
     sleep: suspend (Instant) -> Unit = { awaitCancellation() },
 ): StationsModel {
+    replica.profile = uid(profile)
     val queue = ActionQueue(replica, server.api(), debounce = { awaitCancellation() })
     return StationsModel(
         server.api(),

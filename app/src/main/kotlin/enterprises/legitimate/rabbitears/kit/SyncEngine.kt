@@ -240,7 +240,8 @@ class SyncEngine(
         if (changesQueued(db)) return false
         val changed = mutableMapOf<String, MutableList<Any?>>()
         for (table in page.tables.orEmpty()) {
-            val (columns, key) = shape(table.name, db)
+            val stored = Replica.stored(table.name)
+            val (columns, key) = shape(stored, db)
             if (
                 !columns.keys.containsAll(table.columns) ||
                     key[0] !in table.columns ||
@@ -256,7 +257,7 @@ class SyncEngine(
                     "UPDATE SET " +
                         rest.joinToString(", ") { "${quote(it)} = excluded.${quote(it)}" }
             db.prepare(
-                    "INSERT INTO ${quote(table.name)} (${table.columns.joinToString(", ", transform = ::quote)}) " +
+                    "INSERT INTO ${quote(stored)} (${table.columns.joinToString(", ", transform = ::quote)}) " +
                         "VALUES (${table.columns.joinToString(", ") { "?" }}) " +
                         "ON CONFLICT (${key.joinToString(", ", transform = ::quote)}) DO $update",
                 )
@@ -273,10 +274,11 @@ class SyncEngine(
                 }
         }
         for (tombstones in page.tombstones.orEmpty()) {
-            val (columns, key) = shape(tombstones.table, db)
+            val stored = Replica.stored(tombstones.table)
+            val (columns, key) = shape(stored, db)
             val declared = key.map { columns.getValue(it) }
             db.prepare(
-                    "DELETE FROM ${quote(tombstones.table)} WHERE " +
+                    "DELETE FROM ${quote(stored)} WHERE " +
                         key.joinToString(" AND ") { "${quote(it)} = ?" },
                 )
                 .use { statement ->

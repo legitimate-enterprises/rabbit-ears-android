@@ -1,6 +1,10 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.DownloadQuality
+import enterprises.legitimate.rabbitears.api.models.DownloadTarget
+import enterprises.legitimate.rabbitears.api.models.DownloadTitle
+import enterprises.legitimate.rabbitears.api.models.Playlist
 import enterprises.legitimate.rabbitears.kit.AppModel.Phase
 import java.io.IOException
 import java.nio.file.Files
@@ -9,6 +13,7 @@ import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -117,6 +122,56 @@ class ProfileSwitchTest {
 
         assertEquals(Phase.Browsing, app.phase)
         assertEquals(uid(3), app.activeProfile?.id)
+    }
+
+    /** Fran's playlist, shared with Avery and downloaded for her; Sam may not see Fran. */
+    @Test
+    fun offlineASharedDownloadedPlaylistShowsAgainAfterSwitchingAwayAndBack() = runBlocking {
+        val app = whoIsWatchingOffline { db ->
+            db.account(3, "Sam", kind = "kid")
+            db.friend(9, "Fran")
+            db.visible(1, 3, 9)
+            db.visible(3, 1)
+            db.playlist(40, "Fran's mix", owner = 9)
+            db.entry(41, playlist = 40, item = 20, rank = "a")
+            db.share(40, 1, "read")
+        }
+        downloads.put(
+            uid(1),
+            DownloadTarget(playlistId = uid(40)),
+            "Fran's mix",
+            DownloadQuality.original,
+            listOf(
+                DownloadTitle(
+                    uid(20),
+                    DownloadTitle.Kind.movie,
+                    uid(1),
+                    available = true,
+                    watched = false,
+                    positionMs = 0,
+                    runtimeMs = 1,
+                ),
+            ),
+        )
+        suspend fun mix(): Playlist? {
+            val session = app.sync!!
+            val model =
+                PlaylistsModel(app.api!!, session.replica, session.queue, app.activeProfile!!.id)
+            model.load()
+            return model.playlists.firstOrNull { it.id == uid(40) }
+        }
+        val avery = app.profiles.single { it.id == uid(1) }
+
+        app.choose(avery)
+        assertEquals("Shared by Fran", mix()?.sharedBy)
+        app.switchProfile()
+        app.choose(app.sam())
+        assertNull(mix())
+        app.switchProfile()
+        app.choose(avery)
+
+        assertEquals(uid(1), app.activeProfile?.id)
+        assertEquals("Shared by Fran", mix()?.sharedBy)
     }
 
     @Test

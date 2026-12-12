@@ -123,8 +123,15 @@ class AppModel(
     var me by mutableStateOf<Me?>(null)
         private set
 
-    var activeProfile by mutableStateOf<Account?>(null)
-        private set
+    /** Also whom the replica's people views show. */
+    var activeProfile: Account?
+        get() = activeShown
+        private set(value) {
+            activeShown = value
+            sync?.replica?.profile = value?.id
+        }
+
+    private var activeShown by mutableStateOf<Account?>(null)
 
     var api by mutableStateOf<Api?>(null)
         private set
@@ -860,7 +867,10 @@ class AppModel(
         turnover.withLock {
             ending(wipe = fresh)
             if (fresh) Replica(directory).wipe()
-            sync = SyncSession.open(directory, endpoint, token, http, live, ::signOut)
+            sync =
+                SyncSession.open(directory, endpoint, token, http, live, ::signOut).also {
+                    it.replica.profile = activeProfile?.id
+                }
         }
     }
 

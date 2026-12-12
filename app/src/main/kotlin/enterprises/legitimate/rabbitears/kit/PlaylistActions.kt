@@ -349,12 +349,19 @@ private fun share(
         )
         return
     }
+    // Not an upsert: playlist_share is a view, which takes none.
     db.execute(
-        "INSERT INTO $table(playlist_id, $column, access, created_at) VALUES (?, ?, ?, ?) " +
-            "ON CONFLICT DO UPDATE SET access = excluded.access",
+        "INSERT INTO $table(playlist_id, $column, access, created_at) SELECT ?1, ?2, ?3, ?4 " +
+            "WHERE NOT EXISTS (SELECT 1 FROM $table WHERE playlist_id = ?1 AND $column = ?2)",
         ReplicaRows.id(playlist),
         ReplicaRows.id(whom),
         access.value,
         at,
+    )
+    db.execute(
+        "UPDATE $table SET access = ? WHERE playlist_id = ? AND $column = ?",
+        access.value,
+        ReplicaRows.id(playlist),
+        ReplicaRows.id(whom),
     )
 }
