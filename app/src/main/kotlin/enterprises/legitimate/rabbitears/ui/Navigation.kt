@@ -27,6 +27,8 @@ import enterprises.legitimate.rabbitears.kit.StationsModel
 import enterprises.legitimate.rabbitears.kit.WatchTogetherInvites
 import enterprises.legitimate.rabbitears.kit.WatchTogetherModel
 import enterprises.legitimate.rabbitears.kit.YouTubeModel
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 
 /** A screen pushed over the current tab. */
 sealed interface Route {
@@ -178,6 +180,23 @@ class Navigator(
     /** Watch together on a title, kept from details into the player. */
     fun together(itemId: String): WatchTogetherModel? =
         togethers.getOrPut(itemId) { WatchTogetherModel(catalog.api, catalog.profileId, itemId) }
+
+    private val together = MainScope()
+
+    /**
+     * Tells every Watch together whether [route] is a screen of its title, so one leaves when the
+     * screens give way to anything else.
+     */
+    fun shown(route: Route?) {
+        val id =
+            when (route) {
+                is Route.Details -> route.id
+                is Route.Video -> route.id
+                is Route.Player -> route.itemId
+                else -> null
+            }
+        togethers.forEach { (item, t) -> this.together.launch { t.shown(item == id) } }
+    }
 
     /** The open Watch Togethers of any title, for the banner. */
     val invites by lazy { WatchTogetherInvites(catalog.api) }

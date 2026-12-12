@@ -254,6 +254,94 @@ class WatchTogetherTest {
     }
 
     @Test
+    fun movingOffTheTitleLeavesButMovingBetweenItsScreensDoesNot() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary, playing = true)))
+        server.on("DELETE /watch-together/5", 204)
+        model.refresh()
+        model.shown(true)
+        // Details to the player and back: each screen shows the title in turn.
+        model.shown(true)
+        assertTrue(server.called("DELETE /watch-together/5").isEmpty())
+        assertTrue(model.inSync)
+        model.shown(false)
+        assertNull(model.current)
+        assertEquals("scope=self", server.called("DELETE /watch-together/5").single().query)
+    }
+
+    @Test
+    fun aScreenThatNeverShowedTheTitleLeavesNothing() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary)))
+        model.refresh()
+        model.shown(false)
+        assertTrue(model.inSync)
+        assertTrue(server.called("DELETE /watch-together/5").isEmpty())
+    }
+
+    @Test
+    fun movingOffWhileInNoneAsksNothing() = runBlocking {
+        model.shown(true)
+        model.shown(false)
+        assertTrue(server.calls.isEmpty())
+    }
+
+    @Test
+    fun closingAsksWhileOthersAreInAndKeepingWatchingStays() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary)))
+        model.refresh()
+        assertFalse(model.close())
+        assertTrue(model.asking)
+        model.keepWatching()
+        assertFalse(model.asking)
+        assertTrue(model.inSync)
+        assertTrue(server.called("DELETE /watch-together/5").isEmpty())
+    }
+
+    @Test
+    fun confirmingTheLeaveLeavesAndClearsTheQuestion() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary)))
+        server.on("DELETE /watch-together/5", 204)
+        model.refresh()
+        model.close()
+        model.leave(ScopeLeaveWatchTogether.self)
+        assertFalse(model.asking)
+        assertNull(model.current)
+    }
+
+    @Test
+    fun closingAloneLeavesAtOnce() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(mary)))
+        model.refresh()
+        assertTrue(model.close())
+        assertFalse(model.asking)
+    }
+
+    @Test
+    fun rejoiningAfterLeavingCatchesUpToTheSharedPosition() = runBlocking {
+        server.on(
+            "GET /watch-together",
+            body = Json.page(together(helga, mary, playing = true, position = 60_000)),
+        )
+        server.on("DELETE /watch-together/5", 204)
+        model.refresh()
+        model.leave(ScopeLeaveWatchTogether.self)
+        clock += 20_000
+        val starts = mutableListOf<Long>()
+        model.onStart = { starts += it }
+        server.on(
+            "POST /watch-together/5/join",
+            body =
+                together(helga, mary, playing = true, position = 60_000, effectiveAt = 1_000_000),
+        )
+        server.on(
+            "GET /watch-together",
+            body = Json.page(open("5", helga)),
+        )
+        model.refresh()
+        model.join()
+        assertEquals(listOf(80_000L), starts)
+    }
+
+    @Test
     fun theAttachedPlayerFollowsPlayingAndSeeksOnlyPastHalfASecond() = runBlocking {
         server.on(
             "GET /watch-together",

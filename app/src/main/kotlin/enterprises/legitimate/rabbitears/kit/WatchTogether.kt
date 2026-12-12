@@ -147,6 +147,36 @@ class WatchTogetherModel(
     val asksOnLeave: Boolean
         get() = others().isNotEmpty()
 
+    /** The leaving question is up: closing the player while others are in it. */
+    var asking by mutableStateOf(false)
+        private set
+
+    // A screen of this title (details, video page, player) is the one shown.
+    private var shownNow = false
+
+    /**
+     * Closing the player. True when it can leave at once; false when others are in it and the
+     * question is up instead.
+     */
+    fun close(): Boolean {
+        asking = asksOnLeave
+        return !asking
+    }
+
+    fun keepWatching() {
+        asking = false
+    }
+
+    /**
+     * Whether a screen of this title is the one shown. Moving between its screens keeps it [on];
+     * the first time it is not, this device leaves, as by Leave.
+     */
+    suspend fun shown(on: Boolean) {
+        val was = shownNow
+        shownNow = on
+        if (was && !on) leave(ScopeLeaveWatchTogether.self)
+    }
+
     /** "Helga is still watching Dune.", "Helga and Jason are still watching Dune." */
     val leavingBody: String
         get() {
@@ -525,6 +555,7 @@ class WatchTogetherModel(
 
     private fun end() {
         current = null
+        asking = false
         startRequested = false
         reported = null
         settledHold = null
