@@ -78,7 +78,8 @@ internal object PlaylistRows {
                     "OR EXISTS (SELECT 1 FROM playlist_entry ce " +
                     "WHERE ce.playlist_id = p.id AND ce.item_id = c.item_id) " +
                     "AND ${seen("c.item_id")})) AS cover_id, " +
-                    "(SELECT o.name FROM account_card o WHERE o.id = p.account_id) AS owner_name, " +
+                    "(SELECT o.name FROM account_card o JOIN account_visible v ON v.account_id = o.id " +
+                    "AND v.profile_id = ?1 WHERE o.id = p.account_id) AS owner_name, " +
                     "EXISTS (SELECT 1 FROM smart_list l WHERE l.playlist_id = p.id) AS smart " +
                     "FROM playlist p WHERE $condition) q " +
                     "ORDER BY q.name COLLATE NOCASE, q.id",

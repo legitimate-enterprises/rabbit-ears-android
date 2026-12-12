@@ -162,8 +162,16 @@ class PlaylistSharesModel(
         db.rows(
                 "SELECT s.household_id, h.name, s.access, s.created_at " +
                     "FROM playlist_household_share s JOIN household h ON h.id = s.household_id " +
-                    "WHERE s.playlist_id = ? ORDER BY h.name COLLATE NOCASE, h.id",
+                    "WHERE s.playlist_id = ?1 AND h.id IN " +
+                    "(SELECT household_id FROM membership WHERE account_id = ?2 " +
+                    "UNION SELECT c.household_id FROM account_visible v " +
+                    "JOIN account_card c ON c.id = v.account_id WHERE v.profile_id = ?2 " +
+                    "UNION SELECT m.household_id FROM account_visible v " +
+                    "JOIN account_card c ON c.id = v.account_id " +
+                    "JOIN membership m ON m.account_id = c.id WHERE v.profile_id = ?2) " +
+                    "ORDER BY h.name COLLATE NOCASE, h.id",
                 ReplicaRows.id(playlistId),
+                ReplicaRows.id(profileId),
             ) {
                 access(it.getText(2))?.let { access ->
                     PlaylistHouseholdShare(
@@ -192,6 +200,7 @@ class PlaylistSharesModel(
                     "(SELECT household_id FROM account WHERE id = ?2), " +
                     "mh.created_at, m.household_id LIMIT 1), c.household_id) " +
                     "FROM playlist_share s JOIN account_card c ON c.id = s.account_id " +
+                    "JOIN account_visible v ON v.profile_id = ?2 AND v.account_id = c.id " +
                     "WHERE s.playlist_id = ?1 ORDER BY c.name COLLATE NOCASE, c.id",
                 ReplicaRows.id(playlistId),
                 ReplicaRows.id(profileId),
