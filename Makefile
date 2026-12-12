@@ -5,7 +5,6 @@ export ANDROID_HOME ?= $(BREW)/share/android-commandlinetools
 ANDROID      := $(BREW)/bin/android --no-metrics --sdk=$(ANDROID_HOME)
 BUILD_TOOLS  := 37.0.0
 SDK_PACKAGES := platforms/android-37.2 build-tools/$(BUILD_TOOLS)
-AVD          := medium_phone
 DEBUG_KEY    := $(HOME)/.android/debug.keystore
 GRADLE       := ./gradlew --quiet
 GENERATED    := api/src/main/kotlin
@@ -17,7 +16,7 @@ export GRADLE_OPTS := -Dorg.gradle.daemon=false $(GRADLE_OPTS)
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help deps server-deps emulator generate spec build run screenshot test test-unit test-e2e style lint drift format release upload deploy clean
+.PHONY: help deps server-deps generate spec build run sim screenshot test test-unit test-e2e style lint drift format release upload deploy clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -37,13 +36,6 @@ endif
 server-deps: ## Install Go and ffmpeg, which build and run the server for test-e2e
 	command -v go >/dev/null || brew install go
 	command -v ffmpeg >/dev/null || brew install ffmpeg
-
-# Not part of deps: no CI job needs an emulator. Creating the device
-# downloads the system image the CLI chooses for the profile.
-emulator: ## Start a phone emulator, created on first use; returns once it has booted (make emulator AVD=<device>)
-	$(ANDROID) sdk install emulator
-	$(ANDROID) emulator list | grep -qx '$(AVD)' || $(ANDROID) emulator create $(AVD)
-	$(ANDROID) emulator start $(AVD)
 
 spec: ## Replace openapi.yaml with the one from server release VERSION, and regenerate (make spec VERSION=0.20.0)
 	@[ -n "$(VERSION)" ] || { echo "usage: make spec VERSION=<server version>" >&2; exit 64; }
@@ -66,11 +58,18 @@ build: ## Unsigned debug APK in app/build/outputs/apk/debug
 	$(GRADLE) :app:assembleDebug
 
 # A device refuses the unsigned APK, so a copy is signed with the debug key
-# Android Studio would use.
-run: build $(DEBUG_KEY) ## Install the debug build on the running emulator or attached device, and open it
+# Android Studio would use. Gradle rebuilds only what the checkout changed.
+build/app-debug.apk: build $(DEBUG_KEY)
 	$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)/apksigner sign --ks $(DEBUG_KEY) --ks-pass pass:android \
-		--out build/app-debug.apk app/build/outputs/apk/debug/app-debug-unsigned.apk
+		--out $@ app/build/outputs/apk/debug/app-debug-unsigned.apk
+
+run: build/app-debug.apk ## Install the debug build on the running emulator or attached device, and open it
 	$(ANDROID) run --apks=build/app-debug.apk
+
+# Not part of deps: no CI job needs an emulator.
+sim: build/app-debug.apk ## Install the debug build on every emulator, starting stopped ones for it and stopping them after
+	$(ANDROID) sdk install emulator
+	ANDROID="$(ANDROID)" ADB="$(ANDROID_HOME)/platform-tools/adb" scripts/sim.sh build/app-debug.apk
 
 $(DEBUG_KEY):
 	mkdir -p $(@D)

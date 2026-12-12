@@ -11,9 +11,10 @@ a self-hosted open-source media server, for phones and tablets.
   VERSION=<server version>` replaces it with another release's and
   regenerates `api`; `make lint` fails when the two disagree.
 - Unit tests run on the JVM, with no emulator.
-- `make emulator` starts a phone emulator, creating it on first use.
-  `make run` installs the debug build on it, or on an attached device,
-  and opens it.
+- `make sim` installs the debug build on every Android Virtual Device,
+  starting each stopped one with a window for it and stopping it again
+  after. `make run` installs it on the running emulator or an attached
+  device, and opens it.
 - The app reports errors worth the server admin's attention to the server's
   Logs: an answer it cannot read, a refusal it has no flow for, an internal
   error shown to the person, a crash, and a playback failure the server is
