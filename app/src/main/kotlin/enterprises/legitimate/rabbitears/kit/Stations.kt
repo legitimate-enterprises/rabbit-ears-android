@@ -97,6 +97,7 @@ object Stations {
                 PlaylistKind.movies -> "Movies"
                 PlaylistKind.tv -> "TV"
                 PlaylistKind.music -> "Music"
+                PlaylistKind.youtube -> "YouTube"
             }
         }: ${station.name}"
 
@@ -121,6 +122,7 @@ object Stations {
             PlaylistKind.movies -> StationTiming.hour
             PlaylistKind.tv -> StationTiming.half_hour
             PlaylistKind.music -> StationTiming.continuous
+            PlaylistKind.youtube -> StationTiming.half_hour
         }
 
     fun timingName(timing: StationTiming): String =

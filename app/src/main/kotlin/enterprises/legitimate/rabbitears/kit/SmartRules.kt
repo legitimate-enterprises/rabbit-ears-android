@@ -91,6 +91,7 @@ object SmartCatalog {
             PlaylistKind.movies -> MOVIES
             PlaylistKind.tv -> TV
             PlaylistKind.music -> MUSIC
+            PlaylistKind.youtube -> listOf(title)
         }
 
     fun type(field: SmartField): SmartType =
@@ -164,6 +165,8 @@ object SmartCatalog {
             released -> "Released"
             lastPlayed -> "Last played"
             favorited -> "Favorited"
+            SmartField.channel -> "Channel"
+            SmartField.published -> "Published"
         }
 
     /** What [operator] reads as on [field]: is and is not are = and ≠ between numbers. */

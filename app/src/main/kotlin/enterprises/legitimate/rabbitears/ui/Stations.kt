@@ -264,6 +264,7 @@ private fun kindName(kind: PlaylistKind) =
         PlaylistKind.movies -> "Movies station"
         PlaylistKind.tv -> "TV station"
         PlaylistKind.music -> "Music station"
+        PlaylistKind.youtube -> "YouTube station"
     }
 
 fun kindLabel(kind: PlaylistKind) =
@@ -271,6 +272,7 @@ fun kindLabel(kind: PlaylistKind) =
         PlaylistKind.movies -> "Movies"
         PlaylistKind.tv -> "TV"
         PlaylistKind.music -> "Music"
+        PlaylistKind.youtube -> "YouTube"
     }
 
 private fun visibilityName(v: StationVisibility) =

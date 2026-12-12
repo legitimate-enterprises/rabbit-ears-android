@@ -90,6 +90,7 @@ fun playlistCaption(p: Playlist): String =
                     PlaylistKind.movies -> "movie"
                     PlaylistKind.tv -> "episode"
                     PlaylistKind.music -> "song"
+                    PlaylistKind.youtube -> "video"
                 },
             ),
             Format.minutes(p.durationMs),
@@ -407,6 +408,7 @@ private fun addHint(kind: PlaylistKind) =
         PlaylistKind.movies -> "Add movies from their details."
         PlaylistKind.tv -> "Add shows, seasons and episodes from their details."
         PlaylistKind.music -> "Add artists, albums and songs from their pages."
+        PlaylistKind.youtube -> "Add videos and channels from their pages."
     }
 
 fun LazyGridScope.playlistCells(
