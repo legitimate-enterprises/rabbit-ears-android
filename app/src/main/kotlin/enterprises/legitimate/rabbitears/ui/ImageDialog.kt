@@ -43,7 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.api.models.ArtworkKind
-import enterprises.legitimate.rabbitears.api.models.Station
+import enterprises.legitimate.rabbitears.api.models.StationV3
 import enterprises.legitimate.rabbitears.kit.ArtChoice
 import enterprises.legitimate.rabbitears.kit.CustomImageModel
 import enterprises.legitimate.rabbitears.kit.ImageRequest
@@ -57,7 +57,7 @@ import kotlinx.coroutines.withContext
 
 /** Set image and, while one is set, Remove image, beside a station owner's Edit station. */
 @Composable
-fun StationImageActions(station: Station, reload: suspend () -> Unit) {
+fun StationImageActions(station: StationV3, reload: suspend () -> Unit) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     var imaging by remember { mutableStateOf<ImageRequest?>(null) }

@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import enterprises.legitimate.rabbitears.R
-import enterprises.legitimate.rabbitears.api.models.HomeEntry
+import enterprises.legitimate.rabbitears.api.models.HomeEntryV3
 import enterprises.legitimate.rabbitears.api.models.HomeRowKind
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
@@ -275,7 +275,7 @@ private class Pick(
 )
 
 /** A movie, episode or video in progress; an entry holds exactly one. */
-private fun HomeEntry.pick(c: Catalog, nav: Navigator): Pick {
+private fun HomeEntryV3.pick(c: Catalog, nav: Navigator): Pick {
     val video =
         video
             ?: return item!!.let { item ->
@@ -299,7 +299,7 @@ private fun HomeEntry.pick(c: Catalog, nav: Navigator): Pick {
 }
 
 @Composable
-private fun EntryHero(c: Catalog, hero: HomeEntry, wide: Boolean) {
+private fun EntryHero(c: Catalog, hero: HomeEntryV3, wide: Boolean) {
     val video = hero.video
     if (video != null) VideoHero(video, wide) else hero.item?.let { TitleHero(c, it, wide) }
 }

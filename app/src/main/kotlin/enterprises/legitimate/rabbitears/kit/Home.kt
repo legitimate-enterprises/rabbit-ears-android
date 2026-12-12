@@ -3,9 +3,9 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import enterprises.legitimate.rabbitears.api.models.Home
-import enterprises.legitimate.rabbitears.api.models.HomeRow
 import enterprises.legitimate.rabbitears.api.models.HomeRowKind
+import enterprises.legitimate.rabbitears.api.models.HomeRowV3
+import enterprises.legitimate.rabbitears.api.models.HomeV3
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +23,7 @@ class HomeModel(
     private val profileId: String,
     private val today: () -> LocalDate = LocalDate::now,
 ) {
-    var rows by mutableStateOf<List<HomeRow>>(emptyList())
+    var rows by mutableStateOf<List<HomeRowV3>>(emptyList())
         private set
 
     /** The kept answer was drawn or the server was asked; with no rows, Home is empty. */
@@ -61,7 +61,7 @@ class HomeModel(
         if (kept != null) show(mine, kept)
         val fresh =
             try {
-                api.call { profiles.getHome(profileId, today()) }
+                api.call { profiles.getHomeV3(profileId, today()) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -82,7 +82,7 @@ class HomeModel(
         val mine = ++loads
         val fresh =
             try {
-                api.call { profiles.getHome(profileId, today(), WATCH_ROWS) }
+                api.call { profiles.getHomeV3(profileId, today(), WATCH_ROWS) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -99,20 +99,20 @@ class HomeModel(
         return show(mine, home)
     }
 
-    private suspend fun kept(): Home? =
+    private suspend fun kept(): HomeV3? =
         withContext(Dispatchers.IO) {
             replica.kept(key)?.let {
-                runCatching { json.decodeFromString(Home.serializer(), it.decodeToString()) }
+                runCatching { json.decodeFromString(HomeV3.serializer(), it.decodeToString()) }
                     .getOrNull()
             }
         }
 
-    private suspend fun keep(home: Home) =
+    private suspend fun keep(home: HomeV3) =
         withContext(Dispatchers.IO) {
-            replica.keep(json.encodeToString(Home.serializer(), home).toByteArray(), key)
+            replica.keep(json.encodeToString(HomeV3.serializer(), home).toByteArray(), key)
         }
 
-    private suspend fun show(mine: Int, home: Home): Boolean {
+    private suspend fun show(mine: Int, home: HomeV3): Boolean {
         val shown = local(home)
         if (mine != loads) return false
         rows = shown
@@ -125,7 +125,7 @@ class HomeModel(
      * video the replica no longer has dropped, a row left empty with it, and the replica's watch
      * state where newer. Before the first snapshot, or with the replica unread, [home] as it is.
      */
-    private suspend fun local(home: Home): List<HomeRow> {
+    private suspend fun local(home: HomeV3): List<HomeRowV3> {
         val ids =
             home.rows.flatMap { row ->
                 row.propertyEntries.mapNotNull { it.item?.id ?: it.video?.id }

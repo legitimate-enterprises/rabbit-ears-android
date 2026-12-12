@@ -10,8 +10,8 @@ import enterprises.legitimate.rabbitears.api.models.PlaybackRequest
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.PlaybackUpdate
 import enterprises.legitimate.rabbitears.api.models.PositionReport
-import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationStatus
+import enterprises.legitimate.rabbitears.api.models.StationV3
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -264,7 +264,7 @@ class MusicPlayer(
     }
 
     /** Tunes in to a music station at its live position; the queue stays as it is. */
-    suspend fun tune(station: Station, tuner: StationTuner) {
+    suspend fun tune(station: StationV3, tuner: StationTuner) {
         this.station?.cancel()
         this.station = tuner
         tuneIn()

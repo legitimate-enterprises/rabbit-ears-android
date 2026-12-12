@@ -3,7 +3,6 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
-import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import enterprises.legitimate.rabbitears.api.models.StationOnAir
 import enterprises.legitimate.rabbitears.api.models.StationOrder
@@ -11,6 +10,7 @@ import enterprises.legitimate.rabbitears.api.models.StationProgram
 import enterprises.legitimate.rabbitears.api.models.StationStatus
 import enterprises.legitimate.rabbitears.api.models.StationTimeRange
 import enterprises.legitimate.rabbitears.api.models.StationTiming
+import enterprises.legitimate.rabbitears.api.models.StationV3
 import enterprises.legitimate.rabbitears.api.models.StationVisibility
 import enterprises.legitimate.rabbitears.api.models.Weekday
 import java.io.IOException
@@ -85,9 +85,10 @@ object StationJson {
         rating: String? = null,
         timing: String = "hour",
         smart: Boolean = false,
+        mine: Boolean = true,
     ) =
         """{"id":$id,"name":"$name","kind":"$kind","ownerId":"1","householdId":"1","playlistId":"12",""" +
-            """"smart":$smart,""" +
+            """"smart":$smart,"mine":$mine,""" +
             """"order":"$order","visibility":"$visibility","timing":"$timing","days":$days,""" +
             """"times":$times,""" +
             """"onAir":$onAir,"createdAt":"${Json.T}","modifiedAt":"${Json.T}"""" +
@@ -182,7 +183,7 @@ class StationCaptionTest {
 
 class HomeOnNowTileTest {
     private fun station(kind: String, name: String) =
-        StationJson.decode<Station>(
+        StationJson.decode<StationV3>(
             StationJson.station("1", StationJson.onAir("off_schedule"), name = name, kind = kind),
         )
 
@@ -253,23 +254,24 @@ class StationsModelTest {
     }
 
     /**
-     * Another household's station arrives with its playlist and programs, and its owner's household
-     * on the row, but not its owner.
+     * Another household's station arrives with its playlist and programs, its owner unseen: no
+     * owner_id, and the placeholder in account_id and household_id, which names no one.
      */
     @Test
     fun aServerWideStationOfAnotherHouseholdReadsWithoutItsOwner() = runBlocking {
         val replica = fixture.stationHousehold { db ->
-            db.station(14, "Far Away", owner = 111, visibility = "server", household = 202)
+            db.station(14, "Far Away", owner = null, visibility = "server")
             db.entry(6, station = 14, item = 22)
             db.program(42, 14, 22, starts = "2026-11-15T15:00:00Z", ends = "2026-11-15T16:30:00Z")
-            db.station(15, "Next Door", owner = 112, visibility = "household", household = 202)
+            db.station(15, "Next Door", owner = null, visibility = "household")
         }
         val model = stationsModel(replica)
         assertEquals(ids(8, 14, 5, 11, 10), list(model))
         val far = model.get(uid(14))!!
-        assertEquals(uid(111), far.ownerId)
-        assertEquals(uid(202), far.householdId)
-        assertTrue(model.mine(PlaylistKind.movies, uid(1)).none { it.id == uid(14) })
+        assertNull(far.ownerId)
+        assertNull(far.householdId)
+        assertFalse(far.mine)
+        assertTrue(model.mine(PlaylistKind.movies).none { it.id == uid(14) })
         assertEquals(uid(22), far.onAir.now?.itemId)
         assertEquals(
             ids(22),
@@ -283,6 +285,31 @@ class StationsModelTest {
         assertNull("another household's own", model.get(uid(15)))
     }
 
+    /**
+     * Mine is owner_id being the profile; another's owner is named only to a profile that sees them
+     * through account_visible.
+     */
+    @Test
+    fun aStationIsMineByItsOwnerIdAndNamesOnlyAnOwnerTheProfileSees() = runBlocking {
+        val replica = fixture.stationHousehold()
+        val avery = stationsModel(replica)
+        val robin = stationsModel(replica, profile = 2)
+        assertTrue(avery.get(uid(5))!!.mine)
+        val big = robin.get(uid(5))!!
+        assertFalse(big.mine)
+        assertEquals(uid(1), big.ownerId)
+        assertEquals(uid(7), big.householdId)
+        val zebra = avery.get(uid(10))!!
+        assertFalse(zebra.mine)
+        assertNull("Avery does not see Remy", zebra.ownerId)
+        assertNull(zebra.householdId)
+        val friends = robin.get(uid(10))!!
+        assertEquals(uid(5), friends.ownerId)
+        assertEquals(uid(9), friends.householdId)
+        replica.write { db -> db.execute("DELETE FROM account_card WHERE id = ?", idBytes(5)) }
+        assertNull("a deleted account is no one", robin.get(uid(10))!!.ownerId)
+    }
+
     @Test
     fun aStationReadsAsTheServerAnswersIt() = runBlocking {
         val station = stationsModel(fixture.stationHousehold()).get(uid(5))!!
@@ -290,6 +317,7 @@ class StationsModelTest {
         assertEquals(PlaylistKind.movies, station.kind)
         assertEquals(uid(1), station.ownerId)
         assertEquals(uid(7), station.householdId)
+        assertTrue(station.mine)
         assertEquals(uid(105), station.playlistId)
         assertEquals(StationOrder.random, station.order)
         assertEquals(StationVisibility.household, station.visibility)
@@ -542,8 +570,14 @@ class StationsModelTest {
         val model = stationsModel(replica)
         model.load()
         assertEquals(true, model.stations.single { it.id == uid(11) }.smart)
-        assertEquals(ids(5), model.mine(PlaylistKind.movies, uid(1)).map { it.id })
-        assertTrue(model.mine(PlaylistKind.movies, uid(2)).isEmpty())
+        assertEquals(ids(5), model.mine(PlaylistKind.movies).map { it.id })
+        assertEquals(
+            ids(7),
+            stationsModel(replica, profile = 2)
+                .also { it.load() }
+                .mine(PlaylistKind.movies)
+                .map { it.id },
+        )
     }
 
     @Test
@@ -583,6 +617,7 @@ class StationsModelWriteTest {
         assertEquals(PlaylistKind.tv, made.kind)
         assertEquals(uid(1), made.ownerId)
         assertEquals(uid(7), made.householdId)
+        assertTrue(made.mine)
         assertEquals(StationOrder.random, made.order)
         assertEquals(StationVisibility.household, made.visibility)
         assertEquals(StationTiming.half_hour, made.timing)
@@ -634,9 +669,21 @@ class StationsModelWriteTest {
             assertNull(stored[5])
             assertNull("the server keeps the loop", stored[6])
             assertEquals("a 16-byte id", 1L, stored[7])
+            assertEquals(
+                "owned as the server stores it, in the replaced columns too",
+                listOf(uid(1), uid(7), uid(1), uid(7)),
+                db.rows(
+                        "SELECT owner_id, owner_household_id, account_id, household_id " +
+                            "FROM station WHERE id = ?",
+                        Uid.bytes(made.id),
+                    ) {
+                        it.row().values.map { v -> Uid.text(v as ByteArray) }
+                    }
+                    .single(),
+            )
             val playlist =
                 db.rows(
-                        "SELECT account_id, name, kind, station_owned, last_played_at, created_at, " +
+                        "SELECT owner_id, account_id, name, kind, station_owned, last_played_at, created_at, " +
                             "modified_at, created_by, modified_by FROM playlist WHERE id = ?",
                         Uid.bytes(made.playlistId),
                     ) {
@@ -644,7 +691,7 @@ class StationsModelWriteTest {
                     }
                     .single()
             assertEquals(
-                listOf(uid(1), "Late show", "tv", 1L, null, ms, ms, uid(1), uid(1)),
+                listOf(uid(1), uid(1), "Late show", "tv", 1L, null, ms, ms, uid(1), uid(1)),
                 playlist,
             )
             assertEquals(
@@ -752,9 +799,15 @@ class StationsModelWriteTest {
         assertEquals("music", body.string("kind"))
         assertEquals("Kitchen Radio", body.string("name"))
         assertTrue(body.unset("playlistId"))
-        assertEquals(listOf(made.id), model.mine(PlaylistKind.music, uid(1)).map { it.id })
-        assertTrue(model.mine(PlaylistKind.music, uid(2)).isEmpty())
-        assertTrue(model.mine(PlaylistKind.movies, uid(1)).isEmpty())
+        assertEquals(listOf(made.id), model.mine(PlaylistKind.music).map { it.id })
+        assertEquals(
+            listOf(uid(8)),
+            stationsModel(replica, profile = 2, server = server)
+                .also { it.load() }
+                .mine(PlaylistKind.music)
+                .map { it.id },
+        )
+        assertTrue(model.mine(PlaylistKind.movies).isEmpty())
     }
 
     /**
@@ -789,9 +842,9 @@ class StationsModelWriteTest {
         val replica = fixture.stationHousehold()
         val model = stationsModel(replica, server = server)
         model.load()
-        assertEquals(ids(5, 11), model.mine(PlaylistKind.movies, uid(1)).map { it.id })
+        assertEquals(ids(5, 11), model.mine(PlaylistKind.movies).map { it.id })
         assertTrue(model.delete(model.get(uid(5))!!))
-        assertEquals(ids(11), model.mine(PlaylistKind.movies, uid(1)).map { it.id })
+        assertEquals(ids(11), model.mine(PlaylistKind.movies).map { it.id })
         model.load()
         assertEquals(ids(8, 11, 10), model.stations.map { it.id })
         assertNull(model.get(uid(5)))
@@ -906,7 +959,7 @@ class StationFormTest {
     @Test
     fun theEditorReadsAStationAndWritesItBack() {
         val station =
-            StationJson.decode<Station>(
+            StationJson.decode<StationV3>(
                 StationJson.station(
                     "3",
                     onAir,
@@ -938,7 +991,7 @@ class StationFormTest {
     @Test
     fun continuousSendsNoDaysOrTimesAndAServerStationKeepsItsVisibility() {
         val station =
-            StationJson.decode<Station>(
+            StationJson.decode<StationV3>(
                 StationJson.station(
                     "3",
                     onAir,
