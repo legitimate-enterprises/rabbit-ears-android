@@ -533,7 +533,7 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /stations
      * The stations the active profile may see, by name, each with what is on.
-     * A station is continuous programming, in the manner of a broadcast channel, from exactly one playlist of its owner, whose kind it takes: movies, tv or music. The server alone decides its order and what is on; nobody pauses or seeks a station, and tuning in joins what is on at its live position.  A private station is seen by its owner only; a household one by every profile of the owner&#39;s household; a server one by every household. While a kid is active, a station is listed only when the kid may watch or hear every item of its play order now; its rating does not decide it.  Each station carries onAir, so a tile is drawn from this one call. 
+     * A station is continuous programming, in the manner of a broadcast channel, from exactly one playlist of its owner, whose kind it takes: movies, tv, music or youtube. The server alone decides its order and what is on; nobody pauses or seeks a station, and tuning in joins what is on at its live position.  A private station is seen by its owner only; a household one by every profile of the owner&#39;s household; a server one by every household. While a kid is active, a station is listed only when the kid may watch or hear every item of its play order now; its rating does not decide it.  Each station carries onAir, so a tile is drawn from this one call. 
      * @param kind  (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
@@ -567,7 +567,7 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /stations
      * The stations the active profile may see, by name, each with what is on.
-     * A station is continuous programming, in the manner of a broadcast channel, from exactly one playlist of its owner, whose kind it takes: movies, tv or music. The server alone decides its order and what is on; nobody pauses or seeks a station, and tuning in joins what is on at its live position.  A private station is seen by its owner only; a household one by every profile of the owner&#39;s household; a server one by every household. While a kid is active, a station is listed only when the kid may watch or hear every item of its play order now; its rating does not decide it.  Each station carries onAir, so a tile is drawn from this one call. 
+     * A station is continuous programming, in the manner of a broadcast channel, from exactly one playlist of its owner, whose kind it takes: movies, tv, music or youtube. The server alone decides its order and what is on; nobody pauses or seeks a station, and tuning in joins what is on at its live position.  A private station is seen by its owner only; a household one by every profile of the owner&#39;s household; a server one by every household. While a kid is active, a station is listed only when the kid may watch or hear every item of its play order now; its rating does not decide it.  Each station carries onAir, so a tile is drawn from this one call. 
      * @param kind  (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)

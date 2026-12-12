@@ -29,9 +29,9 @@ import kotlinx.serialization.Serializable
 
 
 /**
- * What an entry is, or what a play order row plays (movie, episode or song only).
+ * What an entry is, or what a play order row plays (movie, episode, song or video only).
  *
- * Values: movie,show,season,episode,artist,album,song,collection
+ * Values: movie,show,season,episode,artist,album,song,video,channel,collection
  */
 @Serializable
 enum class PlaylistEntryKind(val value: kotlin.String) {
@@ -56,6 +56,12 @@ enum class PlaylistEntryKind(val value: kotlin.String) {
 
     @SerialName(value = "song")
     song("song"),
+
+    @SerialName(value = "video")
+    video("video"),
+
+    @SerialName(value = "channel")
+    channel("channel"),
 
     @SerialName(value = "collection")
     collection("collection");

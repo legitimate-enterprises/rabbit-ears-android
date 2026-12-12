@@ -15,6 +15,7 @@ adult_link a_id b_id tv created_at
 chapter id media_file_id position start_ms end_ms title
 collection id tmdb_id name overview poster_path backdrop_path created_at modified_at
 collection_movie collection_id item_id
+collection_progress account_id collection_id item_id seq started_at changed_at
 cover id playlist_id station_id item_id backdrop created_at
 credit id item_id person_id kind character job department position
 credit_shown id item_id person_id kind character job department position
@@ -22,6 +23,8 @@ download id device_id account_id item_id edition_id media_file_id quality create
 edition id item_id tag runtime_ms
 edition_file edition_id media_file_id
 favorite account_id item_id created_at
+favorite_collection account_id collection_id created_at
+favorite_playlist account_id playlist_id created_at
 friend_card id email
 friend_request id from_id email created_at expires_at
 friend_request_decline account_id request_id created_at
@@ -60,6 +63,7 @@ person id tmdb_id name profile_path headshot_url
 playlist id account_id name kind last_played_at created_at modified_at created_by modified_by station_owned owner_id
 playlist_entry id playlist_id item_id collection_id rank added_at edition_id created_at modified_at created_by modified_by
 playlist_household_share playlist_id household_id access created_at
+playlist_progress account_id playlist_id entry_id item_id seq started_at changed_at
 playlist_reach playlist_id account_id access
 playlist_row playlist_id seq entry_id item_id edition_id runtime_ms
 playlist_share playlist_id account_id access created_at

@@ -26,6 +26,7 @@ package enterprises.legitimate.rabbitears.api.models
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
+import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -36,7 +37,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * One row of a playlist's play order: item for a movie or episode, with show for an episode, or song. Play it with startPlayback, its itemId and its editionId. A title entry's row plays the entry's edition and is left out while that edition has no files; a container's rows play each member's default edition. 
+ * One row of a playlist's play order: item for a movie or episode, with show for an episode, song for a song, or video for a YouTube video. Play it with startPlayback, its itemId and its editionId. A title entry's row plays the entry's edition and is left out while that edition has no files; a container's rows play each member's default edition. 
  *
  * @param entryId The entry it comes from.
  * @param itemId
@@ -47,6 +48,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param item
  * @param show
  * @param song
+ * @param video
  */
 @Serializable
 
@@ -81,7 +83,10 @@ data class PlaylistPlayOrderItem (
     val show: Item? = null,
 
     @SerialName(value = "song")
-    val song: MusicSong? = null
+    val song: MusicSong? = null,
+
+    @SerialName(value = "video")
+    val video: YouTubeVideo? = null
 
 ) {
 

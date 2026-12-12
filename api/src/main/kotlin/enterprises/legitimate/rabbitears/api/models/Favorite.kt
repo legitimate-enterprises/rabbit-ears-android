@@ -34,7 +34,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * @param itemId
+ * @param itemId The id of the item, or of the collection or playlist for those kinds.
  * @param kind
  * @param createdAt When the profile favorited it.
  */
@@ -42,6 +42,7 @@ import kotlinx.serialization.encoding.Encoder
 
 data class Favorite (
 
+    /* The id of the item, or of the collection or playlist for those kinds. */
     @SerialName(value = "itemId")
     val itemId: kotlin.String,
 

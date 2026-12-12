@@ -29,6 +29,8 @@ import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicArtist
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
+import enterprises.legitimate.rabbitears.api.models.YouTubeChannel
+import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -39,7 +41,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * One entry: itemId, or collectionId for a collection. The object its kind names is present: item for a movie, show, season or episode, with show for a season or episode; artist, album or song for music; collection for a collection. The row's title is item.metadata.title else item.parsedTitle, artist.name, album.title, song.title or collection.name; its art is that object's posterUrl. 
+ * One entry: itemId, or collectionId for a collection. The object its kind names is present: item for a movie, show, season or episode, with show for a season or episode; artist, album or song for music; collection for a collection. The row's title is item.metadata.title else item.parsedTitle, artist.name, album.title, song.title or collection.name; its art is that object's posterUrl. For a YouTube playlist, video is a YouTube video and channel a YouTube channel, whose title is video.title or channel.title. 
  *
  * @param id
  * @param playlistId
@@ -60,6 +62,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param artist
  * @param album
  * @param song
+ * @param video
+ * @param channel
  * @param collection
  * @param createdBy The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
  * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
@@ -132,6 +136,12 @@ data class PlaylistEntry (
 
     @SerialName(value = "song")
     val song: MusicSong? = null,
+
+    @SerialName(value = "video")
+    val video: YouTubeVideo? = null,
+
+    @SerialName(value = "channel")
+    val channel: YouTubeChannel? = null,
 
     @SerialName(value = "collection")
     val collection: Collection? = null,

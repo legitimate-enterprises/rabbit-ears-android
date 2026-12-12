@@ -35,13 +35,14 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * What Up next plays: item for a movie or episode, video for a YouTube video. Play it with startPlayback, its itemId, its editionId, and the playlistId it came from.
+ * What Up next plays: item for a movie or episode, video for a YouTube video. Play it with startPlayback, its itemId, its editionId, and the playlistId and index, or collectionId, it came from.
  *
  * @param itemId
  * @param kind
  * @param title What the card names: a movie's or video's title, an episode's as `Show · S1 E2 · Title`, and from a playlist ` · Edition` while the title has more than one edition.
  * @param editionId From a playlist, the edition its row plays; absent for the default.
  * @param index From a playlist, the row's index in the play order, which the next getUpNext passes.
+ * @param collectionId The collection getUpNext was asked with, which startPlayback passes to play it there.
  * @param item
  * @param video
  */
@@ -66,6 +67,10 @@ data class UpNext (
     /* From a playlist, the row's index in the play order, which the next getUpNext passes. */
     @SerialName(value = "index")
     val index: kotlin.Int? = null,
+
+    /* The collection getUpNext was asked with, which startPlayback passes to play it there. */
+    @SerialName(value = "collectionId")
+    val collectionId: kotlin.String? = null,
 
     @SerialName(value = "item")
     val item: Item? = null,

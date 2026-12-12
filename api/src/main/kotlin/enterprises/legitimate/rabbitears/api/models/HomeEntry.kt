@@ -23,7 +23,11 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.Collection
+import enterprises.legitimate.rabbitears.api.models.CollectionProgress
 import enterprises.legitimate.rabbitears.api.models.Item
+import enterprises.legitimate.rabbitears.api.models.Playlist
+import enterprises.legitimate.rabbitears.api.models.PlaylistProgress
 import enterprises.legitimate.rabbitears.api.models.ShowProgress
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.WatchState
@@ -40,6 +44,10 @@ import kotlinx.serialization.Contextual
  * @param show An episode's show.
  * @param watchState The profile's state of item; absent when it has none.
  * @param showProgress A show's, as listShowProgress has it.
+ * @param playlist The playlist whose current item item or video is, with playlistProgress: it plays there, startPlayback taking its playlistId and playlistProgress.index.
+ * @param playlistProgress
+ * @param collection The TMDB collection whose current movie item is, with collectionProgress: item plays there, startPlayback taking its collectionId.
+ * @param collectionProgress
  * @param video A video, with the profile's watch state.
  * @param station A station, with what is on air.
  */
@@ -62,6 +70,20 @@ data class HomeEntry (
     /* A show's, as listShowProgress has it. */
     @SerialName(value = "showProgress")
     val showProgress: ShowProgress? = null,
+
+    /* The playlist whose current item item or video is, with playlistProgress: it plays there, startPlayback taking its playlistId and playlistProgress.index. */
+    @SerialName(value = "playlist")
+    val playlist: Playlist? = null,
+
+    @SerialName(value = "playlistProgress")
+    val playlistProgress: PlaylistProgress? = null,
+
+    /* The TMDB collection whose current movie item is, with collectionProgress: item plays there, startPlayback taking its collectionId. */
+    @SerialName(value = "collection")
+    val collection: Collection? = null,
+
+    @SerialName(value = "collectionProgress")
+    val collectionProgress: CollectionProgress? = null,
 
     /* A video, with the profile's watch state. */
     @SerialName(value = "video")

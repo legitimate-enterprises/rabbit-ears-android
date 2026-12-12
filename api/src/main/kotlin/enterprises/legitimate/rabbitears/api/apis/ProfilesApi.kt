@@ -33,6 +33,9 @@ import enterprises.legitimate.rabbitears.api.models.ActiveOccasionList
 import enterprises.legitimate.rabbitears.api.models.AllowList
 import enterprises.legitimate.rabbitears.api.models.AllowedFor
 import enterprises.legitimate.rabbitears.api.models.CeilingSuggestion
+import enterprises.legitimate.rabbitears.api.models.CollectionProgress
+import enterprises.legitimate.rabbitears.api.models.CollectionProgressPage
+import enterprises.legitimate.rabbitears.api.models.ContainerProgressInput
 import enterprises.legitimate.rabbitears.api.models.DeviceHouseholdInput
 import enterprises.legitimate.rabbitears.api.models.DeviceLinkPage
 import enterprises.legitimate.rabbitears.api.models.Error
@@ -55,6 +58,8 @@ import enterprises.legitimate.rabbitears.api.models.OutgoingFriendRequest
 import enterprises.legitimate.rabbitears.api.models.OutgoingProfileOffer
 import enterprises.legitimate.rabbitears.api.models.PinRequest
 import enterprises.legitimate.rabbitears.api.models.PlayInput
+import enterprises.legitimate.rabbitears.api.models.PlaylistProgress
+import enterprises.legitimate.rabbitears.api.models.PlaylistProgressPage
 import enterprises.legitimate.rabbitears.api.models.ProfileInput
 import enterprises.legitimate.rabbitears.api.models.ProfileOfferInput
 import enterprises.legitimate.rabbitears.api.models.ProfileOfferList
@@ -530,6 +535,88 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     }
 
     /**
+     * DELETE /profiles/{profileId}/collections/{collectionId}/progress
+     * Clear the profile&#39;s progress through the collection.
+     * 
+     * @param profileId 
+     * @param collectionId 
+     * @param at When it was cleared, as a device that was offline knows it; a time ahead of the server&#39;s is taken as now. Progress that changed later stays, and the answer is still 204. (optional)
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun deleteCollectionProgress(profileId: kotlin.String, collectionId: kotlin.String, at: java.time.OffsetDateTime? = null) : Unit {
+        val localVarResponse = deleteCollectionProgressWithHttpInfo(profileId = profileId, collectionId = collectionId, at = at)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * DELETE /profiles/{profileId}/collections/{collectionId}/progress
+     * Clear the profile&#39;s progress through the collection.
+     * 
+     * @param profileId 
+     * @param collectionId 
+     * @param at When it was cleared, as a device that was offline knows it; a time ahead of the server&#39;s is taken as now. Progress that changed later stays, and the answer is still 204. (optional)
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun deleteCollectionProgressWithHttpInfo(profileId: kotlin.String, collectionId: kotlin.String, at: java.time.OffsetDateTime?) : ApiResponse<Unit?> {
+        val localVariableConfig = deleteCollectionProgressRequestConfig(profileId = profileId, collectionId = collectionId, at = at)
+
+        return request<Unit, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation deleteCollectionProgress
+     *
+     * @param profileId 
+     * @param collectionId 
+     * @param at When it was cleared, as a device that was offline knows it; a time ahead of the server&#39;s is taken as now. Progress that changed later stays, and the answer is still 204. (optional)
+     * @return RequestConfig
+     */
+    fun deleteCollectionProgressRequestConfig(profileId: kotlin.String, collectionId: kotlin.String, at: java.time.OffsetDateTime?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (at != null) {
+                    put("at", listOf(parseDateToQueryString<java.time.OffsetDateTime>(at)))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.DELETE,
+            path = "/profiles/{profileId}/collections/{collectionId}/progress".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())).replace("{"+"collectionId"+"}", encodeURIComponent(collectionId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * DELETE /profiles/{profileId}/favorites/{itemId}
      * 
      * 
@@ -817,6 +904,88 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.DELETE,
             path = "/household/device-links/{linkId}".replace("{"+"linkId"+"}", encodeURIComponent(linkId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * DELETE /profiles/{profileId}/playlists/{playlistId}/progress
+     * Clear the profile&#39;s progress through the playlist.
+     * 
+     * @param profileId 
+     * @param playlistId 
+     * @param at When it was cleared, as a device that was offline knows it; a time ahead of the server&#39;s is taken as now. Progress that changed later stays, and the answer is still 204. (optional)
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun deletePlaylistProgress(profileId: kotlin.String, playlistId: kotlin.String, at: java.time.OffsetDateTime? = null) : Unit {
+        val localVarResponse = deletePlaylistProgressWithHttpInfo(profileId = profileId, playlistId = playlistId, at = at)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * DELETE /profiles/{profileId}/playlists/{playlistId}/progress
+     * Clear the profile&#39;s progress through the playlist.
+     * 
+     * @param profileId 
+     * @param playlistId 
+     * @param at When it was cleared, as a device that was offline knows it; a time ahead of the server&#39;s is taken as now. Progress that changed later stays, and the answer is still 204. (optional)
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun deletePlaylistProgressWithHttpInfo(profileId: kotlin.String, playlistId: kotlin.String, at: java.time.OffsetDateTime?) : ApiResponse<Unit?> {
+        val localVariableConfig = deletePlaylistProgressRequestConfig(profileId = profileId, playlistId = playlistId, at = at)
+
+        return request<Unit, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation deletePlaylistProgress
+     *
+     * @param profileId 
+     * @param playlistId 
+     * @param at When it was cleared, as a device that was offline knows it; a time ahead of the server&#39;s is taken as now. Progress that changed later stays, and the answer is still 204. (optional)
+     * @return RequestConfig
+     */
+    fun deletePlaylistProgressRequestConfig(profileId: kotlin.String, playlistId: kotlin.String, at: java.time.OffsetDateTime?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (at != null) {
+                    put("at", listOf(parseDateToQueryString<java.time.OffsetDateTime>(at)))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.DELETE,
+            path = "/profiles/{profileId}/playlists/{playlistId}/progress".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())).replace("{"+"playlistId"+"}", encodeURIComponent(playlistId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -1205,6 +1374,82 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     }
 
     /**
+     * GET /profiles/{profileId}/collections/{collectionId}/progress
+     * 
+     * The profile&#39;s progress through the collection&#39;s movies it may see, in listCollectionMovies order, as ContainerProgressStatus explains. A collection with none, or one getCollection would not find, is not found.
+     * @param profileId 
+     * @param collectionId 
+     * @return CollectionProgress
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getCollectionProgress(profileId: kotlin.String, collectionId: kotlin.String) : CollectionProgress {
+        val localVarResponse = getCollectionProgressWithHttpInfo(profileId = profileId, collectionId = collectionId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as CollectionProgress
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /profiles/{profileId}/collections/{collectionId}/progress
+     * 
+     * The profile&#39;s progress through the collection&#39;s movies it may see, in listCollectionMovies order, as ContainerProgressStatus explains. A collection with none, or one getCollection would not find, is not found.
+     * @param profileId 
+     * @param collectionId 
+     * @return ApiResponse<CollectionProgress?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getCollectionProgressWithHttpInfo(profileId: kotlin.String, collectionId: kotlin.String) : ApiResponse<CollectionProgress?> {
+        val localVariableConfig = getCollectionProgressRequestConfig(profileId = profileId, collectionId = collectionId)
+
+        return request<Unit, CollectionProgress>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getCollectionProgress
+     *
+     * @param profileId 
+     * @param collectionId 
+     * @return RequestConfig
+     */
+    fun getCollectionProgressRequestConfig(profileId: kotlin.String, collectionId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/profiles/{profileId}/collections/{collectionId}/progress".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())).replace("{"+"collectionId"+"}", encodeURIComponent(collectionId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * GET /profiles/{profileId}/favorites/{itemId}
      * One of the profile&#39;s favorites; not found when the item is no favorite or is one listFavorites leaves out.
      * 
@@ -1283,7 +1528,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/home
      * The profile&#39;s Home rows, in the order Home shows them.
-     * Every row is one HomeRowKind. continue_watching is first; the rest follow in the order of the profile&#39;s Account.homeRows, which leaves out those it turns off, and is by default the order below. A row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names,   most recently played show first, then by Item.sortTitle. One   every file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. At most   12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids). 
+     * Every row is one HomeRowKind. continue_watching is first; the rest follow in the order of the profile&#39;s Account.homeRows, which leaves out those it turns off, and is by default the order below. A row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. A title or video that is the current item of a playlist or   collection whose progress is resuming carries it, the latest   active of several (listPlaylistProgress). - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names, and   of the playlists and collections with progress at status next,   the current item, a video of a YouTube playlist as video, with its   container; most recent activity first   (a show&#39;s lastPlayedAt, a container&#39;s as listPlaylistProgress   has it), then shows by Item.sortTitle. A show&#39;s episode every   file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. An item   in continue_watching or earlier in next_up is left out; where a   show and a container would show the same item, the container&#39;s   entry takes the show&#39;s place. At most 12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids). 
      * @param profileId 
      * @param date The calendar day where the client is, which decides the occasions.
      * @param rows Only rows of these kinds, as &#x60;rows&#x3D;next_up&#x60;; repeated for more than one. Absent is every row. The rows named come in the same order and by the same rules; occasion rows only when occasion is named. A client refreshes continue_watching, next_up and on_now this way after a watch-state change. (optional)
@@ -1317,7 +1562,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/home
      * The profile&#39;s Home rows, in the order Home shows them.
-     * Every row is one HomeRowKind. continue_watching is first; the rest follow in the order of the profile&#39;s Account.homeRows, which leaves out those it turns off, and is by default the order below. A row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names,   most recently played show first, then by Item.sortTitle. One   every file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. At most   12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids). 
+     * Every row is one HomeRowKind. continue_watching is first; the rest follow in the order of the profile&#39;s Account.homeRows, which leaves out those it turns off, and is by default the order below. A row with no entries is left out:  - continue_watching: movies, episodes and YouTube videos with a   resume position, watched or not, most recently played first;   titles before videos on a tie. At most 20. Clients feature the   first. A title or video that is the current item of a playlist or   collection whose progress is resuming carries it, the latest   active of several (listPlaylistProgress). - next_up: of the shows the profile has played (ShowProgress   lastPlayedAt), the episode ShowProgress.nextEpisodeId names, and   of the playlists and collections with progress at status next,   the current item, a video of a YouTube playlist as video, with its   container; most recent activity first   (a show&#39;s lastPlayedAt, a container&#39;s as listPlaylistProgress   has it), then shows by Item.sortTitle. A show&#39;s episode every   file of which is missing gives way to the first unwatched   episode after it in play order that has a file on disk, as   getUpNext skips; a show with none is left out. A show whose next   episode is in progress is left out, since continue_watching   holds it. Specials (season 0) are in play order, last. An item   in continue_watching or earlier in next_up is left out; where a   show and a container would show the same item, the container&#39;s   entry takes the show&#39;s place. At most 12. - on_now: the stations listStations lists with something on air,   by name. At most 20. - occasion: one row per occasion listActiveOccasions lists for   date, in its order, of the members listItems lists with that   occasionId and sort daily. At most 20 each. - recently_added: movies and shows, newest added first. At most   20. - new_videos: unwatched YouTube videos, newest published first.   At most 20.  Every row holds only what the profile may see, as the operation each row names would list it for the profile. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids). 
      * @param profileId 
      * @param date The calendar day where the client is, which decides the occasions.
      * @param rows Only rows of these kinds, as &#x60;rows&#x3D;next_up&#x60;; repeated for more than one. Absent is every row. The rows named come in the same order and by the same rules; occasion rows only when occasion is named. A client refreshes continue_watching, next_up and on_now this way after a watch-state change. (optional)
@@ -1358,6 +1603,82 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/profiles/{profileId}/home".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /profiles/{profileId}/playlists/{playlistId}/progress
+     * 
+     * The profile&#39;s progress through the playlist, as ContainerProgressStatus explains. A playlist with none, or one that keeps none (music, a station&#39;s own), is not found.
+     * @param profileId 
+     * @param playlistId 
+     * @return PlaylistProgress
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getPlaylistProgress(profileId: kotlin.String, playlistId: kotlin.String) : PlaylistProgress {
+        val localVarResponse = getPlaylistProgressWithHttpInfo(profileId = profileId, playlistId = playlistId)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as PlaylistProgress
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /profiles/{profileId}/playlists/{playlistId}/progress
+     * 
+     * The profile&#39;s progress through the playlist, as ContainerProgressStatus explains. A playlist with none, or one that keeps none (music, a station&#39;s own), is not found.
+     * @param profileId 
+     * @param playlistId 
+     * @return ApiResponse<PlaylistProgress?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getPlaylistProgressWithHttpInfo(profileId: kotlin.String, playlistId: kotlin.String) : ApiResponse<PlaylistProgress?> {
+        val localVariableConfig = getPlaylistProgressRequestConfig(profileId = profileId, playlistId = playlistId)
+
+        return request<Unit, PlaylistProgress>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getPlaylistProgress
+     *
+     * @param profileId 
+     * @param playlistId 
+     * @return RequestConfig
+     */
+    fun getPlaylistProgressRequestConfig(profileId: kotlin.String, playlistId: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/profiles/{profileId}/playlists/{playlistId}/progress".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())).replace("{"+"playlistId"+"}", encodeURIComponent(playlistId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -1514,10 +1835,11 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/up-next/{itemId}
      * What plays when a movie, episode or video ends.
-     * From a playlist, the next row of its play order (listPlaylistPlayOrder): after row index when given, else after the item&#39;s first row. Otherwise an episode&#39;s next episode in play order, seasons by number with specials (season 0 or none) last, then by episode number; a movie&#39;s next movie in its TMDB collection as listCollectionMovies orders them; a video&#39;s next video in its channel by publish date, oldest first. Only what the active profile may see and with a file on disk counts; anything else is skipped. A client asks for neither a station nor a Watch together, which close at their end.
+     * From a playlist, the next row of its play order (listPlaylistPlayOrder): after row index when given, else after the item&#39;s first row. Otherwise an episode&#39;s next episode in play order, seasons by number with specials (season 0 or none) last, then by episode number; a movie&#39;s next movie in its TMDB collection as listCollectionMovies orders them; a video&#39;s next video in its channel by publish date, oldest first. Only what the active profile may see and with a file on disk counts; anything else is skipped. A client asks for neither a station nor a Watch together, which close at their end. From a playlist or collectionId where the item is the anchor of the profile&#39;s progress (ContainerProgressStatus), the first row after the anchor row that was not played to the end there in the run and has a file on disk, in the play order the profile browses; none answers 204.
      * @param profileId 
      * @param itemId 
      * @param playlistId The playlist the item was played from, a row of its play order. (optional)
+     * @param collectionId The TMDB collection the item was played in, as startPlayback&#39;s collectionId; not with playlistId. A collection the profile may not see, or that does not hold the item, is not found. (optional)
      * @param index The row of the play order playing, counted from 0; with playlistId only. (optional)
      * @return UpNext
      * @throws IllegalStateException If the request is not correctly configured
@@ -1528,8 +1850,8 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun getUpNext(profileId: kotlin.String, itemId: kotlin.String, playlistId: kotlin.String? = null, index: kotlin.Int? = null) : UpNext {
-        val localVarResponse = getUpNextWithHttpInfo(profileId = profileId, itemId = itemId, playlistId = playlistId, index = index)
+    fun getUpNext(profileId: kotlin.String, itemId: kotlin.String, playlistId: kotlin.String? = null, collectionId: kotlin.String? = null, index: kotlin.Int? = null) : UpNext {
+        val localVarResponse = getUpNextWithHttpInfo(profileId = profileId, itemId = itemId, playlistId = playlistId, collectionId = collectionId, index = index)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as UpNext
@@ -1549,10 +1871,11 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/up-next/{itemId}
      * What plays when a movie, episode or video ends.
-     * From a playlist, the next row of its play order (listPlaylistPlayOrder): after row index when given, else after the item&#39;s first row. Otherwise an episode&#39;s next episode in play order, seasons by number with specials (season 0 or none) last, then by episode number; a movie&#39;s next movie in its TMDB collection as listCollectionMovies orders them; a video&#39;s next video in its channel by publish date, oldest first. Only what the active profile may see and with a file on disk counts; anything else is skipped. A client asks for neither a station nor a Watch together, which close at their end.
+     * From a playlist, the next row of its play order (listPlaylistPlayOrder): after row index when given, else after the item&#39;s first row. Otherwise an episode&#39;s next episode in play order, seasons by number with specials (season 0 or none) last, then by episode number; a movie&#39;s next movie in its TMDB collection as listCollectionMovies orders them; a video&#39;s next video in its channel by publish date, oldest first. Only what the active profile may see and with a file on disk counts; anything else is skipped. A client asks for neither a station nor a Watch together, which close at their end. From a playlist or collectionId where the item is the anchor of the profile&#39;s progress (ContainerProgressStatus), the first row after the anchor row that was not played to the end there in the run and has a file on disk, in the play order the profile browses; none answers 204.
      * @param profileId 
      * @param itemId 
      * @param playlistId The playlist the item was played from, a row of its play order. (optional)
+     * @param collectionId The TMDB collection the item was played in, as startPlayback&#39;s collectionId; not with playlistId. A collection the profile may not see, or that does not hold the item, is not found. (optional)
      * @param index The row of the play order playing, counted from 0; with playlistId only. (optional)
      * @return ApiResponse<UpNext?>
      * @throws IllegalStateException If the request is not correctly configured
@@ -1560,8 +1883,8 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun getUpNextWithHttpInfo(profileId: kotlin.String, itemId: kotlin.String, playlistId: kotlin.String?, index: kotlin.Int?) : ApiResponse<UpNext?> {
-        val localVariableConfig = getUpNextRequestConfig(profileId = profileId, itemId = itemId, playlistId = playlistId, index = index)
+    fun getUpNextWithHttpInfo(profileId: kotlin.String, itemId: kotlin.String, playlistId: kotlin.String?, collectionId: kotlin.String?, index: kotlin.Int?) : ApiResponse<UpNext?> {
+        val localVariableConfig = getUpNextRequestConfig(profileId = profileId, itemId = itemId, playlistId = playlistId, collectionId = collectionId, index = index)
 
         return request<Unit, UpNext>(
             localVariableConfig
@@ -1574,15 +1897,19 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * @param profileId 
      * @param itemId 
      * @param playlistId The playlist the item was played from, a row of its play order. (optional)
+     * @param collectionId The TMDB collection the item was played in, as startPlayback&#39;s collectionId; not with playlistId. A collection the profile may not see, or that does not hold the item, is not found. (optional)
      * @param index The row of the play order playing, counted from 0; with playlistId only. (optional)
      * @return RequestConfig
      */
-    fun getUpNextRequestConfig(profileId: kotlin.String, itemId: kotlin.String, playlistId: kotlin.String?, index: kotlin.Int?) : RequestConfig<Unit> {
+    fun getUpNextRequestConfig(profileId: kotlin.String, itemId: kotlin.String, playlistId: kotlin.String?, collectionId: kotlin.String?, index: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
                 if (playlistId != null) {
                     put("playlistId", listOf(playlistId.toString()))
+                }
+                if (collectionId != null) {
+                    put("collectionId", listOf(collectionId.toString()))
                 }
                 if (index != null) {
                     put("index", listOf(index.toString()))
@@ -1909,9 +2236,96 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     }
 
     /**
+     * GET /profiles/{profileId}/collection-progress
+     * The profile&#39;s progress through TMDB collections, latest activity first.
+     * Only collections the profile may see, with activity as listPlaylistProgress has it.
+     * @param profileId 
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return CollectionProgressPage
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listCollectionProgress(profileId: kotlin.String, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : CollectionProgressPage {
+        val localVarResponse = listCollectionProgressWithHttpInfo(profileId = profileId, limit = limit, offset = offset)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as CollectionProgressPage
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /profiles/{profileId}/collection-progress
+     * The profile&#39;s progress through TMDB collections, latest activity first.
+     * Only collections the profile may see, with activity as listPlaylistProgress has it.
+     * @param profileId 
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return ApiResponse<CollectionProgressPage?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listCollectionProgressWithHttpInfo(profileId: kotlin.String, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<CollectionProgressPage?> {
+        val localVariableConfig = listCollectionProgressRequestConfig(profileId = profileId, limit = limit, offset = offset)
+
+        return request<Unit, CollectionProgressPage>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listCollectionProgress
+     *
+     * @param profileId 
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return RequestConfig
+     */
+    fun listCollectionProgressRequestConfig(profileId: kotlin.String, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (offset != null) {
+                    put("offset", listOf(offset.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/profiles/{profileId}/collection-progress".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * GET /profiles/{profileId}/favorites
-     * The profile&#39;s favorites, most recently favorited first, then by item id.
-     * Only items the profile browses: a favorite hidden from it, as by a kid&#39;s ceilings, is kept and listed again once it may be seen. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids).
+     * The profile&#39;s favorites, most recently favorited first, then by id.
+     * Only what the profile browses: a favorite hidden from it, as by a kid&#39;s ceilings, is kept and listed again once it may be seen. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids). A playlist is listed while the profile owns it or it is shared with the profile, and for a kid while it plays something the kid may see; a collection while listCollections lists it.
      * @param profileId 
      * @param kind  (optional)
      * @param limit  (optional, default to 50)
@@ -1945,8 +2359,8 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * GET /profiles/{profileId}/favorites
-     * The profile&#39;s favorites, most recently favorited first, then by item id.
-     * Only items the profile browses: a favorite hidden from it, as by a kid&#39;s ceilings, is kept and listed again once it may be seen. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids).
+     * The profile&#39;s favorites, most recently favorited first, then by id.
+     * Only what the profile browses: a favorite hidden from it, as by a kid&#39;s ceilings, is kept and listed again once it may be seen. An adult with hideKidsContent is not listed kids&#39; content (Item.kidsContent, YouTubeChannel.audience kids). A playlist is listed while the profile owns it or it is shared with the profile, and for a kid while it plays something the kid may see; a collection while listCollections lists it.
      * @param profileId 
      * @param kind  (optional)
      * @param limit  (optional, default to 50)
@@ -2232,6 +2646,93 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.GET,
             path = "/household/device-links",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /profiles/{profileId}/playlist-progress
+     * The profile&#39;s progress through playlists, latest activity first.
+     * Only playlists the profile may still play and that keep progress: movies and tv, not music, not a station&#39;s own. Activity is the later of changedAt and the last play of the item progress was last moved to.
+     * @param profileId 
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return PlaylistProgressPage
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun listPlaylistProgress(profileId: kotlin.String, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : PlaylistProgressPage {
+        val localVarResponse = listPlaylistProgressWithHttpInfo(profileId = profileId, limit = limit, offset = offset)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as PlaylistProgressPage
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /profiles/{profileId}/playlist-progress
+     * The profile&#39;s progress through playlists, latest activity first.
+     * Only playlists the profile may still play and that keep progress: movies and tv, not music, not a station&#39;s own. Activity is the later of changedAt and the last play of the item progress was last moved to.
+     * @param profileId 
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return ApiResponse<PlaylistProgressPage?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun listPlaylistProgressWithHttpInfo(profileId: kotlin.String, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<PlaylistProgressPage?> {
+        val localVariableConfig = listPlaylistProgressRequestConfig(profileId = profileId, limit = limit, offset = offset)
+
+        return request<Unit, PlaylistProgressPage>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation listPlaylistProgress
+     *
+     * @param profileId 
+     * @param limit  (optional, default to 50)
+     * @param offset  (optional, default to 0)
+     * @return RequestConfig
+     */
+    fun listPlaylistProgressRequestConfig(profileId: kotlin.String, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (limit != null) {
+                    put("limit", listOf(limit.toString()))
+                }
+                if (offset != null) {
+                    put("offset", listOf(offset.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/profiles/{profileId}/playlist-progress".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -2870,9 +3371,89 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     }
 
     /**
+     * PUT /profiles/{profileId}/collections/{collectionId}/progress
+     * Move the profile&#39;s place in the collection.
+     * As putPlaylistProgress, over the collection&#39;s movies. startPlayback with a collectionId moves it too.
+     * @param profileId 
+     * @param collectionId 
+     * @param containerProgressInput 
+     * @return CollectionProgress
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun putCollectionProgress(profileId: kotlin.String, collectionId: kotlin.String, containerProgressInput: ContainerProgressInput) : CollectionProgress {
+        val localVarResponse = putCollectionProgressWithHttpInfo(profileId = profileId, collectionId = collectionId, containerProgressInput = containerProgressInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as CollectionProgress
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * PUT /profiles/{profileId}/collections/{collectionId}/progress
+     * Move the profile&#39;s place in the collection.
+     * As putPlaylistProgress, over the collection&#39;s movies. startPlayback with a collectionId moves it too.
+     * @param profileId 
+     * @param collectionId 
+     * @param containerProgressInput 
+     * @return ApiResponse<CollectionProgress?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun putCollectionProgressWithHttpInfo(profileId: kotlin.String, collectionId: kotlin.String, containerProgressInput: ContainerProgressInput) : ApiResponse<CollectionProgress?> {
+        val localVariableConfig = putCollectionProgressRequestConfig(profileId = profileId, collectionId = collectionId, containerProgressInput = containerProgressInput)
+
+        return request<ContainerProgressInput, CollectionProgress>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation putCollectionProgress
+     *
+     * @param profileId 
+     * @param collectionId 
+     * @param containerProgressInput 
+     * @return RequestConfig
+     */
+    fun putCollectionProgressRequestConfig(profileId: kotlin.String, collectionId: kotlin.String, containerProgressInput: ContainerProgressInput) : RequestConfig<ContainerProgressInput> {
+        val localVariableBody = containerProgressInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.PUT,
+            path = "/profiles/{profileId}/collections/{collectionId}/progress".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())).replace("{"+"collectionId"+"}", encodeURIComponent(collectionId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * PUT /profiles/{profileId}/favorites/{itemId}
-     * Favorite an item of a FavoriteKind the profile may see.
-     * 
+     * Favorite an item, collection or playlist of a FavoriteKind the profile may see.
+     * The id is an item&#39;s, a collection&#39;s or a playlist&#39;s; a playlist is one the profile owns or is shared with it, a station&#39;s own playlist none of them.
      * @param profileId 
      * @param itemId 
      * @param at When it was favorited, as a device that was offline knows it; absent is now, and a time ahead of the server&#39;s is taken as now. An item already a favorite keeps its createdAt. (optional)
@@ -2904,8 +3485,8 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
 
     /**
      * PUT /profiles/{profileId}/favorites/{itemId}
-     * Favorite an item of a FavoriteKind the profile may see.
-     * 
+     * Favorite an item, collection or playlist of a FavoriteKind the profile may see.
+     * The id is an item&#39;s, a collection&#39;s or a playlist&#39;s; a playlist is one the profile owns or is shared with it, a station&#39;s own playlist none of them.
      * @param profileId 
      * @param itemId 
      * @param at When it was favorited, as a device that was offline knows it; absent is now, and a time ahead of the server&#39;s is taken as now. An item already a favorite keeps its createdAt. (optional)
@@ -2944,6 +3525,86 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
         return RequestConfig(
             method = RequestMethod.PUT,
             path = "/profiles/{profileId}/favorites/{itemId}".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())).replace("{"+"itemId"+"}", encodeURIComponent(itemId.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * PUT /profiles/{profileId}/playlists/{playlistId}/progress
+     * Move the profile&#39;s place in the playlist.
+     * Moves it to the row of the play order at index, or the item&#39;s first row when that row is not the item&#39;s; skip moves it to the row after that one instead (Skip to next). An item not in the play order the profile sees answers 400 with the field itemId; a music or station playlist answers 409. startPlayback with an index moves it too, as this does without restart or skip.
+     * @param profileId 
+     * @param playlistId 
+     * @param containerProgressInput 
+     * @return PlaylistProgress
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun putPlaylistProgress(profileId: kotlin.String, playlistId: kotlin.String, containerProgressInput: ContainerProgressInput) : PlaylistProgress {
+        val localVarResponse = putPlaylistProgressWithHttpInfo(profileId = profileId, playlistId = playlistId, containerProgressInput = containerProgressInput)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as PlaylistProgress
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * PUT /profiles/{profileId}/playlists/{playlistId}/progress
+     * Move the profile&#39;s place in the playlist.
+     * Moves it to the row of the play order at index, or the item&#39;s first row when that row is not the item&#39;s; skip moves it to the row after that one instead (Skip to next). An item not in the play order the profile sees answers 400 with the field itemId; a music or station playlist answers 409. startPlayback with an index moves it too, as this does without restart or skip.
+     * @param profileId 
+     * @param playlistId 
+     * @param containerProgressInput 
+     * @return ApiResponse<PlaylistProgress?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun putPlaylistProgressWithHttpInfo(profileId: kotlin.String, playlistId: kotlin.String, containerProgressInput: ContainerProgressInput) : ApiResponse<PlaylistProgress?> {
+        val localVariableConfig = putPlaylistProgressRequestConfig(profileId = profileId, playlistId = playlistId, containerProgressInput = containerProgressInput)
+
+        return request<ContainerProgressInput, PlaylistProgress>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation putPlaylistProgress
+     *
+     * @param profileId 
+     * @param playlistId 
+     * @param containerProgressInput 
+     * @return RequestConfig
+     */
+    fun putPlaylistProgressRequestConfig(profileId: kotlin.String, playlistId: kotlin.String, containerProgressInput: ContainerProgressInput) : RequestConfig<ContainerProgressInput> {
+        val localVariableBody = containerProgressInput
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.PUT,
+            path = "/profiles/{profileId}/playlists/{playlistId}/progress".replace("{"+"profileId"+"}", encodeURIComponent(profileId.toString())).replace("{"+"playlistId"+"}", encodeURIComponent(playlistId.toString())),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -3034,7 +3695,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * PUT /profiles/{profileId}/watch-state/batch
      * Mark many watched, or unwatched, at once.
-     * Marks each item as &#x60;putWatchState&#x60; does with positionMs 0: a movie, episode or YouTube video itself, a show or season every episode of it the profile may see, a channel every video of it. Another kind answers 400 with the field itemIds; an item the profile may not see is not found. Nothing is marked unless every item may be.
+     * Marks each item as &#x60;putWatchState&#x60; does with positionMs 0: a movie, episode or YouTube video itself, a show or season every episode of it the profile may see, a channel every video of it, a collection every movie of it the profile may see, and a movies, tv or youtube playlist the profile may read every item of its play order it may see. Another kind, and a music playlist, answers 400 with the field itemIds; an item, collection or playlist the profile may not see is not found. Nothing is marked unless every one may be.
      * @param profileId 
      * @param watchStateBatchInput 
      * @return void
@@ -3066,7 +3727,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * PUT /profiles/{profileId}/watch-state/batch
      * Mark many watched, or unwatched, at once.
-     * Marks each item as &#x60;putWatchState&#x60; does with positionMs 0: a movie, episode or YouTube video itself, a show or season every episode of it the profile may see, a channel every video of it. Another kind answers 400 with the field itemIds; an item the profile may not see is not found. Nothing is marked unless every item may be.
+     * Marks each item as &#x60;putWatchState&#x60; does with positionMs 0: a movie, episode or YouTube video itself, a show or season every episode of it the profile may see, a channel every video of it, a collection every movie of it the profile may see, and a movies, tv or youtube playlist the profile may read every item of its play order it may see. Another kind, and a music playlist, answers 400 with the field itemIds; an item, collection or playlist the profile may not see is not found. Nothing is marked unless every one may be.
      * @param profileId 
      * @param watchStateBatchInput 
      * @return ApiResponse<Unit?>
@@ -3187,7 +3848,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * POST /profiles/{profileId}/watch-state/{itemId}/plays
      * Count one finished play the server did not see.
-     * For a play the server did not stream, such as of a downloaded file, sent once per play when it ends. playCount goes up by one, and lastPlayedAt becomes the latest play, in whatever order plays and putWatchState arrive. Over a state that changed no later than at, the item is watched and resumes from the start of the edition played; a state that changed later stays. Playback the server streams counts a play only when it marks the item watched, so a client sends no putWatchState with watched true for a play it records.
+     * For a play the server did not stream, such as of a downloaded file, sent once per play when it ends. playCount goes up by one, and lastPlayedAt becomes the latest play, in whatever order plays and putWatchState arrive. Over a state that changed no later than at, the item is watched and resumes from the start of the edition played; a state that changed later stays. Playback the server streams counts a play each time a session&#39;s reported position reaches the end (90% of the file), whether or not the item was already watched, so a client sends no putWatchState with watched true for a play it records.
      * @param profileId 
      * @param itemId 
      * @param playInput 
@@ -3221,7 +3882,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * POST /profiles/{profileId}/watch-state/{itemId}/plays
      * Count one finished play the server did not see.
-     * For a play the server did not stream, such as of a downloaded file, sent once per play when it ends. playCount goes up by one, and lastPlayedAt becomes the latest play, in whatever order plays and putWatchState arrive. Over a state that changed no later than at, the item is watched and resumes from the start of the edition played; a state that changed later stays. Playback the server streams counts a play only when it marks the item watched, so a client sends no putWatchState with watched true for a play it records.
+     * For a play the server did not stream, such as of a downloaded file, sent once per play when it ends. playCount goes up by one, and lastPlayedAt becomes the latest play, in whatever order plays and putWatchState arrive. Over a state that changed no later than at, the item is watched and resumes from the start of the edition played; a state that changed later stays. Playback the server streams counts a play each time a session&#39;s reported position reaches the end (90% of the file), whether or not the item was already watched, so a client sends no putWatchState with watched true for a play it records.
      * @param profileId 
      * @param itemId 
      * @param playInput 

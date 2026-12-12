@@ -41,6 +41,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param deviceId The device of a playback event's session.
  * @param stationId
  * @param playlistId
+ * @param collectionId
  * @param watchTogetherId
  * @param libraryId
  */
@@ -71,6 +72,9 @@ data class Event (
 
     @SerialName(value = "playlistId")
     val playlistId: kotlin.String? = null,
+
+    @SerialName(value = "collectionId")
+    val collectionId: kotlin.String? = null,
 
     @SerialName(value = "watchTogetherId")
     val watchTogetherId: kotlin.String? = null,

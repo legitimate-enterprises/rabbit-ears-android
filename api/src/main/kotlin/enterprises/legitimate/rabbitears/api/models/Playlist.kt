@@ -47,6 +47,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param shared For its owner, whether it is shared with any profile or household; for anyone else, true. Always sent; optional so a copy a client stored before the field existed still reads, as not shared. Clients draw a shared badge from it.
  * @param smart True while rules choose its entries (getPlaylistRules). Always sent; optional so a copy a client stored before the field existed still reads.
  * @param ownerName The owner's name, present when the playlist is shared with the profile or a household of theirs, for \"Shared by\".
+ * @param unwatchedCount Of those rows, how many the active profile has not marked watched; the playlist is watched when it is 0 with itemCount above 0. Absent for a music playlist, which is never watched. Always sent otherwise; optional so a copy a client stored before the field existed still reads.
  * @param artItemId The item whose poster stands for the playlist: the item of its first entry the active profile may see, which may be a show, season, artist or album, or for a collection its first such movie.
  * @param lastPlayedAt When playback last started with this playlistId.
  * @param posterUrl Server-relative URL of artItemId's poster, as that item's posterUrl, served by getArtwork; it changes exactly when the image does. Absent when there is none.
@@ -99,6 +100,10 @@ data class Playlist (
     /* The owner's name, present when the playlist is shared with the profile or a household of theirs, for \"Shared by\". */
     @SerialName(value = "ownerName")
     val ownerName: kotlin.String? = null,
+
+    /* Of those rows, how many the active profile has not marked watched; the playlist is watched when it is 0 with itemCount above 0. Absent for a music playlist, which is never watched. Always sent otherwise; optional so a copy a client stored before the field existed still reads. */
+    @SerialName(value = "unwatchedCount")
+    val unwatchedCount: kotlin.Int? = null,
 
     /* The item whose poster stands for the playlist: the item of its first entry the active profile may see, which may be a show, season, artist or album, or for a collection its first such movie. */
     @SerialName(value = "artItemId")

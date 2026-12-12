@@ -38,6 +38,8 @@ import kotlinx.serialization.Contextual
  * @param subtitleTrackId
  * @param positionMs Absent resumes from watch state.
  * @param playlistId The playlist, the profile's own or shared with it, this item plays from, as a row of its play order; it stamps the playlist's lastPlayedAt for Recently played.
+ * @param index With playlistId, the row of its play order, as listPlaylistPlayOrder has it, this plays: progress through a movies or tv playlist moves to it, as putPlaylistProgress, and playing it to the end moves that progress on. Absent (as for shuffle) moves nothing. The item not in the play order answers 400 with the field itemId.
+ * @param collectionId The TMDB collection, one the profile may see, this movie plays in: progress through it moves to the movie, as putCollectionProgress, and playing it to the end moves that progress on. Not with playlistId. A collection the profile may not see is not found; one without the movie answers 400 with the field itemId.
  */
 @Serializable
 
@@ -68,7 +70,15 @@ data class PlaybackRequest (
 
     /* The playlist, the profile's own or shared with it, this item plays from, as a row of its play order; it stamps the playlist's lastPlayedAt for Recently played. */
     @SerialName(value = "playlistId")
-    val playlistId: kotlin.String? = null
+    val playlistId: kotlin.String? = null,
+
+    /* With playlistId, the row of its play order, as listPlaylistPlayOrder has it, this plays: progress through a movies or tv playlist moves to it, as putPlaylistProgress, and playing it to the end moves that progress on. Absent (as for shuffle) moves nothing. The item not in the play order answers 400 with the field itemId. */
+    @SerialName(value = "index")
+    val index: kotlin.Int? = null,
+
+    /* The TMDB collection, one the profile may see, this movie plays in: progress through it moves to the movie, as putCollectionProgress, and playing it to the end moves that progress on. Not with playlistId. A collection the profile may not see is not found; one without the movie answers 400 with the field itemId. */
+    @SerialName(value = "collectionId")
+    val collectionId: kotlin.String? = null
 
 ) {
 

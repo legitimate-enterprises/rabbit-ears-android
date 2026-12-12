@@ -29,9 +29,9 @@ import kotlinx.serialization.Serializable
 
 
 /**
- * The library kind a playlist holds. movies takes movies and collections; tv takes shows, seasons and episodes; music takes artists, albums and songs.
+ * The library kind a playlist holds. movies takes movies and collections; tv takes shows, seasons and episodes; music takes artists, albums and songs; youtube takes YouTube videos and channels, a channel standing for its videos by publish date, oldest first.
  *
- * Values: movies,tv,music
+ * Values: movies,tv,music,youtube
  */
 @Serializable
 enum class PlaylistKind(val value: kotlin.String) {
@@ -43,7 +43,10 @@ enum class PlaylistKind(val value: kotlin.String) {
     tv("tv"),
 
     @SerialName(value = "music")
-    music("music");
+    music("music"),
+
+    @SerialName(value = "youtube")
+    youtube("youtube");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
