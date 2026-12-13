@@ -57,7 +57,10 @@ class YouTubePlaylistsTest {
     fun aYouTubePlaylistTakesVideosAndChannelsWithNoEdition() = runBlocking {
         assertEquals(listOf(uid(3)), model.editable(PlaylistKind.youtube).map { it.id })
         assertTrue(model.error, model.add(uid(70), uid(3)))
-        assertNull("a video plays no named edition", synced.lastBody()!!["editionId"]?.jsonPrimitive?.contentOrNull)
+        assertNull(
+            "a video plays no named edition",
+            synced.lastBody()!!["editionId"]?.jsonPrimitive?.contentOrNull,
+        )
         assertTrue(model.add(uid(60), uid(3)))
         assertEquals(uid(60), synced.lastBody()!!["itemId"]?.jsonPrimitive?.content)
         val clips = model.playlists.first { it.id == uid(3) }
@@ -94,7 +97,11 @@ class YouTubePlaylistsTest {
         assertEquals(uid(60), channel.artId)
 
         val rows = model.playOrder(uid(3))!!
-        assertEquals("a channel by publish date, oldest first", ids(70, 71, 70), rows.map { it.itemId })
+        assertEquals(
+            "a channel by publish date, oldest first",
+            ids(70, 71, 70),
+            rows.map { it.itemId },
+        )
         assertEquals(listOf("Dishwasher", "Gears", "Dishwasher"), rows.map { it.video?.title })
         assertTrue(rows.all { it.kind == PlaylistEntryKind.video && it.item == null })
         assertEquals(listOf(600_000L, 300_000L, 600_000L), rows.map { it.durationMs })

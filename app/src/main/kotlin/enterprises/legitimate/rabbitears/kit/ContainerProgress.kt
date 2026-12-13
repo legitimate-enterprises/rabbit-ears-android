@@ -79,6 +79,41 @@ fun anchoredPlace(
     return Place(status, at, rows.size, row.itemId, row.entryId)
 }
 
+/** The title a play-order row shows. */
+val PlaylistPlayOrderItem.title: String
+    get() = item?.let(Catalog::title) ?: song?.title ?: video?.title ?: ""
+
+/**
+ * What Play plays of [rows] from [place], as `4 of 27 · Captain Marvel`: the current row, the first
+ * when there is no place or it is complete. Null for no rows.
+ */
+fun playSpan(place: Place?, rows: List<PlaylistPlayOrderItem>): String? {
+    if (rows.isEmpty()) return null
+    val at = (place?.startIndex ?: 0).coerceIn(0, rows.lastIndex)
+    return rowSpan(at, rows.size, rows[at].title)
+}
+
+/** Whether row [index] of a container is the current one, which a finished place has none of. */
+fun isCurrentRow(place: Place?, index: Int) =
+    place != null && !place.complete && place.index == index
+
+/**
+ * Whether the playlist entry [entryId] holds the current row, which a finished place has none of.
+ */
+fun isCurrentEntry(place: Place?, entryId: String) =
+    place != null && !place.complete && place.entryId == entryId
+
+/**
+ * The watched status of a container's [rows]: a movie or episode by the profile's watch state in
+ * [catalog], a video by its own flag; a container with no rows is watched.
+ */
+fun rowsStatus(rows: List<PlaylistPlayOrderItem>, catalog: Catalog): WatchStatus {
+    fun watched(row: PlaylistPlayOrderItem) = row.video?.watched ?: catalog.isWatched(row.itemId)
+    fun started(row: PlaylistPlayOrderItem) =
+        !watched(row) && (row.video?.let { it.positionMs > 0 } ?: catalog.isInProgress(row.itemId))
+    return watchStatus(rows.size, rows.count(::watched), rows.count(::started))
+}
+
 /** A collection's movies as the rows of a play order. */
 fun collectionRows(movies: List<enterprises.legitimate.rabbitears.api.models.Item>) = movies.map {
     PlaylistPlayOrderItem(it.id, it.id, PlaylistEntryKind.movie, item = it)

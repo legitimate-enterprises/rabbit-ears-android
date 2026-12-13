@@ -20,7 +20,7 @@ fun FavoriteStar(id: String, kind: FavoriteKind) {
     val scope = rememberCoroutineScope()
     val on = id in nav.favorites
     IconButton(
-        { scope.launch { nav.favorites.set(id, !on) } },
+        { scope.launch { nav.favorites.set(id, !on, kind.containerKind()) } },
         Modifier.semantics { selected = on },
     ) {
         Icon(
@@ -40,6 +40,11 @@ fun FavoriteMenuItem(id: String, kind: FavoriteKind) {
     MenuAction(
         if (on) "Remove from Favorites" else "Add to Favorites",
     ) {
-        scope.launch { nav.favorites.set(id, !on) }
+        scope.launch { nav.favorites.set(id, !on, kind.containerKind()) }
     }
+}
+
+/** A playlist's or collection's stars are kept apart from items', so only those name their kind. */
+private fun FavoriteKind.containerKind() = takeIf {
+    it == FavoriteKind.playlist || it == FavoriteKind.collection
 }

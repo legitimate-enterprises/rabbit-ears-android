@@ -22,11 +22,13 @@ import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.kit.HoldId
 import enterprises.legitimate.rabbitears.kit.MenuContext
 import enterprises.legitimate.rabbitears.kit.MenuEntry
 import enterprises.legitimate.rabbitears.kit.MenuId
 import enterprises.legitimate.rabbitears.kit.Subject
 import enterprises.legitimate.rabbitears.kit.WatchTogetherModel
+import enterprises.legitimate.rabbitears.kit.holdSection
 import enterprises.legitimate.rabbitears.kit.moreMenu
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 
@@ -44,6 +46,8 @@ class MenuSpec(
     val download: DownloadTarget?,
     val context: MenuContext,
     val mark: Audience? = null,
+    /** Reads [mark] only once the menu opens, as a video's channel's. */
+    val readMark: (suspend () -> Audience?)? = null,
     val collection: Boolean = false,
     val editionId: String? = null,
     val on: Map<MenuId, () -> Unit> = emptyMap(),
@@ -82,7 +86,12 @@ fun SubjectMenu(
 ) {
     var adding by remember { mutableStateOf<AddTarget?>(null) }
     var downloading by remember { mutableStateOf<DownloadAsk?>(null) }
-    val sections = if (open) moreMenu(spec.subject, spec.context, spec.mark) else emptyList()
+    val read by
+        produceState<Audience?>(null, open, spec.id) {
+            value = if (open) spec.readMark?.invoke() else null
+        }
+    val sections =
+        if (open) moreMenu(spec.subject, spec.context, read ?: spec.mark) else emptyList()
     val forAt = sections.indexOfFirst { s -> s.any { it is MenuEntry.For } }
     DropdownMenu(open, close) {
         top?.let {
@@ -183,5 +192,45 @@ private fun AudienceGroup(group: MenuEntry.For, spec: MenuSpec, close: () -> Uni
                     ({ Icon(painterResource(R.drawable.ic_check), null, tint = Palette.accent) })
                 else null,
         )
+    }
+}
+
+/**
+ * The top of a tile's or row's long-press menu, ahead of its More: [holdSection]'s Play or Resume,
+ * Mark watched and Favorite. [watched] and [starred] pick each toggle's side; [select] is a list's
+ * Select.
+ */
+@Composable
+fun HoldTop(
+    subject: Subject,
+    resuming: Boolean,
+    watched: Boolean,
+    starred: Boolean,
+    close: () -> Unit,
+    play: () -> Unit,
+    mark: (Boolean) -> Unit,
+    star: (Boolean) -> Unit,
+    select: (() -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    holdSection(subject, resuming, watched, starred, select != null).forEach { id ->
+        MenuAction(
+            id.label,
+            enabled = enabled || (id != HoldId.Play && id != HoldId.Resume),
+            note =
+                "Needs the server"
+                    .takeIf { !enabled && (id == HoldId.Play || id == HoldId.Resume) },
+        ) {
+            close()
+            when (id) {
+                HoldId.Select -> select?.invoke()
+                HoldId.Play,
+                HoldId.Resume -> play()
+                HoldId.MarkWatched -> mark(true)
+                HoldId.MarkUnwatched -> mark(false)
+                HoldId.Favorite -> star(true)
+                HoldId.Unfavorite -> star(false)
+            }
+        }
     }
 }

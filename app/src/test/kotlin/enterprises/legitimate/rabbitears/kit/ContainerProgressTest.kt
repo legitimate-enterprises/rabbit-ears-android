@@ -1,8 +1,10 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.ContainerProgressStatus
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
+import enterprises.legitimate.rabbitears.api.models.WatchState
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -217,5 +219,67 @@ class ContainerProgressTest {
             ),
             synced.queued().map { it.substringBefore('?') },
         )
+    }
+
+    @Test
+    fun theSpanNamesTheRowPlayStartsAndIsTheFirstWithNoPlaceOrWhenComplete() = runBlocking {
+        val titled = model.rows(Container.OfPlaylist(uid(60)))!!
+        assertEquals("1 of 3 · Comet", playSpan(null, titled))
+        val at = Place(ContainerProgressStatus.resuming, 1, 3, uid(11), uid(72))
+        assertEquals("2 of 3 · Comet II", playSpan(at, titled))
+        val done = Place(ContainerProgressStatus.complete, 3, 3, null, null)
+        assertEquals("1 of 3 · Comet", playSpan(done, titled))
+        assertNull(playSpan(at, emptyList()))
+    }
+
+    @Test
+    fun onlyTheCurrentRowIsMarkedAndAFinishedContainerHasNone() {
+        val at = Place(ContainerProgressStatus.next, 2, 3, uid(12), uid(73))
+        assertEquals(listOf(false, false, true), (0..2).map { isCurrentRow(at, it) })
+        val done = Place(ContainerProgressStatus.complete, 3, 3, null, null)
+        assertEquals(listOf(false, false, false), (0..2).map { isCurrentRow(done, it) })
+        assertEquals(listOf(false, false, false), (0..2).map { isCurrentRow(null, it) })
+    }
+
+    @Test
+    fun anEntryIsCurrentOnlyWhileItHoldsTheUnfinishedPlace() {
+        val at = Place(ContainerProgressStatus.resuming, 1, 3, uid(11), uid(72))
+        assertEquals(
+            listOf(false, true, false),
+            listOf(71, 72, 73).map { isCurrentEntry(at, uid(it)) },
+        )
+        val done = Place(ContainerProgressStatus.complete, 3, 3, null, null)
+        assertFalse(isCurrentEntry(done, uid(72)))
+        assertFalse(isCurrentEntry(null, uid(72)))
+    }
+
+    private fun state(item: Int, position: Long, watched: Boolean) =
+        Serializer.kotlinxSerializationJson.decodeFromString(
+            WatchState.serializer(),
+            """{"itemId":"${uid(item)}","positionMs":$position,"watched":$watched,"playCount":0,""" +
+                """"changedAt":"${Json.T}","lastPlayedAt":"${Json.T}"}""",
+        )
+
+    @Test
+    fun theRowsAreWatchedByTheProfilesStateAndAVideoByItsOwnFlag() = runBlocking {
+        val titled = model.rows(Container.OfPlaylist(uid(60)))!!
+        val items = titled.mapNotNull { it.item }
+        assertEquals(
+            WatchStatus.Unwatched,
+            rowsStatus(titled, Catalog(items, emptyList())),
+        )
+        assertEquals(
+            "one started, none watched",
+            WatchStatus.Partial,
+            rowsStatus(titled, Catalog(items, listOf(state(11, 600_000, false)))),
+        )
+        assertEquals(
+            WatchStatus.Watched,
+            rowsStatus(
+                titled,
+                Catalog(items, listOf(10, 11, 12).map { state(it, 0, true) }),
+            ),
+        )
+        assertEquals(WatchStatus.Watched, rowsStatus(emptyList(), Catalog(items, emptyList())))
     }
 }

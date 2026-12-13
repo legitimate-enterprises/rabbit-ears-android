@@ -50,31 +50,38 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Playlist
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistShareAccess
 import enterprises.legitimate.rabbitears.api.models.Station
+import enterprises.legitimate.rabbitears.kit.Container
 import enterprises.legitimate.rabbitears.kit.CustomImageModel
 import enterprises.legitimate.rabbitears.kit.Editions
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.ImageRequest
 import enterprises.legitimate.rabbitears.kit.ImageTarget
+import enterprises.legitimate.rabbitears.kit.MenuId
+import enterprises.legitimate.rabbitears.kit.Place
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.PlaylistRun
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.SmartDraft
 import enterprises.legitimate.rabbitears.kit.StatusMark
+import enterprises.legitimate.rabbitears.kit.Subject
 import enterprises.legitimate.rabbitears.kit.artId
 import enterprises.legitimate.rabbitears.kit.artUrl
 import enterprises.legitimate.rabbitears.kit.caption
 import enterprises.legitimate.rabbitears.kit.editsRules
+import enterprises.legitimate.rabbitears.kit.isCurrentEntry
 import enterprises.legitimate.rabbitears.kit.isEditable
 import enterprises.legitimate.rabbitears.kit.isOwned
 import enterprises.legitimate.rabbitears.kit.isShared
 import enterprises.legitimate.rabbitears.kit.isSmart
 import enterprises.legitimate.rabbitears.kit.label
+import enterprises.legitimate.rabbitears.kit.playSpan
 import enterprises.legitimate.rabbitears.kit.sharedBy
 import enterprises.legitimate.rabbitears.kit.status
 import enterprises.legitimate.rabbitears.kit.title
@@ -104,41 +111,63 @@ fun playlistCaption(p: Playlist): String =
 fun PlaylistTile(p: Playlist, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     var held by remember { mutableStateOf(false) }
-    PlaylistMenu(p, held, { held = false }, onTile = true)
-    // Nothing to offer, as to a kid on a device that keeps no downloads, opens no menu.
-    val more = { held = true }.takeIf { p.isOwned || nav.downloads != null }
-    Column(modifier.pick(null, p.id, more) { nav.open(Route.Playlist(p.id)) }) {
-        Art(
-            p.imageUrl ?: p.artItemId?.let { p.posterUrl },
-            artColor(p.id),
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small),
-            PlaceholderKind.Playlist,
-        ) {
-            StatusBadges(
-                isDownloaded(DownloadTarget(playlistId = p.id)),
-                shared = p.isShared,
-                smart = p.isSmart,
-            )
+    Box(modifier) {
+        Column(Modifier.pick(null, p.id, { held = true }) { nav.open(Route.Playlist(p.id)) }) {
+            Art(
+                p.imageUrl ?: p.artItemId?.let { p.posterUrl },
+                artColor(p.id),
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small),
+                PlaceholderKind.Playlist,
+            ) {
+                StatusBadges(
+                    isDownloaded(DownloadTarget(playlistId = p.id)),
+                    shared = p.isShared,
+                    smart = p.isSmart,
+                )
+            }
+            TileText(p.name, listOfNotNull(playlistCaption(p), p.sharedBy).joinToString(" · "))
         }
-        TileText(p.name, listOfNotNull(playlistCaption(p), p.sharedBy).joinToString(" · "))
+        PlaylistHoldMenu(p, held) { held = false }
     }
 }
 
+@Composable
+private fun PlaylistHoldMenu(p: Playlist, shown: Boolean, close: () -> Unit) {
+    val container = remember(p.id) { Container.OfPlaylist(p.id) }
+    val nav = LocalNav.current
+    ContainerHoldMenu(
+        Subject.ofPlaylist(p.kind),
+        container,
+        p.name,
+        p.kind,
+        shown,
+        close,
+        play = { playPlaylist(nav, p, container) },
+        owner = playlistOwnerActions(p, null),
+    )
+}
+
+/** Plays a playlist from its place: music in the music player, the rest as a run that keeps it. */
+private suspend fun playPlaylist(nav: Navigator, playlist: Playlist, container: Container) {
+    if (playlist.kind == PlaylistKind.music) playFrom(nav, playlist, null, false)
+    else playContainer(nav, container, playlist.name)
+}
+
+/** What a playlist's More menu ends with for its owner, and what each entry does. */
+class OwnerActions(val ids: List<MenuId>, val on: Map<MenuId, () -> Unit>)
+
 /**
- * A playlist's menu, with the dialogs its actions open: Download, Edit rules, Edit order through
- * [onOrder], and for its owner Share, Rename, Set image, Remove image and Delete. [onTile] words it
- * as a tile's long press does. [onRules] runs once rules are saved, [onDeleted] once it is gone.
+ * A playlist's owner and rules actions: Share, Edit rules, Edit order through [onOrder], Rename,
+ * Set image, Remove image and Delete, with the dialogs they open hosted where this is composed.
+ * [onRules] runs once rules are saved, [onDeleted] once it is gone.
  */
 @Composable
-fun PlaylistMenu(
+fun playlistOwnerActions(
     playlist: Playlist,
-    shown: Boolean,
-    close: () -> Unit,
-    onTile: Boolean,
-    onOrder: (() -> Unit)? = null,
+    onOrder: (() -> Unit)?,
     onRules: () -> Unit = {},
     onDeleted: () -> Unit = {},
-) {
+): OwnerActions {
     val nav = LocalNav.current
     val model = nav.playlists
     val scope = rememberCoroutineScope()
@@ -147,7 +176,7 @@ fun PlaylistMenu(
     var deleting by remember { mutableStateOf(false) }
     if (deleting)
         ConfirmDialog(
-            if (onTile) "Delete “${playlist.name}”?" else "Delete this playlist?",
+            "Delete “${playlist.name}”?",
             null,
             "Delete",
             { scope.launch { if (model.delete(playlist)) onDeleted() } },
@@ -180,76 +209,33 @@ fun PlaylistMenu(
             if (changed) scope.launch { model.load() }
         }
     }
-    var downloading by remember { mutableStateOf<DownloadAsk?>(null) }
-    downloading?.let { DownloadDialog(it) { downloading = null } }
-    val ask =
-        DownloadAsk(
-            DownloadTarget(playlistId = playlist.id),
-            playlist.name,
-            playlist.kind == PlaylistKind.music,
+    val owned = playlist.isOwned
+    val ids =
+        listOfNotNull(
+            MenuId.Share.takeIf { owned },
+            MenuId.EditRules.takeIf { playlist.editsRules },
+            MenuId.EditOrder.takeIf { onOrder != null },
+            MenuId.Rename.takeIf { owned },
+            MenuId.SetImage.takeIf { owned },
+            MenuId.RemoveImage.takeIf { owned && playlist.imageUrl != null },
+            MenuId.Delete.takeIf { owned },
         )
-    DropdownMenu(shown, close) {
-        DownloadMenuItem(ask, close) { downloading = it }
-        if (playlist.editsRules)
-            DropdownMenuItem(
-                { Text("Edit rules…") },
+    return OwnerActions(
+        ids,
+        mapOf(
+            MenuId.Share to { sharing = true },
+            MenuId.EditRules to { ruling = true },
+            MenuId.EditOrder to { onOrder?.invoke() },
+            MenuId.Rename to { renaming = true },
+            MenuId.SetImage to { imaging = ImageRequest.of(playlist, model.profileId) },
+            MenuId.RemoveImage to
                 {
-                    close()
-                    ruling = true
+                    val target = ImageTarget.Playlist(model.profileId, playlist.id)
+                    scope.launch { if (CustomImageModel(model.api).remove(target)) model.load() }
                 },
-                enabled = !nav.app.offline,
-            )
-        onOrder?.let {
-            DropdownMenuItem(
-                { Text("Edit order") },
-                {
-                    close()
-                    it()
-                },
-            )
-        }
-        if (playlist.isOwned) {
-            DropdownMenuItem(
-                { Text("Share") },
-                {
-                    close()
-                    sharing = true
-                },
-            )
-            DropdownMenuItem(
-                { Text(if (onTile) "Rename" else "Rename playlist") },
-                {
-                    close()
-                    renaming = true
-                },
-            )
-            DropdownMenuItem(
-                { Text("Set image") },
-                {
-                    close()
-                    imaging = ImageRequest.of(playlist, model.profileId)
-                },
-            )
-            if (playlist.imageUrl != null)
-                DropdownMenuItem(
-                    { Text("Remove image") },
-                    {
-                        close()
-                        val target = ImageTarget.Playlist(model.profileId, playlist.id)
-                        scope.launch {
-                            if (CustomImageModel(model.api).remove(target)) model.load()
-                        }
-                    },
-                )
-            DropdownMenuItem(
-                { Text(if (onTile) "Delete" else "Delete playlist") },
-                {
-                    close()
-                    deleting = true
-                },
-            )
-        }
-    }
+            MenuId.Delete to { deleting = true },
+        ),
+    )
 }
 
 /** Where an item goes: a playlist, or a station's own contents, which are a playlist too. */
@@ -448,6 +434,14 @@ fun PlaylistScreen(id: String) {
     val loaded = rememberLoaded(id, version) { model.entries(id) }
     val entries = loaded.value
     val editable = model.adult && playlist?.isEditable == true
+    val container = remember(id) { Container.OfPlaylist(id) }
+    val subject = playlist?.let { Subject.ofPlaylist(it.kind) }
+    val place = rememberPlace(container, subject?.keepsProgress == true, version)
+    val rows = rememberRows(container, version)
+    val together =
+        if (subject?.together == true)
+            rememberTogetherOf(rows.getOrNull(place?.startIndex ?: 0)?.itemId)
+        else null
     var arranging by remember { mutableStateOf(false) }
     // The reload that follows a move clears the model's error, so a refusal is kept here.
     var refused by remember { mutableStateOf<String?>(null) }
@@ -475,6 +469,7 @@ fun PlaylistScreen(id: String) {
         playlist?.let { scope.launch { playFrom(nav, it, entryId, shuffled) } }
         Unit
     }
+    val changed: () -> Unit = { version += 1 }
     val reload: suspend () -> Unit = {
         model.load()
         loaded.reload()
@@ -484,23 +479,6 @@ fun PlaylistScreen(id: String) {
             item {
                 BackBar("Back") {
                     if (arranging) TextButton({ arranging = false }) { Text("Done") }
-                    else if (
-                        playlist != null && (playlist.isOwned || nav.downloads != null || editable)
-                    )
-                        Box {
-                            var open by remember { mutableStateOf(false) }
-                            IconAction(R.drawable.ic_more, "More", { open = true })
-                            PlaylistMenu(
-                                playlist,
-                                open,
-                                { open = false },
-                                onTile = false,
-                                onOrder = { arranging = true }.takeIf { editable },
-                                onRules = { version++ },
-                            ) {
-                                nav.back()
-                            }
-                        }
                 }
             }
             playlist ?: return@LazyColumn
@@ -523,28 +501,72 @@ fun PlaylistScreen(id: String) {
             }
             if (!arranging)
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (playlist.itemCount > 0) {
-                            // Offline, part of it on the device plays as it does; none of it
-                            // cannot.
-                            val playable =
-                                entries?.any { it.itemId == null || nav.canPlay(it.itemId!!) }
-                                    ?: true
-                            Pill(
-                                "Play",
-                                { play(null, false) },
-                                primary = true,
-                                icon = R.drawable.ic_play,
-                                enabled = playable,
-                            )
-                            if (playlist.kind == PlaylistKind.music)
-                                Pill(
-                                    "Shuffle",
-                                    { play(null, true) },
-                                    icon = R.drawable.ic_shuffle,
-                                    enabled = playable,
-                                )
+                    val owner =
+                        playlistOwnerActions(
+                            playlist,
+                            { arranging = true }.takeIf { editable },
+                            { version += 1 },
+                        ) {
+                            nav.back()
                         }
+                    val menu =
+                        containerMenu(
+                            subject!!,
+                            container,
+                            playlist.name,
+                            playlist.kind,
+                            rows,
+                            place,
+                            changed,
+                            together,
+                            owner.ids,
+                            owner.on,
+                        )
+                    // Offline, part of it on the device plays as it does; none of it cannot.
+                    val playable =
+                        entries?.any { it.itemId == null || nav.canPlay(it.itemId!!) } ?: true
+                    val video = subject != Subject.MusicPlaylist
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        together?.let { TogetherLobby(it) }
+                        val playButton: (@Composable () -> Unit)? =
+                            if (playlist.itemCount > 0) {
+                                {
+                                    PlayButton(place?.resuming == true, together, playable) {
+                                        scope.launch {
+                                            if (video) playContainer(nav, container, playlist.name)
+                                            else playFrom(nav, playlist, null, false)
+                                        }
+                                    }
+                                }
+                            } else null
+                        val shuffleButton: (@Composable () -> Unit)? =
+                            if (playlist.itemCount > 0) {
+                                {
+                                    ShuffleButton(
+                                        {
+                                            if (video)
+                                                shuffleRun(rows)?.let {
+                                                    nav.play(
+                                                        it.itemId,
+                                                        title = it.rows[it.index].video?.title,
+                                                        run = it,
+                                                    )
+                                                }
+                                            else play(null, true)
+                                        },
+                                        playable,
+                                    )
+                                }
+                            } else null
+                        ControlRow(
+                            subject,
+                            play = playButton,
+                            span = playSpan(place, rows).takeIf { subject.keepsProgress },
+                            shuffle = shuffleButton,
+                            watched = { RowsWatched(rows, changed) },
+                            favorite = { FavoriteStar(id, FavoriteKind.playlist) },
+                            more = { SubjectMore(menu) },
+                        )
                     }
                 }
             if (arranging) {
@@ -583,9 +605,9 @@ fun PlaylistScreen(id: String) {
                     { play(it.id, false) },
                     "Nothing in this playlist yet.",
                     editable = editable,
-                ) {
-                    version++
-                }
+                    place = place,
+                    onRemoved = { version += 1 },
+                )
         }
     }
 }
@@ -596,6 +618,7 @@ fun LazyListScope.entryRows(
     onSong: (PlaylistEntry) -> Unit,
     empty: String,
     editable: Boolean = true,
+    place: Place? = null,
     onRemoved: () -> Unit,
 ) {
     val model = nav.playlists
@@ -606,6 +629,7 @@ fun LazyListScope.entryRows(
         EntryRow(
             entry,
             editable,
+            current = isCurrentEntry(place, entry.id),
             onOpen = {
                 val itemId = entry.itemId
                 val collectionId = entry.collectionId
@@ -676,6 +700,7 @@ private val TITLE_ENTRIES =
 private fun EntryRow(
     entry: PlaylistEntry,
     editable: Boolean,
+    current: Boolean,
     onOpen: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -696,6 +721,7 @@ private fun EntryRow(
                     ?: DownloadTarget(itemId = entry.itemId),
             ),
         onRemove = onRemove,
+        current = current,
         held =
             item?.let {
                 Held.Title(
@@ -709,7 +735,7 @@ private fun EntryRow(
                         }
                     } else null,
                 )
-            },
+            } ?: entry.video?.let { Held.Video(it) },
     )
 }
 
@@ -853,11 +879,16 @@ fun MediaRow(
      * A movie, show, season, episode or video the row stands for, whose menu a long press opens.
      */
     held: Held? = null,
+    /** The row a container's place is at, marked as the current episode of a season is. */
+    current: Boolean = false,
 ) {
     val row =
         @Composable { gesture: Modifier ->
             Row(
-                Modifier.fillMaxWidth().then(gesture),
+                Modifier.fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(if (current) Palette.raised else Color.Transparent)
+                    .then(gesture),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

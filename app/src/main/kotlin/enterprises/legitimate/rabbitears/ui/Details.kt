@@ -57,7 +57,6 @@ import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemCredits
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.ItemRelated
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import enterprises.legitimate.rabbitears.kit.CapabilityGroup
 import enterprises.legitimate.rabbitears.kit.Catalog
@@ -68,9 +67,11 @@ import enterprises.legitimate.rabbitears.kit.FormatPart
 import enterprises.legitimate.rabbitears.kit.MediaSummary
 import enterprises.legitimate.rabbitears.kit.OccasionShelf
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
-import enterprises.legitimate.rabbitears.kit.PlayTarget
 import enterprises.legitimate.rabbitears.kit.PlaylistRun
+import enterprises.legitimate.rabbitears.kit.Subject
 import enterprises.legitimate.rabbitears.kit.Subline
+import enterprises.legitimate.rabbitears.kit.WatchTogetherModel
+import enterprises.legitimate.rabbitears.kit.episodeSpan
 import enterprises.legitimate.rabbitears.kit.formatLine
 import enterprises.legitimate.rabbitears.kit.mergeCrew
 import enterprises.legitimate.rabbitears.kit.neighborSections
@@ -371,42 +372,38 @@ private fun EditionEntries(
     }
 }
 
-/** Play or Resume of a show's or season's [target]; Resume keeps the saved position. */
-@Composable
-private fun PlayTargetPill(target: PlayTarget, modifier: Modifier) {
-    val nav = LocalNav.current
-    val t = target.item
-    Pill(
-        target.label,
-        {
-            nav.play(
-                t.id,
-                if (target.resuming) nav.catalog.catalog.watchState(t.id)?.positionMs ?: 0 else 0,
-            )
-        },
-        modifier,
-        primary = true,
-        icon = R.drawable.ic_play,
-        enabled = nav.canPlay(t.id),
-    )
-}
-
-/** Shuffle over [titles] from the beginning of each; absent when none of them can play. */
-@Composable
-private fun ShuffleEntry(titles: List<Item>, close: () -> Unit) {
-    val nav = LocalNav.current
-    val playable = nav.catalog.offline.playable(titles)
-    if (playable.isEmpty()) return
-    MenuAction("Shuffle") {
-        close()
-        PlaylistRun.shuffled(playable)?.let { nav.play(it.itemId, 0, run = it) }
-    }
-}
-
 /** Play for every member of a Watch together; the answer opens each one's player. */
 @Composable
-private fun PlayTogether(modifier: Modifier, onClick: () -> Unit) {
-    Pill("Play together", onClick, modifier, primary = true, icon = R.drawable.ic_play)
+private fun PlayTogether(onClick: () -> Unit) {
+    Pill("Play together", onClick, primary = true, icon = R.drawable.ic_play)
+}
+
+/** Play or Resume, or while a Watch together is in sync, Play together. */
+@Composable
+internal fun PlayButton(
+    resuming: Boolean,
+    together: WatchTogetherModel?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    if (together?.inSync == true) PlayTogether { scope.launch { together.play() } }
+    else PlayPill(resuming, onClick, enabled)
+}
+
+/** Watch together of the title Play plays, which a show or season has once it has one. */
+@Composable
+internal fun rememberTogetherOf(id: String?): WatchTogetherModel? = id?.let { rememberTogether(it) }
+
+/** Shuffle over [titles] from the beginning of each; null when none of them can play. */
+@Composable
+internal fun shuffleControl(titles: List<Item>): (@Composable () -> Unit)? {
+    val nav = LocalNav.current
+    val playable = nav.catalog.offline.playable(titles)
+    if (playable.isEmpty()) return null
+    return {
+        ShuffleButton({ PlaylistRun.shuffled(playable)?.let { nav.play(it.itemId, 0, run = it) } })
+    }
 }
 
 private class Billed(val personId: String, val name: String, val photo: String?, val line: String?)
@@ -530,55 +527,32 @@ private fun Movie(item: Item, editions: List<Edition>) {
                 c.remainingMs(item.id)?.let(Format::remaining),
             )
         }
+    val menu =
+        itemMenu(
+            item,
+            editionId,
+            inProgress = resuming,
+            together = together,
+            extras =
+                if (choosing)
+                    { close -> EditionEntries(editions, edition, close) { picked = it.id } }
+                else null,
+        )
     val actions =
         @Composable {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 together?.let { TogetherLobby(it) }
-                DetailActions(
-                    { m ->
-                        if (together?.inSync == true)
-                            PlayTogether(m) { scope.launch { together.play() } }
-                        else
-                            Pill(
-                                if (resuming) "Resume" else "Play",
-                                {
-                                    nav.play(
-                                        item.id,
-                                        if (resuming) position else 0,
-                                        editionId = editionId,
-                                    )
-                                },
-                                m,
-                                primary = true,
-                                icon = R.drawable.ic_play,
-                                enabled = nav.canPlay(item.id),
-                            )
+                ControlRow(
+                    Subject.Movie,
+                    play = {
+                        PlayButton(resuming, together, nav.canPlay(item.id)) {
+                            nav.play(item.id, if (resuming) position else 0, editionId = editionId)
+                        }
                     },
-                ) {
-                    WatchedAction(item)
-                    FavoriteStar(item.id, FavoriteKind.movie)
-                    MoreMenu(
-                        PlaylistKind.movies,
-                        item.id,
-                        item,
-                        editionId = editionId,
-                        extras = { close ->
-                            if (resuming)
-                                MenuAction("Start over") {
-                                    close()
-                                    nav.play(item.id, 0, editionId = editionId)
-                                }
-                            if (nav.app.isKid && c.isInProgress(item.id))
-                                MenuAction("Dismiss") {
-                                    close()
-                                    scope.launch { nav.catalog.dismiss(item) }
-                                }
-                            if (choosing)
-                                EditionEntries(editions, edition, close) { picked = it.id }
-                            together?.let { TogetherEntry(it, close) }
-                        },
-                    )
-                }
+                    watched = { WatchedAction(item) },
+                    favorite = { FavoriteStar(item.id, FavoriteKind.movie) },
+                    more = { SubjectMore(menu) },
+                )
             }
         }
     val lines = emptyList<Pair<String, String>>()
@@ -655,7 +629,6 @@ private fun Show(item: Item) {
     val credits = credits(item.id)
     val occasions = occasionRows(item.id)
     val target = c.resumeTarget(item.id)
-    val play = c.playTarget(item.id)
     val seasons = c.children(item.id).filter { it.kind == ItemKind.season }
     val left = target?.let { t ->
         c.remainingMs(t.id)?.let { "${Format.remaining(it)} in ${Format.episodeCode(t)}" }
@@ -678,13 +651,13 @@ private fun Show(item: Item) {
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Titles(emptyList(), c.detailTitle(item), c.rating(item), meta, big = wide)
-                    if (wide) ShowActions(item, play, seasons)
+                    if (wide) ContainerActions(item, Subject.Show, FavoriteKind.show)
                     if (wide) Overview(item)
                 }
             }
         }
         if (!wide) {
-            item { ShowActions(item, play, seasons) }
+            item { ContainerActions(item, Subject.Show, FavoriteKind.show) }
             item { Overview(item) }
         }
         item {
@@ -704,44 +677,48 @@ private fun Show(item: Item) {
     }
 }
 
+/**
+ * A show's or season's control row: Play or Resume with the episode it plays, Shuffle, watched, the
+ * star and More. [stacked] gives Play a row of its own, as in a narrow column.
+ */
 @Composable
-private fun ShowActions(show: Item, play: PlayTarget?, seasons: List<Item>) {
+private fun ContainerActions(
+    item: Item,
+    subject: Subject,
+    favorite: FavoriteKind,
+    stacked: Boolean = LocalWidth.current == WidthClass.Compact,
+    spanBelow: Boolean = false,
+) {
     val nav = LocalNav.current
     val c = nav.catalog.catalog
-    DetailActions(
-        play?.let { { m -> PlayTargetPill(it, m) } },
-    ) {
-        WatchedAction(show)
-        FavoriteStar(show.id, FavoriteKind.show)
-        MoreMenu(
-            PlaylistKind.tv,
-            show.id,
-            show,
-            extras = { close ->
-                ShuffleEntry(c.episodes(show.id), close)
-                (seasons.firstOrNull { it.id == play?.item?.parentId } ?: seasons.firstOrNull())
-                    ?.let { season ->
-                        MenuAction("Episodes") {
-                            close()
-                            nav.open(Route.Details(season.id))
+    val play = c.playTarget(item.id)
+    val together = rememberTogetherOf(play?.item?.id)
+    val menu = itemMenu(item, together = together)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        together?.let { TogetherLobby(it) }
+        ControlRow(
+            subject,
+            play =
+                play?.let { target ->
+                    {
+                        PlayButton(target.resuming, together, nav.canPlay(target.item.id)) {
+                            nav.play(
+                                target.item.id,
+                                if (target.resuming) c.watchState(target.item.id)?.positionMs ?: 0
+                                else 0,
+                            )
                         }
                     }
-            },
+                },
+            span = play?.item?.let(::episodeSpan),
+            spanBelow = spanBelow,
+            shuffle = shuffleControl(c.episodes(item.id)),
+            watched = { WatchedAction(item) },
+            favorite = { FavoriteStar(item.id, favorite) },
+            more = { SubjectMore(menu) },
+            phone = stacked,
         )
     }
-}
-
-/** Shuffle over [titles] from the beginning of each; absent when none of them can play. */
-@Composable
-internal fun ShufflePill(titles: List<Item>) {
-    val nav = LocalNav.current
-    val playable = nav.catalog.offline.playable(titles)
-    if (playable.isEmpty()) return
-    Pill(
-        "Shuffle",
-        { PlaylistRun.shuffled(playable)?.let { nav.play(it.itemId, 0, run = it) } },
-        icon = R.drawable.ic_shuffle,
-    )
 }
 
 @Composable
@@ -769,19 +746,13 @@ private fun Season(item: Item) {
         }
     val actions =
         @Composable {
-            DetailActions(
-                c.playTarget(item.id)?.let { { m -> PlayTargetPill(it, m) } },
+            ContainerActions(
+                item,
+                Subject.Season,
+                FavoriteKind.season,
                 stacked = true,
-            ) {
-                WatchedAction(item)
-                FavoriteStar(item.id, FavoriteKind.season)
-                MoreMenu(
-                    PlaylistKind.tv,
-                    item.id,
-                    item,
-                    extras = { close -> ShuffleEntry(c.episodes(item.id), close) },
-                )
-            }
+                spanBelow = twoPanes,
+            )
         }
     val back = "Back to ${show?.let(Catalog::title) ?: "show"}"
     if (twoPanes) {
@@ -926,7 +897,17 @@ private fun Episode(item: Item, editions: List<Edition>) {
     val media = media(item.id, Editions.described(editions, edition))
     val resuming = Editions.resumes(editions, edition, watch)
     val position = watch?.positionMs ?: 0
-    val scope = rememberCoroutineScope()
+    val menu =
+        itemMenu(
+            item,
+            editionId,
+            inProgress = resuming,
+            together = together,
+            extras =
+                if (choosing)
+                    { close -> EditionEntries(editions, edition, close) { picked = it.id } }
+                else null,
+        )
     val lines = emptyList<Pair<String, String>>()
     Page("Back to ${season?.let(Catalog::title) ?: "season"}") {
         item {
@@ -968,51 +949,17 @@ private fun Episode(item: Item, editions: List<Edition>) {
                     big = false,
                 )
                 together?.let { TogetherLobby(it) }
-                DetailActions(
-                    { m ->
-                        if (together?.inSync == true)
-                            PlayTogether(m) { scope.launch { together.play() } }
-                        else
-                            Pill(
-                                if (resuming) "Resume" else "Play",
-                                {
-                                    nav.play(
-                                        item.id,
-                                        if (resuming) position else 0,
-                                        editionId = editionId,
-                                    )
-                                },
-                                m,
-                                primary = true,
-                                icon = R.drawable.ic_play,
-                                enabled = nav.canPlay(item.id),
-                            )
+                ControlRow(
+                    Subject.Episode,
+                    play = {
+                        PlayButton(resuming, together, nav.canPlay(item.id)) {
+                            nav.play(item.id, if (resuming) position else 0, editionId = editionId)
+                        }
                     },
-                ) {
-                    WatchedAction(item)
-                    FavoriteStar(item.id, FavoriteKind.episode)
-                    MoreMenu(
-                        PlaylistKind.tv,
-                        item.id,
-                        item,
-                        editionId = editionId,
-                        extras = { close ->
-                            if (resuming)
-                                MenuAction("Start over") {
-                                    close()
-                                    nav.play(item.id, 0, editionId = editionId)
-                                }
-                            if (nav.app.isKid && c.isInProgress(item.id))
-                                MenuAction("Dismiss") {
-                                    close()
-                                    scope.launch { nav.catalog.dismiss(item) }
-                                }
-                            if (choosing)
-                                EditionEntries(editions, edition, close) { picked = it.id }
-                            together?.let { TogetherEntry(it, close) }
-                        },
-                    )
-                }
+                    watched = { WatchedAction(item) },
+                    favorite = { FavoriteStar(item.id, FavoriteKind.episode) },
+                    more = { SubjectMore(menu) },
+                )
                 Overview(item)
                 DetailLines(lines, media, true, verdict = verdict)
             }

@@ -23,6 +23,7 @@ import enterprises.legitimate.rabbitears.kit.MusicPlayer
 import enterprises.legitimate.rabbitears.kit.OccasionsModel
 import enterprises.legitimate.rabbitears.kit.PlaylistRun
 import enterprises.legitimate.rabbitears.kit.PlaylistsModel
+import enterprises.legitimate.rabbitears.kit.ProgressModel
 import enterprises.legitimate.rabbitears.kit.StationsModel
 import enterprises.legitimate.rabbitears.kit.WatchTogetherInvites
 import enterprises.legitimate.rabbitears.kit.WatchTogetherModel
@@ -137,6 +138,20 @@ class Navigator(
 
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
 
+    /** The id of what the screen shown is about, whose own Go to a menu leaves out. */
+    val page: String?
+        get() =
+            when (val route = stack.lastOrNull()) {
+                is Route.Details -> route.id
+                is Route.Video -> route.id
+                is Route.Channel -> route.id
+                is Route.Artist -> route.id
+                is Route.Album -> route.id
+                is Route.Playlist -> route.id
+                is Route.Collection -> route.id
+                else -> null
+            }
+
     /** The screens over the shown tab's own, kept while another tab shows. */
     val stack: SnapshotStateList<Route>
         get() = stacks.getValue(tab)
@@ -155,6 +170,16 @@ class Navigator(
         )
     }
     val collections by lazy { CollectionsModel(catalog.replica, catalog.profileId) }
+    val progress by lazy {
+        ProgressModel(
+            catalog.api,
+            catalog.replica,
+            catalog.queue,
+            catalog.profileId,
+            playlists,
+            collections,
+        )
+    }
     val stations by lazy {
         StationsModel(
             catalog.api,
