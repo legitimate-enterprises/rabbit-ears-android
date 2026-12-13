@@ -9,7 +9,7 @@ trap 'rm -rf "$tmp"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 mkdir -p "$tmp/stack/scripts" "$tmp/bin" "$tmp/runner"
-cp "$here/release.sh" "$tmp/stack/scripts/"
+cp "$here/release.sh" "$here/play-api.sh" "$tmp/stack/scripts/"
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$tmp/key.pem" 2>/dev/null
 openssl pkey -in "$tmp/key.pem" -pubout -out "$tmp/pub.pem"
 

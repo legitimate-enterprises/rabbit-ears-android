@@ -16,7 +16,7 @@ export GRADLE_OPTS := -Dorg.gradle.daemon=false $(GRADLE_OPTS)
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help deps server-deps generate spec build run sim sims-up sims-down screenshots screenshots-phone screenshots-tablet screenshots-auto test test-unit test-e2e style lint drift format release upload deploy clean
+.PHONY: help deps server-deps generate spec build run sim sims-up sims-down screenshots screenshots-phone screenshots-tablet screenshots-auto test test-unit test-e2e style lint drift format release upload listing deploy clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -130,6 +130,7 @@ test-unit: ## JVM unit tests, no emulator; the release scripts against fakes of 
 	$(GRADLE) :app:testDebugUnitTest --rerun
 	scripts/release-test.sh
 	scripts/release-notes-test.sh
+	scripts/store-listing-test.sh
 	cd scripts && python3 -m unittest -q screenshots_test
 
 test-e2e: server-deps ## A movie downloaded from a throwaway server at openapi.yaml's version, resumed and decoded; a replica synced from it
@@ -149,6 +150,9 @@ lint: drift ## Android lint, ruff and API client drift
 
 release: ## CI only, on a v* tag: build the signed APK and put its versionCode on Closed testing
 	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh promote
+
+listing: ## CI only, on main: replace the store listing's screenshots with screenshots/{phone,tablet}/ where they differ
+	scripts/store-listing.sh
 
 upload: ## CI only, on main: build the signed App Bundle and send it to Internal testing
 	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh upload

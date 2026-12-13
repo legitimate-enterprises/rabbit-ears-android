@@ -32,7 +32,9 @@ a self-hosted open-source media server, for phones and tablets.
   real server built at `openapi.yaml`'s version from a clone of its tag
   under `build/`, or from the checkout `RABBIT_EARS_SERVER_SRC` names.
 - Every green CI run on `main` signs the App Bundle with the upload key and
-  sends it to Google Play's Internal testing track.
+  sends it to Google Play's Internal testing track, then replaces the store
+  listing's en-US phone and 10-inch tablet screenshots with
+  `screenshots/phone/` and `screenshots/tablet/` where their hashes differ.
 - `make deploy` tags `main` `v<M.m.N>` once CI is green there. The tag's
   release job promotes that versionCode to Closed testing without a second
   upload and, once Play has taken it, publishes the signed APK and the
