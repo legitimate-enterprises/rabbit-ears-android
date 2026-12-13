@@ -102,16 +102,6 @@ class ServerCheckTest {
     }
 
     @Test
-    fun aDeviceSignedInOverPlainHttpToAPublicHostResumesThere() = runBlocking {
-        store.server = "http://media.example.com:8477"
-        store.token = "t1"
-        stands("http://media.example.com:8477" to health())
-        server.on("GET /me", body = Json.me())
-        app.restore()
-        assertTrue(app.phase != AppModel.Phase.SignedOut)
-    }
-
-    @Test
     fun aLocalHostWithoutTlsIsFoundOverPlainHttpAndWaitsForTheOptIn() = runBlocking {
         stands("http://192.168.1.20:8477" to health())
         val found = app.check("192.168.1.20")

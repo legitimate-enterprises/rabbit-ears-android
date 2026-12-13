@@ -14,12 +14,21 @@ class OlderServerTest {
     private val fixture = ReplicaFixture()
     private val server = FakeServer()
     private val app =
-        AppModel(MemoryCredentialStore(), "Pixel 9", server.http, replicaDirectory = fixture.directory)
+        AppModel(
+            MemoryCredentialStore(),
+            "Pixel 9",
+            server.http,
+            replicaDirectory = fixture.directory,
+        )
 
     @After fun tearDown() = runBlocking { fixture.remove() }
 
     private suspend fun signedIn(): SyncSession {
-        server.on("GET /health", body = """{"status":"ok","version":"0.48.1","setupRequired":false,"passwordReset":false}""")
+        server.on(
+            "GET /health",
+            body =
+                """{"status":"ok","version":"0.48.1","setupRequired":false,"passwordReset":false}""",
+        )
         server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()}}""")
         server.on("GET /me", body = Json.me())
         server.on("POST /auth/sign-out", 204)
@@ -39,7 +48,8 @@ class OlderServerTest {
         assertTrue(sync.engine.unsupported)
         assertTrue(sync.replica.isEmpty)
 
-        val rows = HomeRowsModel(sync.replica, sync.queue, app.activeProfile?.id ?: app.me!!.account.id)
+        val rows =
+            HomeRowsModel(sync.replica, sync.queue, app.activeProfile?.id ?: app.me!!.account.id)
         rows.load()
 
         assertEquals(emptyList<Any>(), rows.rows)

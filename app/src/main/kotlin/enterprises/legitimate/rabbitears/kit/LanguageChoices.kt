@@ -3,8 +3,8 @@ package enterprises.legitimate.rabbitears.kit
 import kotlinx.coroutines.CancellationException
 
 /**
- * What the language pickers have to go on: the library's languages, [Unread] when the server
- * could not say, or [Absent] when it predates the list and so the settings it would offer.
+ * What the language pickers have to go on: the library's languages, [Unread] when the server could
+ * not say, or [Absent] when it predates the list and so the settings it would offer.
  */
 sealed interface Languages {
     data class Listed(val audio: List<String>, val subtitle: List<String>) : Languages

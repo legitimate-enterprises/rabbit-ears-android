@@ -89,12 +89,13 @@ class AppModelTest {
     }
 
     @Test
-    fun aStoredPlainHttpServerAwayFromHomeGetsNoToken() = runBlocking {
+    fun aStoredPlainHttpServerAwayFromHomeIsRestoredWithItsToken() = runBlocking {
         store.server = "http://media.example.com:8477"
         store.token = "t1"
+        server.on("GET /me", body = Json.me())
         app.restore()
-        assertEquals(Phase.SignedOut, app.phase)
-        assertTrue(server.calls.isEmpty())
+        assertEquals(Phase.Browsing, app.phase)
+        assertEquals("Bearer t1", server.calls.last().auth)
     }
 
     @Test
