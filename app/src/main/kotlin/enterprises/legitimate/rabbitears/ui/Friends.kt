@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -35,7 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,12 +42,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.FriendCard
 import enterprises.legitimate.rabbitears.kit.FriendsModel
-import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
@@ -204,7 +200,7 @@ internal fun RequestRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Initial(fromName, fromColor)
+            Avatar(fromName, fromColor, null, 40.dp)
             Column {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(line, color = Palette.secondary)
@@ -238,21 +234,6 @@ internal fun SentRow(email: String, line: String, withdraw: () -> Unit) {
 }
 
 @Composable
-private fun Initial(name: String, color: String) {
-    Box(
-        Modifier.size(40.dp).background(Color(ProfileColors.argb(color)), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            name.take(1).uppercase(),
-            color = Color.White,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-        )
-    }
-}
-
-@Composable
 private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(
@@ -262,7 +243,7 @@ private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Initial(friend.name, friend.color)
+        Avatar(friend.name, friend.color, null, 40.dp)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -324,7 +305,7 @@ internal fun ShareProfile(model: FriendsModel, close: () -> Unit) {
         Column(Modifier.selectableGroup()) {
             model.offerable.forEach { profile ->
                 ChoiceRow(profile.name, null, picked == profile, { picked = profile }) {
-                    Initial(profile.name, profile.color)
+                    Avatar(profile.name, profile.color, null, 40.dp)
                 }
             }
         }

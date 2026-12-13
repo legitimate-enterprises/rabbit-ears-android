@@ -781,13 +781,8 @@ private fun ShareDialog(playlist: Playlist, onDone: () -> Unit) {
                         p.access,
                         p.choices,
                         { scope.launch { model.set(p, it) } },
-                        p.color?.let { Color(ProfileColors.argb(it)) } ?: Palette.tonal,
                     ) {
-                        Text(
-                            p.name.take(1).uppercase(),
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Avatar(p.name, p.color ?: ProfileColors.shown(p.profileId), null, 36.dp)
                     }
                 }
                 model.error?.let { item { Text(it, color = Palette.accent) } }
@@ -804,7 +799,6 @@ private fun ShareRow(
     access: PlaylistShareAccess?,
     choices: List<PlaylistShareAccess?>,
     onChange: (PlaylistShareAccess?) -> Unit,
-    circle: Color = Palette.tonal,
     badge: @Composable () -> Unit,
 ) {
     val label = { a: PlaylistShareAccess? -> a?.label ?: "Not shared" }
@@ -814,7 +808,7 @@ private fun ShareRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            Modifier.size(36.dp).background(circle, CircleShape),
+            Modifier.size(36.dp).background(Palette.tonal, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             badge()

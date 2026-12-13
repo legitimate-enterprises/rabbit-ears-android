@@ -197,21 +197,25 @@ fun BoxScope.PlayMark() {
     )
 }
 
+@Composable
+fun Avatar(profile: Account, size: Dp, locked: Boolean = false) =
+    Avatar(profile.name, profile.color, profile.avatarUrl, size, locked)
+
 /**
- * A profile's initial on the color the server gave it, or its picture when the server has one. The
- * picture comes from the server, never from a third party.
+ * Every person's picture in the app: their initial on [color], or their picture when the server has
+ * one. The picture comes from the server, never from a third party. Only [size] differs by view.
  */
 @Composable
-fun Avatar(profile: Account, size: Dp, locked: Boolean = false) {
+fun Avatar(name: String, color: String?, avatarUrl: String?, size: Dp, locked: Boolean = false) {
     val store = LocalArtwork.current
     val picture by
-        produceState<ImageBitmap?>(null, profile.avatarUrl, store) {
-            value = profile.avatarUrl?.let { store?.load(it) }
+        produceState<ImageBitmap?>(null, avatarUrl, store) {
+            value = avatarUrl?.let { store?.load(it) }
         }
     Box(Modifier.size(size)) {
         Box(
             Modifier.matchParent()
-                .background(Color(ProfileColors.argb(profile.color)), CircleShape)
+                .background(Color(ProfileColors.argb(color)), CircleShape)
                 .clip(CircleShape),
             contentAlignment = Alignment.Center,
         ) {
@@ -219,7 +223,7 @@ fun Avatar(profile: Account, size: Dp, locked: Boolean = false) {
                 Image(it, null, Modifier.matchParent(), contentScale = ContentScale.Crop)
             }
                 ?: Text(
-                    profile.name.take(1).uppercase(),
+                    name.take(1).uppercase(),
                     color = Color.White,
                     fontSize = (size.value * 0.42f).sp,
                     fontWeight = FontWeight.Bold,
