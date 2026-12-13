@@ -42,6 +42,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param platform
  * @param present Polled within the last 30 seconds.
  * @param joinedAt
+ * @param color Always present. The member's color, as Account.color gives it.
+ * @param avatarUrl The member's picture, as Account.avatarUrl gives it, while the caller may fetch it with getProfileAvatar.
  * @param thisDevice The member is on the calling device. One profile may be a member on several devices; its others are then named by their `deviceName`.
  */
 @Serializable
@@ -72,6 +74,14 @@ data class WatchTogetherMember (
 
     @Contextual @SerialName(value = "joinedAt")
     val joinedAt: java.time.OffsetDateTime,
+
+    /* Always present. The member's color, as Account.color gives it. */
+    @SerialName(value = "color")
+    val color: kotlin.String? = null,
+
+    /* The member's picture, as Account.avatarUrl gives it, while the caller may fetch it with getProfileAvatar. */
+    @SerialName(value = "avatarUrl")
+    val avatarUrl: kotlin.String? = null,
 
     /* The member is on the calling device. One profile may be a member on several devices; its others are then named by their `deviceName`. */
     @SerialName(value = "thisDevice")

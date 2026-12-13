@@ -1762,7 +1762,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/avatar
      * An adult&#39;s Gravatar picture, which Account.avatarUrl points at.
-     * The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, or one the active profile sees; it answers while the device is locked, for Who&#39;s watching.
+     * The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, one the active profile sees, or the sender of a friend request or profile offer the active adult has received and not declined; it answers while the device is locked, for Who&#39;s watching.
      * @param profileId 
      * @return java.io.File
      * @throws IllegalStateException If the request is not correctly configured
@@ -1794,7 +1794,7 @@ open class ProfilesApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     /**
      * GET /profiles/{profileId}/avatar
      * An adult&#39;s Gravatar picture, which Account.avatarUrl points at.
-     * The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, or one the active profile sees; it answers while the device is locked, for Who&#39;s watching.
+     * The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, one the active profile sees, or the sender of a friend request or profile offer the active adult has received and not declined; it answers while the device is locked, for Who&#39;s watching.
      * @param profileId 
      * @return ApiResponse<java.io.File?>
      * @throws IllegalStateException If the request is not correctly configured

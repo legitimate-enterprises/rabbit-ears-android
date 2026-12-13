@@ -47,6 +47,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param fromColor One of the server's eight profile colors: #3C4170, #2E6B5B, #6B3A2E, #5B4A8A, #8A5A2B, #2E5B8A, #6B2E5A, #4A6B2E. Any other value is a bad_request.
  * @param createdAt
  * @param expiresAt
+ * @param fromAvatarUrl The sender's picture, as Account.avatarUrl gives it.
  */
 @Serializable
 
@@ -86,7 +87,11 @@ data class IncomingProfileOffer (
     val createdAt: java.time.OffsetDateTime,
 
     @Contextual @SerialName(value = "expiresAt")
-    val expiresAt: java.time.OffsetDateTime
+    val expiresAt: java.time.OffsetDateTime,
+
+    /* The sender's picture, as Account.avatarUrl gives it. */
+    @SerialName(value = "fromAvatarUrl")
+    val fromAvatarUrl: kotlin.String? = null
 
 ) {
 
