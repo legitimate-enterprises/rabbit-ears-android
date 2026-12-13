@@ -48,15 +48,16 @@ import enterprises.legitimate.rabbitears.BuildConfig
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.HomeRowSetting
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
-import enterprises.legitimate.rabbitears.api.models.TrackLanguages
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.Changelog
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.HomeRows
+import enterprises.legitimate.rabbitears.kit.Languages
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.adminUrl
 import enterprises.legitimate.rabbitears.kit.downloadExpansion
 import enterprises.legitimate.rabbitears.kit.languageChoices
+import enterprises.legitimate.rabbitears.kit.listLanguages
 import enterprises.legitimate.rabbitears.kit.visiting
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -372,22 +373,23 @@ private fun PlaybackPage() {
             scope.launch { error = failure { app.setPreferences(profile, skipBack = it) } }
         }
         val languages by
-            produceState<TrackLanguages?>(null, app.offline) {
-                value =
-                    if (app.offline) null
-                    else
-                        runCatching { nav.catalog.api.call { items.listTrackLanguages() } }
-                            .getOrNull()
+            produceState<Languages>(Languages.Unread, app.offline) {
+                value = if (app.offline) Languages.Unread else listLanguages(nav.catalog.api)
             }
-        LanguagePicker("Audio language", profile.audioLanguage, languages?.audio.orEmpty()) {
-            scope.launch { error = failure { app.setPreferences(profile, audioLanguage = it) } }
-        }
-        LanguagePicker(
-            "Subtitle language",
-            profile.subtitleLanguage,
-            languages?.subtitle.orEmpty(),
-        ) {
-            scope.launch { error = failure { app.setPreferences(profile, subtitleLanguage = it) } }
+        val listed = languages as? Languages.Listed
+        if (languages != Languages.Absent) {
+            LanguagePicker("Audio language", profile.audioLanguage, listed?.audio.orEmpty()) {
+                scope.launch { error = failure { app.setPreferences(profile, audioLanguage = it) } }
+            }
+            LanguagePicker(
+                "Subtitle language",
+                profile.subtitleLanguage,
+                listed?.subtitle.orEmpty(),
+            ) {
+                scope.launch {
+                    error = failure { app.setPreferences(profile, subtitleLanguage = it) }
+                }
+            }
         }
     }
 }

@@ -84,8 +84,14 @@ class HomeRowsModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** Before the replica's first snapshot, or for a server too old to give one, there are none. */
     suspend fun load() {
-        rows = replica.read { HomeRows.read(it, profileId) }
+        rows =
+            try {
+                replica.read { HomeRows.read(it, profileId) }
+            } catch (e: Replica.Failure.Empty) {
+                emptyList()
+            }
     }
 
     /** Shows [next], as while a row is dragged; [save] keeps it. */
