@@ -2,27 +2,16 @@
   {
     "date": "2026-12-12",
     "changes": [
-      "A More menu has For, which sets who a movie, show, season, episode, video or channel is for.",
-      "A movie's audio track is no longer picked in the More menu.",
-      "A YouTube channel's More menu sits beside its watched button.",
-      "Share a Profile moved to Household.",
-      "Each library has its own download quality.",
-      "Downloads keep 2 GB free.",
-      "New installs keep watched downloads.",
-      "Preferences has Troubleshooting to see, send and clear what this phone holds.",
-      "A title left within its first 5 seconds is not in progress.",
-      "Preferences sets a default audio and subtitle language.",
-      "A YouTube channel can be a favorite.",
-      "Play is never full width, with Shuffle as an icon beside it.",
-      "Shows, playlists, albums, artists and channels offer Play, Shuffle, Favorite and More.",
-      "Play names the episode or row it starts.",
-      "Playlists and collections remember where you left off.",
-      "A playlist's rows show what is watched.",
-      "Continue watching and Next up play a playlist in order and say where you are.",
+      "One set of controls for every title, show, playlist and channel.",
+      "Playlists and collections remember your place.",
       "Playlists and collections can be favorites and watched.",
-      "A long press on a tile or row offers Play, Mark watched and Favorite.",
-      "A song's star moves after its length.",
-      "A YouTube playlist holds videos and channels, and a station can play them."
+      "YouTube playlists, and stations that play them.",
+      "More sets who a title is for.",
+      "Troubleshooting in Preferences.",
+      "Default audio and subtitle languages.",
+      "Per-library download quality; downloads keep 2 GB free.",
+      "Titles left in the first 5 seconds are not resumed.",
+      "Share a Profile moved to Household."
     ]
   },
   {
