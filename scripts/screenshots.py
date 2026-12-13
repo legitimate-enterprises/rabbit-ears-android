@@ -51,6 +51,8 @@ SHOTS = [
     "07-watch-together.png",
 ]
 # Text no shot may show.
+# Each account's API token, kept so every run reuses one device. Git-ignored with build/.
+KEPT = Path("build/screenshots-tokens.json")
 ERRORS = re.compile(r"Something went wrong|Not available|Try again|-0:00")
 
 
@@ -181,8 +183,22 @@ def progress_tiles_without_titles(nodes):
 
 
 class Api:
-    def __init__(self, server, email, password):
+    """
+    Signed in as one account through a device kept in [kept] across runs: a client cannot delete
+    a device, and each sign-in would add one to the household for good.
+    """
+
+    def __init__(self, server, email, password, kept=KEPT):
         self.base = server.rstrip("/") + "/api/v2"
+        key = f"{self.base} {email}"
+        tokens = json.loads(kept.read_text()) if kept.exists() else {}
+        if key in tokens:
+            self.token = tokens[key]
+            try:
+                self.profile = self.call("GET", "/me")["activeProfileId"]
+                return
+            except Failed:
+                pass
         signed = self.call(
             "POST",
             "/auth/sign-in",
@@ -196,6 +212,10 @@ class Api:
         )
         self.token = signed["token"]
         self.profile = signed["me"]["activeProfileId"]
+        tokens[key] = self.token
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.touch(mode=0o600)
+        kept.write_text(json.dumps(tokens))
 
     def call(self, method, path, body=None, token="", query=None):
         url = self.base + path + ("?" + urllib.parse.urlencode(query) if query else "")
@@ -215,12 +235,6 @@ class Api:
         except urllib.error.HTTPError as e:
             raise Failed(f"{method} {path} answered {e.code}") from None
         return json.loads(raw) if raw else None
-
-    def sign_out(self):
-        try:
-            self.call("POST", "/auth/sign-out")
-        except Failed as e:
-            print(f"warning: {e}", file=sys.stderr)
 
     def search(self, query, kind, title):
         result = self.call("GET", "/search", query={"q": query})
@@ -570,7 +584,6 @@ def shots(dev, out, kind, api, ids, env):
     finally:
         if session:
             guest.call("DELETE", f"/watch-together/{session}", query={"scope": "everyone"})
-        guest.sign_out()
     dev.shell("input keyevent KEYCODE_BACK")
 
 
@@ -691,7 +704,6 @@ def run_avd(kind, apk, env):
             api.set_position(ids["movie"], SPRITE_FRIGHT_MS)
         except (Failed, NameError, KeyError) as e:
             print(f"warning: Sprite Fright's position not restored: {e}", file=sys.stderr)
-        api.sign_out()
         demo_mode(dev, False)
         if kind == "phone":
             dev.shell("wm size reset", check=False)
@@ -717,7 +729,6 @@ def run_auto(apk, env):
     dev = Device(adb, serial, PACKAGE + ".screenshots")
     out = Path("screenshots") / "auto"
     out.mkdir(parents=True, exist_ok=True)
-    api = Api(env["SCREENSHOTS_SERVER"], env["SCREENSHOTS_EMAIL"], env["SCREENSHOTS_PASSWORD"])
     head = None
     try:
         print(f"installing on {serial}")
@@ -750,7 +761,6 @@ def run_auto(apk, env):
             head.terminate()
             head.wait(10)
         dev.shell("input keyevent KEYCODE_MEDIA_STOP", check=False)
-        api.sign_out()
     for name in ("01-playlist.png", "02-now-playing.png"):
         if not (out / name).exists():
             raise Failed(f"{out / name} was not written")

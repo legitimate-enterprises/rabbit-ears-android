@@ -5,6 +5,8 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from types import MappingProxyType
+from unittest import mock
 
 import screenshots as s
 
@@ -24,6 +26,48 @@ class EnvTest(unittest.TestCase):
     def test_main_refuses_to_run_without_them(self):
         self.assertEqual(s.main(["screenshots.py", "phone", "app.apk"], {}), 1)
         self.assertEqual(s.main(["screenshots.py", "watch", "app.apk"], {}), 64)
+
+
+class ApiTest(unittest.TestCase):
+    """A run signs in once per account and keeps that one device for the runs after it."""
+
+    def api(self, kept, answers):
+        calls = []
+
+        def call(api, method, path, body=None, token="", query=None):
+            calls.append((method, path, token if token is None else token or api.token))
+            answer = answers[(method, path)]
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        with mock.patch.object(s.Api, "call", call):
+            return s.Api("https://demo.example/", "maya@example.com", "pw", kept), calls
+
+    SIGNED = MappingProxyType({"token": "new", "me": {"activeProfileId": "p1"}})
+
+    def test_signs_in_once_and_keeps_the_token_private(self):
+        with tempfile.TemporaryDirectory() as d:
+            kept = Path(d) / "tokens.json"
+            api, calls = self.api(kept, {("POST", "/auth/sign-in"): self.SIGNED})
+            self.assertEqual((api.token, api.profile), ("new", "p1"))
+            self.assertEqual([c[:2] for c in calls], [("POST", "/auth/sign-in")])
+            self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+            api, calls = self.api(kept, {("GET", "/me"): {"activeProfileId": "p1"}})
+            self.assertEqual(calls, [("GET", "/me", "new")], "the kept token, no new device")
+            self.assertEqual(api.profile, "p1")
+
+    def test_signs_in_again_when_the_kept_token_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            kept = Path(d) / "tokens.json"
+            kept.write_text('{"https://demo.example/api/v2 maya@example.com": "old"}')
+            answers = {
+                ("GET", "/me"): s.Failed("GET /me answered 401"),
+                ("POST", "/auth/sign-in"): self.SIGNED,
+            }
+            _, calls = self.api(kept, answers)
+            self.assertEqual([c[:2] for c in calls], [("GET", "/me"), ("POST", "/auth/sign-in")])
+            self.assertIn('"new"', kept.read_text())
 
 
 class PngTest(unittest.TestCase):
