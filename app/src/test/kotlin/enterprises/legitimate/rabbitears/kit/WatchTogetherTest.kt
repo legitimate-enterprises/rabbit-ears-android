@@ -845,6 +845,17 @@ class WatchTogetherTest {
     }
 
     @Test
+    fun theBannerDrawsEachPersonInItOnce() {
+        val helgaElsewhere = member("1", "Helga", device = "Living Room")
+        val banner =
+            Serializer.kotlinxSerializationJson.decodeFromString(
+                WatchTogether.serializer(),
+                opened(open("5", helga, jason, helgaElsewhere), "1"),
+            )
+        assertEquals(listOf("Helga", "Jason"), invites.people(banner).map { it.name })
+    }
+
+    @Test
     fun joiningFromTheBannerJoinsAndHidesIt() = runBlocking {
         server.on("GET /watch-together", body = Json.page(open("5", helga)))
         invites.refresh()

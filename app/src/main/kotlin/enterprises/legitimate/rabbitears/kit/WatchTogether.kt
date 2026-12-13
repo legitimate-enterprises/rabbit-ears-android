@@ -659,10 +659,13 @@ class WatchTogetherInvites(private val api: Api) {
         }
 
     /**
-     * "Jason and Wren are in a Watch Together for Dune.", each person once whatever their devices.
+     * Who is in [t], each person once whatever their devices, as the banner names and draws them.
      */
+    fun people(t: WatchTogether) = t.members.distinctBy { it.accountId }
+
+    /** "Jason and Wren are in a Watch Together for Dune." */
     fun text(t: WatchTogether): String {
-        val names = t.members.distinctBy { it.accountId }.map { it.name }
+        val names = people(t).map { it.name }
         val verb = if (names.size == 1) "is" else "are"
         return "${joined(names)} $verb in a Watch Together for ${t.title}."
     }

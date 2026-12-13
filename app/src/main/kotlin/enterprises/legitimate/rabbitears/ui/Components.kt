@@ -1,6 +1,8 @@
 package enterprises.legitimate.rabbitears.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
@@ -212,6 +215,8 @@ fun Avatar(name: String, color: String?, avatarUrl: String?, size: Dp, locked: B
         produceState<ImageBitmap?>(null, avatarUrl, store) {
             value = avatarUrl?.let { store?.load(it) }
         }
+    val arrived by
+        animateFloatAsState(if (picture != null) 1f else 0f, tween(200), label = "avatar")
     Box(Modifier.size(size)) {
         Box(
             Modifier.matchParent()
@@ -219,15 +224,21 @@ fun Avatar(name: String, color: String?, avatarUrl: String?, size: Dp, locked: B
                 .clip(CircleShape),
             contentAlignment = Alignment.Center,
         ) {
+            // The initial holds the place until the picture fades in over it.
+            Text(
+                name.take(1).uppercase(),
+                color = Color.White,
+                fontSize = (size.value * 0.42f).sp,
+                fontWeight = FontWeight.Bold,
+            )
             picture?.let {
-                Image(it, null, Modifier.matchParent(), contentScale = ContentScale.Crop)
-            }
-                ?: Text(
-                    name.take(1).uppercase(),
-                    color = Color.White,
-                    fontSize = (size.value * 0.42f).sp,
-                    fontWeight = FontWeight.Bold,
+                Image(
+                    it,
+                    null,
+                    Modifier.matchParent().graphicsLayer { alpha = arrived },
+                    contentScale = ContentScale.Crop,
                 )
+            }
         }
         if (locked)
             Box(

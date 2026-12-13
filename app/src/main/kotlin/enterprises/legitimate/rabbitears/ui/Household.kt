@@ -86,6 +86,7 @@ internal fun HouseholdPage() {
             RequestRow(
                 offer.fromName,
                 offer.fromColor,
+                offer.fromAvatarUrl,
                 offer.profileName,
                 "${offer.fromName} offers to share ${offer.profileName} with your household",
                 !app.offline,

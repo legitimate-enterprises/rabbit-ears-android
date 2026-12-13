@@ -47,7 +47,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -55,10 +54,8 @@ import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.apis.TogetherApi.ScopeLeaveWatchTogether
 import enterprises.legitimate.rabbitears.api.models.WatchTogether
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherKind
-import enterprises.legitimate.rabbitears.api.models.WatchTogetherMember
 import enterprises.legitimate.rabbitears.kit.HoldMark
 import enterprises.legitimate.rabbitears.kit.HoldRow
-import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.WatchTogetherModel
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -143,7 +140,7 @@ fun TogetherLobby(together: WatchTogetherModel) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    MemberAvatar(member, 24.dp)
+                    Avatar(member.name, member.color, member.avatarUrl, 24.dp)
                     Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
@@ -155,20 +152,6 @@ fun TogetherLobby(together: WatchTogetherModel) {
             lineHeight = 18.sp,
         )
     }
-}
-
-/** A member as Avatar draws everyone. */
-@Composable
-private fun MemberAvatar(member: WatchTogetherMember, size: Dp) {
-    // shortcut: a profile outside the household shows its color by id, not one it stored, and no
-    // picture; read the member's color and avatarUrl once the API carries them.
-    val profile = LocalNav.current.app.profiles.firstOrNull { it.id == member.accountId }
-    Avatar(
-        member.name,
-        profile?.color ?: ProfileColors.shown(member.accountId),
-        profile?.avatarUrl,
-        size,
-    )
 }
 
 /**
@@ -193,7 +176,9 @@ fun TogetherBanner(t: WatchTogether) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                t.members.take(3).forEach { MemberAvatar(it, 28.dp) }
+                nav.invites.people(t).take(3).forEach {
+                    Avatar(it.name, it.color, it.avatarUrl, 28.dp)
+                }
             }
             Text(nav.invites.text(t), Modifier.weight(1f), fontSize = 14.sp, lineHeight = 20.sp)
         }

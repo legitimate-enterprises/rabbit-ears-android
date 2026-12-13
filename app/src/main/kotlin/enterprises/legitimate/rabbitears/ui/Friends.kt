@@ -117,6 +117,7 @@ fun Friends() {
                 RequestRow(
                     request.fromName,
                     request.fromColor,
+                    request.fromAvatarUrl,
                     request.fromName,
                     "Wants to be friends",
                     !nav.app.offline,
@@ -185,6 +186,7 @@ fun Friends() {
 internal fun RequestRow(
     fromName: String,
     fromColor: String,
+    fromAvatarUrl: String?,
     title: String,
     line: String,
     canAccept: Boolean,
@@ -200,7 +202,7 @@ internal fun RequestRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Avatar(fromName, fromColor, null, 40.dp)
+            Avatar(fromName, fromColor, fromAvatarUrl, 40.dp)
             Column {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(line, color = Palette.secondary)
@@ -304,9 +306,7 @@ internal fun ShareProfile(model: FriendsModel, close: () -> Unit) {
     ) {
         Column(Modifier.selectableGroup()) {
             model.offerable.forEach { profile ->
-                ChoiceRow(profile.name, null, picked == profile, { picked = profile }) {
-                    Avatar(profile.name, profile.color, null, 40.dp)
-                }
+                ChoiceRow(profile.name, null, picked == profile, { picked = profile }) {}
             }
         }
     }
