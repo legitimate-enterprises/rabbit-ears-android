@@ -60,7 +60,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param movieCeiling
  * @param tvCeiling
  * @param color Always present. The profile's own color, else the one the server gives it.
- * @param avatarUrl Server-relative URL of the adult's Gravatar picture, served by getProfileAvatar with the device token like artwork. Present on getMe, listProfiles, getProfile and listFriends only, for an adult whose email has a Gravatar while the gravatar setting is on; absent for kids. Clients never contact gravatar.com.
+ * @param avatarUrl Server-relative URL of the adult's Gravatar picture, served by getProfileAvatar with the device token like artwork; on listAccounts, by getAccountAvatar. Present on getMe, listProfiles, getProfile, listFriends and listAccounts only, for an adult whose email has a Gravatar while the gravatar setting is on; absent for kids. Clients never contact gravatar.com.
  * @param hideKidsContent Adults only: whether this adult's browsing leaves out kids' content (Item.kidsContent movies and shows with their seasons and episodes, and channels whose YouTubeChannel.audience is kids with their videos), in every list that browses titles: items, search, collections, genres, people, playlists, stations and YouTube. Opening one item, playing it and listItems with kidsContent=true are not affected. Set with setProfilePreferences.
  * @param autoplay Always present. Whether Up next plays the next item when a movie, episode or video ends, after a 10-second countdown; on for a new profile. Set with setProfilePreferences.
  * @param skipForwardSeconds Always present. How far a player's skip forward control jumps; 10 for a new profile. Set with setProfilePreferences.
@@ -149,7 +149,7 @@ data class Account (
     @SerialName(value = "color")
     val color: kotlin.String? = null,
 
-    /* Server-relative URL of the adult's Gravatar picture, served by getProfileAvatar with the device token like artwork. Present on getMe, listProfiles, getProfile and listFriends only, for an adult whose email has a Gravatar while the gravatar setting is on; absent for kids. Clients never contact gravatar.com. */
+    /* Server-relative URL of the adult's Gravatar picture, served by getProfileAvatar with the device token like artwork; on listAccounts, by getAccountAvatar. Present on getMe, listProfiles, getProfile, listFriends and listAccounts only, for an adult whose email has a Gravatar while the gravatar setting is on; absent for kids. Clients never contact gravatar.com. */
     @SerialName(value = "avatarUrl")
     val avatarUrl: kotlin.String? = null,
 

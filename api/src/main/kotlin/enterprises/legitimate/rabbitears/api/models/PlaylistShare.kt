@@ -43,6 +43,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param createdAt
  * @param color The profile's shown color, as Account.color reports it. Always sent.
  * @param householdId The household to label the profile with: the first of the owner's households, their own first, that the profile is in; else the profile's own household. Always sent.
+ * @param avatarUrl The profile's picture, as Account.avatarUrl gives it, while the caller may fetch it with getProfileAvatar.
  */
 @Serializable
 
@@ -74,7 +75,11 @@ data class PlaylistShare (
 
     /* The household to label the profile with: the first of the owner's households, their own first, that the profile is in; else the profile's own household. Always sent. */
     @SerialName(value = "householdId")
-    val householdId: kotlin.String? = null
+    val householdId: kotlin.String? = null,
+
+    /* The profile's picture, as Account.avatarUrl gives it, while the caller may fetch it with getProfileAvatar. */
+    @SerialName(value = "avatarUrl")
+    val avatarUrl: kotlin.String? = null
 
 ) {
 
