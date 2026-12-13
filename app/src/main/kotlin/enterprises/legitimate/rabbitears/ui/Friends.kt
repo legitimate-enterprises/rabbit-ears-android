@@ -245,7 +245,7 @@ private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Avatar(friend.name, friend.color, null, 40.dp)
+        Avatar(friend.name, friend.color, friend.avatarUrl, 40.dp)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

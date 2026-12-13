@@ -149,6 +149,7 @@ class FriendsTest {
         }
         model = friends(1)
         model.load()
+        synced.server.calls.clear()
     }
 
     @After fun tearDown() = runBlocking { synced.remove() }
@@ -220,6 +221,29 @@ class FriendsTest {
         val hidden = listOf(19, 99).map(::uid)
         assertTrue(model.friends.none { it.id in hidden })
         assertTrue(model.received.none { it.fromProfileId in hidden })
+    }
+
+    @Test
+    fun picturesComeFromTheServerForPeopleTheReplicaShows() = runBlocking {
+        val t = Json.T
+        fun request(id: Int, from: Int, name: String, picture: String) =
+            """{"id":"${uid(id)}","fromProfileId":"${uid(from)}","fromName":"$name",""" +
+                """"fromColor":"#2E6B5B","createdAt":"$t","expiresAt":"2099-01-01T00:00:00Z",""" +
+                """"fromAvatarUrl":"$picture"}"""
+        fun friend(id: Int, name: String, picture: String) =
+            Json.account("\"${uid(id)}\"", name).dropLast(1) + ""","avatarUrl":"$picture"}"""
+        synced.server.on(
+            "GET /friends",
+            body = Json.page(friend(10, "zed", "/a/10"), friend(19, "Unseen", "/a/19")),
+        )
+        synced.server.on(
+            "GET /friend-requests",
+            body = """{"incoming":[${request(41, 16, "Fay", "/a/16")}],"outgoing":[]}""",
+        )
+        model.load()
+        assertEquals(listOf(null, "/a/10"), model.friends.map { it.avatarUrl })
+        assertEquals(listOf("/a/16", null), model.received.map { it.fromAvatarUrl })
+        assertTrue("no one the replica hides", model.friends.none { it.id == uid(19) })
     }
 
     @Test

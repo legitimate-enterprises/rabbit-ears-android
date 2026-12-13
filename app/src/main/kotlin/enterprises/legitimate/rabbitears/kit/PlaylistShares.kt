@@ -28,6 +28,7 @@ class ShareProfile(
     val subtitle: String,
     val access: PlaylistShareAccess?,
     val color: String?,
+    val avatarUrl: String? = null,
 ) {
     /** A kid only views. */
     val choices: List<PlaylistShareAccess?>
@@ -82,6 +83,7 @@ class PlaylistSharesModel(
                     subtitle(it.householdId, it.kind),
                     access[it.profileId],
                     it.color,
+                    it.avatarUrl,
                 )
             } +
                 shares
@@ -94,6 +96,7 @@ class PlaylistSharesModel(
                             subtitle(it.householdId, it.kind),
                             it.access,
                             it.color,
+                            it.avatarUrl,
                         )
                     }
         }

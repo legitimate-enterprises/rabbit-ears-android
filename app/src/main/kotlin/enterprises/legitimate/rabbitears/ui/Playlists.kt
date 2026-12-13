@@ -782,7 +782,12 @@ private fun ShareDialog(playlist: Playlist, onDone: () -> Unit) {
                         p.choices,
                         { scope.launch { model.set(p, it) } },
                     ) {
-                        Avatar(p.name, p.color ?: ProfileColors.shown(p.profileId), null, 36.dp)
+                        Avatar(
+                            p.name,
+                            p.color ?: ProfileColors.shown(p.profileId),
+                            p.avatarUrl,
+                            36.dp,
+                        )
                     }
                 }
                 model.error?.let { item { Text(it, color = Palette.accent) } }

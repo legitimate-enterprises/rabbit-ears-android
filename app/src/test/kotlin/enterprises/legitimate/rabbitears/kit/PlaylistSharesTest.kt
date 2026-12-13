@@ -166,6 +166,14 @@ class PlaylistSharesTest {
     }
 
     @Test
+    fun aProfileShowsThePictureTheServerGivesIt() = runBlocking {
+        val ana = candidate(4, "Ana", "Home").dropLast(1) + ""","avatarUrl":"/a/4"}"""
+        answer(candidates = listOf(ana, candidate(5, "Max", "Home", "kid")))
+        model.load()
+        assertEquals(listOf("/a/4", null), model.profiles.map { it.avatarUrl })
+    }
+
+    @Test
     fun oneHouseholdGoesUnnamed() = runBlocking {
         answer(candidates = listOf(candidate(4, "Ana", "Home"), candidate(5, "Max", "Home", "kid")))
         model.load()

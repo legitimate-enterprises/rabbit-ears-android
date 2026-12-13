@@ -31,6 +31,8 @@ data class FriendCard(
     val email: String? = null,
     /** When the friendship began. */
     val since: Instant? = null,
+    /** The friend's picture, which only the server knows: the replica holds none. */
+    val avatarUrl: String? = null,
 )
 
 /**
@@ -260,12 +262,34 @@ class FriendsModel(
             }
         }
         val got = read.getOrNull() ?: Read()
-        unanswered = got.received
+        val pictures = pictures()
+        unanswered = got.received.map { it.copy(fromAvatarUrl = pictures[it.fromProfileId]) }
         sent = got.sent
-        friends = got.friends
-        offersUnanswered = got.offersReceived
+        friends = got.friends.map { it.copy(avatarUrl = pictures[it.id]) }
+        offersUnanswered =
+            got.offersReceived.map { it.copy(fromAvatarUrl = pictures[it.fromProfileId]) }
         offersSent = got.offersSent
         offerable = got.offerable
+    }
+
+    /**
+     * Pictures by person, from the server, as the replica holds none; they go only on people the
+     * replica shows. A list the server does not answer adds none.
+     */
+    private suspend fun pictures(): Map<String, String> {
+        suspend fun <T> got(list: suspend () -> List<T>) = runCatching {
+            list()
+        }
+            .getOrDefault(emptyList())
+        // shortcut: the first 200 friends only; page once anyone has more.
+        val friends = got { api.call { profiles.listFriends(200, 0) }.items }
+        val requests = got { api.call { profiles.listFriendRequests() }.incoming }
+        val offers = got { api.call { profiles.listProfileOffers() }.incoming }
+        return buildMap {
+            friends.forEach { f -> f.avatarUrl?.let { put(f.id, it) } }
+            requests.forEach { r -> r.fromAvatarUrl?.let { put(r.fromProfileId, it) } }
+            offers.forEach { o -> o.fromAvatarUrl?.let { put(o.fromProfileId, it) } }
+        }
     }
 
     private class Read(
