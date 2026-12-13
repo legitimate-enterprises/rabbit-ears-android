@@ -95,7 +95,7 @@ fun controlRows(controls: List<Control>, phone: Boolean): List<List<Control>> =
 fun playLabel(resuming: Boolean) = if (resuming) "Resume" else "Play"
 
 /** `S4 E7 · The One-Eyed Man`: what a show's or season's Play plays. */
-fun episodeSpan(episode: Item) = "${Format.episodeCode(episode)} · ${Catalog.title(episode)}"
+fun episodeSpan(episode: Item) = Format.episodeLine(episode)
 
 /** `4 of 27 · Captain Marvel`: what a playlist's or collection's Play plays; [index] from 0. */
 fun rowSpan(index: Int, count: Int, title: String) = "${index + 1} of $count · $title"

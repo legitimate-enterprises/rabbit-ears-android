@@ -30,17 +30,6 @@ class DetailHeaderTest {
     private fun line(media: MediaSummary) = media.formatLine().map { it.icon to it.text }
 
     @Test
-    fun resolutionIsNamedByHeight() {
-        assertEquals("4K", resolutionName(2160))
-        assertEquals("4K", resolutionName(2000))
-        assertEquals("1080p", resolutionName(1999))
-        assertEquals("1080p", resolutionName(1000))
-        assertEquals("720p", resolutionName(999))
-        assertEquals("720p", resolutionName(700))
-        assertEquals("SD", resolutionName(699))
-    }
-
-    @Test
     fun formatLineHasEveryPartInOrder() {
         val m =
             media(

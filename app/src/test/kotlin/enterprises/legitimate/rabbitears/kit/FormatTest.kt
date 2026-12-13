@@ -31,6 +31,32 @@ class FormatTest {
     }
 
     @Test
+    fun anEpisodeTitledOnlyByItsCodeShowsTheCodeOnce() {
+        assertEquals("S1 E5 · Pilot", Format.episodeLine(1, 5, "Pilot"))
+        assertEquals("S1 E5", Format.episodeLine(1, 5, "S01E05"))
+        assertEquals("S1 E5", Format.episodeLine(1, 5, "s1e5"))
+        assertEquals("S12 E10", Format.episodeLine(12, 10, "S12E10"))
+        assertEquals(
+            "another episode's code is a title",
+            "S1 E5 · S01E06",
+            Format.episodeLine(1, 5, "S01E06"),
+        )
+        assertEquals("S1 E5 · S01E05 Redux", Format.episodeLine(1, 5, "S01E05 Redux"))
+    }
+
+    @Test
+    fun resolutionTakesTheServersBandsByWidthOrHeight() {
+        assertEquals("4K", Format.resolution(3840, 2160))
+        assertEquals("4K", Format.resolution(3840, 1600))
+        assertEquals("1080p", Format.resolution(1920, 1080))
+        assertEquals("1080p", Format.resolution(1600, 900))
+        assertEquals("720p", Format.resolution(1280, 720))
+        assertEquals("720p", Format.resolution(1280, 536))
+        assertEquals("480p", Format.resolution(854, 480))
+        assertEquals("360p", Format.resolution(640, 360))
+    }
+
+    @Test
     fun summarizesAFilesTracks() {
         val json =
             """{"id":"1","itemId":"7","path":"/media/Dune.Part.Two.2024.2160p.mkv","sizeBytes":24100000000,

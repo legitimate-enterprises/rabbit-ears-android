@@ -35,18 +35,36 @@ object Format {
 
     fun episodeCode(item: Item): String = "S${item.seasonNumber ?: 0} E${item.episodeNumber ?: 0}"
 
+    /** `S1 E5 · Pilot`. */
+    fun episodeLine(item: Item): String =
+        episodeLine(item.seasonNumber, item.episodeNumber, Catalog.title(item))
+
+    /**
+     * `S1 E5 · Pilot`, or `S1 E5` alone when the title is only the code, as the server titles an
+     * untitled episode `S01E05`.
+     */
+    fun episodeLine(season: Int?, episode: Int?, title: String): String {
+        val code = "S${season ?: 0} E${episode ?: 0}"
+        val bare = Regex("(?i)S0*${season ?: 0} ?E0*${episode ?: 0}").matches(title.trim())
+        return if (bare) code else "$code · $title"
+    }
+
     /** `Jan 17, 2025`. */
     fun date(day: LocalDate): String =
         day.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US))
 
     /**
-     * `4K` or `<rows>p` named by the nearest standard row count, so a 2.39:1 1080p file reads
-     * 1080p.
+     * `4K`, `1080p` or `720p` as the server names an edition's copy, by width or height, so a
+     * 2.39:1 1080p file reads 1080p; below that, `<rows>p` by the nearest standard row count.
      */
     fun resolution(width: Int, height: Int): String {
+        Editions.quality(width, height)
+            ?.takeIf { it != "SD" }
+            ?.let {
+                return it
+            }
         val rows = maxOf(height, width * 9 / 16)
-        if (rows >= 2000) return "4K"
-        return "${listOf(1440, 1080, 720, 576, 480, 360, 240).firstOrNull { rows >= it * 9 / 10 } ?: rows}p"
+        return "${listOf(576, 480, 360, 240).firstOrNull { rows >= it * 9 / 10 } ?: rows}p"
     }
 
     fun bitrate(bitsPerSecond: Long): String {

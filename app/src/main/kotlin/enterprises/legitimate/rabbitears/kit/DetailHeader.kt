@@ -12,19 +12,12 @@ enum class FormatIcon {
 
 class FormatPart(val icon: FormatIcon, val text: String)
 
-/** `4K`, `1080p`, `720p` or `SD` by the picture's height. */
-fun resolutionName(height: Int): String =
-    when {
-        height >= 2000 -> "4K"
-        height >= 1000 -> "1080p"
-        height >= 700 -> "720p"
-        else -> "SD"
-    }
-
 /** The details header's second line: what Play's file offers, each part only when known. */
 fun MediaSummary.formatLine(): List<FormatPart> =
     listOfNotNull(
-        video?.height?.let { FormatPart(FormatIcon.Resolution, resolutionName(it)) },
+        video?.height?.let {
+            FormatPart(FormatIcon.Resolution, Format.resolution(video.width ?: 0, it))
+        },
         video?.hdrFormat?.let { FormatPart(FormatIcon.Hdr, MediaSummary.HDR_NAMES.getValue(it)) },
         defaultAudio?.let { track ->
             val atmos = track.profile?.contains("Atmos", ignoreCase = true) == true

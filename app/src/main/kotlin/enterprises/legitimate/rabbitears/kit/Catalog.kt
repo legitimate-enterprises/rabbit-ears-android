@@ -323,8 +323,8 @@ class Catalog(
     /** `1h 12m left`, or `S3 E2 · 18m left` for an episode; [named] adds the episode's title. */
     fun leftCaption(item: Item, named: Boolean = false): String =
         listOfNotNull(
-                Format.episodeCode(item).takeIf { item.kind == ItemKind.episode },
-                title(item).takeIf { named && item.kind == ItemKind.episode },
+                if (item.kind != ItemKind.episode) null
+                else if (named) Format.episodeLine(item) else Format.episodeCode(item),
                 remainingMs(item.id)?.let(Format::remaining),
             )
             .joinToString(" · ")

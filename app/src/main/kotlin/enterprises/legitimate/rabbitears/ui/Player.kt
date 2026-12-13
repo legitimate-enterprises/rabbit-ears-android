@@ -440,10 +440,7 @@ private fun PlayerScreen(route: Route.Player) {
                             ?: route.title.orEmpty(),
                         route.run?.editionName,
                     ),
-                subtitle =
-                    item
-                        ?.takeIf { it.kind == ItemKind.episode }
-                        ?.let { "${Format.episodeCode(it)} · ${Catalog.title(it)}" },
+                subtitle = item?.takeIf { it.kind == ItemKind.episode }?.let(Format::episodeLine),
                 now = scrubbing ?: now,
                 duration = duration,
                 scrubbing = scrubbing,
