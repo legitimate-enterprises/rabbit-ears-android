@@ -386,7 +386,7 @@ internal fun NotEncryptedDialog(at: ServerCheck, cancel: () -> Unit, connect: ()
         text = {
             Text(
                 "${at.name ?: "The server"} at ${at.endpoint.typed} answers only over plain " +
-                    "HTTP. Anyone on this network could read your password and see what you watch.",
+                    "HTTP. Anyone on the network between this device and it could read your password and see what you watch.",
             )
         },
         containerColor = Palette.raised,

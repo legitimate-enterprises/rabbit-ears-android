@@ -37,10 +37,9 @@ data class ServerAddress(val host: String, val port: Int? = null) {
      * Finds the server here, sending nothing but requests for its health and following no redirect:
      * over TLS with the platform's trust first, then, unless [tlsOnly] or the name does not exist,
      * on the local network over TLS at [lan] trusting the key presented, and only when no TLS
-     * handshake gets that far, over plain http. Plain http is an answer only on the local network,
-     * where it waits for the person's opt-in; on a public host it only tells no secure connection
-     * apart from no server. A server found on the local network is found at its https public
-     * address instead once that answers its own check.
+     * handshake gets that far, over plain http, which waits for the person's opt-in on any host. A
+     * server found on the local network is found at its https public address instead once that
+     * answers its own check.
      *
      * @throws NoServer when there is no server to use, by the kind of failure TLS met.
      */
@@ -71,7 +70,6 @@ data class ServerAddress(val host: String, val port: Int? = null) {
             } catch (_: NoServer) {
                 throw why
             }
-        if (!http.isLocalNetwork) throw NoServer(NoServer.Kind.NoSecureConnection, text)
         return public(http, plain, client) ?: ServerCheck(http, plain.name, allowed = false)
     }
 

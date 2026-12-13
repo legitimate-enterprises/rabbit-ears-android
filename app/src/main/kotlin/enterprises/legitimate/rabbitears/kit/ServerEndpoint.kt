@@ -144,13 +144,6 @@ data class ServerEndpoint(val base: String) {
                 (a == 172 && b in 16..31)
         }
 
-    /**
-     * Whether a password or token may be sent here: plain http is for a server on the local
-     * network; anywhere else it would cross the internet in the clear.
-     */
-    val isSecure: Boolean
-        get() = encrypted || isLocalNetwork
-
     companion object {
         const val DEFAULT_PORT = 8477
 

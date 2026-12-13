@@ -80,20 +80,35 @@ class ServerCheckTest {
     }
 
     @Test
-    fun aPublicHostAnsweringOnlyOverPlainHttpIsNamedAndNeverUsed() = runBlocking {
+    fun aPublicHostAnsweringOnlyOverPlainHttpIsFoundAndWaitsForTheOptIn() = runBlocking {
+        server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()}}""")
+        server.on("POST /me/lock", 204)
         stands("http://media.example.com:8477" to health())
-        assertEquals(Kind.NoSecureConnection, kind("media.example.com"))
+        val found = app.check("media.example.com")
+        assertEquals(ServerEndpoint("http://media.example.com:8477"), found.endpoint)
+        assertEquals("Home Media", found.name)
+        assertFalse(found.allowed)
         assertEquals(
             listOf(get("https://media.example.com"), get("http://media.example.com:8477")),
             asked,
         )
-        val error = runCatching { app.signIn("media.example.com", "a@example.com", "pw") }
-        assertEquals(
-            "media.example.com has no secure connection. Rabbit Ears won't send a password " +
-                "across the internet unencrypted. Ask whoever runs the server to turn on HTTPS.",
-            error.exceptionOrNull()?.message,
-        )
+        val refused = runCatching { app.signIn("media.example.com", "a@example.com", "pw") }
+        assertEquals(AppError.NotEncrypted, refused.exceptionOrNull())
         assertTrue(asked.toString(), asked.all { it.startsWith("GET ") && it.endsWith("/health") })
+
+        app.connectUnencrypted(app.check("media.example.com"))
+        app.signIn("media.example.com", "a@example.com", "pw")
+        assertEquals("http://media.example.com:8477", store.server)
+    }
+
+    @Test
+    fun aDeviceSignedInOverPlainHttpToAPublicHostResumesThere() = runBlocking {
+        store.server = "http://media.example.com:8477"
+        store.token = "t1"
+        stands("http://media.example.com:8477" to health())
+        server.on("GET /me", body = Json.me())
+        app.restore()
+        assertTrue(app.phase != AppModel.Phase.SignedOut)
     }
 
     @Test
@@ -176,7 +191,10 @@ class ServerCheckTest {
         assertEquals(ServerEndpoint("http://192.168.1.30"), app.check("192.168.1.30:80").endpoint)
 
         stands("http://media.example.com:9000" to health())
-        assertEquals(Kind.NoSecureConnection, kind("media.example.com:9000"))
+        assertEquals(
+            ServerEndpoint("http://media.example.com:9000"),
+            app.check("media.example.com:9000").endpoint,
+        )
     }
 
     @Test

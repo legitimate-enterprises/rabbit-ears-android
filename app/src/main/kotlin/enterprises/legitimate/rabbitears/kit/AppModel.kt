@@ -313,7 +313,7 @@ class AppModel(
         val server = store.server?.let(ServerEndpoint::parse)
         val token = store.token
         route()
-        if (server == null || token == null || !server.isSecure) {
+        if (server == null || token == null) {
             launching.start(emptyList())
             phase = Phase.SignedOut
             return

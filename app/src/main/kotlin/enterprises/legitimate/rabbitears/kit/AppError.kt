@@ -42,13 +42,7 @@ open class AppError(override val message: String) : Exception(message) {
                         "trusted. Nothing was sent."
                 },
             ),
-            NotRabbitEars({ "Something answered at $it, but it isn't a Rabbit Ears server." }),
-            NoSecureConnection(
-                {
-                    "$it has no secure connection. Rabbit Ears won't send a password across the " +
-                        "internet unencrypted. Ask whoever runs the server to turn on HTTPS."
-                },
-            );
+            NotRabbitEars({ "Something answered at $it, but it isn't a Rabbit Ears server." });
 
             companion object {
                 /**

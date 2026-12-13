@@ -84,10 +84,5 @@ class AppErrorTest {
             "Something answered at media.example.com, but it isn't a Rabbit Ears server.",
             words(Kind.NotRabbitEars),
         )
-        assertEquals(
-            "media.example.com has no secure connection. Rabbit Ears won't send a password " +
-                "across the internet unencrypted. Ask whoever runs the server to turn on HTTPS.",
-            words(Kind.NoSecureConnection),
-        )
     }
 }
