@@ -6,3 +6,11 @@ export JAVA_HOME="$(brew --prefix)/opt/openjdk@21/libexec/openjdk.jdk/Contents/H
 export ANDROID_HOME="$(brew --prefix)/share/android-commandlinetools"
 PATH_add "$ANDROID_HOME/platform-tools"
 PATH_add "$ANDROID_HOME/emulator"
+
+# make screenshots: the demo server, the profile it shoots (Maya) and the
+# guest who joins her Watch Together (Theo).
+export SCREENSHOTS_SERVER=https://replace-me.example.com
+export SCREENSHOTS_EMAIL=replace-me@example.com
+export SCREENSHOTS_PASSWORD=replace-me
+export SCREENSHOTS_GUEST_EMAIL=replace-me@example.com
+export SCREENSHOTS_GUEST_PASSWORD=replace-me

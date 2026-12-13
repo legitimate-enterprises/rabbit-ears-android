@@ -9,8 +9,8 @@
   against a real server.
 - Comments explain intent, invariants and side effects of non-obvious code.
   Never what the code does, never history or rationale.
-- No Markdown beyond `README.md`, `AGENTS.md` and `memory.md`. No ADRs, no
-  decision logs.
+- No Markdown beyond `README.md`, `AGENTS.md`, `memory.md` and
+  `docs/manual-checks.md`. No ADRs, no decision logs.
 - Never edit `openapi.yaml` (`make spec` replaces it whole) or
   `api/src/main/kotlin` (`make generate` regenerates it). The app may assume
   the API of the spec's `info.version`, the server release it is built and

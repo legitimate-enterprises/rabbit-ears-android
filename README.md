@@ -20,6 +20,14 @@ a self-hosted open-source media server, for phones and tablets.
   error shown to the person, a crash, and a playback failure the server is
   not otherwise told of. They queue on the device until a request to the
   server succeeds, are sent once, and are dropped on sign-out.
+- `make screenshots` refreshes the store screenshots in `screenshots/phone/`
+  and `screenshots/tablet/` on the emulators `PHONE_AVD` and `TABLET_AVD`,
+  signed in to the demo server `.envrc.local` names. It fails on a screen
+  that shows an error or lacks what its shot must show.
+  `make screenshots-auto` takes `screenshots/auto/` through the desktop head
+  unit from an attached phone running Android Auto's head unit server, with a
+  build of its own application id; without a phone it is skipped.
+  [docs/manual-checks.md](docs/manual-checks.md) lists what a person judges.
 - `make test-e2e` runs the downloads, error-report and sync tests against a
   real server built at `openapi.yaml`'s version from a clone of its tag
   under `build/`, or from the checkout `RABBIT_EARS_SERVER_SRC` names.
@@ -36,7 +44,7 @@ hand in Play Console.
 ------------------------------------------------------------------------
 ## Requirements
 - macOS with Homebrew, `make` and `git`.
-- JDK 21 and the Android SDK, which `make deps` installs.
+- JDK 21, the Android SDK and ruff, which `make deps` installs.
 - `make test-e2e`: Go and `ffmpeg`, which it installs, and Python 3.
 
 ------------------------------------------------------------------------

@@ -3,7 +3,6 @@ build/
 .kotlin/
 local.properties
 .envrc.local
-screenshots/
 .DS_Store
 
 # Working notes, never committed.
@@ -11,3 +10,4 @@ notes.md
 plan.md
 memory.md
 release-setup.md
+__pycache__/

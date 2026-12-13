@@ -16,18 +16,21 @@ export GRADLE_OPTS := -Dorg.gradle.daemon=false $(GRADLE_OPTS)
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help deps server-deps generate spec build run sim sims-up sims-down screenshot test test-unit test-e2e style lint drift format release upload deploy clean
+.PHONY: help deps server-deps generate spec build run sim sims-up sims-down screenshots screenshots-phone screenshots-tablet screenshots-auto test test-unit test-e2e style lint drift format release upload deploy clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
 # Without Homebrew, JAVA_HOME and ANDROID_HOME name a JDK and an SDK that are
 # already there, and Gradle fetches the SDK packages that SDK lacks.
-deps: ## Install a JDK and the Android SDK, generate the API client
+deps: ## Install a JDK, the Android SDK and ruff, generate the API client
 ifneq ($(BREW),)
 	brew list --formula openjdk@21 >/dev/null 2>&1 || brew install openjdk@21
 	brew list --cask android-commandlinetools >/dev/null 2>&1 || brew install --cask android-commandlinetools
 	$(ANDROID) sdk install $(SDK_PACKAGES)
+	command -v ruff >/dev/null || brew install ruff
+else
+	command -v ruff >/dev/null || pipx install ruff
 endif
 	$(MAKE) --no-print-directory generate
 
@@ -95,28 +98,54 @@ $(DEBUG_KEY):
 	$(JAVA_HOME)/bin/keytool -genkeypair -keystore $@ -storepass android -keypass android \
 		-alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
-screenshot: ## Save the screen of the running emulator or attached device under screenshots/, and print the path
-	@mkdir -p screenshots
-	@f=screenshots/$$(date +%Y%m%d-%H%M%S).png && $(ANDROID) screen capture --output=$$f >/dev/null && echo $$f
+# The emulators each store size is shot on; started for the run and stopped after when stopped.
+PHONE_AVD  ?= medium_phone
+TABLET_AVD ?= medium_tablet
+SHOTS_ENV  := ADB="$(ANDROID_HOME)/platform-tools/adb" ANDROID="$(ANDROID)" \
+	DHU="$(ANDROID_HOME)/extras/google/auto/desktop-head-unit" PHONE_AVD="$(PHONE_AVD)" TABLET_AVD="$(TABLET_AVD)"
+
+screenshots: screenshots-phone screenshots-tablet ## Refresh screenshots/{phone,tablet}/ from the demo server; Android Auto runs only from its own target
+	@echo "screenshots-auto runs only as make screenshots-auto: it opens the head unit's window"
+
+screenshots-phone: build/app-debug.apk ## Refresh screenshots/phone/ on the PHONE_AVD emulator
+	$(SHOTS_ENV) scripts/screenshots.py phone build/app-debug.apk
+
+screenshots-tablet: build/app-debug.apk ## Refresh screenshots/tablet/ on the TABLET_AVD emulator
+	$(SHOTS_ENV) scripts/screenshots.py tablet build/app-debug.apk
+
+# A build of its own application id, so it installs beside the Play app and never replaces it.
+# Phony, as build is, so Gradle decides what the checkout changed.
+.PHONY: build/app-screenshots.apk
+build/app-screenshots.apk: $(DEBUG_KEY)
+	$(GRADLE) :app:assembleScreenshots
+	$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)/apksigner sign --ks $(DEBUG_KEY) --ks-pass pass:android \
+		--out $@ app/build/outputs/apk/screenshots/app-screenshots-unsigned.apk
+
+screenshots-auto: build/app-screenshots.apk ## Refresh screenshots/auto/ through the desktop head unit, on an attached phone running Android Auto's head unit server
+	$(SHOTS_ENV) scripts/screenshots.py auto build/app-screenshots.apk
 
 test: style lint build test-unit test-e2e ## Every gate CI enforces
 
-test-unit: ## JVM unit tests, no emulator; the release scripts against fakes of Gradle and Google, and the release notes
+test-unit: ## JVM unit tests, no emulator; the release scripts against fakes of Gradle and Google, the release notes, and the screenshot script's checks
 	$(GRADLE) :app:testDebugUnitTest --rerun
 	scripts/release-test.sh
 	scripts/release-notes-test.sh
+	cd scripts && python3 -m unittest -q screenshots_test
 
 test-e2e: server-deps ## A movie downloaded from a throwaway server at openapi.yaml's version, resumed and decoded; a replica synced from it
 	scripts/downloads-e2e.sh
 
-style: ## ktfmt in checking mode
+style: ## ktfmt and ruff format in checking mode
 	$(GRADLE) :app:ktfmtCheck
+	ruff format --check scripts
 
-format: ## ktfmt in place
+format: ## ktfmt and ruff format in place
 	$(GRADLE) :app:ktfmtFormat
+	ruff format scripts
 
-lint: drift ## Android lint and API client drift
+lint: drift ## Android lint, ruff and API client drift
 	$(GRADLE) :app:lintDebug
+	ruff check scripts
 
 release: ## CI only, on a v* tag: build the signed APK and put its versionCode on Closed testing
 	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh promote

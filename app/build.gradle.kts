@@ -51,6 +51,12 @@ android {
 
     buildTypes {
         debug { signingConfig = null }
+        // Android Auto's screenshots: a debug build beside the Play install, never replacing it.
+        create("screenshots") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".screenshots"
+            matchingFallbacks += "debug"
+        }
         release {
             signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = true
