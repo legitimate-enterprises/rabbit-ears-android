@@ -209,7 +209,11 @@ class Navigator(
     fun together(itemId: String): WatchTogetherModel? =
         togethers.getOrPut(itemId) { WatchTogetherModel(catalog.api, catalog.profileId, itemId) }
 
-    private val together = MainScope()
+    /**
+     * Runs Watch together's requests, which outlive the menu or banner that asked: the answer can
+     * take either away mid-request.
+     */
+    val togetherScope = MainScope()
 
     /**
      * Tells every Watch together whether [route] is a screen of its title, so one leaves when the
@@ -223,7 +227,7 @@ class Navigator(
                 is Route.Player -> route.itemId
                 else -> null
             }
-        togethers.forEach { (item, t) -> this.together.launch { t.shown(item == id) } }
+        togethers.forEach { (item, t) -> togetherScope.launch { t.shown(item == id) } }
     }
 
     /** The open Watch Togethers of any title, for the banner. */

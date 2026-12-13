@@ -792,6 +792,10 @@ class WatchTogetherTest {
     private fun open(id: String, vararg members: String, title: String = "Dune") =
         together(*members).replace(""""id":"5"""", """"id":"$id"""").replace("Dune", title)
 
+    /** [json] as opened by profile [by], or by none the active profile sees when null. */
+    private fun opened(json: String, by: String?) =
+        by?.let { json.dropLast(1) + ""","createdBy":"$it"}""" } ?: json
+
     @Test
     fun theBannerShowsTheNewestThisDeviceIsNotInUntilDismissed() = runBlocking {
         server.on(
@@ -799,7 +803,7 @@ class WatchTogetherTest {
             body =
                 Json.page(
                     open("7", helga, mary, title = "Arrival"),
-                    open("6", jason, title = "Heat"),
+                    opened(open("6", jason, title = "Heat"), "3"),
                     open("5", helga),
                 ),
         )
@@ -823,7 +827,7 @@ class WatchTogetherTest {
             invites.text(
                 Serializer.kotlinxSerializationJson.decodeFromString(
                     WatchTogether.serializer(),
-                    open("5", *members),
+                    opened(open("5", *members), "1"),
                 ),
             )
         assertEquals("Helga started a Watch Together for Dune.", text(helga))
@@ -836,6 +840,23 @@ class WatchTogetherTest {
             "Helga started a Watch Together for Dune. Jason, Wren and Sven joined.",
             text(helga, jason, wren, sven),
         )
+    }
+
+    @Test
+    fun theBannerNamesTheOpenerOnlyWhileTheyAreInIt() {
+        fun text(createdBy: String?, vararg members: String) =
+            invites.text(
+                Serializer.kotlinxSerializationJson.decodeFromString(
+                    WatchTogether.serializer(),
+                    opened(open("5", *members), createdBy),
+                ),
+            )
+        assertEquals(
+            "Helga started a Watch Together for Dune. Jason joined.",
+            text("1", jason, helga),
+        )
+        assertEquals("Jason is in a Watch Together for Dune.", text("2", jason))
+        assertEquals("Jason and Helga are in a Watch Together for Dune.", text(null, jason, helga))
     }
 
     @Test

@@ -58,6 +58,7 @@ import enterprises.legitimate.rabbitears.api.models.WatchTogetherKind
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherMember
 import enterprises.legitimate.rabbitears.kit.HoldMark
 import enterprises.legitimate.rabbitears.kit.HoldRow
+import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.WatchTogetherModel
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -87,7 +88,7 @@ fun rememberTogether(itemId: String, title: String? = null): WatchTogetherModel?
 /** Watch together's entry in a page's More menu: start, join or leave, as the model stands. */
 @Composable
 fun TogetherEntry(together: WatchTogetherModel, close: () -> Unit) {
-    val scope = rememberCoroutineScope()
+    val scope = LocalNav.current.togetherScope
     val join = together.joinLabel
     when {
         together.lobby || together.inSync ->
@@ -159,8 +160,13 @@ fun TogetherLobby(together: WatchTogetherModel) {
 /** A member's initial on a color of their own. */
 @Composable
 private fun Initial(member: WatchTogetherMember, size: Dp) {
+    // shortcut: a profile outside the household shows its color by id, not one it stored; read
+    // the replica's people if that is seen.
+    val color =
+        LocalNav.current.app.profiles.firstOrNull { it.id == member.accountId }?.color
+            ?: ProfileColors.shown(member.accountId)
     Box(
-        Modifier.size(size).background(avatarColor(member.accountId), CircleShape),
+        Modifier.size(size).background(Color(ProfileColors.argb(color)), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -179,7 +185,7 @@ private fun Initial(member: WatchTogetherMember, size: Dp) {
 @Composable
 fun TogetherBanner(t: WatchTogether) {
     val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
+    val scope = nav.togetherScope
     Column(
         Modifier.fillMaxWidth()
             .background(Palette.raised)

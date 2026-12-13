@@ -658,10 +658,18 @@ class WatchTogetherInvites(private val api: Api) {
             AppError.from(e, AppError.SignedOut).message
         }
 
-    /** "Helga started a Watch Together for Dune. Jason and Wren joined." */
+    /**
+     * "Helga started a Watch Together for Dune. Jason and Wren joined." while its opener is in it,
+     * else "Jason and Wren are in a Watch Together for Dune."
+     */
     fun text(t: WatchTogether): String {
-        val started = "${t.members.first().name} started a Watch Together for ${t.title}."
-        val rest = t.members.drop(1).map { it.name }
+        val opener = t.members.firstOrNull { it.accountId == t.createdBy }
+        val rest = t.members.filter { it !== opener }.map { it.name }.distinct()
+        if (opener == null) {
+            val verb = if (rest.size == 1) "is" else "are"
+            return "${joined(rest)} $verb in a Watch Together for ${t.title}."
+        }
+        val started = "${opener.name} started a Watch Together for ${t.title}."
         return if (rest.isEmpty()) started else "$started ${joined(rest)} joined."
     }
 }

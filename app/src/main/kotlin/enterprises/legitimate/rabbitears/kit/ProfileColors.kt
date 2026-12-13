@@ -20,6 +20,9 @@ object ProfileColors {
     fun shown(id: ByteArray, color: String?) =
         color?.takeIf { it.isNotEmpty() } ?: PALETTE[(id.last().toInt() and 0xFF) % PALETTE.size]
 
+    /** The color the server shows for a profile with none stored, from its id's last byte. */
+    fun shown(id: String) = PALETTE[id.takeLast(2).toInt(16) % PALETTE.size]
+
     /** The opaque ARGB of a `#RRGGBB` color; the first palette color when it is absent or bad. */
     fun argb(hex: String?): Long =
         0xFF000000 or
