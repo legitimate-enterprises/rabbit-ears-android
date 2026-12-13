@@ -295,6 +295,7 @@ internal fun LinkRow(
     detail: String?,
     trailing: @Composable RowScope.() -> Unit = {},
     enabled: Boolean = true,
+    callout: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -309,6 +310,7 @@ internal fun LinkRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             detail?.let { Text(it, color = Palette.secondary) }
+            callout?.let { Text(it, color = Palette.warn) }
         }
         trailing()
     }

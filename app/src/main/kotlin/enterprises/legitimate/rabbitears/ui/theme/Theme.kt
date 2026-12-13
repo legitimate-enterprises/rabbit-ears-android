@@ -26,6 +26,8 @@ object Palette {
     val ok = Color(0xFF5BD47A)
     // Red marks a failure and a connection that is not encrypted.
     val bad = Color(0xFFFF6B6B)
+    // Orange warns of something that cannot be undone.
+    val warn = Color(0xFFFF9F0A)
     val outline = Color.White.copy(alpha = 0.38f)
     val divider = Color.White.copy(alpha = 0.08f)
     val tonal = Color.White.copy(alpha = 0.12f)

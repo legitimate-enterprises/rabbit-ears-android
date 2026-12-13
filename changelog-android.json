@@ -2,86 +2,83 @@
   {
     "date": "2026-12-12",
     "changes": [
-      "A More menu ends with For, a heading over Adults, Everyone and Kids, and By rating for a movie or show, with the current choice checked.",
-      "The More menu no longer picks a movie's audio track.",
-      "A YouTube channel's More menu sits beside its watched button and holds Download and For.",
-      "Share a Profile is on Household, not Friends.",
-      "Each library has its own download quality in Preferences.",
+      "A More menu has For, which sets who a movie, show, season, episode, video or channel is for.",
+      "A movie's audio track is no longer picked in the More menu.",
+      "A YouTube channel's More menu sits beside its watched button.",
+      "Share a Profile moved to Household.",
+      "Each library has its own download quality.",
       "Downloads keep 2 GB free.",
       "New installs keep watched downloads.",
-      "Preferences has Troubleshooting, which shows what this phone holds, sends it to your server's log, and clears cached data, all local data or everything.",
-      "A title left within 5 seconds of its start is not in progress.",
-      "Preferences, under Playback, sets a default audio language and subtitle language.",
+      "Preferences has Troubleshooting to see, send and clear what this phone holds.",
+      "A title left within its first 5 seconds is not in progress.",
+      "Preferences sets a default audio and subtitle language.",
       "A YouTube channel can be a favorite.",
-      "A season, an episode and a video offer For, which sets the audience of its show or channel.",
-      "Play or Resume is never full width, and Shuffle is an icon beside it; a phone gives Play a row of its own.",
-      "A show, season, playlist, collection, album, artist and channel offer Play, Shuffle, Favorite and More; video ones add Watched.",
-      "A show or season's Play names the episode it plays beside it; a playlist or collection's names the row, as 4 of 27 · Captain Marvel.",
-      "A playlist or collection resumes where you left it, and its More menu has Start over, Skip to next and Clear progress.",
-      "A playlist's rows show what is watched and mark the row it is at.",
-      "Continue watching and Next up play a playlist or collection in order, and name your place in it.",
-      "Up next in a playlist or collection says where the next one is.",
-      "Playlists and collections can be favorites, and watched as a whole.",
-      "A long press on a tile or row offers Play or Resume, Mark watched and Favorite, then its More menu.",
-      "A song's star sits after its length.",
-      "A YouTube playlist holds videos and channels, and a station can play them; the YouTube tab lists both."
+      "Play is never full width, with Shuffle as an icon beside it.",
+      "Shows, playlists, albums, artists and channels offer Play, Shuffle, Favorite and More.",
+      "Play names the episode or row it starts.",
+      "Playlists and collections remember where you left off.",
+      "A playlist's rows show what is watched.",
+      "Continue watching and Next up play a playlist in order and say where you are.",
+      "Playlists and collections can be favorites and watched.",
+      "A long press on a tile or row offers Play, Mark watched and Favorite.",
+      "A song's star moves after its length.",
+      "A YouTube playlist holds videos and channels, and a station can play them."
     ]
   },
   {
     "date": "2026-12-11",
     "changes": [
-      "Closing a Watch together's details or player leaves it; the banner rejoins it, caught up.",
-      "Friends, offers and sharing show only the people a profile may see.",
+      "Leaving a Watch together's details or player leaves it, and the banner rejoins it.",
+      "Friends, offers and sharing show only people a profile may see.",
       "Only a station's owner can edit, reschedule or delete it.",
-      "An episode, a film in a collection and a YouTube video end with the next one and the previous one, in place of Previous and Next in the More menu.",
-      "Continue watching on a phone has a Details button beside Resume, which opens that movie, episode or video.",
-      "Continue watching shows how far you are along the bottom of its picture.",
-      "Watch together seeks a transcoded stream back into sync only when more than 3 seconds off.",
-      "Watch together holds every player paused until all are ready, and shows who it waits for.",
-      "Watch together tells the server when the player corrects its drift."
+      "Episodes, collection films and videos end with Next and Previous.",
+      "Continue watching has a Details button beside Resume.",
+      "Continue watching shows how far along you are.",
+      "Watch together re-syncs only when more than 3 seconds off.",
+      "Watch together waits for everyone to be ready and says who is not."
     ]
   },
   {
     "date": "2026-12-10",
     "changes": [
-      "A kid's Preferences has Playback alone: Autoplay and the skip lengths.",
-      "Share a Profile asks for the email of an adult in the other household.",
-      "A movie with more than one audio track offers the pick of the one to play again, in its More menu."
+      "A kid's Preferences has only Playback.",
+      "Share a Profile asks for an adult's email in the other household.",
+      "A movie with several audio tracks lets you pick one in its More menu."
     ]
   },
   {
     "date": "2026-12-09",
     "changes": [
-      "Movies and TV have a For filter, Anyone, Adults, Everyone or Kids, in place of the Kids filter, and it combines with Genre.",
-      "Long-pressing a badge on a poster opens the poster's menu again.",
-      "An episode shows its guest stars in a Cast row, above Crew."
+      "Movies and TV have a For filter in place of Kids, and it combines with Genre.",
+      "Long-pressing a poster's badge opens its menu again.",
+      "An episode shows its guest stars in a Cast row."
     ]
   },
   {
     "date": "2026-12-08",
     "changes": [
-      "Android Auto opens your library without the app having been opened first, and says what to do on the phone when there is nothing to browse.",
-      "Mark a movie, show or YouTube channel for adults, everyone or kids: what is for everyone stays in view for adults who hide kids' content."
+      "Android Auto opens your library without opening the app first, and says what to do when there is nothing to browse.",
+      "Mark a movie, show or channel for adults, everyone or kids."
     ]
   },
   {
     "date": "2026-12-07",
     "changes": [
-      "Sign-in lists only the servers on your network that answer, and drops one that goes away.",
+      "Sign-in lists only servers on your network that answer.",
       "Who's watching shows each adult's picture.",
       "Subtitles follow the device's caption style and size.",
       "Links that start with rabbit-ears:// open or play a title in the app.",
-      "Preferences has a Household page: its name, adults, kids and pending offers, with a link to manage it on the web.",
+      "Preferences has a Household page with its people and pending offers.",
       "Friends show their email and how long you have been friends.",
-      "Connections to a server on your network are encrypted, with nothing to set up.",
-      "The app finds your server again when its address on your network changes, or when the internet is down."
+      "Connections to a server on your network are encrypted.",
+      "The app finds your server again when its address changes."
     ]
   },
   {
     "date": "2026-12-06",
     "changes": [
-      "Watch Together is a lobby now: any number of people can join, before or after someone presses play, and a banner at the top of the app offers to join one.",
-      "Leaving the player while others still watch asks whether to keep watching, leave Watch Together, or end it for all."
+      "Watch Together is a lobby anyone can join, with a banner to join one.",
+      "Leaving the player asks whether to keep watching, leave or end it for all."
     ]
   },
   {

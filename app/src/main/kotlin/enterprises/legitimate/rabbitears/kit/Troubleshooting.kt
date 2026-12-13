@@ -56,8 +56,15 @@ enum class Clearing(val button: String) {
                 All ->
                     "Library ${Format.bytes(sizes.library)} · Artwork " +
                         "${Format.bytes(sizes.artwork)} · Downloads ${Format.bytes(sizes.downloads)}"
-                Reset -> "Everything Rabbit Ears keeps on this $device, then signs out"
+                Reset ->
+                    "Library ${Format.bytes(sizes.library)} · Artwork " +
+                        "${Format.bytes(sizes.artwork)} · Downloads " +
+                        "${Format.bytes(sizes.downloads)} · Preferences"
             }
+
+    /** The row's warning line, shown beside its detail. */
+    val callout: String?
+        get() = if (this == Reset) "Nuke everything; the factory reset button." else null
 }
 
 /** What the page lists, each as it reads off this device; a null is a row left out. */

@@ -130,6 +130,7 @@ fun TroubleshootingPage() {
                         clearing.rowTitle,
                         clearing.detail(page.sizes, device, app.offline),
                         enabled = !offline,
+                        callout = clearing.callout,
                     ) {
                         asking = clearing
                     }

@@ -69,8 +69,16 @@ class TroubleshootingTest {
             Clearing.All.detail(sizes, "phone", offline = false),
         )
         assertEquals(
-            "Everything Rabbit Ears keeps on this phone, then signs out",
+            "Library 12.0 MB · Artwork 3.4 MB · Downloads 5.6 GB · Preferences",
             Clearing.Reset.detail(sizes, "phone", offline = false),
+        )
+    }
+
+    @Test
+    fun onlyAResetIsCalledOut() {
+        assertEquals(
+            listOf(null, null, "Nuke everything; the factory reset button."),
+            Clearing.entries.map { it.callout },
         )
     }
 
@@ -89,7 +97,7 @@ class TroubleshootingTest {
             Clearing.All.detail(sizes, "phone", offline = true),
         )
         assertEquals(
-            "Everything Rabbit Ears keeps on this phone, then signs out",
+            "Library 12.0 MB · Artwork 3.4 MB · Downloads 5.6 GB · Preferences",
             Clearing.Reset.detail(sizes, "phone", offline = true),
         )
     }

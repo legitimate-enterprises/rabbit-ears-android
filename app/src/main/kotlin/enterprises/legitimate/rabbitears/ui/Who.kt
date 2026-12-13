@@ -119,6 +119,7 @@ fun WhichHousehold(app: AppModel) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val device = if (LocalWidth.current == WidthClass.Expanded) "tablet" else "phone"
     Column(
         Modifier.fillMaxSize()
             .safeDrawingPadding()
@@ -128,13 +129,8 @@ fun WhichHousehold(app: AppModel) {
         verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
     ) {
         Text(
-            "Which household is this phone in?",
+            "Which household is this $device in?",
             style = MaterialTheme.typography.headlineMedium,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            "You are in more than one. Who's watching shows the profiles of the household you pick.",
-            color = Palette.secondary,
             textAlign = TextAlign.Center,
         )
         Column(
@@ -177,7 +173,7 @@ fun WhichHousehold(app: AppModel) {
             enabled = !busy,
         )
         Text(
-            "Asked once, after signing in. Sign out to change it.",
+            "Your choice will be remembered on this $device.",
             color = Palette.dim,
             textAlign = TextAlign.Center,
         )
