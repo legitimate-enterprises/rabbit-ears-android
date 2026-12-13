@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -219,7 +220,7 @@ private fun FlipArt(albumId: String, url: String?, audio: AudioDetails?) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.fillMaxWidth()
+            Modifier.weight(1f, fill = false)
                 .aspectRatio(1f)
                 .graphicsLayer {
                     rotationY = turn
@@ -691,7 +692,7 @@ fun NowPlayingPane(player: MusicPlayer, modifier: Modifier) {
         }
         Progress(player, now, length)
         Transport(player, 64.dp)
-        Pill("Stop", { player.scope.launch { player.stop() } }, icon = R.drawable.ic_stop)
+        Stop(player)
         UpNextHeader(player, big = false)
         QueueList(player, Modifier.weight(1f))
     }
@@ -740,41 +741,75 @@ fun NowPlaying(route: Route.NowPlaying) {
                 }
                 SubjectMore(songMenu(song))
             }
-            Column(
-                Modifier.widthIn(max = 480.dp).fillMaxHeight().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FlipArt(song.albumId, song.posterUrl, player.stream?.audio)
-                Column {
-                    Title(song.title)
-                    GoTo(song.artistName, 18.sp, FontWeight.SemiBold, Route.Artist(song.artistId))
-                    GoTo(song.albumTitle, 16.sp, FontWeight.Medium, Route.Album(song.albumId))
-                }
-                Box(Modifier.padding(top = 8.dp)) { Progress(player, now, length) }
-                Transport(player, 72.dp)
-                Spacer(Modifier.weight(1f))
-                Row(
-                    Modifier.padding(bottom = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Pill("Up next", { queue = true }, icon = R.drawable.ic_queue)
-                    Pill(
-                        "Stop",
-                        { player.scope.launch { player.stop() } },
-                        icon = R.drawable.ic_stop,
-                    )
-                    FavoriteStar(song.id, FavoriteKind.song)
-                    player.queue.upNext.firstOrNull()?.let {
-                        Text(
-                            "${it.song.title} · ${Format.length(it.song.durationMs)}",
-                            color = Palette.dim,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+            val art =
+                @Composable { modifier: Modifier ->
+                    Box(modifier, contentAlignment = Alignment.Center) {
+                        FlipArt(song.albumId, song.posterUrl, player.stream?.audio)
                     }
                 }
+            val controls =
+                @Composable {
+                    Column {
+                        Title(song.title)
+                        GoTo(
+                            song.artistName,
+                            18.sp,
+                            FontWeight.SemiBold,
+                            Route.Artist(song.artistId),
+                        )
+                        GoTo(song.albumTitle, 16.sp, FontWeight.Medium, Route.Album(song.albumId))
+                    }
+                    Box(Modifier.padding(top = 8.dp)) { Progress(player, now, length) }
+                    Transport(player, 72.dp)
+                    Row(
+                        Modifier.padding(bottom = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Pill("Up next", { queue = true }, icon = R.drawable.ic_queue)
+                        Stop(player)
+                        FavoriteStar(song.id, FavoriteKind.song)
+                        player.queue.upNext.firstOrNull()?.let {
+                            Text(
+                                "${it.song.title} · ${Format.length(it.song.durationMs)}",
+                                color = Palette.dim,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            // The art takes what the controls leave, so they always fit: beside it when the screen
+            // is wider than tall, under it otherwise.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                if (maxWidth > maxHeight)
+                    Row(
+                        Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    ) {
+                        art(Modifier.weight(1f).fillMaxHeight())
+                        Column(
+                            Modifier.weight(1f)
+                                .widthIn(max = 480.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            controls()
+                        }
+                    }
+                else
+                    Column(
+                        Modifier.align(Alignment.TopCenter)
+                            .widthIn(max = 480.dp)
+                            .fillMaxHeight()
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        art(Modifier.weight(1f).fillMaxWidth())
+                        controls()
+                    }
             }
         }
     }
@@ -907,13 +942,16 @@ private fun StationNowPlaying(player: MusicPlayer, tuner: StationTuner) {
                 Modifier.widthIn(max = 480.dp).fillMaxHeight().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // The art takes what the rest leaves, so Stop and Up next always fit.
                 val art =
                     Modifier.padding(vertical = 24.dp)
-                        .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(16.dp))
+                val slot = Modifier.weight(1f).fillMaxWidth()
                 if (song == null) {
-                    StationIdentity(name, art, big = true, imageUrl = tuner.station.imageUrl)
+                    Box(slot, contentAlignment = Alignment.Center) {
+                        StationIdentity(name, art, big = true, imageUrl = tuner.station.imageUrl)
+                    }
                     Text(
                         Stations.caption(
                                 tuner.onAir,
@@ -926,12 +964,9 @@ private fun StationNowPlaying(player: MusicPlayer, tuner: StationTuner) {
                         textAlign = TextAlign.Center,
                     )
                 } else {
-                    Art(
-                        song.posterUrl,
-                        artColor(song.albumId),
-                        art,
-                        PlaceholderKind.Album,
-                    )
+                    Box(slot, contentAlignment = Alignment.Center) {
+                        Art(song.posterUrl, artColor(song.albumId), art, PlaceholderKind.Album)
+                    }
                     Title(song.title)
                     Text(song.artistName, fontSize = 18.sp, color = Palette.secondary)
                     val fraction = if (length > 0) (now.toFloat() / length).coerceIn(0f, 1f) else 0f
@@ -961,7 +996,6 @@ private fun StationNowPlaying(player: MusicPlayer, tuner: StationTuner) {
                 ) {
                     Stop(player, 72.dp)
                 }
-                Spacer(Modifier.weight(1f))
                 Row(
                     Modifier.padding(bottom = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
