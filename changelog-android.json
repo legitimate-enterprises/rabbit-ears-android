@@ -3,7 +3,7 @@
     "date": "2026-12-13",
     "changes": [
       "Watch together starts and joins without a false error.",
-      "The Watch together banner names its opener only while they are in it.",
+      "The Watch together banner names each person in it once.",
       "Watch together avatars wear each profile's color.",
       "Now playing fits every screen, art beside controls when wide; Stop is an icon.",
       "Also in progress on tablets shows titles and time left.",

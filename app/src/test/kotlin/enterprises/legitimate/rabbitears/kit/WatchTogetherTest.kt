@@ -810,7 +810,7 @@ class WatchTogetherTest {
         invites.refresh()
         assertNull(server.calls.single().query?.takeIf { it.contains("itemId") })
         assertEquals("6", invites.banner?.id)
-        assertEquals("Jason started a Watch Together for Heat.", invites.text(invites.banner!!))
+        assertEquals("Jason is in a Watch Together for Heat.", invites.text(invites.banner!!))
         invites.dismiss("6")
         assertEquals("5", invites.banner?.id)
         invites.dismiss("5")
@@ -820,9 +820,10 @@ class WatchTogetherTest {
     }
 
     @Test
-    fun theBannerNamesWhoJoinedAfterTheOpener() {
+    fun theBannerNamesEachPersonInItOnce() {
         val wren = member("4", "Wren")
-        val sven = member("5", "Sven")
+        val helgaElsewhere = member("1", "Helga", device = "Living Room")
+        val otherHelga = member("6", "Helga")
         fun text(vararg members: String) =
             invites.text(
                 Serializer.kotlinxSerializationJson.decodeFromString(
@@ -830,33 +831,17 @@ class WatchTogetherTest {
                     opened(open("5", *members), "1"),
                 ),
             )
-        assertEquals("Helga started a Watch Together for Dune.", text(helga))
-        assertEquals("Helga started a Watch Together for Dune. Jason joined.", text(helga, jason))
+        assertEquals("Helga is in a Watch Together for Dune.", text(helga))
+        assertEquals("Helga is in a Watch Together for Dune.", text(helga, helgaElsewhere))
+        assertEquals("Jason is in a Watch Together for Dune.", text(jason))
         assertEquals(
-            "Helga started a Watch Together for Dune. Jason and Wren joined.",
-            text(helga, jason, wren),
+            "Jason, Helga and Wren are in a Watch Together for Dune.",
+            text(jason, helga, wren, helgaElsewhere),
         )
         assertEquals(
-            "Helga started a Watch Together for Dune. Jason, Wren and Sven joined.",
-            text(helga, jason, wren, sven),
+            "Helga and Helga are in a Watch Together for Dune.",
+            text(helga, otherHelga),
         )
-    }
-
-    @Test
-    fun theBannerNamesTheOpenerOnlyWhileTheyAreInIt() {
-        fun text(createdBy: String?, vararg members: String) =
-            invites.text(
-                Serializer.kotlinxSerializationJson.decodeFromString(
-                    WatchTogether.serializer(),
-                    opened(open("5", *members), createdBy),
-                ),
-            )
-        assertEquals(
-            "Helga started a Watch Together for Dune. Jason joined.",
-            text("1", jason, helga),
-        )
-        assertEquals("Jason is in a Watch Together for Dune.", text("2", jason))
-        assertEquals("Jason and Helga are in a Watch Together for Dune.", text(null, jason, helga))
     }
 
     @Test

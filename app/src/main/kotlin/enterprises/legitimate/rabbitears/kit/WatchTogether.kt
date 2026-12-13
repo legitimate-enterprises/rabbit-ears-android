@@ -659,17 +659,11 @@ class WatchTogetherInvites(private val api: Api) {
         }
 
     /**
-     * "Helga started a Watch Together for Dune. Jason and Wren joined." while its opener is in it,
-     * else "Jason and Wren are in a Watch Together for Dune."
+     * "Jason and Wren are in a Watch Together for Dune.", each person once whatever their devices.
      */
     fun text(t: WatchTogether): String {
-        val opener = t.members.firstOrNull { it.accountId == t.createdBy }
-        val rest = t.members.filter { it !== opener }.map { it.name }.distinct()
-        if (opener == null) {
-            val verb = if (rest.size == 1) "is" else "are"
-            return "${joined(rest)} $verb in a Watch Together for ${t.title}."
-        }
-        val started = "${opener.name} started a Watch Together for ${t.title}."
-        return if (rest.isEmpty()) started else "$started ${joined(rest)} joined."
+        val names = t.members.distinctBy { it.accountId }.map { it.name }
+        val verb = if (names.size == 1) "is" else "are"
+        return "${joined(names)} $verb in a Watch Together for ${t.title}."
     }
 }
