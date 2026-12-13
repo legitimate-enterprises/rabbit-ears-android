@@ -162,4 +162,16 @@ class UpNextTest {
             empty.remove()
         }
     }
+
+    @Test
+    fun aCollectionRunContinuesInTheCollectionAndNamesItsPlace() = runBlocking {
+        val replica = library()
+        val rows = listOf(row(31, "movie"), row(30, "movie"))
+        val run = PlaylistRun(null, rows, 0, collectionId = uid(6), name = "Dune")
+        assertEquals("1 of 2 in Dune", run.place)
+        val next = next(replica, 31, run)!!
+        assertEquals(uid(30), next.itemId)
+        assertEquals(uid(6), next.run?.collectionId)
+        assertEquals("2 of 2 in Dune", next.run?.place)
+    }
 }

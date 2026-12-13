@@ -377,7 +377,7 @@ private fun MusicControls(
 ) {
     ControlRow(
         subject,
-        play = { PlayPill(false, { onPlay(false) }, playable) },
+        play = { PlayPill(false, { onPlay(false) }, enabled = playable) },
         shuffle = { ShuffleButton({ onPlay(true) }, playable) },
         favorite = { FavoriteStar(id, kind) },
         more = { SubjectMore(menu) },

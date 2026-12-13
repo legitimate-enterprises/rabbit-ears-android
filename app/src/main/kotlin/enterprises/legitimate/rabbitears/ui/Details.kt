@@ -388,7 +388,7 @@ internal fun PlayButton(
 ) {
     val scope = rememberCoroutineScope()
     if (together?.inSync == true) PlayTogether { scope.launch { together.play() } }
-    else PlayPill(resuming, onClick, enabled)
+    else PlayPill(resuming, onClick, enabled = enabled)
 }
 
 /** Watch together of the title Play plays, which a show or season has once it has one. */

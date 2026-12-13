@@ -2,6 +2,7 @@ package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.ContainerProgressStatus
+import enterprises.legitimate.rabbitears.api.models.HomeEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import enterprises.legitimate.rabbitears.api.models.WatchState
@@ -281,5 +282,35 @@ class ContainerProgressTest {
             ),
         )
         assertEquals(WatchStatus.Watched, rowsStatus(emptyList(), Catalog(items, emptyList())))
+    }
+
+    private fun entry(json: String) =
+        Serializer.kotlinxSerializationJson.decodeFromString(HomeEntry.serializer(), json)
+
+    @Test
+    fun aHomeEntryPlayedInAPlaylistOrCollectionNamesItsPlace() {
+        val t = Json.T
+        val playlist =
+            entry(
+                """{"playlist":{"id":"${uid(60)}","profileId":"${uid(1)}","name":"MCU Chronological",""" +
+                    """"access":"owner","kind":"movies","itemCount":27,"durationMs":1,""" +
+                    """"createdAt":"$t","modifiedAt":"$t"},""" +
+                    """"playlistProgress":{"playlistId":"${uid(60)}","status":"next","index":3,""" +
+                    """"count":27,"startedAt":"$t","changedAt":"$t"}}""",
+            )
+        val inPlaylist = playlist.inContainer()!!
+        assertEquals("4 of 27 in MCU Chronological", inPlaylist.line)
+        assertEquals(uid(60), inPlaylist.container.id)
+        assertTrue(inPlaylist.container is Container.OfPlaylist)
+        val collection =
+            entry(
+                """{"collection":{"id":"${uid(6)}","name":"Comet saga","tmdbId":1,"movieCount":3,""" +
+                    """"unwatchedCount":1,"inProgress":true,"createdAt":"$t","modifiedAt":"$t"},""" +
+                    """"collectionProgress":{"collectionId":"${uid(6)}","status":"resuming",""" +
+                    """"index":1,"count":3,"startedAt":"$t","changedAt":"$t"}}""",
+            )
+        assertEquals("2 of 3 in Comet saga", collection.inContainer()!!.line)
+        assertTrue(collection.inContainer()!!.container is Container.OfCollection)
+        assertNull("a title on its own has no container", entry("{}").inContainer())
     }
 }

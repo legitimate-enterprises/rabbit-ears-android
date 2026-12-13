@@ -519,6 +519,7 @@ private fun PlayerScreen(route: Route.Player) {
         upNext?.let { next ->
             UpNextCard(
                 next.title,
+                next.run?.place,
                 autoplay,
                 onAutoplay = { on ->
                     autoplay = on
@@ -1454,6 +1455,7 @@ private fun Caption(text: String, style: CaptionStyle<Typeface>, pip: Boolean, m
 @Composable
 private fun UpNextCard(
     title: String,
+    place: String?,
     autoplay: Boolean,
     onAutoplay: (Boolean) -> Unit,
     onPlay: () -> Unit,
@@ -1477,6 +1479,15 @@ private fun UpNextCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Up next: $title", fontWeight = FontWeight.SemiBold, maxLines = 2)
+        place?.let {
+            Text(
+                it,
+                color = Palette.secondary,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (autoplay) Text("Plays in ${left}s", color = Palette.secondary, fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Pill("Play now", onPlay, primary = true)

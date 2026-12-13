@@ -28,8 +28,8 @@ import enterprises.legitimate.rabbitears.ui.theme.Palette
 fun PlayPill(
     resuming: Boolean,
     onClick: () -> Unit,
-    enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) =
     Pill(
         playLabel(resuming),

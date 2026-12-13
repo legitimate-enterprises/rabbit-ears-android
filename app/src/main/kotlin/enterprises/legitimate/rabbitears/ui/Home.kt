@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,9 +43,11 @@ import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.HomeCause
+import enterprises.legitimate.rabbitears.kit.InContainer
 import enterprises.legitimate.rabbitears.kit.OccasionShelf
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.caption
+import enterprises.legitimate.rabbitears.kit.inContainer
 import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.kit.resumeProgress
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -161,7 +164,12 @@ fun Home() {
                     }
                     HomeRowKind.next_up ->
                         item {
-                            Strip("Next up", items) {
+                            val scope = rememberCoroutineScope()
+                            Strip("Next up", entries.filter { it.item != null }) { entry ->
+                                val it = entry.item!!
+                                // A container's tile names its place where the show would be, and
+                                // plays inside it.
+                                val inside = entry.inContainer()
                                 // Offline, a title the device lacks opens its page, where Play is
                                 // disabled.
                                 val playable =
@@ -170,11 +178,15 @@ fun Home() {
                                     Held.Title(it),
                                     art(it),
                                     Catalog.title(it),
-                                    c.caption(it),
+                                    inside?.line ?: c.caption(it),
                                     {
                                         // Plays as the title's menu does: resuming a position kept.
                                         val start = c.start(it)
                                         if (start == null || !playable) open(it)
+                                        else if (inside != null)
+                                            scope.launch {
+                                                playContainer(nav, inside.container, inside.name)
+                                            }
                                         else
                                             nav.play(
                                                 start.itemId,
@@ -253,6 +265,7 @@ private fun HomeLoad(nav: Navigator) {
                 live.library,
                 live.stations,
                 live.household,
+                live.progress,
                 nav.catalog.hideKidsContent,
             ),
         )
@@ -283,7 +296,7 @@ private fun HomeEntry.pick(c: Catalog, nav: Navigator): Pick {
                     Held.Title(item),
                     art(item),
                     c.heading(item),
-                    c.leftCaption(item),
+                    listOfNotNull(c.leftCaption(item), inContainer()?.line).joinToString(" · "),
                     { nav.open(Route.Details(item.id)) },
                     placeholderKind(item.kind.value),
                 )
@@ -301,7 +314,8 @@ private fun HomeEntry.pick(c: Catalog, nav: Navigator): Pick {
 @Composable
 private fun EntryHero(c: Catalog, hero: HomeEntry, wide: Boolean) {
     val video = hero.video
-    if (video != null) VideoHero(video, wide) else hero.item?.let { TitleHero(c, it, wide) }
+    if (video != null) VideoHero(video, wide)
+    else hero.item?.let { TitleHero(c, it, wide, hero.inContainer()) }
 }
 
 /** A wide tile's image: an episode's still, else the title's backdrop. */
@@ -317,8 +331,9 @@ private fun caption(video: YouTubeVideo) =
         .joinToString(" · ")
 
 @Composable
-private fun TitleHero(c: Catalog, item: Item, wide: Boolean) {
+private fun TitleHero(c: Catalog, item: Item, wide: Boolean, inside: InContainer?) {
     val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
     Hero(
         Held.Title(item),
         art(item),
@@ -328,11 +343,15 @@ private fun TitleHero(c: Catalog, item: Item, wide: Boolean) {
         wide,
         details = { nav.open(Route.Details(item.id)) },
         play = {
-            // The position belongs to one edition, which a resume plays.
-            val watch = c.watchState(item.id)
-            nav.play(item.id, watch?.positionMs ?: 0, editionId = watch?.editionId)
+            if (inside != null) scope.launch { playContainer(nav, inside.container, inside.name) }
+            else {
+                // The position belongs to one edition, which a resume plays.
+                val watch = c.watchState(item.id)
+                nav.play(item.id, watch?.positionMs ?: 0, editionId = watch?.editionId)
+            }
         },
         playable = nav.canPlay(item.id),
+        place = inside?.line,
     )
 }
 
@@ -349,6 +368,7 @@ private fun VideoHero(video: YouTubeVideo, wide: Boolean) {
         details = { nav.open(Route.Video(video.id)) },
         play = { nav.play(video.id, video.positionMs, title = video.title) },
         playable = nav.canPlay(video.id),
+        place = null,
     )
 }
 
@@ -363,6 +383,7 @@ private fun Hero(
     details: () -> Unit,
     play: () -> Unit,
     playable: Boolean,
+    place: String?,
 ) =
     Hold(held, null, details) { gesture ->
         Art(
@@ -399,6 +420,14 @@ private fun Hero(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(caption, color = Palette.secondary)
+                    place?.let {
+                        Text(
+                            it,
+                            color = Palette.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Row(
                         Modifier.padding(top = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,

@@ -2,10 +2,9 @@
   {
     "date": "2026-12-12",
     "changes": [
-      "A More menu ends with For, under a divider, which opens Adults, Everyone and Kids.",
+      "A More menu ends with For, a heading over Adults, Everyone and Kids, and By rating for a movie or show, with the current choice checked.",
       "The More menu no longer picks a movie's audio track.",
       "A YouTube channel's More menu sits beside its watched button and holds Download and For.",
-      "A season's Play on a tablet spans its column, with the other buttons beneath.",
       "Share a Profile is on Household, not Friends.",
       "Each library has its own download quality in Preferences.",
       "Downloads keep 2 GB free.",
@@ -14,7 +13,18 @@
       "A title left within 5 seconds of its start is not in progress.",
       "Preferences, under Playback, sets a default audio language and subtitle language.",
       "A YouTube channel can be a favorite.",
-      "A season, an episode and a video offer For, which sets the audience of its show or channel."
+      "A season, an episode and a video offer For, which sets the audience of its show or channel.",
+      "Play or Resume is never full width, and Shuffle is an icon beside it; a phone gives Play a row of its own.",
+      "A show, season, playlist, collection, album, artist and channel offer Play, Shuffle, Favorite and More; video ones add Watched.",
+      "A show or season's Play names the episode it plays beside it; a playlist or collection's names the row, as 4 of 27 · Captain Marvel.",
+      "A playlist or collection resumes where you left it, and its More menu has Start over, Skip to next and Clear progress.",
+      "A playlist's rows show what is watched and mark the row it is at.",
+      "Continue watching and Next up play a playlist or collection in order, and name your place in it.",
+      "Up next in a playlist or collection says where the next one is.",
+      "Playlists and collections can be favorites, and watched as a whole.",
+      "A long press on a tile or row offers Play or Resume, Mark watched and Favorite, then its More menu.",
+      "A song's star sits after its length.",
+      "A YouTube playlist holds videos and channels, and a station can play them; the YouTube tab lists both."
     ]
   },
   {

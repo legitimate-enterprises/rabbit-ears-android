@@ -3,6 +3,7 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.models.CollectionProgress
 import enterprises.legitimate.rabbitears.api.models.ContainerProgressInput
 import enterprises.legitimate.rabbitears.api.models.ContainerProgressStatus
+import enterprises.legitimate.rabbitears.api.models.HomeEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import enterprises.legitimate.rabbitears.api.models.PlaylistProgress
@@ -78,6 +79,23 @@ fun anchoredPlace(
         else ContainerProgressStatus.next
     return Place(status, at, rows.size, row.itemId, row.entryId)
 }
+
+/** The playlist or collection a Home entry is being played in, and the place it is at. */
+class InContainer(val container: Container, val name: String, val place: Place) {
+    /** `4 of 27 in MCU Chronological`. */
+    val line: String
+        get() = placeIn(place.index, place.count, name)
+}
+
+fun HomeEntry.inContainer(): InContainer? =
+    playlist?.let { p ->
+        playlistProgress?.let { InContainer(Container.OfPlaylist(p.id), p.name, it.place()) }
+    }
+        ?: collection?.let { c ->
+            collectionProgress?.let {
+                InContainer(Container.OfCollection(c.id), c.name, it.place())
+            }
+        }
 
 /** The title a play-order row shows. */
 val PlaylistPlayOrderItem.title: String
