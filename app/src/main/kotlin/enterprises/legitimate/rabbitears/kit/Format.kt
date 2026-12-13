@@ -45,9 +45,19 @@ object Format {
      */
     fun episodeLine(season: Int?, episode: Int?, title: String): String {
         val code = "S${season ?: 0} E${episode ?: 0}"
-        val bare = Regex("(?i)S0*${season ?: 0} ?E0*${episode ?: 0}").matches(title.trim())
-        return if (bare) code else "$code · $title"
+        return if (bareCode(season, episode, title)) code else "$code · $title"
     }
+
+    /** `5. Pilot`, or `S1 E5` alone for an episode the server titles by its code. */
+    fun numberedEpisode(season: Int?, episode: Int?, title: String): String =
+        if (bareCode(season, episode, title)) "S${season ?: 0} E${episode ?: 0}"
+        else "${episode ?: 0}. $title"
+
+    fun numberedEpisode(item: Item): String =
+        numberedEpisode(item.seasonNumber, item.episodeNumber, Catalog.title(item))
+
+    private fun bareCode(season: Int?, episode: Int?, title: String) =
+        Regex("(?i)S0*${season ?: 0} ?E0*${episode ?: 0}").matches(title.trim())
 
     /** `Jan 17, 2025`. */
     fun date(day: LocalDate): String =

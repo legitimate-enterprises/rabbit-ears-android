@@ -45,6 +45,13 @@ class FormatTest {
     }
 
     @Test
+    fun aNumberedEpisodeTitledOnlyByItsCodeShowsTheCodeOnce() {
+        assertEquals("5. Pilot", Format.numberedEpisode(1, 5, "Pilot"))
+        assertEquals("S1 E5", Format.numberedEpisode(1, 5, "S01E05"))
+        assertEquals("5. S01E06", Format.numberedEpisode(1, 5, "S01E06"))
+    }
+
+    @Test
     fun resolutionTakesTheServersBandsByWidthOrHeight() {
         assertEquals("4K", Format.resolution(3840, 2160))
         assertEquals("4K", Format.resolution(3840, 1600))

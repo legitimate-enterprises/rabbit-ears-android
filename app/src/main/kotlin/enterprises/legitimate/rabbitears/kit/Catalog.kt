@@ -288,7 +288,7 @@ class Catalog(
         when (item.kind) {
             ItemKind.season ->
                 seasonName(item).let { name -> seasonYear(item)?.let { "$name ($it)" } ?: name }
-            ItemKind.episode -> "${item.episodeNumber ?: 0}. ${title(item)}"
+            ItemKind.episode -> Format.numberedEpisode(item)
             else -> year(item)?.let { "${title(item)} ($it)" } ?: title(item)
         }
 

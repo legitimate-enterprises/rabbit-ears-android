@@ -838,7 +838,7 @@ private fun EpisodeRow(item: Item, current: Boolean, wide: Boolean, replace: Boo
             }
             Column(Modifier.weight(1f)) {
                 Text(
-                    "${item.episodeNumber ?: 0}. ${Catalog.title(item)}",
+                    Format.numberedEpisode(item),
                     fontSize = if (wide) 17.sp else 15.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
