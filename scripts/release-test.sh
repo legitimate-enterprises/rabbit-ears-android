@@ -320,4 +320,16 @@ done
 git clone --quiet --depth 1 "file://$tmp/repo" "$tmp/shallow"
 out="$("$tmp/shallow/scripts/cut-release.sh" --check v1.20.1 2>&1)" && fail "a shallow clone passed --check"
 [[ "$out" == *"shallow"* ]] || fail "shallow clone: $out"
+
+# cut-release.sh: a change to the release notes alone is ready to tag; one to
+# neither the App Bundle nor the notes is not.
+git -C "$tmp/repo" branch --quiet -M main
+git -C "$tmp/repo" tag v1.20.3
+git clone --quiet "file://$tmp/repo" "$tmp/work"
+commit() { echo "$2" > "$tmp/repo/$1"; git -C "$tmp/repo" add "$1"; git -C "$tmp/repo" -c user.name=t -c user.email=t@example.com commit --quiet -m "$1"; }
+state() { "$tmp/work/scripts/cut-release.sh" 2>&1; }
+commit README.md docs
+[[ "$(state)" == *"nothing in the App Bundle has changed"* ]] || fail "a README change was ready: $(state)"
+commit changelog-android.json '[]'
+[[ "$(state)" == *"is ready: v1.20.5"* ]] || fail "a release-notes change was not ready: $(state)"
 echo "cut-release.sh: all checks passed"

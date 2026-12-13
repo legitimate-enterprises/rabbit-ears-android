@@ -9,8 +9,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SOURCE=app/build.gradle.kts
-# What ships in the App Bundle.
-PATHS="app api gradle build.gradle.kts settings.gradle.kts gradle.properties"
+# What ships: the App Bundle and its Play release notes.
+PATHS="app api gradle build.gradle.kts settings.gradle.kts gradle.properties changelog-android.json"
 
 die() { echo "error: $*" >&2; exit 1; }
 
