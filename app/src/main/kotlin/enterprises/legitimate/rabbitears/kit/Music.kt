@@ -14,6 +14,7 @@ import enterprises.legitimate.rabbitears.api.models.Verdict
 import enterprises.legitimate.rabbitears.kit.MusicRows.Filter
 import java.math.BigDecimal
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -225,6 +226,16 @@ class MusicModel(
                 .first
         AlbumDetail(album, songs, more.filter { it.id != id })
     }
+
+    /** Whether [id] is an album this profile sees, as a link may name one. */
+    suspend fun hasAlbum(id: String): Boolean =
+        try {
+            replica.read { MusicRows.albums(it, profileId, Filter(id = id)).first.isNotEmpty() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
 
     /** Every song an artist plays, album by album, for Play and Shuffle on Artist. */
     suspend fun songsBy(artistId: String): List<MusicSong> = read { db, me ->

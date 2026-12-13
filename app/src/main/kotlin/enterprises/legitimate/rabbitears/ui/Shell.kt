@@ -250,12 +250,16 @@ private fun Browse(app: AppModel) {
         val catalog = nav.catalog.catalog.takeIf { nav.catalog.loaded }
         val step = link.step(app.phase, app.profiles, catalog, nav::canPlay)
         if (step == DeepLink.Step.Wait) return@LaunchedEffect
+        // Albums are not titles; one the profile hears opens, for item and play alike. Asked
+        // before the link is spent, which restarts this effect.
+        val album = step == DeepLink.Step.NotAvailable && nav.musicLibrary.hasAlbum(link.itemId)
         app.link = null
         when (step) {
             is DeepLink.Step.Open -> nav.open(Route.Details(step.itemId))
             is DeepLink.Step.Play ->
                 step.start.let { nav.play(it.itemId, it.positionMs, editionId = it.editionId) }
-            DeepLink.Step.NotAvailable -> live.notice = "Not available"
+            DeepLink.Step.NotAvailable ->
+                if (album) nav.open(Route.Album(link.itemId)) else live.notice = "Not available"
             else -> {}
         }
     }

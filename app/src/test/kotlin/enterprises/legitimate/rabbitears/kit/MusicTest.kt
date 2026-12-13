@@ -663,6 +663,17 @@ class MusicModelTest {
     }
 
     @Test
+    fun aLinkFindsOnlyAnAlbumTheProfileSees() = runBlocking {
+        val replica = library()
+        assertTrue(model(replica).hasAlbum(uid(50)))
+        assertFalse(model(replica).hasAlbum(uid(9)))
+        assertFalse(
+            "a kid does not see one of only explicit songs",
+            model(replica, profile = 3).hasAlbum(uid(53)),
+        )
+    }
+
+    @Test
     fun anUnknownAlbumOrArtistIsNotFound() = runBlocking {
         val model = model(library())
         assertNull(model.album(uid(9)))
