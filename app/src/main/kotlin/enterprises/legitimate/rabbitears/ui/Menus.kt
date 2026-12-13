@@ -93,6 +93,7 @@ fun itemMenu(
 fun videoMenu(
     video: YouTubeVideo,
     changed: () -> Unit,
+    together: WatchTogetherModel? = null,
     extras: (@Composable (close: () -> Unit) -> Unit)? = null,
 ): MenuSpec {
     val nav = LocalNav.current
@@ -107,10 +108,12 @@ fun videoMenu(
             adult = !nav.app.isKid,
             downloads = nav.downloads != null,
             inProgress = video.positionMs > 0,
+            together = together != null,
             goTo = listOf(GoTo(MenuId.GoToChannel, video.channelId)),
             page = nav.page,
         ),
         readMark = { nav.youtube.audience(video.channelId) },
+        together = together,
         on =
             mapOf(
                 MenuId.StartOver to { nav.play(video.id, 0, title = video.title) },

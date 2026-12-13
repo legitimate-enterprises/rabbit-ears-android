@@ -738,7 +738,7 @@ fun NowPlaying(route: Route.NowPlaying) {
                         )
                     }
                 }
-                MoreMenu(PlaylistKind.music, song.id, name = song.title)
+                SubjectMore(songMenu(song))
             }
             Column(
                 Modifier.widthIn(max = 480.dp).fillMaxHeight().padding(horizontal = 16.dp),

@@ -1,6 +1,8 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.Audience
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
+import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.kit.Control.Favorite
 import enterprises.legitimate.rabbitears.kit.Control.More
@@ -288,5 +290,34 @@ class ControlsTest {
         assertEquals(Subject.VideoPlaylist, Subject.ofPlaylist(PlaylistKind.youtube))
         assertEquals(Subject.VideoPlaylist, Subject.ofPlaylist(PlaylistKind.movies))
         assertEquals(Subject.MusicPlaylist, Subject.ofPlaylist(PlaylistKind.music))
+    }
+
+    @Test
+    fun eachSubjectStarsAsItsOwnKind() {
+        assertEquals(
+            listOf(
+                FavoriteKind.movie,
+                FavoriteKind.episode,
+                FavoriteKind.video,
+                FavoriteKind.song,
+                FavoriteKind.show,
+                FavoriteKind.season,
+                FavoriteKind.artist,
+                FavoriteKind.album,
+                FavoriteKind.collection,
+                FavoriteKind.channel,
+                FavoriteKind.playlist,
+                FavoriteKind.playlist,
+            ),
+            Subject.entries.map { it.favoriteKind },
+        )
+    }
+
+    @Test
+    fun aTitleKindIsItsSubject() {
+        assertEquals(Subject.Movie, Subject.of(ItemKind.movie))
+        assertEquals(Subject.Show, Subject.of(ItemKind.show))
+        assertEquals(Subject.Season, Subject.of(ItemKind.season))
+        assertEquals(Subject.Episode, Subject.of(ItemKind.episode))
     }
 }

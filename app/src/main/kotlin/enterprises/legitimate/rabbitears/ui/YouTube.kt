@@ -52,15 +52,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
+import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.ChannelSort
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.ListFilter
 import enterprises.legitimate.rabbitears.kit.MediaSummary
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
+import enterprises.legitimate.rabbitears.kit.PlaylistRun
 import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
+import enterprises.legitimate.rabbitears.kit.Subject
 import enterprises.legitimate.rabbitears.kit.Subline
 import enterprises.legitimate.rabbitears.kit.VideoSort
 import enterprises.legitimate.rabbitears.kit.caption
@@ -407,25 +411,59 @@ fun ChannelScreen(id: String) {
                 }
             }
             row {
-                DetailActions(
-                    d.videos.firstOrNull()?.let { newest ->
-                        { m ->
-                            Pill(
-                                "Play newest",
-                                { nav.play(newest.id, newest.positionMs, title = newest.title) },
-                                m,
-                                primary = true,
-                                icon = R.drawable.ic_play,
-                            )
+                val target =
+                    d.videos.firstOrNull { it.positionMs > 0 && !it.watched }
+                        ?: d.videos.firstOrNull()
+                val resuming = target?.positionMs?.let { it > 0 } == true
+                val shuffled =
+                    d.videos
+                        .takeIf { it.isNotEmpty() }
+                        ?.shuffled()
+                        ?.map {
+                            PlaylistPlayOrderItem(it.id, it.id, PlaylistEntryKind.video, video = it)
+                        }
+                        ?.let { PlaylistRun(null, it) }
+                val menu = channelMenu(channel) { version++ }
+                ControlRow(
+                    Subject.Channel,
+                    play =
+                        target?.let { video ->
+                            {
+                                PlayPill(
+                                    resuming,
+                                    {
+                                        nav.play(
+                                            video.id,
+                                            if (resuming) video.positionMs else 0,
+                                            title = video.title,
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                    span = target?.title,
+                    shuffle =
+                        shuffled?.let { run ->
+                            {
+                                ShuffleButton(
+                                    {
+                                        nav.play(
+                                            run.itemId,
+                                            title = run.rows[run.index].video?.title,
+                                            run = run,
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                    watched = {
+                        WatchedButton(d.status) {
+                            scope.launch { if (model.setWatched(channel.id, it)) version++ }
                         }
                     },
-                ) {
-                    WatchedButton(d.status) {
-                        scope.launch { if (model.setWatched(channel.id, it)) version++ }
-                    }
-                    FavoriteStar(channel.id, FavoriteKind.channel)
-                    ChannelMore(channel) { version++ }
-                }
+                    favorite = { FavoriteStar(channel.id, FavoriteKind.channel) },
+                    more = { SubjectMore(menu) },
+                )
             }
             channel.overview?.let {
                 row { Text(it, color = Palette.secondary, lineHeight = 21.sp) }
@@ -505,50 +543,22 @@ fun VideoScreen(id: String) {
                 }
                 together?.let { TogetherLobby(it) }
                 val resuming = v.positionMs > 0
-                DetailActions(
-                    { m ->
-                        if (together?.inSync == true)
-                            Pill(
-                                "Play together",
-                                { scope.launch { together.play() } },
-                                m,
-                                primary = true,
-                                icon = R.drawable.ic_play,
-                            )
-                        else
-                            Pill(
-                                if (resuming) "Resume" else "Play",
-                                {
-                                    nav.play(
-                                        v.id,
-                                        if (resuming) v.positionMs else 0,
-                                        title = v.title,
-                                    )
-                                },
-                                m,
-                                primary = true,
-                                icon = R.drawable.ic_play,
-                            )
+                val menu = videoMenu(v, { version++ }, together)
+                ControlRow(
+                    Subject.Video,
+                    play = {
+                        PlayButton(resuming, together, true) {
+                            nav.play(v.id, if (resuming) v.positionMs else 0, title = v.title)
+                        }
                     },
-                ) {
-                    WatchedButton(v.status()) {
-                        scope.launch { if (model.setWatched(v, it)) version++ }
-                    }
-                    FavoriteStar(v.id, FavoriteKind.video)
-                    VideoMore(v, { version++ }) { close ->
-                        if (resuming)
-                            MenuAction("Start over") {
-                                close()
-                                nav.play(v.id, 0, title = v.title)
-                            }
-                        if (nav.app.isKid && resuming)
-                            MenuAction("Dismiss") {
-                                close()
-                                scope.launch { if (model.dismiss(v)) version++ }
-                            }
-                        together?.let { TogetherEntry(it, close) }
-                    }
-                }
+                    watched = {
+                        WatchedButton(v.status()) {
+                            scope.launch { if (model.setWatched(v, it)) version++ }
+                        }
+                    },
+                    favorite = { FavoriteStar(v.id, FavoriteKind.video) },
+                    more = { SubjectMore(menu) },
+                )
                 v.overview
                     ?.takeIf { it.isNotBlank() }
                     ?.let { Text(it, color = Palette.secondary, lineHeight = 22.sp) }

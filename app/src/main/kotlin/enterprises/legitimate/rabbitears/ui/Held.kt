@@ -1,22 +1,21 @@
 package enterprises.legitimate.rabbitears.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Item
-import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicSong
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
+import enterprises.legitimate.rabbitears.kit.GoTo
+import enterprises.legitimate.rabbitears.kit.MenuId
 import enterprises.legitimate.rabbitears.kit.Selection
-import enterprises.legitimate.rabbitears.kit.TitleKind
+import enterprises.legitimate.rabbitears.kit.Subject
 import enterprises.legitimate.rabbitears.kit.WatchStatus
 import enterprises.legitimate.rabbitears.kit.resumeProgress
 import enterprises.legitimate.rabbitears.kit.status
@@ -54,7 +53,7 @@ sealed interface Held {
     }
 
     /** An artist, whose menu only stars them. */
-    class Artist(override val id: String) : Held
+    class Artist(override val id: String, val name: String) : Held
 }
 
 /** The watched status its tile or row marks; null for what is not watched. */
@@ -82,8 +81,9 @@ fun Held.progress(): Double? =
 
 /**
  * A tile or row's long press opens the menu of what [held] offers, anchored to it: Select where the
- * screen has a [selection], Play, then the actions of the title's page. [content] takes the gesture
- * to put on its root; [open] is its tap.
+ * screen has a [selection], Play or Resume, Mark watched and Favorite, then the More of its page.
+ * [content] takes the gesture to put on its root; [open] is its tap. [details], for a tile whose
+ * tap plays, adds Go to details.
  */
 @Composable
 fun Hold(
@@ -100,124 +100,178 @@ fun Hold(
     Box(modifier) {
         content(Modifier.pick(selection, held.id, { shown = true }, openLabel, open))
         when (held) {
-            is Held.Title -> {
-                val item = held.item
-                ActionMenu(
-                    shown,
-                    close,
-                    TitleKind.of(item.kind).playlistKind!!,
-                    item.id,
-                    item,
-                    extras = { dismiss ->
-                        SelectEntry(selection, held.id, dismiss)
-                        PlayEntry(item, dismiss)
-                        details?.let {
-                            MenuAction("Go to details") {
-                                dismiss()
-                                it()
-                            }
-                            GoToShow(item, dismiss)
-                        }
-                    },
-                    after = held.local,
-                    favorite = true,
-                )
+            is Held.Title -> TitleHold(held, selection, shown, close, details)
+            is Held.Video -> VideoHold(held, selection, shown, close, details)
+            is Held.Song -> SongHold(held, selection, shown, close)
+            is Held.Album -> AlbumHold(held, selection, shown, close)
+            is Held.Artist -> ArtistHold(held, selection, shown, close)
+        }
+    }
+}
+
+@Composable
+private fun TitleHold(
+    held: Held.Title,
+    selection: Selection?,
+    shown: Boolean,
+    close: () -> Unit,
+    details: (() -> Unit)?,
+) {
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    val c = nav.catalog.catalog
+    val item = c.item(held.id) ?: held.item
+    val subject = Subject.of(item.kind)
+    val start = c.start(item)
+    val spec = itemMenu(item, extras = held.local?.let { local -> { dismiss -> local(dismiss) } })
+    SubjectMenu(shown, close, spec) { dismiss ->
+        HoldTop(
+            subject,
+            resuming = (start?.positionMs ?: 0) > 0,
+            watched = c.status(item) == WatchStatus.Watched,
+            starred = item.id in nav.favorites,
+            close = dismiss,
+            play = { start?.let { nav.play(it.itemId, it.positionMs, editionId = it.editionId) } },
+            mark = { scope.launch { nav.catalog.setWatched(it, item) } },
+            star = { scope.launch { nav.favorites.set(item.id, it) } },
+            select = selection?.let { s -> { s.begin(held.id) } },
+            enabled = start?.let { nav.canPlay(it.itemId) } ?: false,
+        )
+        details?.let {
+            MenuAction("Go to details") {
+                dismiss()
+                it()
             }
-            is Held.Video ->
-                VideoMenu(shown, close, held.video, held.changed, favorite = true) { dismiss ->
-                    SelectEntry(selection, held.id, dismiss)
-                    PlayEntry(held.video, dismiss)
-                }
-            is Held.Song ->
-                ActionMenu(
-                    shown,
-                    close,
-                    PlaylistKind.music,
-                    held.id,
-                    name = held.song.title,
-                    extras = { dismiss ->
-                        SelectEntry(selection, held.id, dismiss)
-                        FavoriteMenuItem(held.id, FavoriteKind.song)
-                    },
-                )
-            is Held.Album ->
-                DropdownMenu(shown, close) {
-                    SelectEntry(selection, held.id, close)
-                    PlayEntry(held.album, false, close)
-                    PlayEntry(held.album, true, close)
-                    FavoriteMenuItem(held.id, FavoriteKind.album)
-                }
-            is Held.Artist ->
-                DropdownMenu(shown, close) {
-                    SelectEntry(selection, held.id, close)
-                    FavoriteMenuItem(held.id, FavoriteKind.artist)
-                }
-        }
-    }
-}
-
-/** An episode's show, from a tile that plays the episode. */
-@Composable
-private fun GoToShow(item: Item, close: () -> Unit) {
-    val nav = LocalNav.current
-    if (item.kind != ItemKind.episode) return
-    val show = nav.catalog.catalog.show(item) ?: return
-    MenuAction("Go to show") {
-        close()
-        nav.open(Route.Details(show.id))
-    }
-}
-
-/** What a long press did before the menu: begin selecting with this one picked. */
-@Composable
-private fun SelectEntry(selection: Selection?, id: String, close: () -> Unit) {
-    if (selection == null) return
-    MenuAction("Select") {
-        close()
-        selection.begin(id)
-    }
-}
-
-@Composable
-private fun PlayEntry(item: Item, close: () -> Unit) {
-    val nav = LocalNav.current
-    val start = nav.catalog.catalog.let { it.start(it.item(item.id) ?: item) } ?: return
-    MenuAction(
-        if (start.positionMs > 0) "Resume" else "Play",
-        nav.canPlay(start.itemId),
-        "Needs the server".takeUnless { nav.canPlay(start.itemId) },
-    ) {
-        close()
-        nav.play(start.itemId, start.positionMs, editionId = start.editionId)
-    }
-}
-
-@Composable
-private fun PlayEntry(album: MusicAlbum, shuffled: Boolean, close: () -> Unit) {
-    val nav = LocalNav.current
-    MenuAction(
-        if (shuffled) "Shuffle" else "Play",
-        nav.canPlay(album.id),
-        "Needs the server".takeUnless { nav.canPlay(album.id) },
-    ) {
-        close()
-        val music = nav.music ?: return@MenuAction
-        music.scope.launch {
-            val songs = nav.musicLibrary.album(album.id)?.songs ?: return@launch
-            music.play(songs, source = album.title, shuffled = shuffled)
         }
     }
 }
 
 @Composable
-private fun PlayEntry(video: YouTubeVideo, close: () -> Unit) {
+private fun VideoHold(
+    held: Held.Video,
+    selection: Selection?,
+    shown: Boolean,
+    close: () -> Unit,
+    details: (() -> Unit)?,
+) {
     val nav = LocalNav.current
-    MenuAction(
-        if (video.positionMs > 0) "Resume" else "Play",
-        nav.canPlay(video.id),
-        "Needs the server".takeUnless { nav.canPlay(video.id) },
-    ) {
-        close()
-        nav.play(video.id, video.positionMs, title = video.title)
+    val scope = rememberCoroutineScope()
+    val video = held.video
+    val spec = videoMenu(video, held.changed)
+    SubjectMenu(shown, close, spec) { dismiss ->
+        HoldTop(
+            Subject.Video,
+            resuming = video.positionMs > 0,
+            watched = video.watched,
+            starred = video.id in nav.favorites,
+            close = dismiss,
+            play = { nav.play(video.id, video.positionMs, title = video.title) },
+            mark = { scope.launch { if (nav.youtube.setWatched(video, it)) held.changed() } },
+            star = { scope.launch { nav.favorites.set(video.id, it) } },
+            select = selection?.let { s -> { s.begin(held.id) } },
+            enabled = nav.canPlay(video.id),
+        )
+        details?.let {
+            MenuAction("Go to details") {
+                dismiss()
+                it()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SongHold(held: Held.Song, selection: Selection?, shown: Boolean, close: () -> Unit) {
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    val spec = songMenu(held.song)
+    SubjectMenu(shown, close, spec) { dismiss ->
+        HoldTop(
+            Subject.Song,
+            resuming = false,
+            watched = false,
+            starred = held.id in nav.favorites,
+            close = dismiss,
+            play = { playSong(nav, held.song) },
+            mark = {},
+            star = { scope.launch { nav.favorites.set(held.id, it) } },
+            select = selection?.let { s -> { s.begin(held.id) } },
+            enabled = nav.canPlay(held.id),
+        )
+    }
+}
+
+@Composable
+private fun AlbumHold(held: Held.Album, selection: Selection?, shown: Boolean, close: () -> Unit) {
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    val album = held.album
+    val spec =
+        musicMenu(
+            Subject.Album,
+            album.id,
+            album.title,
+            listOf(GoTo(MenuId.GoToArtist, album.artistId)),
+        )
+    SubjectMenu(shown, close, spec) { dismiss ->
+        HoldTop(
+            Subject.Album,
+            resuming = false,
+            watched = false,
+            starred = held.id in nav.favorites,
+            close = dismiss,
+            play = { playAlbum(nav, album, false) },
+            mark = {},
+            star = { scope.launch { nav.favorites.set(held.id, it) } },
+            select = selection?.let { s -> { s.begin(held.id) } },
+            enabled = nav.canPlay(album.id),
+        )
+    }
+}
+
+@Composable
+private fun ArtistHold(
+    held: Held.Artist,
+    selection: Selection?,
+    shown: Boolean,
+    close: () -> Unit,
+) {
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    val spec = musicMenu(Subject.Artist, held.id, held.name)
+    SubjectMenu(shown, close, spec) { dismiss ->
+        HoldTop(
+            Subject.Artist,
+            resuming = false,
+            watched = false,
+            starred = held.id in nav.favorites,
+            close = dismiss,
+            play = { playArtist(nav, held.id, held.name) },
+            mark = {},
+            star = { scope.launch { nav.favorites.set(held.id, it) } },
+            select = selection?.let { s -> { s.begin(held.id) } },
+            enabled = nav.canPlay(held.id),
+        )
+    }
+}
+
+/** Plays one song, on the music player's scope: a start outlives this screen. */
+internal fun playSong(nav: Navigator, song: MusicSong) {
+    val music = nav.music ?: return
+    music.scope.launch { music.play(listOf(song), source = song.albumTitle) }
+}
+
+internal fun playAlbum(nav: Navigator, album: MusicAlbum, shuffled: Boolean) {
+    val music = nav.music ?: return
+    music.scope.launch {
+        val songs = nav.musicLibrary.album(album.id)?.songs ?: return@launch
+        music.play(songs, source = album.title, shuffled = shuffled)
+    }
+}
+
+internal fun playArtist(nav: Navigator, id: String, name: String, shuffled: Boolean = false) {
+    val music = nav.music ?: return
+    music.scope.launch {
+        music.play(nav.musicLibrary.songsBy(id), source = name, shuffled = shuffled)
     }
 }

@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
@@ -49,12 +48,15 @@ import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.kit.AlbumSort
 import enterprises.legitimate.rabbitears.kit.Format
+import enterprises.legitimate.rabbitears.kit.GoTo
 import enterprises.legitimate.rabbitears.kit.ListFilter
+import enterprises.legitimate.rabbitears.kit.MenuId
 import enterprises.legitimate.rabbitears.kit.MusicModel
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.kit.SongSort
+import enterprises.legitimate.rabbitears.kit.Subject
 import enterprises.legitimate.rabbitears.kit.length
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -214,7 +216,7 @@ fun MusicTab() {
                         if (artists?.isEmpty() == true) empty(none)
                         items(artists.orEmpty(), key = { it.id }) { artist ->
                             Hold(
-                                Held.Artist(artist.id),
+                                Held.Artist(artist.id, artist.name),
                                 selection,
                                 { nav.open(Route.Artist(artist.id)) },
                             ) { gesture ->
@@ -358,32 +360,28 @@ private fun SongRow(
             }
             if (isDownloaded(song.id)) DownloadedMark()
             Text(Format.length(song.durationMs), color = Palette.dim, fontSize = 13.sp)
+            FavoriteStar(song.id, FavoriteKind.song, compact = true)
         }
     }
 }
 
-/** Play and Shuffle, and the star of the artist or album [id] is. */
+/** An artist's or album's control row: Play, Shuffle, the star and More. */
 @Composable
-private fun PlayShuffle(
+private fun MusicControls(
+    subject: Subject,
     id: String,
     kind: FavoriteKind,
     playable: Boolean,
+    menu: MenuSpec,
     onPlay: (shuffled: Boolean) -> Unit,
 ) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Pill(
-            "Play",
-            { onPlay(false) },
-            primary = true,
-            icon = R.drawable.ic_play,
-            enabled = playable,
-        )
-        Pill("Shuffle", { onPlay(true) }, icon = R.drawable.ic_shuffle, enabled = playable)
-        FavoriteStar(id, kind)
-    }
+    ControlRow(
+        subject,
+        play = { PlayPill(false, { onPlay(false) }, playable) },
+        shuffle = { ShuffleButton({ onPlay(true) }, playable) },
+        favorite = { FavoriteStar(id, kind) },
+        more = { SubjectMore(menu) },
+    )
 }
 
 /** Header art beside its text, for an artist or an album. */
@@ -399,14 +397,10 @@ private fun MusicHeader(art: @Composable () -> Unit, text: @Composable () -> Uni
 }
 
 @Composable
-private fun DetailPage(
-    reload: suspend () -> Unit,
-    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
-    content: LazyListScope.() -> Unit,
-) {
+private fun DetailPage(reload: suspend () -> Unit, content: LazyListScope.() -> Unit) {
     Refreshable(reload) {
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { BackBar("Back", actions) }
+            item { BackBar("Back") }
             content()
             item { Box(Modifier.height(16.dp)) }
         }
@@ -433,7 +427,8 @@ fun ArtistScreen(id: String) {
         }
         Unit
     }
-    DetailPage(detail::reload, { MoreMenu(PlaylistKind.music, artist.id, name = artist.name) }) {
+    val menu = musicMenu(Subject.Artist, artist.id, artist.name)
+    DetailPage(detail::reload) {
         item {
             MusicHeader(
                 {
@@ -458,7 +453,7 @@ fun ArtistScreen(id: String) {
         }
         item {
             val playable = (d.popular.map { it.id } + d.albums.map { it.id }).any(nav::canPlay)
-            PlayShuffle(artist.id, FavoriteKind.artist, playable, play)
+            MusicControls(Subject.Artist, artist.id, FavoriteKind.artist, playable, menu, play)
         }
         artist.overview?.let { item { Text(it, color = Palette.secondary, lineHeight = 21.sp) } }
         if (d.popular.isNotEmpty()) {
@@ -499,17 +494,14 @@ fun AlbumScreen(id: String) {
         Unit
     }
     val discs = d.songs.map { it.discNumber ?: 1 }.distinct()
-    DetailPage(
-        detail::reload,
-        {
-            MoreMenu(PlaylistKind.music, album.id, name = album.title) { close ->
-                MenuAction("Go to artist") {
-                    close()
-                    nav.open(Route.Artist(album.artistId))
-                }
-            }
-        },
-    ) {
+    val menu =
+        musicMenu(
+            Subject.Album,
+            album.id,
+            album.title,
+            listOf(GoTo(MenuId.GoToArtist, album.artistId)),
+        )
+    DetailPage(detail::reload) {
         item {
             MusicHeader({ AlbumArt(album.id, album.posterUrl, 136.dp, 12.dp) }) {
                 Text(
@@ -539,7 +531,13 @@ fun AlbumScreen(id: String) {
             }
         }
         item {
-            PlayShuffle(album.id, FavoriteKind.album, d.songs.any { nav.canPlay(it.id) }) {
+            MusicControls(
+                Subject.Album,
+                album.id,
+                FavoriteKind.album,
+                d.songs.any { nav.canPlay(it.id) },
+                menu,
+            ) {
                 play(0, it)
             }
         }

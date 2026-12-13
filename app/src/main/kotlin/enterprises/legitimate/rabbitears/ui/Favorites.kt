@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.ui
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -8,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -15,17 +17,18 @@ import kotlinx.coroutines.launch
 
 /** A page's star: filled in the accent while [id] is a favorite, and a tap toggles it. */
 @Composable
-fun FavoriteStar(id: String, kind: FavoriteKind) {
+fun FavoriteStar(id: String, kind: FavoriteKind, compact: Boolean = false) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     val on = id in nav.favorites
     IconButton(
         { scope.launch { nav.favorites.set(id, !on, kind.containerKind()) } },
-        Modifier.semantics { selected = on },
+        Modifier.semantics { selected = on }.then(if (compact) Modifier.size(36.dp) else Modifier),
     ) {
         Icon(
             painterResource(if (on) R.drawable.ic_star_filled else R.drawable.ic_star),
             "Favorite",
+            Modifier.then(if (compact) Modifier.size(20.dp) else Modifier),
             tint = if (on) Palette.accent else Palette.text,
         )
     }
