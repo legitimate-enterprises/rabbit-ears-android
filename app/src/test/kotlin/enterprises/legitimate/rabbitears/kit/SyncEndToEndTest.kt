@@ -878,7 +878,7 @@ class SyncEndToEndTest {
                 profiles.putWatchState(
                     profile,
                     movie,
-                    WatchStateInput(watched = false, positionMs = 1_000),
+                    WatchStateInput(watched = false, positionMs = 10_000),
                 )
             }
             session.engine.catchUp()
