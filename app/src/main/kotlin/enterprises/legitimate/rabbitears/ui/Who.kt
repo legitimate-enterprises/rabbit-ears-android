@@ -82,6 +82,7 @@ fun Who(app: AppModel) {
         verticalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterVertically),
     ) {
         Text("Who's watching?", style = MaterialTheme.typography.headlineMedium)
+        val device = if (LocalWidth.current == WidthClass.Expanded) "tablet" else "phone"
         val across = if (LocalWidth.current == WidthClass.Compact) 2 else 4
         Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
             app.profiles.chunked(across).forEach { row ->
@@ -100,7 +101,7 @@ fun Who(app: AppModel) {
         ) {
             error?.let { Text(it, color = Palette.accent) }
             Text(
-                "This phone is in ${app.householdName ?: "your"}'s household.",
+                "This $device is in ${app.householdName ?: "your"}'s household.",
                 color = Palette.dim,
             )
             TextButton({ scope.launch { app.signOut() } }) {
