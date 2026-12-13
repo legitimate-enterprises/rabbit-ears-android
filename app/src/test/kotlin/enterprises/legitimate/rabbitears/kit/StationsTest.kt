@@ -283,19 +283,28 @@ class StationsModelTest {
         assertNull("another household's own", model.get(uid(15)))
     }
 
-    /** Mine is owner_id being the profile; no owner is named, whomever the profile sees. */
+    /**
+     * Mine is owner_id being the profile; the owner and its household are named only to a profile
+     * that sees the owner, the profile itself always.
+     */
     @Test
-    fun aStationIsMineByItsOwnerAndNamesNoOwner() = runBlocking {
+    fun aStationIsMineByItsOwnerAndNamesAnOwnerOnlyToAProfileThatSeesIt() = runBlocking {
         val replica = fixture.stationHousehold()
+        fun owners(station: Station) = station.ownerId to station.householdId
+        // One replica serves one active profile at a time: read as each in turn.
         val avery = stationsModel(replica)
-        val robin = stationsModel(replica, profile = 2)
         assertEquals(true, avery.get(uid(5))!!.mine)
-        assertEquals(false, robin.get(uid(5))!!.mine)
         assertEquals(false, avery.get(uid(10))!!.mine)
-        for (station in listOf(avery.get(uid(5))!!, robin.get(uid(5))!!, robin.get(uid(10))!!)) {
-            assertEquals(PlaylistRows.NOBODY, station.ownerId)
-            assertEquals(PlaylistRows.NOBODY, station.householdId)
-        }
+        assertEquals(uid(1) to uid(7), owners(avery.get(uid(5))!!))
+        assertEquals(
+            "Avery does not see Remy",
+            PlaylistRows.NOBODY to PlaylistRows.NOBODY,
+            owners(avery.get(uid(10))!!),
+        )
+        val robin = stationsModel(replica, profile = 2)
+        assertEquals(false, robin.get(uid(5))!!.mine)
+        assertEquals(uid(1) to uid(7), owners(robin.get(uid(5))!!))
+        assertEquals(uid(5) to uid(9), owners(robin.get(uid(10))!!))
     }
 
     @Test

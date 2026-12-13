@@ -38,7 +38,7 @@ object StationRows {
     ): List<Station> {
         val rows =
             db.rows(
-                "SELECT s.id, s.owner_id = ?1 AS mine, s.playlist_id, p.kind, s.name, " +
+                "SELECT s.id, s.owner_id = ?1 AS mine, s.owner_id, s.owner_household_id, s.playlist_id, p.kind, s.name, " +
                     "s.shuffled, s.visibility, s.timing, s.rating, s.created_at, s.modified_at, " +
                     "s.created_by, s.modified_by, " +
                     "EXISTS (SELECT 1 FROM smart_list l WHERE l.playlist_id = s.playlist_id) AS smart " +
@@ -143,14 +143,17 @@ object StationRows {
                 }
                 .firstOrNull()
         val rating = row["rating"] as String?
+        val owner = row["owner_id"] as ByteArray?
         return Station(
             id = id,
             name = row["name"] as String,
             kind = kind,
             mine = row["mine"] == 1L,
-            // Deprecated, unread: `mine` replaces them.
-            ownerId = PlaylistRows.NOBODY,
-            householdId = PlaylistRows.NOBODY,
+            // Deprecated for `mine`; the people view blanks an owner the profile may not see.
+            ownerId = owner?.let(Uid::text) ?: PlaylistRows.NOBODY,
+            householdId =
+                (row["owner_household_id"] as ByteArray?)?.takeIf { owner != null }?.let(Uid::text)
+                    ?: PlaylistRows.NOBODY,
             playlistId = Uid.text(row["playlist_id"] as ByteArray),
             order = if (row["shuffled"] == 1L) StationOrder.random else StationOrder.playlist,
             visibility = visibility,

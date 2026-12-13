@@ -70,6 +70,9 @@ internal object PlaylistRows {
                     "AS any_share, " +
                     "(SELECT COUNT(*) $SEEN_ROWS) AS item_count, " +
                     "(SELECT COALESCE(SUM(r.runtime_ms), 0) $SEEN_ROWS) AS duration_ms, " +
+                    "(SELECT COUNT(*) $SEEN_ROWS AND NOT EXISTS (SELECT 1 FROM watch_state w " +
+                    "WHERE w.account_id = ?1 AND w.item_id = r.item_id AND w.watched = 1)) " +
+                    "AS unwatched_count, " +
                     "(SELECT a FROM (SELECT f.rank, f.id, " +
                     "COALESCE(CASE WHEN ${seen("f.item_id")} THEN f.item_id END, " +
                     "(SELECT item.id FROM collection_movie cm JOIN item ON item.id = cm.item_id " +
@@ -110,6 +113,10 @@ internal object PlaylistRows {
                     modifiedAt = ReplicaRows.instant(row["modified_at"] as Long),
                     shared = !owned || row["any_share"] == 1L,
                     smart = row["smart"] == 1L,
+                    unwatchedCount =
+                        (row["unwatched_count"] as Long).toInt().takeIf {
+                            kind != PlaylistKind.music
+                        },
                     ownerName = if (owned) null else row["owner_name"] as String?,
                     artItemId = (row["art_item_id"] as ByteArray?)?.let(Uid::text),
                     lastPlayedAt = (row["last_played_at"] as Long?)?.let(ReplicaRows::instant),

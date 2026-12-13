@@ -225,6 +225,37 @@ class PlaylistsTest {
     }
 
     @Test
+    fun unwatchedCountIsTheRowsTheProfileMaySeeAndHasNotWatched() = runBlocking {
+        synced.replica.write { db ->
+            db.item(20, "movie", "Dune", rating = "PG-13")
+            db.item(21, "movie", "Arrival", rating = "PG", year = 2016)
+            db.item(22, "movie", "Coco", rating = "G", year = 2010)
+            db.edition(120, of = 20, ms = 9_960_000)
+            db.edition(121, of = 21, ms = 6_960_000)
+            db.edition(122, of = 22, ms = 6_300_000)
+            db.collection(30, "Night picks")
+            db.collect(22, collection = 30)
+            db.collect(21, collection = 30)
+            db.entry(40, playlist = 4, item = 20, rank = "a1")
+            db.entry(41, playlist = 4, collection = 30, rank = "a0")
+            db.watch(21, profile = 1, watched = true)
+            db.watch(22, profile = 1, position = 5)
+            db.watch(20, profile = 2, watched = true)
+            db.watch(22, profile = 2, watched = true)
+        }
+        model.load()
+        fun left(of: PlaylistsModel) = of.playlists.associate { it.id to it.unwatchedCount }
+        assertEquals(
+            "Avery has watched Arrival; Kit's watching is its own",
+            mapOf(uid(3) to null, uid(4) to 2, uid(5) to 0, uid(6) to 0),
+            left(model),
+        )
+        val kid = synced.playlists(2, adult = false)
+        kid.load()
+        assertEquals("Dune is above Kit's ceiling, Coco watched", 1, left(kid)[uid(4)])
+    }
+
+    @Test
     fun aCreateIsQueuedAndShowsAtOnceUnderItsClientId() = runBlocking {
         assertNull(model.create("   ", PlaylistKind.tv))
         val made = model.create(" Road trip ", PlaylistKind.tv)!!
