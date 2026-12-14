@@ -194,6 +194,8 @@ class PlayerModel(
     private var finished = false
     /** Rises with every start, so an answer to an older one is dropped. */
     private var attempt = 0
+    /** The start whose end is being answered, so an end heard twice asks once. */
+    private var answered = 0
 
     init {
         output.onFailure = { reason -> scope.launch { playerFailed(reason) } }
@@ -510,7 +512,8 @@ class PlayerModel(
      */
     suspend fun programEnded() {
         // A receiver tunes the station again itself.
-        if (stopped || station == null || output.receiver != null) return
+        if (stopped || station == null || output.receiver != null || answered == attempt) return
+        answered = attempt
         if (stream?.live == true) {
             val mine = attempt
             station.programOver()

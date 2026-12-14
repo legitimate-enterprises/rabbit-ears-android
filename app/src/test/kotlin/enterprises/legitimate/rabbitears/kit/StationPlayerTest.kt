@@ -139,6 +139,28 @@ class StationPlayerTest {
     }
 
     @Test
+    fun twoEndsOfTheIdentAskOnceNotTwice() = runBlocking {
+        val later =
+            StationJson.program("9", "Later", "2025-01-03T21:30:00Z", "2025-01-03T23:00:00Z")
+        val between = StationJson.onAir("between_programs", next = later)
+        server.on("POST /stations/3/playback", 201, live(between))
+        server.on("GET /stations/3", 200, StationJson.station("3", between))
+        server.on("DELETE /playback/sessions/7", 204)
+        model.start(0)
+        held.waits.receive()
+        held.tuner.cancel()
+        // One end is the player's, the other its schedule's; no program is on to tell them apart,
+        // so the second would otherwise see nothing done and ask as well.
+        val first = scope.launch { model.programEnded() }
+        val second = scope.launch { model.programEnded() }
+        assertEquals(1_000L, held.waits.receive())
+        held.wake.send(Unit)
+        eventually { first.isCompleted && second.isCompleted }
+        assertEquals(1, server.called("DELETE /playback/sessions/7").size)
+        assertEquals(2, server.called("POST /stations/3/playback").size)
+    }
+
+    @Test
     fun aLiveStreamsEndWaitsForItsProgramsEndThenAsksAgain() = runBlocking {
         server.on("POST /stations/3/playback", 201, live(onAir))
         server.on("GET /stations/3", 200, StationJson.station("3", onAir))
