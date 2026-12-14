@@ -199,6 +199,7 @@ fun TvButton(
     shape: Shape = TvCorner,
     padding: Dp = 16.dp,
     height: Dp = 38.dp,
+    gap: Dp = 8.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -212,7 +213,7 @@ fun TvButton(
             .heightIn(min = height)
             .padding(horizontal = padding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
     ) {
         val lit = focused && fills
         CompositionLocalProvider(
@@ -260,6 +261,7 @@ fun TvTab(
         shape = CircleShape,
         padding = 13.dp,
         height = 28.dp,
+        gap = 5.dp,
         content = content,
     )
 }
