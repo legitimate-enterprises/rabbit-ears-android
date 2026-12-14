@@ -96,8 +96,8 @@ fun TvShell(nav: Navigator, tabs: List<Tab>, route: Route?, tabStates: SaveableS
                     }
                     .focusGroup(),
             ) {
-                if (tab == Tab.Music)
-                    nav.music?.let { NowPlayingChip(it, Modifier.align(Alignment.CenterStart)) }
+                // On every tab, so Left from the first tab reaches it: focusing a tab shows it.
+                nav.music?.let { NowPlayingChip(it, Modifier.align(Alignment.CenterStart)) }
                 Row(
                     Modifier.align(Alignment.Center).background(Tv.bar, CircleShape).padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -158,18 +158,19 @@ private fun TabButton(tab: Tab, current: Boolean, focus: FocusRequester, select:
     }
 }
 
-/** The song playing, on the Music tab's bar; it opens Now playing. */
+/** The song playing, at the bar's start; it opens Now playing. */
 @Composable
 private fun NowPlayingChip(player: MusicPlayer, modifier: Modifier) {
     val song = player.current ?: return
     val nav = LocalNav.current
     FocusLift(
         { nav.open(Route.NowPlaying()) },
-        modifier,
+        // Beneath the lift, so the focused fill covers it.
+        modifier.background(Tv.bar, CircleShape),
         scale = 1.05f,
     ) {
         Row(
-            Modifier.background(Tv.bar, CircleShape).padding(horizontal = 6.dp, vertical = 4.dp),
+            Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
