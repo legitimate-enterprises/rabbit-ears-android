@@ -36,12 +36,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.HomeEntry
 import enterprises.legitimate.rabbitears.api.models.HomeRowKind
+import enterprises.legitimate.rabbitears.api.models.HomeRowSetting
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.HomeCause
+import enterprises.legitimate.rabbitears.kit.HomeRows
 import enterprises.legitimate.rabbitears.kit.InContainer
 import enterprises.legitimate.rabbitears.kit.OccasionShelf
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
@@ -162,7 +164,10 @@ fun Home() {
                     HomeRowKind.next_up ->
                         item {
                             val scope = rememberCoroutineScope()
-                            Strip("Next up", entries.filter { it.item != null }) { entry ->
+                            Strip(
+                                HomeRows.name(HomeRowSetting.Kind.next_up),
+                                entries.filter { it.item != null },
+                            ) { entry ->
                                 val it = entry.item!!
                                 // A container's tile names its place where the show would be, and
                                 // plays inside it.
@@ -200,7 +205,10 @@ fun Home() {
                         }
                     HomeRowKind.on_now ->
                         item {
-                            Strip("On now", entries.mapNotNull { it.station }) {
+                            Strip(
+                                HomeRows.name(HomeRowSetting.Kind.on_now),
+                                entries.mapNotNull { it.station },
+                            ) {
                                 StationTile(it, Modifier.width(tileWidth), onNow = true)
                             }
                         }
@@ -216,10 +224,19 @@ fun Home() {
                             }
                         }
                     HomeRowKind.recently_added ->
-                        item { Strip("Recently added", items, tile = poster) }
+                        item {
+                            Strip(
+                                HomeRows.name(HomeRowSetting.Kind.recently_added),
+                                items,
+                                tile = poster,
+                            )
+                        }
                     HomeRowKind.new_videos ->
                         item {
-                            Strip("New from your channels", entries.mapNotNull { it.video }) {
+                            Strip(
+                                HomeRows.name(HomeRowSetting.Kind.new_videos),
+                                entries.mapNotNull { it.video },
+                            ) {
                                 WideTile(
                                     Held.Video(it),
                                     it.posterUrl,
