@@ -118,6 +118,8 @@ import enterprises.legitimate.rabbitears.ExoOutput
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.SystemCapabilities
 import enterprises.legitimate.rabbitears.SystemCaptions
+import enterprises.legitimate.rabbitears.VideoControls
+import enterprises.legitimate.rabbitears.VideoSessionEffect
 import enterprises.legitimate.rabbitears.api.apis.TogetherApi.ScopeLeaveWatchTogether
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackSession
@@ -377,6 +379,46 @@ private fun PlayerScreen(route: Route.Player) {
         scrubbing = null
         poke()
     }
+    val setPlaying: (Boolean) -> Unit = { on ->
+        if (synced)
+            scope.launch {
+                // Play or pause while held is a pause, which cancels the start.
+                if (on && together?.holding != true) together?.play() else together?.pause()
+            }
+        else if (on) output.play()
+        else {
+            output.pause()
+            scope.launch { model.reportPosition() }
+        }
+        poke()
+    }
+    val skip: (Long) -> Unit = {
+        val to = maxOf(0, output.positionMs + it)
+        if (synced) scope.launch { together?.seek(to) } else output.seek(to)
+        poke()
+    }
+    val title =
+        Editions.titled(
+            item?.let { catalog.show(it) ?: it }?.let(Catalog::title) ?: route.title.orEmpty(),
+            route.run?.editionName,
+        )
+    val subtitle = item?.takeIf { it.kind == ItemKind.episode }?.let(Format::episodeLine)
+    val skipForward = nav.app.activeProfile?.skipForwardSeconds?.value ?: 10
+    val skipBack = nav.app.activeProfile?.skipBackSeconds?.value ?: 10
+    VideoSessionEffect(
+        output.player,
+        VideoControls(
+            title,
+            subtitle,
+            close,
+            setPlaying,
+            seek,
+            skip,
+            skipForward * 1000L,
+            skipBack * 1000L,
+            nextId?.let { { playNext() } },
+        ),
+    )
     LaunchedEffect(Unit) {
         while (true) {
             now = output.positionMs
@@ -434,13 +476,8 @@ private fun PlayerScreen(route: Route.Player) {
                 fade,
                 model = model,
                 output = output,
-                title =
-                    Editions.titled(
-                        item?.let { catalog.show(it) ?: it }?.let(Catalog::title)
-                            ?: route.title.orEmpty(),
-                        route.run?.editionName,
-                    ),
-                subtitle = item?.takeIf { it.kind == ItemKind.episode }?.let(Format::episodeLine),
+                title = title,
+                subtitle = subtitle,
                 now = scrubbing ?: now,
                 duration = duration,
                 scrubbing = scrubbing,
@@ -450,8 +487,8 @@ private fun PlayerScreen(route: Route.Player) {
                         next != null -> "Next episode"
                         else -> null
                     },
-                skipForward = nav.app.activeProfile?.skipForwardSeconds?.value ?: 10,
-                skipBack = nav.app.activeProfile?.skipBackSeconds?.value ?: 10,
+                skipForward = skipForward,
+                skipBack = skipBack,
                 onBack = close,
                 onPip =
                     pipActivity?.let {
@@ -480,24 +517,8 @@ private fun PlayerScreen(route: Route.Player) {
                             }
                         },
                 onCommit = seek,
-                onToggle = {
-                    if (synced)
-                        scope.launch {
-                            // Play or pause while held is a pause, which cancels the start.
-                            if (output.playing || together?.holding == true) together?.pause()
-                            else together?.play()
-                        }
-                    else if (output.playing) {
-                        output.pause()
-                        scope.launch { model.reportPosition() }
-                    } else output.play()
-                    poke()
-                },
-                onSkip = {
-                    val to = maxOf(0, output.positionMs + it)
-                    if (synced) scope.launch { together?.seek(to) } else output.seek(to)
-                    poke()
-                },
+                onToggle = { setPlaying(!output.playing) },
+                onSkip = skip,
                 onNext = { playNext() },
             )
         }
@@ -1183,6 +1204,7 @@ private fun StationPlayerScreen(station: Station) {
             scope.launch { model.start(0) }
         }
     }
+    VideoSessionEffect(output.player, VideoControls.station(station.name) { nav.back() })
     val view = LocalView.current
     SideEffect { view.keepScreenOn = output.playing }
     activity?.let { FullScreen(it) }
