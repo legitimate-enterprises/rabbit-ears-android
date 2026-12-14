@@ -57,11 +57,11 @@ import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.FoundServers
-import enterprises.legitimate.rabbitears.kit.ServerAddress
 import enterprises.legitimate.rabbitears.kit.ServerCheck
+import enterprises.legitimate.rabbitears.kit.ServerChecker
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
+import enterprises.legitimate.rabbitears.kit.plainWarning
 import enterprises.legitimate.rabbitears.ui.theme.Palette
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Sign in, or join with the invite the owner of the household gave. */
@@ -76,60 +76,28 @@ fun SignIn(app: AppModel) {
     var email by rememberSaveable { mutableStateOf("") }
     // Saved instance state may be written to disk by the system; a password stays in memory.
     var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<AppError?>(null) }
     var busy by remember { mutableStateOf(false) }
-    // The server a check found at what the field shows, once this device may use it.
-    var chosen by remember { mutableStateOf<ServerCheck?>(null) }
-    var checking by remember { mutableStateOf<Job?>(null) }
-    var asking by remember { mutableStateOf<ServerCheck?>(null) }
     val scope = rememberCoroutineScope()
+    val checker = remember { ServerChecker(app, scope) { server = it } }
     val nearby = rememberNearbyServers()
     val found = nearby.servers
     val allowed = nearby.allowed
 
-    /** Tidies the field and checks its address; null leaves an error or the opt-in to show. */
-    suspend fun look(): ServerCheck? {
-        error = null
-        ServerAddress.parse(server)?.let { server = it.text }
-        return try {
-            val at = app.check(server)
-            server = at.endpoint.typed
-            if (at.allowed) chosen = at else asking = at
-            chosen
-        } catch (e: AppError) {
-            error = e
-            null
-        }
-    }
-
     fun check() {
-        if (busy || chosen != null || server.isBlank()) return
-        checking?.cancel()
-        checking = scope.launch {
-            look()
-            checking = null
-        }
-    }
-
-    fun edit(text: String) {
-        server = text
-        chosen = null
-        checking?.cancel()
-        checking = null
-        if (error?.aboutServer == true) error = null
+        if (!busy) checker.check(server)
     }
 
     // Leaving the field starts the check, and a field never left is checked here.
     fun submit() {
-        if (busy || checking != null) return
+        if (busy || checker.checking) return
         busy = true
         scope.launch {
-            if ((chosen ?: look()) != null)
+            if ((checker.chosen ?: checker.look(server)) != null)
                 try {
-                    error = null
+                    checker.error = null
                     app.signIn(server, email, password)
                 } catch (e: AppError) {
-                    error = e
+                    checker.error = e
                 }
             busy = false
         }
@@ -138,14 +106,10 @@ fun SignIn(app: AppModel) {
     // The address kept from the last sign-in is checked once the local network may be asked.
     LaunchedEffect(allowed) { if (allowed) check() }
 
-    asking?.let { at ->
-        NotEncryptedDialog(at, { asking = null }) {
-            chosen = app.connectUnencrypted(at)
-            asking = null
-        }
-    }
-    val failed = error.let { it is AppError.NoServer || it === AppError.BadServer }
-    AccountPage(app.placeName(server), chosen?.endpoint?.encrypted == false) {
+    checker.asking?.let { at -> NotEncryptedDialog(at, checker::decline) { checker.connect(at) } }
+    val error = checker.error
+    val failed = error is AppError.NoServer || error === AppError.BadServer
+    AccountPage(app.placeName(server), checker.chosen?.endpoint?.encrypted == false) {
         Text(
             "Sign in to ${app.placeName(server)}",
             style = MaterialTheme.typography.headlineMedium,
@@ -154,9 +118,9 @@ fun SignIn(app: AppModel) {
         )
         ServerField(
             server,
-            ::edit,
-            chosen,
-            checking != null,
+            checker::edit,
+            checker.chosen,
+            checker.checking,
             error?.takeIf { it.aboutServer },
             onLeave = ::check,
         )
@@ -166,21 +130,13 @@ fun SignIn(app: AppModel) {
         if (listed.isNotEmpty())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listed.forEach { s ->
-                    Chip(s.name, chosen?.endpoint == s.endpoint) {
-                        edit(s.endpoint.typed)
+                    Chip(s.name, checker.chosen?.endpoint == s.endpoint) {
+                        checker.edit(s.endpoint.typed)
                         check()
                     }
                 }
             }
-        OutlinedTextField(
-            email,
-            { email = it },
-            Modifier.fillMaxWidth(),
-            label = { Text("Email") },
-            singleLine = true,
-            keyboardOptions =
-                KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-        )
+        EmailField(email) { email = it }
         SecretField("Password", password, null, imeAction = ImeAction.Go, onGo = ::submit) {
             password = it
         }
@@ -192,7 +148,7 @@ fun SignIn(app: AppModel) {
             primary = true,
             enabled =
                 !busy &&
-                    checking == null &&
+                    !checker.checking &&
                     !failed &&
                     server.isNotBlank() &&
                     email.isNotBlank() &&
@@ -392,7 +348,9 @@ internal fun NotEncryptedDialog(at: ServerCheck, cancel: () -> Unit, connect: ()
                 Text(AppError.NotEncrypted.TITLE)
             }
         },
-        text = { Text(AppError.NotEncrypted.warning(at.name ?: "The server", at.endpoint.typed)) },
+        text = {
+            Text(at.plainWarning(deviceWord(false, LocalWidth.current == WidthClass.Expanded)))
+        },
         containerColor = Palette.raised,
     )
 }

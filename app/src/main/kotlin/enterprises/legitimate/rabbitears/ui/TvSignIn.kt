@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,15 +31,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.ServerCheck
+import enterprises.legitimate.rabbitears.kit.ServerChecker
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
+import enterprises.legitimate.rabbitears.kit.plainWarning
 import enterprises.legitimate.rabbitears.ui.theme.Palette
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private enum class Step {
@@ -104,34 +102,16 @@ private fun TvChooseServer(app: AppModel, chosen: (String) -> Unit) {
     var text by rememberSaveable {
         mutableStateOf(ServerEndpoint.parse(app.lastServer)?.typed.orEmpty())
     }
-    var error by remember { mutableStateOf<AppError?>(null) }
-    var checking by remember { mutableStateOf<Job?>(null) }
-    var asking by remember { mutableStateOf<ServerCheck?>(null) }
+    val checker = remember { ServerChecker(app, scope) { text = it } }
     val field = remember { FocusRequester() }
     val first = remember { FocusRequester() }
+    LaunchedEffect(checker.chosen) { checker.chosen?.let { chosen(it.endpoint.typed) } }
 
-    fun check(address: String) {
-        if (checking != null || address.isBlank()) return
-        error = null
-        checking = scope.launch {
-            try {
-                val at = app.check(address)
-                if (at.allowed) chosen(at.endpoint.typed) else asking = at
-            } catch (e: AppError) {
-                error = e
-            }
-            checking = null
-        }
-    }
-
-    asking?.let { at ->
-        TvNotEncrypted(app, at, { asking = null }) {
-            app.connectUnencrypted(at)
-            asking = null
-            chosen(at.endpoint.typed)
-        }
+    checker.asking?.let { at ->
+        TvNotEncrypted(app, at, checker::decline) { checker.connect(at) }
         return
     }
+    val error = checker.error
     val listed = nearby.servers.listed
     LaunchedEffect(listed.isNotEmpty()) { if (listed.isNotEmpty()) first.requestFocus() }
     TvPage(app.placeName("")) {
@@ -152,8 +132,8 @@ private fun TvChooseServer(app: AppModel, chosen: (String) -> Unit) {
                 key(s.endpoint) {
                     TvButton(
                         {
-                            text = s.endpoint.typed
-                            check(s.endpoint.typed)
+                            checker.edit(s.endpoint.typed)
+                            checker.check(s.endpoint.typed)
                         },
                         Modifier.fillMaxWidth()
                             .then(if (i == 0) Modifier.focusRequester(first) else Modifier),
@@ -174,22 +154,20 @@ private fun TvChooseServer(app: AppModel, chosen: (String) -> Unit) {
                 LaunchedEffect(Unit) { field.requestFocus() }
                 ServerField(
                     text,
-                    {
-                        text = it
-                        error = null
-                    },
+                    checker::edit,
                     null,
-                    checking != null,
+                    checker.checking,
                     error?.takeIf { it.aboutServer },
                     Modifier.focusRequester(field).tvFieldExits(),
-                    onLeave = { check(text) },
+                    onLeave = { checker.check(text) },
                 )
             }
             error?.takeIf { !it.aboutServer }?.let { Text(it.message, color = Palette.bad) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (typing) TvButton("Check address", { check(text) }, enabled = checking == null)
+                if (typing)
+                    TvButton("Check address", { checker.check(text) }, enabled = !checker.checking)
                 else TvButton("Enter an address", { typing = true })
-                if (error?.offersTryAgain == true) TvButton("Try again", { check(text) })
+                if (error?.offersTryAgain == true) TvButton("Try again", { checker.check(text) })
             }
         }
     }
@@ -204,10 +182,7 @@ private fun TvNotEncrypted(app: AppModel, at: ServerCheck, back: () -> Unit, con
     TvPage(app.placeName(at.endpoint.typed), plain = true) {
         Column(Modifier.widthIn(max = 600.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(AppError.NotEncrypted.TITLE, style = MaterialTheme.typography.displayLarge)
-            Text(
-                AppError.NotEncrypted.warning(at.name ?: "The server", at.endpoint.typed),
-                color = Palette.secondary,
-            )
+            Text(at.plainWarning(deviceWord(true, true)), color = Palette.secondary)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvButton(AppError.NotEncrypted.DECLINE, back, Modifier.focusRequester(first))
                 TvButton("Connect without encryption", connect)
@@ -228,8 +203,10 @@ private fun TvPassword(app: AppModel, server: String, useCode: () -> Unit, back:
     LaunchedEffect(Unit) { emailFocus.requestFocus() }
     BackHandler(onBack = back)
 
+    val canSignIn = !busy && server.isNotBlank() && email.isNotBlank() && password.isNotEmpty()
+
     fun submit() {
-        if (busy || email.isBlank() || password.isEmpty()) return
+        if (!canSignIn) return
         busy = true
         scope.launch {
             try {
@@ -258,15 +235,7 @@ private fun TvPassword(app: AppModel, server: String, useCode: () -> Unit, back:
                 Text("Server", color = Palette.dim)
                 Text(server, fontWeight = FontWeight.Bold)
             }
-            OutlinedTextField(
-                email,
-                { email = it },
-                Modifier.fillMaxWidth().focusRequester(emailFocus).tvFieldExits(),
-                label = { Text("Email") },
-                singleLine = true,
-                keyboardOptions =
-                    KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-            )
+            EmailField(email, Modifier.focusRequester(emailFocus).tvFieldExits()) { email = it }
             SecretField(
                 "Password",
                 password,
@@ -279,7 +248,7 @@ private fun TvPassword(app: AppModel, server: String, useCode: () -> Unit, back:
             }
             error?.let { Text(it, color = Palette.bad) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TvButton(if (busy) "Signing in…" else "Sign in", ::submit, enabled = !busy)
+                Pill(if (busy) "Signing in…" else "Sign in", ::submit, enabled = canSignIn)
                 TvButton("Use a code instead", useCode)
             }
         }

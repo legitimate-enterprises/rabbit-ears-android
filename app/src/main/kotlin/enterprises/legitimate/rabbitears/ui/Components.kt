@@ -1112,3 +1112,15 @@ internal fun SecretField(
         isError = error != null,
         supportingText = error?.let { { Text(it) } },
     )
+
+@Composable
+internal fun EmailField(value: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) =
+    OutlinedTextField(
+        value,
+        onChange,
+        Modifier.fillMaxWidth().then(modifier),
+        label = { Text("Email") },
+        singleLine = true,
+        keyboardOptions =
+            KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+    )
