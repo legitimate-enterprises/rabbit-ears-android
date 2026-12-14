@@ -48,6 +48,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param negotiated
  * @param rungs
  * @param sidecars
+ * @param streamKey Always present. The secret that authorizes streamUrl and the /playback/streams/{streamKey} operations, for a Cast receiver that has no device token. A restart answers a new one; the old one then answers 404.
  * @param audio Audio-only sessions (songs): the source file and the delivered stream, for the details panel. Absent for video and for stations.
  * @param away The session is away from home, so the client offers Auto first. Absent means false.
  * @param auto Auto is in effect; the pill reads the rung in use, Auto and its bitrate, as 1080p · Auto · 8 Mb/s. Absent means false.
@@ -88,6 +89,10 @@ data class PlaybackStream (
 
     @SerialName(value = "sidecars")
     val sidecars: kotlin.collections.List<Sidecar>,
+
+    /* Always present. The secret that authorizes streamUrl and the /playback/streams/{streamKey} operations, for a Cast receiver that has no device token. A restart answers a new one; the old one then answers 404. */
+    @SerialName(value = "streamKey")
+    val streamKey: kotlin.String? = null,
 
     /* Audio-only sessions (songs): the source file and the delivered stream, for the details panel. Absent for video and for stations. */
     @SerialName(value = "audio")

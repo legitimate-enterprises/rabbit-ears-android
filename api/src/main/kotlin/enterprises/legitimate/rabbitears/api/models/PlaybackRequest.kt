@@ -24,10 +24,15 @@
 package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
+import enterprises.legitimate.rabbitears.api.models.Platform
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param profileId
@@ -37,6 +42,7 @@ import kotlinx.serialization.Contextual
  * @param audioTrackId
  * @param subtitleTrackId
  * @param positionMs Absent resumes from watch state.
+ * @param platform The platform the stream plays on when it is not the calling device: `chromecast` when a sender starts the session for a Cast receiver, whose capability snapshot it passes on. A chromecast player renders only WebVTT, so a bitmap subtitle is burned in whatever subtitleFormats says. Absent means the calling device.
  * @param playlistId The playlist, the profile's own or shared with it, this item plays from, as a row of its play order; it stamps the playlist's lastPlayedAt for Recently played.
  * @param index With playlistId, the row of its play order, as listPlaylistPlayOrder has it, this plays: progress through a movies or tv playlist moves to it, as putPlaylistProgress, and playing it to the end moves that progress on. Absent (as for shuffle) moves nothing. The item not in the play order answers 400 with the field itemId.
  * @param collectionId The TMDB collection, one the profile may see, this movie plays in: progress through it moves to the movie, as putCollectionProgress, and playing it to the end moves that progress on. Not with playlistId. A collection the profile may not see is not found; one without the movie answers 400 with the field itemId.
@@ -67,6 +73,10 @@ data class PlaybackRequest (
     /* Absent resumes from watch state. */
     @SerialName(value = "positionMs")
     val positionMs: kotlin.Long? = null,
+
+    /* The platform the stream plays on when it is not the calling device: `chromecast` when a sender starts the session for a Cast receiver, whose capability snapshot it passes on. A chromecast player renders only WebVTT, so a bitmap subtitle is burned in whatever subtitleFormats says. Absent means the calling device. */
+    @Contextual @SerialName(value = "platform")
+    val platform: Platform? = null,
 
     /* The playlist, the profile's own or shared with it, this item plays from, as a row of its play order; it stamps the playlist's lastPlayedAt for Recently played. */
     @SerialName(value = "playlistId")

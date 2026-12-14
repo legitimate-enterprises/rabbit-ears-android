@@ -306,6 +306,85 @@ open class PlaybackApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     }
 
     /**
+     * DELETE /playback/streams/{streamKey}
+     * endPlayback for a Cast receiver, by the session&#39;s stream key.
+     * 
+     * @param streamKey PlaybackStream.streamKey.
+     * @param positionMs The final position, recorded as a position report is before the session ends. (optional)
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun endStreamPlayback(streamKey: kotlin.String, positionMs: kotlin.Long? = null) : Unit {
+        val localVarResponse = endStreamPlaybackWithHttpInfo(streamKey = streamKey, positionMs = positionMs)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * DELETE /playback/streams/{streamKey}
+     * endPlayback for a Cast receiver, by the session&#39;s stream key.
+     * 
+     * @param streamKey PlaybackStream.streamKey.
+     * @param positionMs The final position, recorded as a position report is before the session ends. (optional)
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun endStreamPlaybackWithHttpInfo(streamKey: kotlin.String, positionMs: kotlin.Long?) : ApiResponse<Unit?> {
+        val localVariableConfig = endStreamPlaybackRequestConfig(streamKey = streamKey, positionMs = positionMs)
+
+        return request<Unit, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation endStreamPlayback
+     *
+     * @param streamKey PlaybackStream.streamKey.
+     * @param positionMs The final position, recorded as a position report is before the session ends. (optional)
+     * @return RequestConfig
+     */
+    fun endStreamPlaybackRequestConfig(streamKey: kotlin.String, positionMs: kotlin.Long?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
+            .apply {
+                if (positionMs != null) {
+                    put("positionMs", listOf(positionMs.toString()))
+                }
+            }
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.DELETE,
+            path = "/playback/streams/{streamKey}".replace("{"+"streamKey"+"}", encodeURIComponent(streamKey.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = false,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * GET /playback/sessions/{sessionId}
      * One session of the active profile, open or ended, on any device of the household.
      * A player whose session a &#x60;playback&#x60; event reports as &#x60;moved&#x60; reads it for &#x60;movedToDeviceName&#x60;, closes and says \&quot;Moved to &lt;movedToDeviceName&gt;\&quot;. Another profile&#39;s session answers 404. 
@@ -766,6 +845,81 @@ open class PlaybackApi(basePath: kotlin.String = defaultBasePath, client: Call.F
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * PUT /playback/streams/{streamKey}/position
+     * reportPlaybackPosition for a Cast receiver, by the session&#39;s stream key.
+     * As reportPlaybackPosition, which it keeps the session live as: a receiver reporting every 10 seconds keeps its session open while the sender sleeps.
+     * @param streamKey PlaybackStream.streamKey.
+     * @param positionReport 
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun reportStreamPosition(streamKey: kotlin.String, positionReport: PositionReport) : Unit {
+        val localVarResponse = reportStreamPositionWithHttpInfo(streamKey = streamKey, positionReport = positionReport)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * PUT /playback/streams/{streamKey}/position
+     * reportPlaybackPosition for a Cast receiver, by the session&#39;s stream key.
+     * As reportPlaybackPosition, which it keeps the session live as: a receiver reporting every 10 seconds keeps its session open while the sender sleeps.
+     * @param streamKey PlaybackStream.streamKey.
+     * @param positionReport 
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun reportStreamPositionWithHttpInfo(streamKey: kotlin.String, positionReport: PositionReport) : ApiResponse<Unit?> {
+        val localVariableConfig = reportStreamPositionRequestConfig(streamKey = streamKey, positionReport = positionReport)
+
+        return request<PositionReport, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation reportStreamPosition
+     *
+     * @param streamKey PlaybackStream.streamKey.
+     * @param positionReport 
+     * @return RequestConfig
+     */
+    fun reportStreamPositionRequestConfig(streamKey: kotlin.String, positionReport: PositionReport) : RequestConfig<PositionReport> {
+        val localVariableBody = positionReport
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.PUT,
+            path = "/playback/streams/{streamKey}/position".replace("{"+"streamKey"+"}", encodeURIComponent(streamKey.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = false,
             body = localVariableBody
         )
     }

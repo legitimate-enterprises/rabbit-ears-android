@@ -29,7 +29,7 @@ import kotlinx.serialization.Serializable
 
 
 /**
- * Values: web,macos,ios,tvos,roku,android
+ * Values: web,macos,ios,tvos,roku,android,chromecast
  */
 @Serializable
 enum class Platform(val value: kotlin.String) {
@@ -50,7 +50,10 @@ enum class Platform(val value: kotlin.String) {
     roku("roku"),
 
     @SerialName(value = "android")
-    android("android");
+    android("android"),
+
+    @SerialName(value = "chromecast")
+    chromecast("chromecast");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use

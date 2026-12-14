@@ -426,7 +426,7 @@ class StationTuner(
     ): PlaybackStream? {
         cancel()
         val request =
-            StationPlaybackRequest(snapshot, audioTrackId, subtitleTrackId, live.takeIf { it })
+            StationPlaybackRequest(snapshot, audioTrackId, subtitleTrackId, live = live.takeIf { it })
         val tuned =
             try {
                 api.call { stations.startStationPlayback(station.id, request) }

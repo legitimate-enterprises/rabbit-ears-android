@@ -141,6 +141,7 @@ class LinkTVModel(private val api: Api) {
                 Platform.tvos -> "Apple TV"
                 Platform.android -> "Android"
                 Platform.roku -> "Roku"
+                Platform.chromecast -> "Chromecast"
             }
 
         /** `Asked to sign in 2 minutes ago`. */

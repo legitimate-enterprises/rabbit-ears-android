@@ -23,11 +23,16 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.DisplayTarget
 import enterprises.legitimate.rabbitears.api.models.HdrFormat
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * Group B. Re-sent when the screen changes.
@@ -36,6 +41,7 @@ import kotlinx.serialization.Contextual
  * @param height
  * @param refreshRate
  * @param hdrFormats Empty for an SDR display.
+ * @param target Where the picture goes when it is not this device's own screen; absent means its own screen. Sent on every play request and re-sent with updatePlaybackDisplay on every route change, absent once the picture is back.
  */
 @Serializable
 
@@ -52,7 +58,11 @@ data class DisplayCapabilities (
 
     /* Empty for an SDR display. */
     @SerialName(value = "hdrFormats")
-    val hdrFormats: kotlin.collections.List<@Contextual HdrFormat>
+    val hdrFormats: kotlin.collections.List<@Contextual HdrFormat>,
+
+    /* Where the picture goes when it is not this device's own screen; absent means its own screen. Sent on every play request and re-sent with updatePlaybackDisplay on every route change, absent once the picture is back. */
+    @Contextual @SerialName(value = "target")
+    val target: DisplayTarget? = null
 
 ) {
 

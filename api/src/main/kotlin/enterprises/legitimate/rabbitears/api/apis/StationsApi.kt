@@ -36,6 +36,7 @@ import enterprises.legitimate.rabbitears.api.models.StationPage
 import enterprises.legitimate.rabbitears.api.models.StationPlayback
 import enterprises.legitimate.rabbitears.api.models.StationPlaybackRequest
 import enterprises.legitimate.rabbitears.api.models.StationProgramPage
+import enterprises.legitimate.rabbitears.api.models.StationRetuneRequest
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -843,6 +844,83 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * POST /playback/streams/{streamKey}/retune
+     * startStationPlayback again for a Cast receiver, by the stream key of its station session.
+     * Tunes the session&#39;s station in again for the same device and profile, with the capability snapshot and track choice the session was started with, where a sender would call startStationPlayback: when a program&#39;s stream ends, when a live stream ends, and at resumesAt off the air. On success the session ends and a new one answers, with a new streamKey. On any refusal the session stays open, so the receiver may ask again with the same key, and keeps it open by reporting its position. Refusals are startStationPlayback&#39;s: 409 off_air with resumesAt, 403 when the program on fails the kid filter, 409 conflict when it cannot play.  404 for a key of no open session, of a session not on a station, of a device signed out, and of a session the server no longer holds the snapshot of, since a restart. 
+     * @param streamKey PlaybackStream.streamKey.
+     * @param stationRetuneRequest  (optional)
+     * @return StationPlayback
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun retuneStreamStation(streamKey: kotlin.String, stationRetuneRequest: StationRetuneRequest? = null) : StationPlayback {
+        val localVarResponse = retuneStreamStationWithHttpInfo(streamKey = streamKey, stationRetuneRequest = stationRetuneRequest)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as StationPlayback
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /playback/streams/{streamKey}/retune
+     * startStationPlayback again for a Cast receiver, by the stream key of its station session.
+     * Tunes the session&#39;s station in again for the same device and profile, with the capability snapshot and track choice the session was started with, where a sender would call startStationPlayback: when a program&#39;s stream ends, when a live stream ends, and at resumesAt off the air. On success the session ends and a new one answers, with a new streamKey. On any refusal the session stays open, so the receiver may ask again with the same key, and keeps it open by reporting its position. Refusals are startStationPlayback&#39;s: 409 off_air with resumesAt, 403 when the program on fails the kid filter, 409 conflict when it cannot play.  404 for a key of no open session, of a session not on a station, of a device signed out, and of a session the server no longer holds the snapshot of, since a restart. 
+     * @param streamKey PlaybackStream.streamKey.
+     * @param stationRetuneRequest  (optional)
+     * @return ApiResponse<StationPlayback?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun retuneStreamStationWithHttpInfo(streamKey: kotlin.String, stationRetuneRequest: StationRetuneRequest?) : ApiResponse<StationPlayback?> {
+        val localVariableConfig = retuneStreamStationRequestConfig(streamKey = streamKey, stationRetuneRequest = stationRetuneRequest)
+
+        return request<StationRetuneRequest, StationPlayback>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation retuneStreamStation
+     *
+     * @param streamKey PlaybackStream.streamKey.
+     * @param stationRetuneRequest  (optional)
+     * @return RequestConfig
+     */
+    fun retuneStreamStationRequestConfig(streamKey: kotlin.String, stationRetuneRequest: StationRetuneRequest?) : RequestConfig<StationRetuneRequest> {
+        val localVariableBody = stationRetuneRequest
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Content-Type"] = "application/json"
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/playback/streams/{streamKey}/retune".replace("{"+"streamKey"+"}", encodeURIComponent(streamKey.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = false,
             body = localVariableBody
         )
     }

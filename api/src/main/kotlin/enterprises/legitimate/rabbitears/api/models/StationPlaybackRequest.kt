@@ -24,15 +24,21 @@
 package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
+import enterprises.legitimate.rabbitears.api.models.Platform
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param snapshot
  * @param audioTrackId
  * @param subtitleTrackId
+ * @param platform As PlaybackRequest's.
  * @param live The client plays a movies or tv station as one continuous stream. Absent means false.
  */
 @Serializable
@@ -47,6 +53,10 @@ data class StationPlaybackRequest (
 
     @SerialName(value = "subtitleTrackId")
     val subtitleTrackId: kotlin.String? = null,
+
+    /* As PlaybackRequest's. */
+    @Contextual @SerialName(value = "platform")
+    val platform: Platform? = null,
 
     /* The client plays a movies or tv station as one continuous stream. Absent means false. */
     @SerialName(value = "live")
