@@ -23,14 +23,16 @@ help: ## Print this target list
 
 # Without Homebrew, JAVA_HOME and ANDROID_HOME name a JDK and an SDK that are
 # already there, and Gradle fetches the SDK packages that SDK lacks.
-deps: ## Install a JDK, the Android SDK and ruff, generate the API client
+deps: ## Install a JDK, the Android SDK, ruff and shellcheck, generate the API client
 ifneq ($(BREW),)
 	brew list --formula openjdk@21 >/dev/null 2>&1 || brew install openjdk@21
 	brew list --cask android-commandlinetools >/dev/null 2>&1 || brew install --cask android-commandlinetools
 	$(ANDROID) sdk install $(SDK_PACKAGES)
 	command -v ruff >/dev/null || brew install ruff
+	command -v shellcheck >/dev/null || brew install shellcheck
 else
 	command -v ruff >/dev/null || pipx install ruff
+	command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
 endif
 	$(MAKE) --no-print-directory generate
 
@@ -148,9 +150,10 @@ format: ## ktfmt and ruff format in place
 	$(GRADLE) :app:ktfmtFormat
 	ruff format scripts
 
-lint: drift ## Android lint, ruff and API client drift
+lint: drift ## Android lint, ruff, shellcheck and API client drift
 	$(GRADLE) :app:lintDebug
 	ruff check scripts
+	shellcheck -x gradlew scripts/*.sh
 
 release: ## CI only, on a v* tag: build the signed APK and put its versionCode on Closed testing
 	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh promote
