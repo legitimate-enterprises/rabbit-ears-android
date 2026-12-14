@@ -336,7 +336,7 @@ private fun AudioPanel(audio: AudioDetails, modifier: Modifier) {
 @Composable
 private fun Progress(player: MusicPlayer, now: Long, length: Long) {
     var scrub by remember { mutableStateOf<Float?>(null) }
-    val fraction = scrub ?: if (length > 0) (now.toFloat() / length).coerceIn(0f, 1f) else 0f
+    val fraction = scrub ?: Format.fraction(now, length)
     Column {
         Slider(
             fraction,
@@ -587,7 +587,7 @@ fun MiniPlayer(player: MusicPlayer) {
         if (length > 0)
             Box(
                 Modifier.align(Alignment.BottomStart)
-                    .fillMaxWidth((now.toFloat() / length).coerceIn(0f, 1f))
+                    .fillMaxWidth(Format.fraction(now, length))
                     .height(2.dp)
                     .background(Palette.accent),
             )
@@ -661,16 +661,7 @@ fun NowPlayingBar(player: MusicPlayer) {
             IconAction(R.drawable.ic_next, "Next", { player.scope.launch { player.next() } })
             Stop(player)
             Text(Format.length(now), fontSize = 12.sp, color = Palette.secondary)
-            Box(Modifier.weight(1f)) {
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Palette.tag))
-                if (length > 0)
-                    Box(
-                        Modifier.fillMaxWidth((now.toFloat() / length).coerceIn(0f, 1f))
-                            .height(4.dp)
-                            .clip(CircleShape)
-                            .background(Palette.accent),
-                    )
-            }
+            ProgressBar(Format.fraction(now, length), Modifier.weight(1f))
             Text(Format.length(length), fontSize = 12.sp, color = Palette.secondary)
             IconAction(R.drawable.ic_queue, "Up next", { nav.open(Route.NowPlaying(queue = true)) })
         }
@@ -994,11 +985,8 @@ private fun TvArt(
 
 @Composable
 private fun TvProgress(now: Long, length: Long) {
-    val fraction = if (length > 0) (now.toFloat() / length).coerceIn(0f, 1f) else 0f
     Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Palette.tag)) {
-            Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(Palette.accent))
-        }
+        ProgressBar(Format.fraction(now, length))
         Row {
             Text(Format.length(now), fontSize = 15.sp, color = Palette.secondary)
             Spacer(Modifier.weight(1f))
@@ -1206,7 +1194,7 @@ private fun StationMini(player: MusicPlayer, tuner: StationTuner) {
         if (length > 0 && player.playing)
             Box(
                 Modifier.align(Alignment.BottomStart)
-                    .fillMaxWidth((now.toFloat() / length).coerceIn(0f, 1f))
+                    .fillMaxWidth(Format.fraction(now, length))
                     .height(2.dp)
                     .background(Palette.accent),
             )
@@ -1282,16 +1270,7 @@ private fun StationNowPlaying(player: MusicPlayer, tuner: StationTuner) {
                     }
                     Title(song.title)
                     Text(song.artistName, fontSize = 18.sp, color = Palette.secondary)
-                    val fraction = if (length > 0) (now.toFloat() / length).coerceIn(0f, 1f) else 0f
-                    Box(
-                        Modifier.padding(top = 16.dp)
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(CircleShape)
-                            .background(Palette.tag),
-                    ) {
-                        Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(Palette.accent))
-                    }
+                    ProgressBar(Format.fraction(now, length), Modifier.padding(top = 16.dp))
                     Row {
                         Text(Format.length(now), fontSize = 12.sp, color = Palette.secondary)
                         Spacer(Modifier.weight(1f))

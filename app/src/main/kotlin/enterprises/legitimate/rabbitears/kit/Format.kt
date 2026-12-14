@@ -30,6 +30,10 @@ object Format {
 
     fun remaining(ms: Long): String = "${minutes(ms)} left"
 
+    /** How far [position] is through [total], from 0 to 1; 0 while the total is unknown. */
+    fun fraction(position: Long, total: Long): Float =
+        if (total > 0) (position.toFloat() / total).coerceIn(0f, 1f) else 0f
+
     fun clock(seconds: Long): String {
         val s = maxOf(0, seconds)
         val (h, m, ss) = Triple(s / 3600, s / 60 % 60, s % 60)

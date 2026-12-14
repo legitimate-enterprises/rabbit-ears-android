@@ -972,7 +972,7 @@ private fun ScrubBar(
 ) {
     BoxWithConstraints(modifier.height(24.dp), contentAlignment = Alignment.CenterStart) {
         val width = constraints.maxWidth.toFloat()
-        val fraction = if (duration > 0) (now.toFloat() / duration).coerceIn(0f, 1f) else 0f
+        val fraction = Format.fraction(now, duration)
         val at = { x: Float -> ((x / width).coerceIn(0f, 1f) * duration).toLong() }
         Box(
             Modifier.fillMaxSize()
@@ -1001,12 +1001,7 @@ private fun ScrubBar(
                     }
                 },
         )
-        Box(
-            Modifier.fillMaxWidth()
-                .height(4.dp)
-                .background(Color.White.copy(alpha = 0.25f), CircleShape),
-        )
-        Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(Palette.accent, CircleShape))
+        ProgressBar(fraction, track = Color.White.copy(alpha = 0.25f))
         val density = LocalDensity.current
         if (duration > 0)
             model.chapters.list
@@ -1573,24 +1568,16 @@ private fun StationPlayerScreen(station: Station) {
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         val clock = Color(0xFFE5E5EA)
-                        val fraction =
-                            if (length > 0) (now.toFloat() / length).coerceIn(0f, 1f) else 0f
+                        val fraction = Format.fraction(now, length)
                         Text(Format.clock(now / 1000), color = clock, fontSize = 13.sp)
-                        Box(
-                            Modifier.weight(1f)
-                                .height(4.dp)
-                                .background(Color.White.copy(alpha = 0.25f), CircleShape)
-                                .semantics {
-                                    contentDescription = "Progress"
-                                    progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
-                                },
-                        ) {
-                            Box(
-                                Modifier.fillMaxWidth(fraction)
-                                    .height(4.dp)
-                                    .background(Palette.accent, CircleShape),
-                            )
-                        }
+                        ProgressBar(
+                            fraction,
+                            Modifier.weight(1f).semantics {
+                                contentDescription = "Progress"
+                                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                            },
+                            track = Color.White.copy(alpha = 0.25f),
+                        )
                         Text(
                             "-" + Format.clock((length - now) / 1000),
                             color = clock,

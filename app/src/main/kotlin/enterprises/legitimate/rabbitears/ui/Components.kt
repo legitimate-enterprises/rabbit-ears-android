@@ -449,6 +449,19 @@ fun BoxScope.TileBar(
     }
 }
 
+/** A [fraction] of a rounded [track] filled in the accent, as wide as it is let be. */
+@Composable
+fun ProgressBar(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+    track: Color = Palette.tag,
+    height: Dp = 4.dp,
+) {
+    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(track)) {
+        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Palette.accent, CircleShape))
+    }
+}
+
 /** A play arrow in a translucent circle, centered over a tile's art: the tile plays when tapped. */
 @Composable
 fun BoxScope.PlayMark() {

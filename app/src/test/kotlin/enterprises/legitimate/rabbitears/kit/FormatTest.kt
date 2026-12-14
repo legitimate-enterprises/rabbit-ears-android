@@ -184,4 +184,12 @@ class FormatTest {
         assertEquals("14.11.2026", Format.date(at.toLocalDate(), Locale.GERMANY))
         assertEquals("18:12", Format.time(at, Locale.GERMANY))
     }
+
+    @Test
+    fun aFractionStaysWithinTheWholeAndIsNoneWithoutALength() {
+        assertEquals(0.25f, Format.fraction(30, 120))
+        assertEquals(1f, Format.fraction(150, 120))
+        assertEquals(0f, Format.fraction(-5, 120))
+        assertEquals(0f, Format.fraction(30, 0))
+    }
 }

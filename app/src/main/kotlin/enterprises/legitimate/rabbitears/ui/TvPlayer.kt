@@ -722,10 +722,9 @@ private fun TvTrack(
         contentAlignment = Alignment.CenterStart,
     ) {
         val width = constraints.maxWidth.toFloat()
-        val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+        val fraction = Format.fraction(position, duration)
         val density = LocalDensity.current
-        Box(Modifier.fillMaxWidth().height(6.dp).background(Color.White.copy(0.3f), CircleShape))
-        Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(Palette.accent, CircleShape))
+        ProgressBar(fraction, track = Color.White.copy(0.3f), height = 6.dp)
         if (duration > 0)
             chapters.list
                 .filter { it.startMs in 1 until duration }
@@ -759,14 +758,14 @@ private fun TvScrubbing(
     val card = 200.dp
     val cardPx = with(density) { card.toPx() }
     if (duration > 0) {
-        val x = (origin.toFloat() / duration).coerceIn(0f, 1f) * width
+        val x = Format.fraction(origin, duration) * width
         Box(
             Modifier.offset { IntOffset(x.roundToInt() - 1.dp.roundToPx(), 0) }
                 .size(2.dp, 14.dp)
                 .background(Color.White.copy(0.7f)),
         )
     }
-    val at = if (duration > 0) (target.toFloat() / duration).coerceIn(0f, 1f) * width else 0f
+    val at = Format.fraction(target, duration) * width
     val center = at.coerceIn(cardPx / 2, maxOf(cardPx / 2, width - cardPx / 2))
     // Held by its bottom just above the bar, whatever its height.
     Column(
