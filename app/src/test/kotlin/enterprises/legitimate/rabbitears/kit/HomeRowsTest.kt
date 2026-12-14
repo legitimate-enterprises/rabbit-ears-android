@@ -70,4 +70,46 @@ class HomeRowsTest {
             synced.lastBody()!!.filterKeys { it != "homeRows" }.values.all { it is JsonNull },
         )
     }
+
+    /**
+     * A server that has a Home row this build lacks: its view lists the row, which no kind names.
+     */
+    private suspend fun newServerRow() =
+        synced.replica.write { db ->
+            db.execute("DROP VIEW profile_home_row")
+            db.execute(
+                "CREATE VIEW profile_home_row AS SELECT a.id AS account_id, k.kind, k.rank AS position, " +
+                    "1 AS enabled FROM private_account a CROSS JOIN (SELECT 'next_up' AS kind, 0 AS rank " +
+                    "UNION ALL SELECT 'hologram', 1) k",
+            )
+        }
+
+    @Test
+    fun aRowOfAKindThisBuildLacksIsReadAsUnknownNotAsACrash() = runBlocking {
+        newServerRow()
+        val model = model()
+        model.load()
+        assertEquals(
+            listOf(
+                HomeRowSetting(Kind.next_up, true),
+                HomeRowSetting(Kind.unknown_default_open_api, true),
+            ),
+            model.rows,
+        )
+        assertEquals("", HomeRows.name(Kind.unknown_default_open_api))
+    }
+
+    @Test
+    fun rowsHoldingAnUnknownOneAreNeverWrittenAndSayWhy() = runBlocking {
+        newServerRow()
+        val model = model()
+        model.load()
+        val loaded = model.rows
+        model.toggle(Kind.next_up)
+        assertEquals(HomeRowsModel.UNSUPPORTED, model.error)
+        model.arrange(loaded.reversed())
+        model.save()
+        assertEquals("nothing changes", loaded, model.rows)
+        assertEquals("nothing is queued", emptyList<String>(), synced.queued())
+    }
 }

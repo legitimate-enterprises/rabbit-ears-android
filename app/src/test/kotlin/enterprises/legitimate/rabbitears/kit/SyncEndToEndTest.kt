@@ -381,7 +381,10 @@ class SyncEndToEndTest {
                     .let { it.items to it.nextOffset }
             }
             assertTrue(listed.any { it.itemId == movie })
-            for (kind in FavoriteKind.entries) assertEquals(
+            for (kind in
+                FavoriteKind.entries.filter {
+                    it != FavoriteKind.unknown_default_open_api
+                }) assertEquals(
                 "$kind",
                 listed.filter { it.kind == kind }.map { it.itemId },
                 model.of(kind),
@@ -908,6 +911,7 @@ class SyncEndToEndTest {
             // Rows set through the queue, as the profile's Preferences sets them.
             val set =
                 HomeRowSetting.Kind.entries
+                    .filter { it != HomeRowSetting.Kind.unknown_default_open_api }
                     .map { HomeRowSetting(it, it != HomeRowSetting.Kind.recently_added) }
                     .let { it.takeLast(1) + it.dropLast(1) }
             session.queue.setHomeRows(set, profile)

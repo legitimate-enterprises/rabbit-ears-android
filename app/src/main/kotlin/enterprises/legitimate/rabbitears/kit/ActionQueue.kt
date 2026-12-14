@@ -471,6 +471,7 @@ internal object ActionRecorder : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+        if (OpenEnums.carries(request)) throw OpenEnums.Unsent()
         val body =
             request.body
                 ?.let {

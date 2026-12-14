@@ -364,4 +364,16 @@ class OffersTest {
         assertEquals("Kit can no longer be added.", model.notice)
         assertNull(model.error)
     }
+
+    @Test
+    fun anOfferOfAProfileOfAKindThisBuildLacksIsLeftOutNotACrash() = runBlocking {
+        synced.replica.write { db ->
+            db.execute("UPDATE account_card SET kind = 'ghost' WHERE id = ?", idBytes(21))
+            db.execute("UPDATE account SET kind = 'ghost' WHERE id = ?", idBytes(2))
+        }
+        val again = friends(1)
+        again.load()
+        assertEquals(listOf(40).map(::uid), again.offersReceived.map { it.id })
+        assertEquals(listOf(51).map(::uid), again.offersSent.map { it.id })
+    }
 }

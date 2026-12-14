@@ -698,4 +698,21 @@ class DownloadsTest {
         downloads.sync(api, "1", expand)
         assertEquals(before + 1, scheduled)
     }
+
+    @Test
+    fun aStatusThisBuildLacksKeepsWaitingAsQueuedDoesAndFetchesOnlyOnceReady() = runBlocking {
+        server.on("POST /profiles/1/downloads/resolve", body = resolution(title("1")))
+        filed()
+        server.on("POST /profiles/1/downloads/batch", body = batch(claimed("1", "5", "hologram")))
+        server.on("GET /profiles/1/downloads/5", body = download("5", "1", "hologram"))
+        server.on("DELETE /profiles/1/downloads/5", 204)
+        server.before = { route ->
+            if (route == "GET /profiles/1/downloads/5" && server.called(route).size > 2)
+                server.on(route, body = download("5", "1"))
+        }
+        assertFalse(downloads.run(api, { "1" }, emptySet(), unmetered = true))
+        assertEquals(TitleState.OnDevice, store.title("1")?.state)
+        assertEquals(3, server.called("GET /profiles/1/downloads/5").size)
+        assertEquals(1, fetched.size)
+    }
 }

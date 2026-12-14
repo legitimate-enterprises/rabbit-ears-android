@@ -7,6 +7,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -52,6 +54,33 @@ class CastTest {
                 json.encodeToString(CapabilitySnapshot.serializer(), receiverSnapshot) +
                 "}"
         assertEquals(ReceiverMessage.Capabilities(receiverSnapshot), Cast.parse(text))
+    }
+
+    @Test
+    fun aCapabilitiesMessageHoldingAValueThisBuildLacksIsUnreadForItWouldBeSentBack() {
+        val snapshot =
+            json
+                .parseToJsonElement(
+                    json.encodeToString(CapabilitySnapshot.serializer(), receiverSnapshot),
+                )
+                .jsonObject
+        val display = snapshot.getValue("display").jsonObject
+        val newer =
+            JsonObject(
+                snapshot +
+                    ("display" to JsonObject(display + ("target" to JsonPrimitive("hologram")))),
+            )
+        assertNull(Cast.parse("""{"type":"capabilities","snapshot":$newer}"""))
+    }
+
+    @Test
+    fun aStreamMessageOfAKindThisBuildLacksIsStillRead() {
+        val text =
+            """{"type":"stream","stream":""" +
+                json.encodeToString(PlaybackStream.serializer(), stream("hologram")) +
+                "}"
+        val message = Cast.parse(text) as ReceiverMessage.Stream
+        assertEquals(PlaybackStream.StreamKind.unknown_default_open_api, message.stream.streamKind)
     }
 
     @Test
@@ -214,6 +243,25 @@ class CastPlayerModelTest {
         assertEquals("http://media.example.com:8477/api/v2/streams/k7/index", load.contentId)
         assertEquals("Heat", load.title)
         assertTrue(load.customData.contains(""""sessionId":"7""""))
+    }
+
+    @Test
+    fun aStreamOfAKindThisBuildLacksIsEndedAndLoadedNowhere() = runBlocking {
+        for (cast in listOf<FakeReceiver?>(receiver, null)) {
+            output.cast = cast
+            server.on(
+                "POST /playback/sessions",
+                201,
+                stream(7).replace(""""hls"""", """"hologram""""),
+            )
+            server.on("DELETE /playback/sessions/7", 204)
+            val model = model()
+            model.start(0)
+            assertTrue(receiver.loads.isEmpty())
+            assertTrue(output.inner.loads.isEmpty())
+            assertEquals("This title can't play on this device.", model.error)
+        }
+        assertEquals(2, server.called("DELETE /playback/sessions/7").size)
     }
 
     @Test

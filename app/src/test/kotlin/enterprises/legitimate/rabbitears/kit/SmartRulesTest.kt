@@ -484,5 +484,59 @@ class SmartRulesTest {
         const val RULES =
             """{"match":"all","groups":[{"match":"all","conditions":[""" +
                 """{"field":"title","operator":"contains","text":"Rain"}]}]}"""
+
+        /**
+         * What a newer server holds: a field, an operator, a match and an order this build lacks.
+         */
+        const val NEWER_RULES =
+            """{"match":"most","groups":[{"match":"all","conditions":[""" +
+                """{"field":"title","operator":"contains","text":"Rain"},""" +
+                """{"field":"mood","operator":"vibes","text":"calm"}]}],""" +
+                """"order":{"field":"mood","descending":false}}"""
+    }
+
+    @Test
+    fun rulesHoldingWhatThisBuildLacksAreKeptAsLoadedAndNeverSaved() = runBlocking {
+        server.on("GET /profiles/${uid(1)}/playlists/${uid(5)}/rules", body = NEWER_RULES)
+        val draft = playlists.draft(uid(5), PlaylistKind.movies, "Rain")!!
+        val unknown = SmartField.unknown_default_open_api
+        assertEquals(SmartMatch.unknown_default_open_api, draft.match)
+        assertEquals(unknown, draft.groups[0].conditions[1].field)
+        assertEquals(SmartOperator.unknown_default_open_api, draft.groups[0].conditions[1].operator)
+        assertEquals(unknown, draft.orderField)
+        assertEquals(SmartDraft.UNSUPPORTED, draft.unsupported)
+
+        draft.choose(PlaylistKind.tv)
+        assertEquals(
+            "a kind change does not replace it",
+            unknown,
+            draft.groups[0].conditions[1].field,
+        )
+        assertEquals(unknown, draft.orderField)
+
+        assertFalse(playlists.saveRules(uid(5), draft))
+        assertEquals(SmartDraft.UNSUPPORTED, draft.error)
+        assertTrue("nothing is sent", server.calls.none { it.route.startsWith("PUT") })
+        assertEquals(emptyList<String>(), synced.queued())
+        try {
+            draft.rules()
+            org.junit.Assert.fail("built")
+        } catch (_: IllegalStateException) {}
+    }
+
+    @Test
+    fun aFieldThisBuildLacksHasNoLabelOperatorsOrRatingSuggestions() {
+        val unknown = SmartField.unknown_default_open_api
+        assertEquals("", SmartCatalog.label(unknown))
+        assertEquals("", SmartCatalog.label(SmartOperator.unknown_default_open_api, unknown))
+        assertEquals(emptyList<SmartOperator>(), SmartCatalog.operators(unknown))
+        assertEquals(
+            emptyList<SmartField>(),
+            SmartCatalog.fields(PlaylistKind.unknown_default_open_api),
+        )
+        for (kind in listOf(PlaylistKind.tv, PlaylistKind.movies)) assertFalse(
+            SmartCatalog.suggestions(SmartField.contentRating, kind)
+                .contains("unknown_default_open_api"),
+        )
     }
 }

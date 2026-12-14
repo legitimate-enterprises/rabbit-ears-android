@@ -161,4 +161,16 @@ class DownloadRowsTest {
             assertEquals(target.toString(), "not_found", e.code)
         }
     }
+
+    @Test
+    fun aMovieOfAKindThisBuildLacksIsLeftOutNotACrash() = runBlocking {
+        synced.replica.write { db ->
+            db.item(64, "hologram", "Odd", rating = "PG")
+            db.collect(64, 60)
+        }
+        assertEquals(
+            listOf(62, 61, 63).map(::uid),
+            ids(DownloadTarget(collectionId = uid(60))),
+        )
+    }
 }

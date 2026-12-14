@@ -126,6 +126,32 @@ class StationCaptionTest {
         Stations.caption(StationJson.decode<StationOnAir>(onAir), kind, york, locale)
 
     @Test
+    fun aStatusThisBuildLacksNamesNothing() {
+        assertEquals(
+            emptyList<String>(),
+            lines(StationJson.onAir("hologram"), locale = Locale.US),
+        )
+    }
+
+    @Test
+    fun aKindOrTimingThisBuildLacksHasNoPrefixNameOrDefault() {
+        val station =
+            StationJson.decode<Station>(
+                StationJson.station(
+                    "3",
+                    StationJson.onAir("off_schedule"),
+                    name = "Marvel",
+                    kind = "hologram",
+                    timing = "hologram",
+                ),
+            )
+        assertEquals(PlaylistKind.unknown_default_open_api, station.kind)
+        assertEquals("Marvel", Stations.onNowName(station))
+        assertNull(Stations.timing(PlaylistKind.unknown_default_open_api))
+        assertEquals("", Stations.timingName(StationTiming.unknown_default_open_api))
+    }
+
+    @Test
     fun onAirNamesWhatIsOnAndWhatIsNextInTheDevicesZoneAndLocale() {
         val onAir = StationJson.onAir("on_air", StationJson.lantern, StationJson.salt, 4_320_000)
         assertEquals(
@@ -1024,5 +1050,34 @@ class StationFormTest {
         assertEquals(listOf(StationTimeRange("18:00", "22:00")), form.input.times)
         form.removeRange(0)
         assertEquals(emptyList<StationTimeRange>(), form.input.times)
+    }
+
+    @Test
+    fun anEditorThatLoadedAValueThisBuildLacksLeavesThatFieldOutOfTheWrite() {
+        val station =
+            StationJson.decode<Station>(
+                StationJson.station(
+                    "3",
+                    onAir,
+                    visibility = "hologram",
+                    order = "hologram",
+                    timing = "hologram",
+                ),
+            )
+        val form = StationForm(station)
+        assertEquals(StationVisibility.unknown_default_open_api, form.visibility)
+        val input = form.input
+        assertNull(input.visibility)
+        assertNull(input.order)
+        assertNull(input.timing)
+        assertEquals("the others are written as loaded", station.name, input.name)
+    }
+
+    @Test
+    fun aNewStationOfAKindThisBuildLacksNamesNoKindOrTiming() {
+        val form = StationForm(kind = PlaylistKind.unknown_default_open_api)
+        assertNull(form.timing)
+        assertNull(form.input.kind)
+        assertNull(form.input.timing)
     }
 }

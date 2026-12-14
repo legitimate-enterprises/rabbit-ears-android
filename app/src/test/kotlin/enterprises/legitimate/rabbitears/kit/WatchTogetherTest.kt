@@ -713,6 +713,21 @@ class WatchTogetherTest {
     }
 
     @Test
+    fun aHoldStatusThisBuildLacksKeepsWaitingAndIsNotMarkedNotResponding() = runBlocking {
+        server.on("GET /watch-together", body = Json.page(together(helga, mary)))
+        model.refresh()
+        server.on(
+            "GET /watch-together/5",
+            body = lobbyWithAHold(30_000, row("3", "Jason", "hologram")),
+        )
+        model.poll()
+        assertEquals(
+            listOf(HoldRow("Jason", "(waiting)", HoldMark.Spinner, false)),
+            model.holdRows,
+        )
+    }
+
+    @Test
     fun everyoneReadyTicksTheRowsForHalfASecondThenClearsAndAQuickHoldNeverShows() = runBlocking {
         server.on("GET /watch-together", body = Json.page(together(helga, mary)))
         model.refresh()

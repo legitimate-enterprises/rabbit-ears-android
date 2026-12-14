@@ -163,7 +163,8 @@ class NavigatorTest {
         assertNull(pick.value)
         assertEquals(0, nav.controls("movies", emptyList(), emptyList(), "Show").active)
 
-        for ((index, audience) in Audience.entries.withIndex()) {
+        val audiences = Audience.entries.filter { it != Audience.unknown_default_open_api }
+        for ((index, audience) in audiences.withIndex()) {
             nav.forPick()!!.options[index + 1].choose()
             assertEquals(audience, nav.filtersOf("movies").audience)
             val now = nav.forPick()!!

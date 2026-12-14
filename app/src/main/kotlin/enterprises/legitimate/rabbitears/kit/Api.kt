@@ -55,9 +55,10 @@ class Api(
         base
             .newBuilder()
             .apply {
+                interceptors().add(0, OpenEnums.Guard)
                 interceptors()
                     .add(
-                        0,
+                        1,
                         Interceptor { chain ->
                             val request = chain.request()
                             val headers = authorization(request.url.toString())
@@ -74,7 +75,7 @@ class Api(
                 if (token != null) {
                     interceptors()
                         .add(
-                            1,
+                            2,
                             Interceptor { chain ->
                                 ServerRoute.current?.takeIf { it.key == endpoint }?.send(chain)
                                     ?: chain.proceed(chain.request())
