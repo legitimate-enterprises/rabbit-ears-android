@@ -50,6 +50,12 @@ interface VideoOutput {
     val isPaused: Boolean
     val isBuffering: Boolean
 
+    /**
+     * False from a load until the stream first reaches ready, so a load that never starts shows.
+     */
+    val hasStarted: Boolean
+        get() = true
+
     fun telemetry(): ThroughputTelemetry
 
     /**
@@ -157,6 +163,8 @@ class PlayerModel(
     private val index: Int? = null,
     /** The TMDB collection a movie plays in, which moves the profile's place in it. */
     private val collectionId: String? = null,
+    /** How long a load may go without starting before it counts as a stall and a failure. */
+    private val startWindowMs: Long = START_WINDOW_MS,
 ) {
     var stream by mutableStateOf<PlaybackStream?>(null)
         private set
@@ -190,6 +198,7 @@ class PlayerModel(
     private var sent: CapabilitySnapshot? = null
     private var reporter: Job? = null
     private var stopped = false
+    private var startWatch: Job? = null
     private var savedMs: Long? = null
     private var finished = false
     /** Rises with every start, so an answer to an older one is dropped. */
@@ -647,8 +656,19 @@ class PlayerModel(
             (stream.bufferGoalSeconds ?: 0) * 1000L,
         )
         if (play) output.play()
+        watchStart()
         loadCues()
         loadMedia(stream.mediaFileId)
+    }
+
+    /** A load that never reaches ready within the window is a failure of its entry. */
+    private fun watchStart() {
+        startWatch?.cancel()
+        startWatch = scope.launch {
+            delay(startWindowMs)
+            if (stopped || output.receiver != null || output.hasStarted) return@launch
+            playerFailed("Playback did not start within ${startWindowMs / 1000} s")
+        }
     }
 
     /**
@@ -758,6 +778,7 @@ class PlayerModel(
         this.stream = stream
         output.load(stream.streamUrl, startMs, hls = false, bufferGoalMs = 0)
         output.play()
+        watchStart()
         loadCues()
         reporter?.cancel()
         reporter = scope.launch {
@@ -817,6 +838,7 @@ class PlayerModel(
 
     companion object {
         const val REPORT_MS = 10_000L
+        const val START_WINDOW_MS = 30_000L
         private val NO_CHAPTERS = Chapters(emptyList())
     }
 }

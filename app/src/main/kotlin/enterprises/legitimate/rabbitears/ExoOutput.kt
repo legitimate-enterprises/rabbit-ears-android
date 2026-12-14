@@ -144,6 +144,8 @@ class ExoOutput(context: Context) : VideoOutput {
     private var bandwidth = 0L
     // A load or seek buffers by design; only buffering after playback was ready is a stall.
     private var ready = false
+    override var hasStarted = false
+        private set
 
     init {
         player.addListener(
@@ -167,7 +169,10 @@ class ExoOutput(context: Context) : VideoOutput {
 
                 override fun onPlaybackStateChanged(state: Int) {
                     when (state) {
-                        Player.STATE_READY -> ready = true
+                        Player.STATE_READY -> {
+                            ready = true
+                            hasStarted = true
+                        }
                         Player.STATE_BUFFERING ->
                             if (ready && player.playWhenReady) {
                                 ready = false
@@ -201,6 +206,7 @@ class ExoOutput(context: Context) : VideoOutput {
 
     override fun load(url: String, startMs: Long, hls: Boolean, bufferGoalMs: Long) {
         ready = false
+        hasStarted = false
         buffer.goalMs = bufferGoalMs
         val item =
             MediaItem.Builder()

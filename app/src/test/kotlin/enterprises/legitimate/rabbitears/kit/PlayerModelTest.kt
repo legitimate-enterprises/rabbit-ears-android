@@ -6,9 +6,11 @@ import enterprises.legitimate.rabbitears.api.models.ThroughputTelemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +25,7 @@ class PlayerModelTest {
         override var positionMs = 0L
         override var isPaused = true
         override var isBuffering = false
+        override var hasStarted = true
         var sample =
             ThroughputTelemetry(5_000_000, 12_000, 1, rungHeight = 720, rungBitrate = 4_000_000)
         override var onFailure: ((String) -> Unit)? = null
@@ -336,6 +339,88 @@ class PlayerModelTest {
             output.loads.last(),
         )
         assertFalse(model.adjusting)
+    }
+
+    private fun events() = server.called("POST /playback/sessions/7/events").map { it.body }
+
+    private suspend fun untilEvents(count: Int) =
+        withTimeout(5_000) { while (events().size < count) delay(10) }
+
+    @Test
+    fun aLoadThatNeverStartsIsAFailureAtTheNextEntry() = runBlocking {
+        output.hasStarted = false
+        val cut =
+            PlayerModel(server.api(), "1", "101", output, capabilities, scope, startWindowMs = 50)
+        server.on("POST /playback/sessions", 201, stream())
+        server.on("PUT /playback/sessions/7/position", 204)
+        server.on(
+            "POST /playback/sessions/7/events",
+            body = update("restart", stream(verdict = "remux", kind = "hls")),
+        )
+        cut.start(startMs = 0)
+        untilEvents(1)
+        assertTrue(events().single().contains(""""kind":"client_failure""""))
+        assertEquals(2, output.loads.size)
+    }
+
+    @Test
+    fun aLoadThatNeverStartsAndHasNoEntryLeftSaysSo() = runBlocking {
+        output.hasStarted = false
+        val cut =
+            PlayerModel(server.api(), "1", "101", output, capabilities, scope, startWindowMs = 50)
+        server.on("POST /playback/sessions", 201, stream())
+        server.on("PUT /playback/sessions/7/position", 204)
+        server.error("POST /playback/sessions/7/events", 409, "conflict")
+        cut.start(startMs = 0)
+        untilEvents(1)
+        withTimeout(5_000) { while (cut.error == null) delay(10) }
+        assertEquals("This title can’t play on this device.", cut.error)
+    }
+
+    @Test
+    fun aCopyOnTheDeviceThatNeverStartsSaysItCannotPlay() = runBlocking {
+        output.hasStarted = false
+        val copy = LocalCopy(java.io.File("movie.mkv"), emptyList(), 60_000, null)
+        val cut =
+            PlayerModel(
+                server.api(),
+                "1",
+                "101",
+                output,
+                capabilities,
+                scope,
+                local = copy,
+                preferLocal = true,
+                startWindowMs = 50,
+            )
+        cut.start(startMs = 0)
+        withTimeout(5_000) { while (cut.error == null) delay(10) }
+        assertEquals("This download can’t be played.", cut.error)
+    }
+
+    @Test
+    fun aLoadThatStartsInTheWindowReportsNothing() = runBlocking {
+        val cut =
+            PlayerModel(server.api(), "1", "101", output, capabilities, scope, startWindowMs = 50)
+        server.on("POST /playback/sessions", 201, stream())
+        cut.start(startMs = 0)
+        delay(300)
+        assertTrue(events().isEmpty())
+        assertNull(cut.error)
+    }
+
+    @Test
+    fun aClosedPlayerReportsNoStartFailure() = runBlocking {
+        output.hasStarted = false
+        val cut =
+            PlayerModel(server.api(), "1", "101", output, capabilities, scope, startWindowMs = 200)
+        server.on("POST /playback/sessions", 201, stream())
+        server.on("PUT /playback/sessions/7/position", 204)
+        server.on("DELETE /playback/sessions/7", 204)
+        cut.start(startMs = 0)
+        cut.stop()
+        delay(500)
+        assertTrue(events().isEmpty())
     }
 
     @Test

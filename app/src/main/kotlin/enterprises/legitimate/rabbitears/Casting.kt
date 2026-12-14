@@ -568,6 +568,9 @@ class CastableOutput(context: Context) : VideoOutput, CastListener {
     override val isBuffering: Boolean
         get() = cast?.buffering ?: local.isBuffering
 
+    override val hasStarted: Boolean
+        get() = local.hasStarted
+
     override fun telemetry() = local.telemetry()
 }
 
