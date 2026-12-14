@@ -1089,7 +1089,6 @@ private fun TvUpNext(player: MusicPlayer, modifier: Modifier) {
 private fun TvUpNextRow(player: MusicPlayer, index: Int, entry: AudioQueue.Entry) {
     var focused by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    val content = if (focused) Palette.ground else Palette.text
     Box {
         Row(
             Modifier.fillMaxWidth()
@@ -1107,27 +1106,28 @@ private fun TvUpNextRow(player: MusicPlayer, index: Int, entry: AudioQueue.Entry
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                "${index + 1}",
-                Modifier.width(28.dp),
-                color = if (focused) content else Palette.secondary,
-                fontSize = 15.sp,
-                textAlign = TextAlign.End,
-            )
-            Text(
-                entry.song.title,
-                Modifier.weight(1f),
-                color = content,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                Format.length(entry.song.durationMs),
-                color = if (focused) content else Palette.secondary,
-                fontSize = 15.sp,
-            )
+            LitContent(focused) {
+                Text(
+                    "${index + 1}",
+                    Modifier.width(28.dp),
+                    color = rowDetail(),
+                    fontSize = 15.sp,
+                    textAlign = TextAlign.End,
+                )
+                Text(
+                    entry.song.title,
+                    Modifier.weight(1f),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    Format.length(entry.song.durationMs),
+                    color = rowDetail(),
+                    fontSize = 15.sp,
+                )
+            }
         }
         DropdownMenu(menu, { menu = false }) {
             MenuAction("Remove from Up next") {

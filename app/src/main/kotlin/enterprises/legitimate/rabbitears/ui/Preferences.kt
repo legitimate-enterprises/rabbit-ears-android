@@ -20,13 +20,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -368,17 +366,10 @@ internal fun LinkRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        CompositionLocalProvider(
-            LocalContentColor provides if (lit) Palette.ground else LocalContentColor.current,
-        ) {
+        LitContent(lit) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                detail?.let {
-                    Text(
-                        it,
-                        color = if (lit) Palette.ground.copy(alpha = 0.7f) else Palette.secondary,
-                    )
-                }
+                detail?.let { Text(it, color = rowDetail()) }
                 callout?.let { Text(it, color = Palette.warn) }
             }
             trailing()
@@ -669,14 +660,10 @@ internal fun Toggle(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                color = if (lit) Palette.ground else Color.Unspecified,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            detail?.let {
-                Text(it, color = if (lit) Palette.ground.copy(alpha = 0.7f) else Palette.secondary)
+        LitContent(lit) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                detail?.let { Text(it, color = rowDetail()) }
             }
         }
         Switch(
