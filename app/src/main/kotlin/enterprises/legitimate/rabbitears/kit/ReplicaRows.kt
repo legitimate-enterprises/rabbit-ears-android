@@ -2,6 +2,7 @@ package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
+import enterprises.legitimate.rabbitears.api.models.AccountKind
 import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.Item
@@ -94,6 +95,10 @@ object ReplicaRows {
         )
     }
 
+    /** An account's `kind` column; null for a value this build does not know. */
+    fun accountKind(value: String): AccountKind? =
+        AccountKind.entries.firstOrNull { it.value == value }
+
     /** An item's `audience` column; null unmarked, or for a value this build does not know. */
     fun audience(value: Any?): Audience? = Audience.entries.firstOrNull { it.value == value }
 
@@ -139,15 +144,21 @@ object ReplicaRows {
         return "CASE $titles WHEN kind = 'channel' THEN COALESCE($marked, 'adults') END"
     }
 
-    /** An absent provider decodes as the spec's default, as the server's answer would. */
+    /**
+     * An absent status or provider decodes as the spec's default, as the server's answer would; a
+     * value this build does not know stays unknown.
+     */
     private fun metadata(row: Map<String, Any?>) =
         ItemMetadata(
             status =
-                ItemMetadata.Status.entries.firstOrNull { it.value == row["status"] }
-                    ?: ItemMetadata.Status.unmatched,
+                text(row["status"])?.let { s ->
+                    ItemMetadata.Status.entries.firstOrNull { it.value == s }
+                        ?: ItemMetadata.Status.unknown_default_open_api
+                } ?: ItemMetadata.Status.unmatched,
             provider =
                 text(row["provider"])?.let { p ->
                     ItemMetadata.Provider.entries.firstOrNull { it.value == p }
+                        ?: ItemMetadata.Provider.unknown_default_open_api
                 } ?: ItemMetadata.Provider.tmdb,
             providerId = row["provider_id"] as Long?,
             title = text(row["title"]),

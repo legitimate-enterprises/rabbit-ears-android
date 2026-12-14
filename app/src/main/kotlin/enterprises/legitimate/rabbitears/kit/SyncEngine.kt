@@ -167,7 +167,11 @@ class SyncEngine(
                 sync.getSyncChanges(held.schema.toInt(), held.version, held.cursor, limit = null)
             }
             ranges = page.ranges
-            if (page.mode == SyncChanges.Mode.unsupported || !supports(page.ranges, held.schema)) {
+            if (
+                page.mode == SyncChanges.Mode.unsupported ||
+                    page.mode == SyncChanges.Mode.unknown_default_open_api ||
+                    !supports(page.ranges, held.schema)
+            ) {
                 unsupported = true
                 return true
             }

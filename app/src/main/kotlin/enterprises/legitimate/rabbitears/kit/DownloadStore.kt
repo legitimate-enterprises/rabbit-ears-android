@@ -207,14 +207,20 @@ class DownloadStore(
 
     fun settings(profileId: String) = state.profiles[profileId] ?: ProfileDownloadSettings()
 
-    /** The quality [profileId] keeps a library's downloads at; unset, its kind's default. */
-    fun quality(profileId: String, libraryId: String, kind: DownloadTitle.Kind): DownloadQuality =
-        settings(profileId).qualities[libraryId]
+    /**
+     * The quality [profileId] keeps a library's downloads at; unset, its kind's default; null for a
+     * kind this app does not know, which is not downloaded.
+     */
+    fun quality(profileId: String, libraryId: String, kind: DownloadTitle.Kind): DownloadQuality? =
+        settings(profileId).qualities[libraryId]?.takeIf {
+            it != DownloadQuality.unknown_default_open_api
+        }
             ?: when (kind) {
                 DownloadTitle.Kind.movie -> DownloadQuality._1080p
                 DownloadTitle.Kind.song -> DownloadQuality.aac256
                 DownloadTitle.Kind.episode,
                 DownloadTitle.Kind.video -> DownloadQuality._720p
+                DownloadTitle.Kind.unknown_default_open_api -> null
             }
 
     fun setDevice(settings: DeviceDownloadSettings) = update { it.copy(device = settings) }
@@ -266,7 +272,9 @@ class DownloadStore(
     /** What of [resolved] a request keeps: a container leaves out what its policy removes. */
     fun kept(profileId: String, container: Boolean, resolved: List<DownloadTitle>) =
         resolved.filter {
-            it.available && !(container && it.watched && !keeps(profileId, it.libraryId, it.kind))
+            it.kind != DownloadTitle.Kind.unknown_default_open_api &&
+                it.available &&
+                !(container && it.watched && !keeps(profileId, it.libraryId, it.kind))
         }
 
     fun newBytes(titles: List<DownloadTitle>) =
@@ -302,7 +310,8 @@ class DownloadStore(
             val added =
                 keep
                     .filter { it.itemId !in s.titles }
-                    .associate { it.itemId to stored(profileId, it) }
+                    .mapNotNull { title -> stored(profileId, title)?.let { title.itemId to it } }
+                    .toMap()
             s.copy(
                 requests =
                     if (existing == null) s.requests + request
@@ -508,12 +517,14 @@ class DownloadStore(
                 }
         }
 
-    private fun stored(profileId: String, title: DownloadTitle) =
+    private fun stored(profileId: String, title: DownloadTitle): StoredTitle? =
         StoredTitle(
             title.itemId,
             title.kind,
             title.libraryId,
-            title.quality ?: quality(profileId, title.libraryId, title.kind),
+            title.quality?.takeIf { it != DownloadQuality.unknown_default_open_api }
+                ?: quality(profileId, title.libraryId, title.kind)
+                ?: return null,
             title.editionId,
             title.runtimeMs,
             title.sizeBytes ?: 0,

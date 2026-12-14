@@ -19,15 +19,24 @@ object HomeRows {
             HomeRowSetting.Kind.occasion -> "Occasions"
             HomeRowSetting.Kind.recently_added -> "Recently added"
             HomeRowSetting.Kind.new_videos -> "New from your channels"
+            HomeRowSetting.Kind.unknown_default_open_api -> ""
         }
 
-    /** Every kind of the profile's rows, in its order, as profile_home_row holds them. */
+    /**
+     * Every kind of the profile's rows, in its order, as profile_home_row holds them; a kind this
+     * build does not know is kept as unknown, so a save can be refused rather than drop it.
+     */
     fun read(db: SQLiteConnection, profileId: String): List<HomeRowSetting> =
         db.rows(
             "SELECT kind, enabled FROM profile_home_row WHERE account_id = ? ORDER BY position",
             ReplicaRows.id(profileId),
         ) {
-            HomeRowSetting(HomeRowSetting.Kind.valueOf(it.getText(0)), it.getLong(1) == 1L)
+            val raw = it.getText(0)
+            HomeRowSetting(
+                HomeRowSetting.Kind.entries.firstOrNull { kind -> kind.value == raw }
+                    ?: HomeRowSetting.Kind.unknown_default_open_api,
+                it.getLong(1) == 1L,
+            )
         }
 
     /**
@@ -84,6 +93,13 @@ class HomeRowsModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    /**
+     * Rows are written whole, so a list holding a row this app does not know could only lose it or
+     * send it as unknown; it is never written.
+     */
+    private val unsupported: Boolean
+        get() = rows.any { it.kind == HomeRowSetting.Kind.unknown_default_open_api }
+
     /** Before the replica's first snapshot, or for a server too old to give one, there are none. */
     suspend fun load() {
         rows =
@@ -96,15 +112,23 @@ class HomeRowsModel(
 
     /** Shows [next], as while a row is dragged; [save] keeps it. */
     fun arrange(next: List<HomeRowSetting>) {
+        if (refuse()) return
         rows = next
     }
 
     suspend fun toggle(kind: HomeRowSetting.Kind) {
+        if (refuse()) return
         rows = rows.map { if (it.kind == kind) it.copy(enabled = !it.enabled) else it }
         save()
     }
 
+    private fun refuse(): Boolean {
+        if (unsupported) error = UNSUPPORTED
+        return unsupported
+    }
+
     suspend fun save() {
+        if (refuse()) return
         error =
             try {
                 queue.setHomeRows(rows, profileId)
@@ -114,5 +138,10 @@ class HomeRowsModel(
             } catch (e: Exception) {
                 AppError.from(e, AppError.SignedOut).message
             }
+    }
+
+    companion object {
+        const val UNSUPPORTED =
+            "Your Home rows include one this app can't edit. Edit them in the web app."
     }
 }

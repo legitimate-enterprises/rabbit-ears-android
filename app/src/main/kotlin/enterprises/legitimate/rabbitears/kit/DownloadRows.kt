@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteStatement
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
 
@@ -39,13 +40,9 @@ internal object DownloadRows {
         val me = ReplicaRows.id(profile)
         fun seeds(from: String, order: String, id: String, edition: String? = null) =
             db.rows("$COLUMNS $from AND $OPEN ORDER BY $order", me, ReplicaRows.id(id)) {
-                    DownloadSeed(
-                        Uid.text(it.getBlob(0)),
-                        DownloadTitle.Kind.valueOf(it.getText(1)),
-                        Uid.text(it.getBlob(2)),
-                        edition,
-                    )
+                    seed(it, edition)
                 }
+                .filterNotNull()
                 .distinctBy { it.itemId }
         target.collectionId?.let { id ->
             db.rows("SELECT 1 FROM collection WHERE id = ?", ReplicaRows.id(id)) {}
@@ -71,13 +68,9 @@ internal object DownloadRows {
                     me,
                     ReplicaRows.id(id),
                 ) {
-                    DownloadSeed(
-                        Uid.text(it.getBlob(0)),
-                        DownloadTitle.Kind.valueOf(it.getText(1)),
-                        Uid.text(it.getBlob(2)),
-                        if (it.isNull(3)) null else Uid.text(it.getBlob(3)),
-                    )
+                    seed(it, if (it.isNull(3)) null else Uid.text(it.getBlob(3)))
                 }
+                .filterNotNull()
                 .distinctBy { it.itemId }
         }
         val id = target.itemId ?: throw notFound()
@@ -96,17 +89,13 @@ internal object DownloadRows {
             "song",
             "video" ->
                 db.rows(
-                    "$COLUMNS FROM item WHERE item.id = ?2 AND $OPEN",
-                    me,
-                    ReplicaRows.id(id),
-                ) {
-                    DownloadSeed(
-                        Uid.text(it.getBlob(0)),
-                        DownloadTitle.Kind.valueOf(it.getText(1)),
-                        Uid.text(it.getBlob(2)),
-                        target.editionId,
-                    )
-                }
+                        "$COLUMNS FROM item WHERE item.id = ?2 AND $OPEN",
+                        me,
+                        ReplicaRows.id(id),
+                    ) {
+                        seed(it, target.editionId)
+                    }
+                    .filterNotNull()
             "show" ->
                 seeds(
                     "FROM item se JOIN item ON item.parent_id = se.id AND item.kind = 'episode' " +
@@ -140,6 +129,15 @@ internal object DownloadRows {
                 )
             else -> throw notFound()
         }
+    }
+
+    /** Null for a kind this build does not know, which is not downloaded. */
+    private fun seed(row: SQLiteStatement, edition: String?): DownloadSeed? {
+        val kind =
+            DownloadTitle.Kind.entries.firstOrNull {
+                it.value == row.getText(1) && it != DownloadTitle.Kind.unknown_default_open_api
+            } ?: return null
+        return DownloadSeed(Uid.text(row.getBlob(0)), kind, Uid.text(row.getBlob(2)), edition)
     }
 
     private fun notFound() = ApiError(404, "not_found", "No longer available.")

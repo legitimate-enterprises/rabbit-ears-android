@@ -91,6 +91,7 @@ val PlaylistEntry.title: String
             PlaylistEntryKind.collection -> collection?.name
             PlaylistEntryKind.video -> video?.title
             PlaylistEntryKind.channel -> channel?.title
+            PlaylistEntryKind.unknown_default_open_api -> null
             else -> item?.let { Editions.titled(Catalog.title(it), editionName) }
         }.orEmpty()
 
@@ -109,6 +110,7 @@ fun PlaylistEntry.caption(catalog: Catalog): String =
                 .joinToString(" · ")
         PlaylistEntryKind.episode ->
             Subline.episodeOut(item?.metadata?.runtimeMinutes, show?.let(Catalog::title))
+        PlaylistEntryKind.unknown_default_open_api -> ""
         else -> item?.let { catalog.caption(catalog.item(it.id) ?: it) }.orEmpty()
     }
 
@@ -139,7 +141,7 @@ val Playlist.isSmart: Boolean
 
 /** Whether the profile may add, remove and reorder its entries; a smart one's follow its rules. */
 val Playlist.isEditable: Boolean
-    get() = access != PlaylistAccess.read && !isSmart
+    get() = (access == PlaylistAccess.owner || access == PlaylistAccess.write) && !isSmart
 
 /** Whether the profile gets Edit rules: the server takes rules from the owner alone. */
 val Playlist.editsRules: Boolean

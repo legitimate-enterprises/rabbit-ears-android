@@ -94,6 +94,7 @@ private fun matchLabel(m: SmartMatch) =
     when (m) {
         SmartMatch.all -> "all"
         SmartMatch.any -> "any"
+        SmartMatch.unknown_default_open_api -> ""
     }
 
 /**
@@ -154,15 +155,17 @@ fun SmartRulesDialog(
                 val kind = draft.kind
                 if (!kindLocked)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlaylistKind.entries.forEach {
-                            Chip(kindLabel(it), it == kind) { if (enabled) draft.choose(it) }
-                        }
+                        PlaylistKind.entries
+                            .filter { it != PlaylistKind.unknown_default_open_api }
+                            .forEach {
+                                Chip(kindLabel(it), it == kind) { if (enabled) draft.choose(it) }
+                            }
                     }
                 val many = draft.groups.size > 1
                 MenuField(
                     if (many) "Match … of these groups" else "Match … of these conditions",
                     matchLabel(draft.match),
-                    SmartMatch.entries,
+                    SmartMatch.entries.filter { it != SmartMatch.unknown_default_open_api },
                     ::matchLabel,
                     enabled = enabled,
                 ) {
@@ -179,7 +182,9 @@ fun SmartRulesDialog(
                             MenuField(
                                 "Match … of",
                                 matchLabel(group.match),
-                                SmartMatch.entries,
+                                SmartMatch.entries.filter {
+                                    it != SmartMatch.unknown_default_open_api
+                                },
                                 ::matchLabel,
                                 enabled = enabled,
                             ) {

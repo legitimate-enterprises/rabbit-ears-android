@@ -1,9 +1,11 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import enterprises.legitimate.rabbitears.api.models.StationOrder
+import enterprises.legitimate.rabbitears.api.models.StationTiming
 import enterprises.legitimate.rabbitears.api.models.StationVisibility
 import enterprises.legitimate.rabbitears.api.models.SyncTouched
 
@@ -24,8 +26,13 @@ suspend fun ActionQueue.createStation(
     profileId: String,
 ) {
     val sent = input.copy(id = id, ownPlaylistId = ownPlaylist, playlistId = null)
-    val kind = sent.kind ?: throw AppError("A station needs a kind.")
-    val timing = sent.timing ?: Stations.timing(kind)
+    val kind =
+        sent.kind?.takeIf { it != PlaylistKind.unknown_default_open_api }
+            ?: throw AppError("A station needs a kind.")
+    val timing =
+        sent.timing?.takeIf { it != StationTiming.unknown_default_open_api }
+            ?: Stations.timing(kind)
+            ?: throw AppError("A station needs a timing.")
     val (days, times) = schedule(sent)
     act(
         "createStation",

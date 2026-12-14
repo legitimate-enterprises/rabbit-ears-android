@@ -281,9 +281,13 @@ class MusicPlayer(
         try {
             val update = api.call { playback.reportPlaybackEvent(session, event) }
             if (stream?.sessionId != session) return
-            if (update.action == PlaybackUpdate.Action.restart || api.endpoint.streamMoved)
+            if (update.action == PlaybackUpdate.Action.restart || api.endpoint.streamMoved) {
+                if (unplayable(update.stream)) {
+                    finish()
+                    return cannotPlay(song, queue, picked)
+                }
                 load(update.stream, song)
-            else stream = update.stream
+            } else stream = update.stream
         } catch (_: Exception) {
             if (stream?.sessionId != session) return
             finish()
@@ -324,7 +328,7 @@ class MusicPlayer(
             return
         }
         val song = tuner.onAir.now?.song
-        if (started == null || song == null) return finish()
+        if (started == null || song == null || unplayable(started)) return finish()
         endSession()
         load(started, song)
     }
@@ -379,6 +383,7 @@ class MusicPlayer(
             return
         }
         started ?: return cannotPlay(song, candidate, picked)
+        if (unplayable(started)) return cannotPlay(song, candidate, picked)
         endSession()
         resumeAtMs = 0
         queue = candidate
@@ -472,6 +477,13 @@ class MusicPlayer(
         val position = output.positionMs
         stream = null
         end(session, position)
+    }
+
+    /** Ends a session whose stream this app cannot play; true when it did. */
+    private suspend fun unplayable(started: PlaybackStream): Boolean {
+        if (started.playable) return false
+        end(started.sessionId, 0)
+        return true
     }
 
     private suspend fun end(session: String, position: Long) {

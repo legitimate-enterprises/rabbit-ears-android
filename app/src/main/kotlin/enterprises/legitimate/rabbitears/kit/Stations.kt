@@ -88,20 +88,23 @@ object Stations {
                             "Back $day at ${time(it.startsAt, zone, locale)}"
                         },
                     )
+                StationStatus.unknown_default_open_api -> return emptyList()
             }
         return lines.ifEmpty { listOf("Nothing scheduled") }
     }
 
     /** Home's On now tile names a station with its kind: `Movies: Marvel`. */
-    fun onNowName(station: Station): String =
-        "${
+    fun onNowName(station: Station): String {
+        val kind =
             when (station.kind) {
                 PlaylistKind.movies -> "Movies"
                 PlaylistKind.tv -> "TV"
                 PlaylistKind.music -> "Music"
                 PlaylistKind.youtube -> "YouTube"
+                PlaylistKind.unknown_default_open_api -> return station.name
             }
-        }: ${station.name}"
+        return "$kind: ${station.name}"
+    }
 
     /** What a screen reader says of that tile, which tunes in: `Watch Movies: Marvel`. */
     fun onNowLabel(station: Station): String =
@@ -118,14 +121,15 @@ object Stations {
 
     /**
      * A new station's timing: the hour for movies, the half hour for tv, back to back for music and
-     * youtube.
+     * youtube; none for a kind this app does not know.
      */
-    fun timing(kind: PlaylistKind): StationTiming =
+    fun timing(kind: PlaylistKind): StationTiming? =
         when (kind) {
             PlaylistKind.movies -> StationTiming.hour
             PlaylistKind.tv -> StationTiming.half_hour
             PlaylistKind.music,
             PlaylistKind.youtube -> StationTiming.continuous
+            PlaylistKind.unknown_default_open_api -> null
         }
 
     fun timingName(timing: StationTiming): String =
@@ -133,6 +137,7 @@ object Stations {
             StationTiming.continuous -> "Back to back"
             StationTiming.half_hour -> "On the hour or half hour"
             StationTiming.hour -> "On the hour"
+            StationTiming.unknown_default_open_api -> ""
         }
 
     /** Asked once the owner saves a station or changes what it plays. */
@@ -366,18 +371,22 @@ class StationForm(
         get() =
             StationInput(
                 name.trim(),
-                order = order,
+                order = order.takeUnless { it == StationOrder.unknown_default_open_api },
                 visibility =
                     when (visibility) {
                         StationVisibility.private -> StationInput.Visibility.`private`
                         StationVisibility.household -> StationInput.Visibility.household
                         // The server answers 403 to a visibility on a server station.
-                        StationVisibility.server -> null
+                        StationVisibility.server,
+                        StationVisibility.unknown_default_open_api -> null
                     },
-                timing = timing,
+                timing = timing?.takeUnless { it == StationTiming.unknown_default_open_api },
                 days = if (continuous) emptySet() else days,
                 times = if (continuous) emptyList() else times,
-                kind = kind.takeIf { station == null },
+                kind =
+                    kind.takeIf {
+                        station == null && kind != PlaylistKind.unknown_default_open_api
+                    },
             )
 
     fun addRange() {

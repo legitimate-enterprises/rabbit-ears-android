@@ -15,6 +15,8 @@ private fun starTable(kind: FavoriteKind?): Pair<String, String> =
     when (kind) {
         FavoriteKind.playlist -> "favorite_playlist" to "playlist_id"
         FavoriteKind.collection -> "favorite_collection" to "collection_id"
+        FavoriteKind.unknown_default_open_api ->
+            throw ActionQueue.Failure.Unsendable("a favorite of a kind this app does not know")
         else -> "favorite" to "item_id"
     }
 

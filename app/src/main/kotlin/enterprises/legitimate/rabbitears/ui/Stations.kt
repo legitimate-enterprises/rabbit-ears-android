@@ -270,6 +270,7 @@ private fun kindName(kind: PlaylistKind) =
         PlaylistKind.tv -> "TV station"
         PlaylistKind.music -> "Music station"
         PlaylistKind.youtube -> "YouTube station"
+        PlaylistKind.unknown_default_open_api -> "Station"
     }
 
 fun kindLabel(kind: PlaylistKind) =
@@ -278,6 +279,7 @@ fun kindLabel(kind: PlaylistKind) =
         PlaylistKind.tv -> "TV"
         PlaylistKind.music -> "Music"
         PlaylistKind.youtube -> "YouTube"
+        PlaylistKind.unknown_default_open_api -> ""
     }
 
 private fun visibilityName(v: StationVisibility) =
@@ -285,12 +287,14 @@ private fun visibilityName(v: StationVisibility) =
         StationVisibility.private -> "Private"
         StationVisibility.household -> "Household"
         StationVisibility.server -> "Server"
+        StationVisibility.unknown_default_open_api -> ""
     }
 
 private fun orderName(o: StationOrder) =
     when (o) {
         StationOrder.playlist -> "In order"
         StationOrder.random -> "Shuffled"
+        StationOrder.unknown_default_open_api -> ""
     }
 
 private fun time(at: OffsetDateTime, zone: ZoneId) = Stations.time(at, zone, Locale.getDefault())
@@ -681,7 +685,7 @@ fun StationEditor(stationId: String?) {
                 MenuField(
                     "Type",
                     kindLabel(form.kind),
-                    PlaylistKind.entries,
+                    PlaylistKind.entries.filter { it != PlaylistKind.unknown_default_open_api },
                     ::kindLabel,
                     error = errors["kind"],
                     enabled = station == null,
@@ -695,8 +699,8 @@ fun StationEditor(stationId: String?) {
                 )
                 MenuField(
                     "Timing",
-                    Stations.timingName(form.timing),
-                    StationTiming.entries,
+                    form.timing?.let(Stations::timingName).orEmpty(),
+                    StationTiming.entries.filter { it != StationTiming.unknown_default_open_api },
                     Stations::timingName,
                     error = errors["timing"],
                 ) {
@@ -711,7 +715,7 @@ fun StationEditor(stationId: String?) {
                     MenuField(
                         "Order",
                         orderName(form.order),
-                        StationOrder.entries,
+                        StationOrder.entries.filter { it != StationOrder.unknown_default_open_api },
                         ::orderName,
                         Modifier.weight(1f),
                         errors["order"],
@@ -775,20 +779,22 @@ fun StationEditor(stationId: String?) {
                         )
                         if (!form.continuous) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Weekday.entries.forEach { day ->
-                                    Chip(
-                                        java.time.DayOfWeek.valueOf(day.name.uppercase())
-                                            .getDisplayName(
-                                                TextStyle.SHORT,
-                                                LocalLocale.current.platformLocale,
-                                            ),
-                                        day in form.days,
-                                    ) {
-                                        form.days =
-                                            if (day in form.days) form.days - day
-                                            else form.days + day
+                                Weekday.entries
+                                    .filter { it != Weekday.unknown_default_open_api }
+                                    .forEach { day ->
+                                        Chip(
+                                            java.time.DayOfWeek.valueOf(day.name.uppercase())
+                                                .getDisplayName(
+                                                    TextStyle.SHORT,
+                                                    LocalLocale.current.platformLocale,
+                                                ),
+                                            day in form.days,
+                                        ) {
+                                            form.days =
+                                                if (day in form.days) form.days - day
+                                                else form.days + day
+                                        }
                                     }
-                                }
                             }
                             form.times.forEachIndexed { i, range ->
                                 Row(

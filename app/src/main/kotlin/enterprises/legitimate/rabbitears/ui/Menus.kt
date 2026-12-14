@@ -47,7 +47,7 @@ fun itemMenu(
             show?.let { GoTo(MenuId.GoToShow, it.id) },
             season?.let { GoTo(MenuId.GoToSeason, it.id) },
         )
-    val subject = Subject.of(shown.kind)
+    val subject = checkNotNull(Subject.of(shown.kind)) { "A page of an unknown kind has no menu." }
     val progress = inProgress ?: c.isInProgress(shown.id)
     return MenuSpec(
         subject,

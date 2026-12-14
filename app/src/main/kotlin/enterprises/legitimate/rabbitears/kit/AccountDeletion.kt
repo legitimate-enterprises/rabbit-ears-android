@@ -4,9 +4,13 @@ import enterprises.legitimate.rabbitears.api.models.AccountDeletion
 import enterprises.legitimate.rabbitears.api.models.AccountDeletion.Outcome
 import enterprises.legitimate.rabbitears.api.models.PasswordConfirmation
 
-/** The server's only admin keeps their account until another is made an admin. */
+/**
+ * The server's only admin keeps their account until another is made an admin; an outcome this app
+ * does not know is not offered.
+ */
 val AccountDeletion.allowed: Boolean
-    get() = outcome != Outcome.refused
+    get() =
+        outcome == Outcome.account || outcome == Outcome.transfer || outcome == Outcome.household
 
 /** What the confirmation says deleting the account takes with it. */
 val AccountDeletion.summary: String
@@ -14,6 +18,8 @@ val AccountDeletion.summary: String
         if (outcome == Outcome.refused)
             return "You are the server’s only admin, so your account stays until you make another " +
                 "account an admin in the admin console."
+        if (outcome == Outcome.unknown_default_open_api)
+            return "This account can’t be deleted from this app. Delete it in the web app."
         val what =
             "This deletes your account for good, with your watch history, your playlists and the " +
                 "stations that play them, and your stations, and signs out every device signed in " +
@@ -28,7 +34,9 @@ val AccountDeletion.summary: String
                     else ", with ${joined(kidNames)} and everything of theirs"
                 "$what You are the household’s only adult, so the household goes too$kids."
             }
-            else -> "$what The household stays as it is."
+            Outcome.account -> "$what The household stays as it is."
+            Outcome.refused,
+            Outcome.unknown_default_open_api -> ""
         }
     }
 

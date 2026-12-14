@@ -135,7 +135,7 @@ private fun TitleHold(
     val scope = rememberCoroutineScope()
     val c = nav.catalog.catalog
     val item = c.item(held.id) ?: held.item
-    val subject = Subject.of(item.kind)
+    val subject = Subject.of(item.kind) ?: return
     val start = c.start(item)
     val spec = itemMenu(item, extras = held.local?.let { local -> { dismiss -> local(dismiss) } })
     SubjectMenu(shown, close, spec) { dismiss ->

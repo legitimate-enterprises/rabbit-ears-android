@@ -130,7 +130,7 @@ enum class FooterRow(val title: String) {
 /** A profile that never chose has Autoplay on and each skip at the server's default, 10. */
 internal fun playbackSummary(autoplay: Boolean?, forward: SkipSeconds?, back: SkipSeconds?) =
     "Autoplay ${if (autoplay != false) "on" else "off"} · " +
-        "${(forward ?: SkipSeconds._10).value} s ahead, ${(back ?: SkipSeconds._10).value} s back"
+        "${Format.skip(forward)} s ahead, ${Format.skip(back)} s back"
 
 /** [homeRows] counts the rows shown. */
 internal fun browsingSummary(hidden: Boolean, homeRows: Int) =
@@ -209,7 +209,10 @@ private fun Sections() {
                             s.title,
                             browsingSummary(
                                 profile.hideKidsContent == true,
-                                rows.rows.count { it.enabled },
+                                rows.rows.count {
+                                    it.enabled &&
+                                        it.kind != HomeRowSetting.Kind.unknown_default_open_api
+                                },
                             ),
                         ) {
                             open(s)
@@ -598,7 +601,8 @@ private fun HomeRowsPreferences() {
     Heading("Home rows")
     model.error?.let { Text(it, color = Palette.accent) }
     Column {
-        model.rows.forEachIndexed { index, row ->
+        model.rows.forEachIndexed rows@{ index, row ->
+            if (row.kind == HomeRowSetting.Kind.unknown_default_open_api) return@rows
             // On a television, the focus on a Move button stays with its row as the row moves.
             key(if (tv) row.kind else index) {
                 val name = HomeRows.name(row.kind)
@@ -689,9 +693,9 @@ internal fun Toggle(
 private fun SkipPicker(title: String, chosen: SkipSeconds?, onPick: (SkipSeconds) -> Unit) {
     Text(title, style = MaterialTheme.typography.titleMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SkipSeconds.entries.forEach {
-            Chip("${it.value} s", it == (chosen ?: SkipSeconds._10)) { onPick(it) }
-        }
+        SkipSeconds.entries
+            .filter { it != SkipSeconds.unknown_default_open_api }
+            .forEach { Chip("${it.value} s", it.value == Format.skip(chosen)) { onPick(it) } }
     }
 }
 

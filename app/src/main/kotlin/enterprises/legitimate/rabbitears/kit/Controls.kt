@@ -48,12 +48,14 @@ enum class Subject(val favoriteKind: FavoriteKind?) {
         private val MUSIC = setOf(Song, Artist, Album, MusicPlaylist)
         private val AUDIENCE = setOf(Movie, Show, Season, Episode, Video, Channel)
 
-        fun of(kind: ItemKind) =
+        /** Null for a kind this app does not know, which has no page controls. */
+        fun of(kind: ItemKind): Subject? =
             when (kind) {
                 ItemKind.movie -> Movie
                 ItemKind.show -> Show
                 ItemKind.season -> Season
                 ItemKind.episode -> Episode
+                ItemKind.unknown_default_open_api -> null
             }
 
         fun ofPlaylist(kind: PlaylistKind) =
@@ -114,9 +116,9 @@ fun forOptions(subject: Subject, mark: Audience?): List<ForOption> {
     val channel = channelOf(subject)
     val current = mark ?: Audience.adults.takeIf { channel }
     val marks =
-        Audience.entries.map {
-            ForOption(it.value.replaceFirstChar(Char::uppercase), it, it == current)
-        }
+        Audience.entries
+            .filter { it != Audience.unknown_default_open_api }
+            .map { ForOption(it.value.replaceFirstChar(Char::uppercase), it, it == current) }
     return if (channel) marks else marks + ForOption("By rating", null, mark == null)
 }
 

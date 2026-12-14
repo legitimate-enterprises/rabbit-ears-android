@@ -98,6 +98,7 @@ private fun label(quality: DownloadQuality) =
     when (quality) {
         DownloadQuality.original -> "Original"
         DownloadQuality.aac256 -> "AAC 256"
+        DownloadQuality.unknown_default_open_api -> ""
         else -> quality.value
     }
 
@@ -313,6 +314,7 @@ private val LibraryKind.titleKind
             LibraryKind.tv -> DownloadTitle.Kind.episode
             LibraryKind.music -> DownloadTitle.Kind.song
             LibraryKind.youtube -> DownloadTitle.Kind.video
+            LibraryKind.unknown_default_open_api -> null
         }
 
 /** Keep watched for each library but music, which always keeps, and each library's quality. */
@@ -322,7 +324,7 @@ private fun ByLibrary(profileId: String) {
     val store = nav.downloads?.store ?: return
     val libraries by
         produceState(emptyList<LibraryEntry>(), nav.app.live.library) {
-            value = nav.catalog.libraries()
+            value = nav.catalog.libraries().filter { it.kind.titleKind != null }
         }
     if (libraries.isEmpty()) return
     val settings = store.settings(profileId)
@@ -330,7 +332,7 @@ private fun ByLibrary(profileId: String) {
     if (watchable.isNotEmpty()) {
         Text("Keep watched", style = MaterialTheme.typography.titleMedium)
         watchable.forEach { library ->
-            val keeps = store.keeps(profileId, library.id, library.kind.titleKind)
+            val keeps = store.keeps(profileId, library.id, library.kind.titleKind ?: return@forEach)
             Toggle(
                 library.name,
                 if (keeps) "Kept once watched." else "Removed once watched.",
@@ -346,7 +348,7 @@ private fun ByLibrary(profileId: String) {
     }
     Text("Quality", style = MaterialTheme.typography.titleMedium)
     libraries.forEach { library ->
-        val chosen = store.quality(profileId, library.id, library.kind.titleKind)
+        val chosen = store.quality(profileId, library.id, library.kind.titleKind ?: return@forEach)
         Text(library.name, color = Palette.secondary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (if (library.kind == LibraryKind.music) MUSIC_QUALITIES else VIDEO_QUALITIES).forEach {

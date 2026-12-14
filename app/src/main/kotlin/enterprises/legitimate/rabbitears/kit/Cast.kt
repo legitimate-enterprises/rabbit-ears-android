@@ -74,17 +74,25 @@ object Cast {
             "aiff" to "audio/aiff",
         )
 
-    /** A message from the receiver; null for one this app does not know or cannot read. */
+    /**
+     * A message from the receiver; null for one this app does not know or cannot read. A snapshot
+     * with a value this app lacks is sent back to the server as the session's, so it is unread.
+     */
     fun parse(text: String): ReceiverMessage? = runCatching {
         val message = json.parseToJsonElement(text).jsonObject
         when (message["type"]?.jsonPrimitive?.content) {
             "capabilities" ->
-                ReceiverMessage.Capabilities(
-                    json.decodeFromJsonElement(
+                json
+                    .decodeFromJsonElement(
                         CapabilitySnapshot.serializer(),
                         message.getValue("snapshot"),
-                    ),
-                )
+                    )
+                    .takeUnless {
+                        OpenEnums.carries(
+                            json.encodeToJsonElement(CapabilitySnapshot.serializer(), it),
+                        )
+                    }
+                    ?.let(ReceiverMessage::Capabilities)
             "stream" ->
                 ReceiverMessage.Stream(
                     json.decodeFromJsonElement(

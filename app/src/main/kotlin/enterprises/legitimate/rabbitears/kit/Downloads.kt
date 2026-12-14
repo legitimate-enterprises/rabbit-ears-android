@@ -265,9 +265,10 @@ class Downloads(
                                 claimed = made
                                 store.claimed(id, made)
                             }
+                    // A status this app does not know keeps waiting, as queued does.
                     while (
-                        download.status == Download.Status.queued ||
-                            download.status == Download.Status.converting
+                        download.status != Download.Status.ready &&
+                            download.status != Download.Status.failed
                     ) {
                         delay(pollMs)
                         download = api.call { downloads.getDownload(profileId, download.id) }
@@ -405,12 +406,10 @@ class Downloads(
             val input =
                 DownloadResolveInput(
                     snapshot(api),
-                    chunk.map {
-                        DownloadResolveTitle(
-                            it.itemId,
-                            store.quality(profileId, it.libraryId, it.kind),
-                            it.editionId,
-                        )
+                    chunk.mapNotNull {
+                        store.quality(profileId, it.libraryId, it.kind)?.let { quality ->
+                            DownloadResolveTitle(it.itemId, quality, it.editionId)
+                        }
                     },
                 )
             api.call { downloads.resolveDownloads(profileId, input) }.titles

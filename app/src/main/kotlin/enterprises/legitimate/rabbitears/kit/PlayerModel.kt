@@ -366,6 +366,7 @@ class PlayerModel(
             runCatching { api.call { playback.endPlayback(started.sessionId, startMs) } }
             return
         }
+        if (unplayable(started)) return
         load(started, play)
         // The receiver reports for itself, and this device's own changes are not its.
         if (receiver != null) return
@@ -570,9 +571,9 @@ class PlayerModel(
             // An answer that lands after close, or after its session was left, must not bring
             // the player back.
             if (stopped || stream?.sessionId != session) return
-            if (update.action == PlaybackUpdate.Action.restart || api.endpoint.streamMoved)
-                load(update.stream, play = !output.isPaused)
-            else stream = update.stream
+            if (update.action == PlaybackUpdate.Action.restart || api.endpoint.streamMoved) {
+                if (!unplayable(update.stream)) load(update.stream, play = !output.isPaused)
+            } else stream = update.stream
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -760,6 +761,14 @@ class PlayerModel(
         if (ended && finished) offline?.finished(itemId)
     }
 
+    /** Ends a session whose stream this app cannot play, and says so; true when it did. */
+    private suspend fun unplayable(started: PlaybackStream): Boolean {
+        if (started.playable) return false
+        runCatching { api.call { playback.endPlayback(started.sessionId, started.positionMs) } }
+        error = "This title can't play on this device."
+        return true
+    }
+
     private fun fail(e: Exception) {
         error =
             if (ApiError.from(e)?.status == 409) "This title can't play on this device."
@@ -771,6 +780,10 @@ class PlayerModel(
         private val NO_CHAPTERS = Chapters(emptyList())
     }
 }
+
+/** Whether this app can open the stream; one of a kind it does not know is refused whole. */
+val PlaybackStream.playable: Boolean
+    get() = streamKind != PlaybackStream.StreamKind.unknown_default_open_api
 
 /** The episode after [id] in its show's viewing order; null for a movie or the last episode. */
 fun Catalog.nextEpisode(id: String): Item? {

@@ -3,7 +3,6 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import enterprises.legitimate.rabbitears.api.models.AccountKind
 import enterprises.legitimate.rabbitears.api.models.FriendRequestInput
 import enterprises.legitimate.rabbitears.api.models.IncomingFriendRequest
 import enterprises.legitimate.rabbitears.api.models.IncomingProfileOffer
@@ -175,69 +174,77 @@ class FriendsModel(
                         )
                     },
                     db.rows(
-                        "SELECT o.id, o.profile_id, p.name, p.kind, o.household_id, " +
-                            "COALESCE(h.name, ''), o.from_id, f.name, f.color, o.created_at, " +
-                            "o.expires_at FROM profile_offer_in o " +
-                            "JOIN account_card p ON p.id = o.profile_id AND p.revoked_at IS NULL " +
-                            "AND NOT COALESCE(p.pending, 0) " +
-                            "JOIN account_card f ON f.id = o.from_id " +
-                            "JOIN account_visible vp ON vp.profile_id = ?1 AND vp.account_id = p.id " +
-                            "JOIN account_visible vf ON vf.profile_id = ?1 AND vf.account_id = f.id " +
-                            "LEFT JOIN household h ON h.id = o.household_id AND h.id IN " +
-                            "(SELECT household_id FROM membership WHERE account_id = ?1 " +
-                            "UNION SELECT c.household_id FROM account_visible hv " +
-                            "JOIN account_card c ON c.id = hv.account_id WHERE hv.profile_id = ?1 " +
-                            "UNION SELECT m.household_id FROM account_visible hv " +
-                            "JOIN account_card c ON c.id = hv.account_id " +
-                            "JOIN membership m ON m.account_id = c.id WHERE hv.profile_id = ?1) " +
-                            "WHERE o.to_id = ?1 AND o.expires_at > ?2 " +
-                            "AND NOT EXISTS (SELECT 1 FROM profile_offer_decline d " +
-                            "WHERE d.account_id = ?1 AND d.offer_id = o.id) " +
-                            "ORDER BY o.created_at DESC, o.id DESC",
-                        me,
-                        now,
-                    ) {
-                        val from = it.getBlob(6)
-                        IncomingProfileOffer(
-                            Uid.text(it.getBlob(0)),
-                            Uid.text(it.getBlob(1)),
-                            it.getText(2),
-                            AccountKind.valueOf(it.getText(3)),
-                            Uid.text(it.getBlob(4)),
-                            it.getText(5),
-                            Uid.text(from),
-                            it.getText(7),
-                            ProfileColors.shown(from, if (it.isNull(8)) null else it.getText(8)),
-                            ReplicaRows.instant(it.getLong(9)),
-                            ReplicaRows.instant(it.getLong(10)),
-                        )
-                    },
-                    if (!manages) emptyList()
-                    else
-                        db.rows(
-                            "SELECT o.id, o.profile_id, p.name, p.kind, o.from_id, " +
-                                "COALESCE(f.name, ''), o.email, o.created_at, o.expires_at " +
-                                "FROM profile_offer o JOIN account p ON p.id = o.profile_id " +
-                                "AND (p.id = ?1 OR p.id IN " +
-                                "(SELECT account_id FROM account_visible WHERE profile_id = ?1)) " +
-                                "LEFT JOIN account f ON f.id = o.from_id AND (f.id = ?1 OR f.id IN " +
-                                "(SELECT account_id FROM account_visible WHERE profile_id = ?1)) " +
-                                "WHERE o.expires_at > ?2 ORDER BY o.created_at DESC, o.id DESC",
+                            "SELECT o.id, o.profile_id, p.name, p.kind, o.household_id, " +
+                                "COALESCE(h.name, ''), o.from_id, f.name, f.color, o.created_at, " +
+                                "o.expires_at FROM profile_offer_in o " +
+                                "JOIN account_card p ON p.id = o.profile_id AND p.revoked_at IS NULL " +
+                                "AND NOT COALESCE(p.pending, 0) " +
+                                "JOIN account_card f ON f.id = o.from_id " +
+                                "JOIN account_visible vp ON vp.profile_id = ?1 AND vp.account_id = p.id " +
+                                "JOIN account_visible vf ON vf.profile_id = ?1 AND vf.account_id = f.id " +
+                                "LEFT JOIN household h ON h.id = o.household_id AND h.id IN " +
+                                "(SELECT household_id FROM membership WHERE account_id = ?1 " +
+                                "UNION SELECT c.household_id FROM account_visible hv " +
+                                "JOIN account_card c ON c.id = hv.account_id WHERE hv.profile_id = ?1 " +
+                                "UNION SELECT m.household_id FROM account_visible hv " +
+                                "JOIN account_card c ON c.id = hv.account_id " +
+                                "JOIN membership m ON m.account_id = c.id WHERE hv.profile_id = ?1) " +
+                                "WHERE o.to_id = ?1 AND o.expires_at > ?2 " +
+                                "AND NOT EXISTS (SELECT 1 FROM profile_offer_decline d " +
+                                "WHERE d.account_id = ?1 AND d.offer_id = o.id) " +
+                                "ORDER BY o.created_at DESC, o.id DESC",
                             me,
                             now,
                         ) {
-                            OutgoingProfileOffer(
+                            val from = it.getBlob(6)
+                            val kind = ReplicaRows.accountKind(it.getText(3)) ?: return@rows null
+                            IncomingProfileOffer(
                                 Uid.text(it.getBlob(0)),
                                 Uid.text(it.getBlob(1)),
                                 it.getText(2),
-                                AccountKind.valueOf(it.getText(3)),
+                                kind,
                                 Uid.text(it.getBlob(4)),
                                 it.getText(5),
-                                it.getText(6),
-                                ReplicaRows.instant(it.getLong(7)),
-                                ReplicaRows.instant(it.getLong(8)),
+                                Uid.text(from),
+                                it.getText(7),
+                                ProfileColors.shown(
+                                    from,
+                                    if (it.isNull(8)) null else it.getText(8),
+                                ),
+                                ReplicaRows.instant(it.getLong(9)),
+                                ReplicaRows.instant(it.getLong(10)),
                             )
-                        },
+                        }
+                        .filterNotNull(),
+                    if (!manages) emptyList()
+                    else
+                        db.rows(
+                                "SELECT o.id, o.profile_id, p.name, p.kind, o.from_id, " +
+                                    "COALESCE(f.name, ''), o.email, o.created_at, o.expires_at " +
+                                    "FROM profile_offer o JOIN account p ON p.id = o.profile_id " +
+                                    "AND (p.id = ?1 OR p.id IN " +
+                                    "(SELECT account_id FROM account_visible WHERE profile_id = ?1)) " +
+                                    "LEFT JOIN account f ON f.id = o.from_id AND (f.id = ?1 OR f.id IN " +
+                                    "(SELECT account_id FROM account_visible WHERE profile_id = ?1)) " +
+                                    "WHERE o.expires_at > ?2 ORDER BY o.created_at DESC, o.id DESC",
+                                me,
+                                now,
+                            ) {
+                                val kind =
+                                    ReplicaRows.accountKind(it.getText(3)) ?: return@rows null
+                                OutgoingProfileOffer(
+                                    Uid.text(it.getBlob(0)),
+                                    Uid.text(it.getBlob(1)),
+                                    it.getText(2),
+                                    kind,
+                                    Uid.text(it.getBlob(4)),
+                                    it.getText(5),
+                                    it.getText(6),
+                                    ReplicaRows.instant(it.getLong(7)),
+                                    ReplicaRows.instant(it.getLong(8)),
+                                )
+                            }
+                            .filterNotNull(),
                     if (!manages) emptyList()
                     else
                         db.rows(

@@ -107,6 +107,7 @@ object SmartCatalog {
             PlaylistKind.tv -> TV
             PlaylistKind.music -> MUSIC
             PlaylistKind.youtube -> YOUTUBE
+            PlaylistKind.unknown_default_open_api -> emptyList()
         }
 
     fun type(field: SmartField): SmartType =
@@ -133,27 +134,29 @@ object SmartCatalog {
 
     /** The operators [field] takes, its type's first being the one a new field starts with. */
     fun operators(field: SmartField): List<SmartOperator> =
-        when (type(field)) {
-            SmartType.Text ->
-                listOf(
-                    SmartOperator.`is`,
-                    SmartOperator.isNot,
-                    SmartOperator.contains,
-                    SmartOperator.notContains,
-                    SmartOperator.startsWith,
-                    SmartOperator.endsWith,
-                )
-            SmartType.Number ->
-                listOf(
-                    SmartOperator.`is`,
-                    SmartOperator.isNot,
-                    SmartOperator.lt,
-                    SmartOperator.le,
-                    SmartOperator.gt,
-                    SmartOperator.ge,
-                )
-            SmartType.Boolean -> listOf(SmartOperator.isTrue, SmartOperator.isFalse)
-        }
+        if (field == SmartField.unknown_default_open_api) emptyList()
+        else
+            when (type(field)) {
+                SmartType.Text ->
+                    listOf(
+                        SmartOperator.`is`,
+                        SmartOperator.isNot,
+                        SmartOperator.contains,
+                        SmartOperator.notContains,
+                        SmartOperator.startsWith,
+                        SmartOperator.endsWith,
+                    )
+                SmartType.Number ->
+                    listOf(
+                        SmartOperator.`is`,
+                        SmartOperator.isNot,
+                        SmartOperator.lt,
+                        SmartOperator.le,
+                        SmartOperator.gt,
+                        SmartOperator.ge,
+                    )
+                SmartType.Boolean -> listOf(SmartOperator.isTrue, SmartOperator.isFalse)
+            }
 
     fun label(field: SmartField): String =
         when (field) {
@@ -183,6 +186,7 @@ object SmartCatalog {
             favorited -> "Favorited"
             channel -> "Channel"
             published -> "Published"
+            SmartField.unknown_default_open_api -> ""
         }
 
     /** What [operator] reads as on [field]: is and is not are = and ≠ between numbers. */
@@ -201,6 +205,7 @@ object SmartCatalog {
             SmartOperator.ge -> "at least"
             SmartOperator.isTrue -> "Yes"
             SmartOperator.isFalse -> "No"
+            SmartOperator.unknown_default_open_api -> ""
         }
     }
 
@@ -222,8 +227,12 @@ object SmartCatalog {
     fun suggestions(field: SmartField, kind: PlaylistKind): List<String> =
         when {
             field != contentRating -> emptyList()
-            kind == PlaylistKind.tv -> TvRating.entries.map { it.value }
-            else -> MovieRating.entries.map { it.value }
+            kind == PlaylistKind.tv ->
+                TvRating.entries.filter { it != TvRating.unknown_default_open_api }.map { it.value }
+            else ->
+                MovieRating.entries
+                    .filter { it != MovieRating.unknown_default_open_api }
+                    .map { it.value }
         }
 }
 
@@ -297,6 +306,27 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
     val fields: List<SmartField>
         get() = SmartCatalog.fields(kind)
 
+    /**
+     * Why these rules cannot be saved: they hold a match, field, operator or kind this app does not
+     * know, which the server takes whole and would lose or be sent as unknown.
+     */
+    val unsupported: String?
+        get() =
+            if (
+                kind == PlaylistKind.unknown_default_open_api ||
+                    match == SmartMatch.unknown_default_open_api ||
+                    orderField == SmartField.unknown_default_open_api ||
+                    groups.any { g ->
+                        g.match == SmartMatch.unknown_default_open_api ||
+                            g.conditions.any {
+                                it.field == SmartField.unknown_default_open_api ||
+                                    it.operator == SmartOperator.unknown_default_open_api
+                            }
+                    }
+            )
+                UNSUPPORTED
+            else null
+
     /** Whether a row reads the owner's own data, which the editor's footnote then says. */
     val personal: Boolean
         get() = groups.any { g -> g.conditions.any { it.field in SmartCatalog.PERSONAL } }
@@ -332,10 +362,12 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
     /** A new playlist's kind; a row whose field the kind lacks starts over at Title. */
     fun choose(kind: PlaylistKind) {
         this.kind = kind
-        if (orderField !in orderFields) orderField = null
+        if (orderField !in orderFields && orderField != SmartField.unknown_default_open_api)
+            orderField = null
         groups.forEachIndexed { g, group ->
             group.conditions.forEachIndexed { c, row ->
-                if (row.field !in fields) setField(g, c, fields.first())
+                if (row.field !in fields && row.field != SmartField.unknown_default_open_api)
+                    setField(g, c, fields.first())
             }
         }
     }
@@ -403,13 +435,14 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
         orderError =
             if (limit.isBlank() || limit.trim().toIntOrNull() in 1..LIMIT_MAX) null
             else "Enter a whole number from 1 to $LIMIT_MAX, or leave it blank."
-        error = null
-        return nameError == null && errors.isEmpty() && orderError == null
+        error = unsupported
+        return nameError == null && errors.isEmpty() && orderError == null && error == null
     }
 
     /** The request body; call after [validate] passes. */
-    fun rules(): SmartRules =
-        SmartRules(
+    fun rules(): SmartRules {
+        check(unsupported == null) { "Rules this app does not know are never sent." }
+        return SmartRules(
             match,
             groups.map { g ->
                 SmartGroup(
@@ -433,6 +466,7 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
                 playDays,
             ),
         )
+    }
 
     /**
      * Runs a save, which throws on refusal; a 400's `groups.i.conditions.j.*` fields land on their
@@ -476,6 +510,8 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
         const val LIMIT_MAX = 1000
         const val GROUP_LIMIT = 20
         const val CONDITION_LIMIT = 50
+        const val UNSUPPORTED =
+            "These rules use something this app can't edit. Edit them in the web app."
 
         /**
          * Create in a New playlist dialog: a draft named [name] to continue into the rule editor

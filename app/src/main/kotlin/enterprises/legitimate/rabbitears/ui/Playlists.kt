@@ -103,6 +103,7 @@ fun playlistCaption(p: Playlist): String =
                     PlaylistKind.tv -> "episode"
                     PlaylistKind.music -> "song"
                     PlaylistKind.youtube -> "video"
+                    PlaylistKind.unknown_default_open_api -> "item"
                 },
             ),
             Format.minutes(p.durationMs),
@@ -406,6 +407,7 @@ private fun addHint(kind: PlaylistKind) =
         PlaylistKind.tv -> "Add shows, seasons and episodes from their details."
         PlaylistKind.music -> "Add artists, albums and songs from their pages."
         PlaylistKind.youtube -> "Add videos and channels from their pages."
+        PlaylistKind.unknown_default_open_api -> ""
     }
 
 fun LazyGridScope.playlistCells(
@@ -644,7 +646,8 @@ fun LazyListScope.entryRows(
                 when {
                     entry.kind == PlaylistEntryKind.song -> onSong(entry)
                     collectionId != null -> nav.open(Route.Collection(collectionId))
-                    itemId == null -> Unit
+                    itemId == null || entry.kind == PlaylistEntryKind.unknown_default_open_api ->
+                        Unit
                     entry.kind == PlaylistEntryKind.artist -> nav.open(Route.Artist(itemId))
                     entry.kind == PlaylistEntryKind.album -> nav.open(Route.Album(itemId))
                     entry.kind == PlaylistEntryKind.video -> nav.open(Route.Video(itemId))
@@ -771,7 +774,10 @@ private fun ShareDialog(playlist: Playlist, onDone: () -> Unit) {
                         h.name,
                         Format.plural(h.profiles, "profile"),
                         model.access(h),
-                        listOf(null) + PlaylistShareAccess.entries,
+                        listOf(null) +
+                            PlaylistShareAccess.entries.filter {
+                                it != PlaylistShareAccess.unknown_default_open_api
+                            },
                         { scope.launch { model.set(h, it) } },
                     ) {
                         Icon(painterResource(R.drawable.ic_home), null, Modifier.size(18.dp))
