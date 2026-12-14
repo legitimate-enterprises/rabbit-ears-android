@@ -228,6 +228,27 @@ object MusicRows {
     }
 
     /**
+     * Songs by id with nothing left out: unlike [songs], neither the profile's visible items nor
+     * [Filter] narrow them.
+     */
+    fun songsById(
+        db: SQLiteConnection,
+        profile: String,
+        ids: List<String>,
+    ): Map<String, MusicSong> {
+        if (ids.isEmpty()) return emptyMap()
+        return db.rows(
+                "SELECT ${songColumns("?1")} FROM music_song m JOIN item s ON s.id = m.item_id " +
+                    "WHERE ${ReplicaRows.inIds("m.item_id", "?2")}",
+                ReplicaRows.id(profile),
+                ReplicaRows.json(ids),
+            ) {
+                song(it.row())
+            }
+            .associateBy { it.id }
+    }
+
+    /**
      * The columns a song row maps from, `s` the song's item and `m` its music_song, its art as the
      * profile bound at [me] is shown it.
      */
@@ -310,7 +331,7 @@ object MusicRows {
             "AND (?7 IS NULL OR instr(lower($alias.parsed_title), lower(?7)) > 0) " +
             "AND (?5 IS NULL OR $alias.id = ?5) " +
             "AND (NOT ?10 OR $alias.id IN (SELECT item_id FROM favorite WHERE account_id = ?1)) " +
-            "AND (?11 IS NULL OR $alias.id IN (SELECT unhex(value, '-') FROM json_each(?11)))"
+            "AND (?11 IS NULL OR ${ReplicaRows.inIds("$alias.id", "?11")})"
 
     private fun sortKey(alias: String) =
         "COALESCE($alias.sort_title, $alias.parsed_title) COLLATE NOCASE"
@@ -356,7 +377,7 @@ object MusicRows {
         val out = mutableMapOf<String, Extras>()
         db.rows(
                 "SELECT item_id, overview, status, external_id FROM item_shown " +
-                    "WHERE item_id IN (SELECT unhex(value, '-') FROM json_each(?))",
+                    "WHERE ${ReplicaRows.inIds("item_id", "?")}",
                 ids,
             ) {
                 it.row()
@@ -371,7 +392,7 @@ object MusicRows {
             }
         db.rows(
                 "SELECT ig.item_id, g.id, g.name, g.tmdb_id FROM genre g JOIN item_genre_shown ig " +
-                    "ON ig.genre_id = g.id WHERE ig.item_id IN (SELECT unhex(value, '-') FROM json_each(?)) " +
+                    "ON ig.genre_id = g.id WHERE ${ReplicaRows.inIds("ig.item_id", "?")} " +
                     "ORDER BY g.name",
                 ids,
             ) {

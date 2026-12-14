@@ -106,7 +106,7 @@ internal object CollectionRows {
         db.rows(
                 "SELECT c.*, ${art("poster_url", "?1")} AS poster_url, " +
                     "${art("backdrop_url", "?1")} AS backdrop_url " +
-                    "FROM collection c WHERE c.id IN (SELECT unhex(value, '-') FROM json_each(?2))",
+                    "FROM collection c WHERE ${ReplicaRows.inIds("c.id", "?2")}",
                 profile,
                 ReplicaRows.json(ids.map(Uid::text)),
             ) {

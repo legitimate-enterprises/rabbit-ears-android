@@ -4,7 +4,6 @@ import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicArtist
-import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.Playlist
 import enterprises.legitimate.rabbitears.api.models.PlaylistAccess
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
@@ -171,7 +170,7 @@ internal object PlaylistRows {
                 .filter { !narrowed || totals[Uid.text(it["id"] as ByteArray)] != null }
         val itemIds = rows.mapNotNull { it["item_id"] as ByteArray? }
         val items = catalogItems(db, profile, itemIds)
-        val songs = songs(db, profile, itemIds)
+        val songs = MusicRows.songsById(db, Uid.text(profile), itemIds.map(Uid::text))
         val albums = albums(db, profile, itemIds)
         val artists = artists(db, profile, itemIds)
         val videos = YouTubeRows.videos(db, Uid.text(profile), itemIds.map(Uid::text))
@@ -253,7 +252,7 @@ internal object PlaylistRows {
                 it.row()
             }
         val ids = rows.map { it["item_id"] as ByteArray }
-        val songs = songs(db, profile, ids)
+        val songs = MusicRows.songsById(db, Uid.text(profile), ids.map(Uid::text))
         val items = catalogItems(db, profile, ids)
         val videos = YouTubeRows.videos(db, Uid.text(profile), ids.map(Uid::text))
         val names = mutableMapOf<String, String?>()
@@ -297,7 +296,7 @@ internal object PlaylistRows {
                     "SELECT i.id, COALESCE((SELECT p.parent_id FROM item p " +
                         "WHERE p.id = i.parent_id AND p.kind = 'season'), i.parent_id) AS show_id " +
                         "FROM item i WHERE i.kind IN ('season', 'episode') " +
-                        "AND i.id IN (SELECT unhex(value, '-') FROM json_each(?))",
+                        "AND ${ReplicaRows.inIds("i.id", "?")}",
                     ReplicaRows.json(ids.map(Uid::text)),
                 ) {
                     if (it.isNull(1)) null else Uid.text(it.getBlob(0)) to Uid.text(it.getBlob(1))
@@ -309,22 +308,6 @@ internal object PlaylistRows {
                 .associateBy { it.id }
         return items.mapValues { (id, item) -> item to shows[id]?.let(items::get) }
     }
-
-    /** Songs by id, as the server's music views read them with nothing left out. */
-    fun songs(
-        db: SQLiteConnection,
-        profile: ByteArray,
-        ids: List<ByteArray>,
-    ): Map<String, MusicSong> =
-        db.rows(
-                "SELECT ${MusicRows.songColumns("?1")} FROM music_song m JOIN item s ON s.id = m.item_id " +
-                    "WHERE m.item_id IN (SELECT unhex(value, '-') FROM json_each(?2))",
-                profile,
-                ReplicaRows.json(ids.map(Uid::text)),
-            ) {
-                MusicRows.song(it.row())
-            }
-            .associateBy { it.id }
 
     /**
      * Albums by id, counting every song. shortcut: lastPlayedAt stays null, as the server reads it
@@ -341,7 +324,7 @@ internal object PlaylistRows {
                     "al.added_at, ma.artist_name, ma.song_count, ma.duration_ms, ma.lossless, " +
                     "${ReplicaRows.art("poster_url", "al.id", "?1")} AS poster_url " +
                     "FROM music_album ma JOIN item al ON al.id = ma.item_id " +
-                    "WHERE ma.item_id IN (SELECT unhex(value, '-') FROM json_each(?2))",
+                    "WHERE ${ReplicaRows.inIds("ma.item_id", "?2")}",
                 profile,
                 ReplicaRows.json(ids.map(Uid::text)),
             ) {
@@ -365,7 +348,7 @@ internal object PlaylistRows {
                     "mr.album_count, mr.song_count, " +
                     "${ReplicaRows.art("poster_url", "a.id", "?1")} AS poster_url " +
                     "FROM music_artist mr JOIN item a ON a.id = mr.item_id " +
-                    "WHERE mr.item_id IN (SELECT unhex(value, '-') FROM json_each(?2))",
+                    "WHERE ${ReplicaRows.inIds("mr.item_id", "?2")}",
                 profile,
                 ReplicaRows.json(ids.map(Uid::text)),
             ) {

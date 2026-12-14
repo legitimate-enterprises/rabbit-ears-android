@@ -390,7 +390,7 @@ class CatalogModel(
             val items =
                 ReplicaRows.items(
                         db,
-                        "i.id IN (SELECT unhex(value, '-') FROM json_each(?)) AND i.id $BROWSED_BY",
+                        "${ReplicaRows.inIds("i.id", "?")} AND i.id $BROWSED_BY",
                         listOf(ReplicaRows.json(itemOrder), me),
                         profile,
                     )
@@ -398,7 +398,7 @@ class CatalogModel(
             val personOrder = ReplicaSearch.people(query, db)
             val people =
                 db.rows(
-                        "$PEOPLE_SQL AND p.id IN (SELECT unhex(value, '-') FROM json_each(?))",
+                        "$PEOPLE_SQL AND ${ReplicaRows.inIds("p.id", "?")}",
                         me,
                         ReplicaRows.json(personOrder),
                     ) {

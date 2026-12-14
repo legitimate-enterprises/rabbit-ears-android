@@ -136,7 +136,7 @@ class HomeModel(
                     val list = ReplicaRows.json(ids.distinct())
                     val held =
                         db.rows(
-                                "SELECT id FROM item WHERE id IN (SELECT unhex(value, '-') FROM json_each(?))",
+                                "SELECT id FROM item WHERE ${ReplicaRows.inIds("id", "?")}",
                                 list,
                             ) {
                                 Uid.text(it.getBlob(0))
@@ -145,7 +145,7 @@ class HomeModel(
                     val states =
                         db.rows(
                                 "SELECT * FROM watch_state WHERE account_id = ? " +
-                                    "AND item_id IN (SELECT unhex(value, '-') FROM json_each(?))",
+                                    "AND ${ReplicaRows.inIds("item_id", "?")}",
                                 ReplicaRows.id(profileId),
                                 list,
                             ) {

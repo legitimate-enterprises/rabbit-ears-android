@@ -64,7 +64,7 @@ class OfflineLibrary(
 
         /** [titles] and every item above them: season and show, album and artists, or channel. */
         fun held(db: SQLiteConnection, titles: List<String>): Set<String> {
-            val ids = "SELECT unhex(value, '-') FROM json_each(?1)"
+            val ids = ReplicaRows.idList("?1")
             val above =
                 db.rows(
                     "WITH RECURSIVE up(id) AS ($ids UNION " +
@@ -83,7 +83,7 @@ class OfflineLibrary(
         fun art(db: SQLiteConnection, profileId: String, titles: List<String>): List<String> =
             db.rows(
                     "SELECT poster_url, backdrop_url FROM profile_art WHERE account_id = ? " +
-                        "AND item_id IN (SELECT unhex(value, '-') FROM json_each(?))",
+                        "AND ${ReplicaRows.inIds("item_id", "?")}",
                     ReplicaRows.id(profileId),
                     ReplicaRows.json(held(db, titles)),
                 ) {

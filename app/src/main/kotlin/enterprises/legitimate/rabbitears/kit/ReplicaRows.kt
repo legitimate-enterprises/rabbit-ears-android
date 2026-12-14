@@ -172,7 +172,7 @@ object ReplicaRows {
         db.rows(
                 "SELECT ig.item_id, g.id, g.name, g.tmdb_id FROM genre g " +
                     "JOIN item_genre_shown ig ON ig.genre_id = g.id " +
-                    "WHERE ig.item_id IN (SELECT unhex(value, '-') FROM json_each(?)) ORDER BY g.name",
+                    "WHERE ${inIds("ig.item_id", "?")} ORDER BY g.name",
                 json(ids),
             ) {
                 Uid.text(it.getBlob(0)) to
@@ -185,11 +185,16 @@ object ReplicaRows {
             .groupBy({ it.first }, { it.second })
 
     /**
-     * The argument for `<id column> IN (SELECT unhex(value, '-') FROM json_each(?))`, the one way
-     * to bind a list of ids: a JSON array of their strings. Text compared with a BLOB id matches
-     * nothing, so the unhex is required.
+     * The argument for [inIds] and [idList], the one way to bind a list of ids: a JSON array of
+     * their strings.
      */
     fun json(ids: Iterable<String>) = ids.joinToString(",", "[", "]") { "\"$it\"" }
+
+    /** Text compared with a BLOB id matches nothing, so the unhex is required. */
+    fun idList(param: String) = "SELECT unhex(value, '-') FROM json_each($param)"
+
+    /** `<column> IN` the ids of the [json] bound at [param]. */
+    fun inIds(column: String, param: String) = "$column IN (${idList(param)})"
 
     /** An empty text is absent, as the server leaves it out. */
     private fun text(value: Any?) = (value as String?)?.takeIf { it.isNotEmpty() }

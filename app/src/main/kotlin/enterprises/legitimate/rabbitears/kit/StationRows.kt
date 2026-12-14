@@ -1,7 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
-import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
@@ -277,7 +276,11 @@ object StationRows {
         val ids = films.map { text(it["item_id"])!! } + films.mapNotNull { text(it["show_id"]) }
         val items = ReplicaRows.items(db, ids, profile).associateBy { it.id }
         val songs =
-            songs(db, profile, rows.filter { it["kind"] == "song" }.map { text(it["item_id"])!! })
+            MusicRows.songsById(
+                db,
+                profile,
+                rows.filter { it["kind"] == "song" }.map { text(it["item_id"])!! },
+            )
         val videos =
             YouTubeRows.videos(
                 db,
@@ -317,24 +320,6 @@ object StationRows {
                     show = text(row["show_id"])?.let { items[it] },
                 )
         }
-    }
-
-    /** Songs by id as the server's music views answer them. */
-    private fun songs(
-        db: SQLiteConnection,
-        profile: String,
-        ids: List<String>,
-    ): Map<String, MusicSong> {
-        if (ids.isEmpty()) return emptyMap()
-        return db.rows(
-                "SELECT ${MusicRows.songColumns("?")} FROM item s JOIN music_song m ON m.item_id = s.id " +
-                    "WHERE s.id IN (SELECT unhex(value, '-') FROM json_each(?))",
-                ReplicaRows.id(profile),
-                ReplicaRows.json(ids),
-            ) {
-                MusicRows.song(it.row())
-            }
-            .associateBy { it.id }
     }
 
     fun clock(minutes: Int) = "%02d:%02d".format(Locale.ROOT, minutes / 60, minutes % 60)

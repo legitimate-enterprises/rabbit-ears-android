@@ -108,7 +108,7 @@ fun ReplicaRows.items(db: SQLiteConnection, ids: List<String>, profile: String):
     val found =
         items(
                 db,
-                "i.id IN (SELECT unhex(value, '-') FROM json_each(?))",
+                "${ReplicaRows.inIds("i.id", "?")}",
                 listOf(json(ids)),
                 profile,
             )

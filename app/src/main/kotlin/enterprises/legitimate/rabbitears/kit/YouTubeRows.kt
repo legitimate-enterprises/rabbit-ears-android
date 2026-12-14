@@ -214,7 +214,7 @@ object YouTubeRows {
             "AND (?5 IS NULL OR instr(lower(v.parsed_title), lower(?5)) > 0) " +
             "AND (NOT ?6 OR COALESCE(w.position_ms, 0) > 0) " +
             "AND (NOT ?7 OR v.id IN (SELECT item_id FROM favorite WHERE account_id = ?1)) " +
-            "AND (?8 IS NULL OR v.id IN (SELECT unhex(value, '-') FROM json_each(?8)))"
+            "AND (?8 IS NULL OR ${ReplicaRows.inIds("v.id", "?8")})"
 
     /** A page's limit and offset follow at ?9 and ?10. */
     private fun arguments(profile: String, filter: VideoFilter): Array<Any?> =
