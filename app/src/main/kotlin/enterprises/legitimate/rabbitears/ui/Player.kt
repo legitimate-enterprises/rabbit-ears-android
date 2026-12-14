@@ -146,6 +146,8 @@ import enterprises.legitimate.rabbitears.kit.StationTuner
 import enterprises.legitimate.rabbitears.kit.Stations
 import enterprises.legitimate.rabbitears.kit.UP_NEXT_SECONDS
 import enterprises.legitimate.rabbitears.kit.UpNextPlay
+import enterprises.legitimate.rabbitears.kit.VideoOutput
+import enterprises.legitimate.rabbitears.kit.WatchTogetherModel
 import enterprises.legitimate.rabbitears.kit.local
 import enterprises.legitimate.rabbitears.kit.nextEpisode
 import enterprises.legitimate.rabbitears.kit.plays
@@ -160,6 +162,67 @@ import kotlinx.coroutines.launch
 
 /** Outlives the player screen, so starting and ending a session finish after it closes. */
 private val sessions = MainScope()
+
+/**
+ * Play, pause and seek for the screen's controls and the session's media keys alike: in a Watch
+ * together they go through it, which then moves the output; otherwise they move the output.
+ */
+internal class PlayerCommands(
+    private val output: VideoOutput,
+    private val together: () -> WatchTogetherModel?,
+    private val scope: CoroutineScope,
+    private val reportPosition: suspend () -> Unit,
+) {
+    private val session: WatchTogetherModel?
+        get() = together()?.takeIf { it.inSync }
+
+    fun setPlaying(on: Boolean) {
+        val t = session
+        if (t != null)
+            // Play or pause while held is a pause, which cancels the start.
+            scope.launch { if (on && !t.holding) t.play() else t.pause() }
+        else if (on) output.play()
+        else {
+            output.pause()
+            scope.launch { reportPosition() }
+        }
+    }
+
+    fun seek(to: Long) {
+        val t = session
+        if (t != null) scope.launch { t.seek(to) } else output.seek(to)
+    }
+
+    fun skip(by: Long) = seek(maxOf(0, output.positionMs + by))
+}
+
+/**
+ * The session's controls over the screen's own. In a Watch together [next] is not offered: it
+ * leaves it, which a media key must never do.
+ */
+internal fun sessionControls(
+    title: String,
+    subtitle: String?,
+    synced: Boolean,
+    stop: () -> Unit,
+    setPlaying: (Boolean) -> Unit,
+    seek: (Long) -> Unit,
+    skip: (Long) -> Unit,
+    forwardMs: Long,
+    backMs: Long,
+    next: (() -> Unit)?,
+) =
+    VideoControls(
+        title,
+        subtitle,
+        stop,
+        setPlaying,
+        seek,
+        skip,
+        forwardMs,
+        backMs,
+        next.takeUnless { synced },
+    )
 
 internal enum class Sheet {
     Quality,
@@ -392,28 +455,22 @@ private fun PlayerScreen(route: Route.Player) {
         shown = true
         touches++
     }
+    val commands =
+        remember(together) {
+            PlayerCommands(output, { together }, scope) { model.reportPosition() }
+        }
     val seek: (Long) -> Unit = { to ->
-        if (synced) scope.launch { together?.seek(to) } else output.seek(to)
+        commands.seek(to)
         now = to
         scrubbing = null
         poke()
     }
     val setPlaying: (Boolean) -> Unit = { on ->
-        if (synced)
-            scope.launch {
-                // Play or pause while held is a pause, which cancels the start.
-                if (on && together?.holding != true) together?.play() else together?.pause()
-            }
-        else if (on) output.play()
-        else {
-            output.pause()
-            scope.launch { model.reportPosition() }
-        }
+        commands.setPlaying(on)
         poke()
     }
     val skip: (Long) -> Unit = {
-        val to = maxOf(0, output.positionMs + it)
-        if (synced) scope.launch { together?.seek(to) } else output.seek(to)
+        commands.skip(it)
         poke()
     }
     val title =
@@ -427,9 +484,10 @@ private fun PlayerScreen(route: Route.Player) {
     val skipForward = nav.app.activeProfile?.skipForwardSeconds?.value ?: 10
     val skipBack = nav.app.activeProfile?.skipBackSeconds?.value ?: 10
     val controls =
-        VideoControls(
+        sessionControls(
             title,
             subtitle,
+            synced,
             close,
             setPlaying,
             seek,

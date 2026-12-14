@@ -36,6 +36,9 @@ android {
         buildConfigField("String", "API_VERSION", "\"$apiVersion\"")
     }
 
+    // Robolectric reads the manifest and resources of the build under test.
+    testOptions { unitTests.isIncludeAndroidResources = true }
+
     // The upload key reaches the build only through scripts/release.sh in the release job;
     // everywhere else the release bundle is unsigned.
     val uploadKeystore = providers.environmentVariable("ANDROID_UPLOAD_KEYSTORE_FILE").orNull
@@ -148,5 +151,8 @@ dependencies {
     implementation("androidx.work:work-runtime:2.11.2")
     implementation(project(":api"))
     testImplementation("androidx.sqlite:sqlite-bundled-jvm:2.7.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
