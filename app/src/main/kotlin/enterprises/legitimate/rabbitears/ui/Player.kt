@@ -1003,17 +1003,7 @@ private fun ScrubBar(
         )
         ProgressBar(fraction, track = Color.White.copy(alpha = 0.25f))
         val density = LocalDensity.current
-        if (duration > 0)
-            model.chapters.list
-                .filter { it.startMs in 1 until duration }
-                .forEach {
-                    val gap = (it.startMs.toFloat() / duration * width).roundToInt()
-                    Box(
-                        Modifier.offset { IntOffset(gap - 1.5.dp.roundToPx(), 0) }
-                            .size(3.dp, 6.dp)
-                            .background(Color(0xFF0B0F14)),
-                    )
-                }
+        ChapterMarks(model.chapters, duration, width, 6.dp)
         val knob = with(density) { (fraction * width).roundToInt() - 8.dp.roundToPx() }
         Box(
             Modifier.offset { IntOffset(knob, 0) }
@@ -1026,8 +1016,7 @@ private fun ScrubBar(
             if (path != null || chapter != null) {
                 val card = 176.dp
                 val cardPx = with(density) { card.toPx() }
-                val center =
-                    (fraction * width).coerceIn(cardPx / 2, maxOf(cardPx / 2, width - cardPx / 2))
+                val center = cardCenter(fraction * width, cardPx, width)
                 // Measured unbounded and held by its bottom just above the bar, whatever its
                 // height.
                 PreviewCard(
@@ -1043,6 +1032,26 @@ private fun ScrubBar(
         }
     }
 }
+
+/** Each chapter's start within [duration], a dark tick [height] tall on a bar [width] px wide. */
+@Composable
+internal fun ChapterMarks(chapters: Chapters, duration: Long, width: Float, height: Dp) {
+    if (duration <= 0) return
+    chapters.list
+        .filter { it.startMs in 1 until duration }
+        .forEach {
+            val x = (Format.fraction(it.startMs, duration) * width).roundToInt()
+            Box(
+                Modifier.offset { IntOffset(x - 1.5.dp.roundToPx(), 0) }
+                    .size(3.dp, height)
+                    .background(Color(0xFF0B0F14)),
+            )
+        }
+}
+
+/** Where a preview card [cardPx] wide centers over [at] and still fits a bar [width] px wide. */
+internal fun cardCenter(at: Float, cardPx: Float, width: Float): Float =
+    at.coerceIn(cardPx / 2, maxOf(cardPx / 2, width - cardPx / 2))
 
 @Composable
 internal fun PreviewCard(
@@ -1672,6 +1681,21 @@ private fun Caption(text: String, style: CaptionStyle<Typeface>, pip: Boolean, m
     }
 }
 
+/** The seconds left before [onPlay] plays what is up next, counting down while [autoplay] is on. */
+@Composable
+internal fun rememberUpNextCountdown(autoplay: Boolean, onPlay: () -> Unit): Int {
+    var left by remember(autoplay) { mutableIntStateOf(UP_NEXT_SECONDS) }
+    LaunchedEffect(autoplay) {
+        if (!autoplay) return@LaunchedEffect
+        while (left > 0) {
+            delay(1_000)
+            left--
+        }
+        onPlay()
+    }
+    return left
+}
+
 @Composable
 private fun UpNextCard(
     title: String,
@@ -1682,15 +1706,7 @@ private fun UpNextCard(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var left by remember(autoplay) { mutableIntStateOf(UP_NEXT_SECONDS) }
-    LaunchedEffect(autoplay) {
-        if (!autoplay) return@LaunchedEffect
-        while (left > 0) {
-            delay(1_000)
-            left--
-        }
-        onPlay()
-    }
+    val left = rememberUpNextCountdown(autoplay, onPlay)
     Column(
         modifier
             .widthIn(max = 360.dp)

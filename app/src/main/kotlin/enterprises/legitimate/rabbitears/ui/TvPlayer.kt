@@ -42,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,7 +80,6 @@ import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.PlayerModel
 import enterprises.legitimate.rabbitears.kit.QualityChoice
 import enterprises.legitimate.rabbitears.kit.RemoteScrub
-import enterprises.legitimate.rabbitears.kit.UP_NEXT_SECONDS
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import enterprises.legitimate.rabbitears.ui.theme.PanelShape
 import kotlin.math.roundToInt
@@ -725,17 +723,7 @@ private fun TvTrack(
         val fraction = Format.fraction(position, duration)
         val density = LocalDensity.current
         ProgressBar(fraction, track = Color.White.copy(0.3f), height = 6.dp)
-        if (duration > 0)
-            chapters.list
-                .filter { it.startMs in 1 until duration }
-                .forEach {
-                    val x = (it.startMs.toFloat() / duration * width).roundToInt()
-                    Box(
-                        Modifier.offset { IntOffset(x - 1.5.dp.roundToPx(), 0) }
-                            .size(3.dp, 7.dp)
-                            .background(Color(0xFF0B0F14)),
-                    )
-                }
+        ChapterMarks(chapters, duration, width, 7.dp)
         if (knob) {
             val x = with(density) { (fraction * width).roundToInt() - 1.5.dp.roundToPx() }
             Box(Modifier.offset { IntOffset(x, 0) }.size(3.dp, 22.dp).background(Color.White))
@@ -766,7 +754,7 @@ private fun TvScrubbing(
         )
     }
     val at = Format.fraction(target, duration) * width
-    val center = at.coerceIn(cardPx / 2, maxOf(cardPx / 2, width - cardPx / 2))
+    val center = cardCenter(at, cardPx, width)
     // Held by its bottom just above the bar, whatever its height.
     Column(
         Modifier.offset { IntOffset((center - cardPx / 2).roundToInt(), 0) }
@@ -1031,15 +1019,7 @@ internal fun TvUpNextCard(
     onPlay: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    var left by remember(autoplay) { mutableIntStateOf(UP_NEXT_SECONDS) }
-    LaunchedEffect(autoplay) {
-        if (!autoplay) return@LaunchedEffect
-        while (left > 0) {
-            delay(1_000)
-            left--
-        }
-        onPlay()
-    }
+    val left = rememberUpNextCountdown(autoplay, onPlay)
     val play = remember { FocusRequester() }
     LaunchedEffect(Unit) { play.requestFocus() }
     Box(Modifier.fillMaxSize().padding(Tv.safeArea), Alignment.BottomEnd) {
