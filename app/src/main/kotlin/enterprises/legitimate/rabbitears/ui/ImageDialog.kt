@@ -42,13 +42,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.exifinterface.media.ExifInterface
 import enterprises.legitimate.rabbitears.api.models.ArtworkKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.kit.ArtChoice
 import enterprises.legitimate.rabbitears.kit.CustomImageModel
+import enterprises.legitimate.rabbitears.kit.ImageOrientation
 import enterprises.legitimate.rabbitears.kit.ImageRequest
 import enterprises.legitimate.rabbitears.kit.ImageSource
 import enterprises.legitimate.rabbitears.kit.ImageTarget
+import enterprises.legitimate.rabbitears.kit.Pixels
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -213,15 +216,16 @@ private suspend fun jpeg(context: Context, uri: Uri): ByteArray? =
                         }
                     }
                 else
-                // shortcut: API 26-27 ignore EXIF orientation, so a rotated photo uploads sideways;
-                // fine while few devices run them.
-                context.contentResolver.openInputStream(uri)?.use {
-                        BitmapFactory.decodeStream(
-                            it,
-                            null,
-                            BitmapFactory.Options().apply { inSampleSize = 2 },
-                        )
-                    }
+                    context.contentResolver
+                        .openInputStream(uri)
+                        ?.use {
+                            BitmapFactory.decodeStream(
+                                it,
+                                null,
+                                BitmapFactory.Options().apply { inSampleSize = 2 },
+                            )
+                        }
+                        ?.let { upright(it, context, uri) }
             bitmap?.let {
                 ByteArrayOutputStream()
                     .apply { it.compress(Bitmap.CompressFormat.JPEG, 90, this) }
@@ -230,5 +234,19 @@ private suspend fun jpeg(context: Context, uri: Uri): ByteArray? =
         }
             .getOrNull()
     }
+
+/** [bitmap] turned as the photo's EXIF orientation says, which BitmapFactory ignores. */
+private fun upright(bitmap: Bitmap, context: Context, uri: Uri): Bitmap {
+    val orientation =
+        context.contentResolver.openInputStream(uri)?.use {
+            ExifInterface(it)
+                .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        } ?: return bitmap
+    val (w, h) = bitmap.width to bitmap.height
+    val source = Pixels(w, h, IntArray(w * h).also { bitmap.getPixels(it, 0, w, 0, 0, w, h) })
+    val turned = ImageOrientation.upright(source, orientation)
+    if (turned === source) return bitmap
+    return Bitmap.createBitmap(turned.argb, turned.width, turned.height, Bitmap.Config.ARGB_8888)
+}
 
 private const val MAX_SIDE = 3200

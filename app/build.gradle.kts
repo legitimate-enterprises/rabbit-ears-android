@@ -149,6 +149,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("androidx.mediarouter:mediarouter:1.8.1")
     implementation("com.google.android.gms:play-services-cast-framework:22.3.1")
+    // Reads a picked photo's orientation where ImageDecoder, which applies it, is missing.
+    implementation("androidx.exifinterface:exifinterface:1.3.6")
     implementation("androidx.sqlite:sqlite-bundled:2.7.1")
     implementation("androidx.work:work-runtime:2.11.2")
     implementation(project(":api"))
