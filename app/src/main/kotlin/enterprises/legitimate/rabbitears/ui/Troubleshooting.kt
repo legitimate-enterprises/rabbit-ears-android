@@ -30,6 +30,7 @@ import enterprises.legitimate.rabbitears.RabbitEarsApp
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.Clearing
 import enterprises.legitimate.rabbitears.kit.ClientErrors
+import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.Sizes
 import enterprises.legitimate.rabbitears.kit.TitleState
 import enterprises.legitimate.rabbitears.kit.Troubleshooting
@@ -37,8 +38,6 @@ import enterprises.legitimate.rabbitears.kit.TroubleshootingFacts
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -217,8 +216,7 @@ private suspend fun gather(nav: Navigator, process: RabbitEarsApp): Gathered =
                     ),
                 lastSync =
                     engine?.lastSyncMs?.let {
-                        DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a", Locale.US)
-                            .format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
+                        Format.dateTime(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
                     },
                 deviceName = app.me?.device?.name,
                 deviceId = app.me?.device?.id,

@@ -3,6 +3,9 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.MediaFile
 import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,7 +25,7 @@ class FormatTest {
         assertEquals("1,140 movies", Format.count(1140, 1140, "movie", filtered = false))
         assertEquals("38 of 1,140 movies", Format.count(38, 1140, "movie", filtered = true))
         assertEquals("1 of 1 show", Format.count(1, 1, "show", filtered = true))
-        assertEquals("Jan 17, 2025", Format.date(LocalDate.of(2025, 1, 17)))
+        assertEquals("Jan 17, 2025", Format.date(LocalDate.of(2025, 1, 17), Locale.US))
         assertEquals("4:12", Format.clock(252))
         assertEquals("1080p", Format.resolution(1920, 804))
         assertEquals("38 Mb/s", Format.bitrate(38_000_000))
@@ -135,5 +138,13 @@ class FormatTest {
         assertTrue(pin.type('4'))
         assertFalse(pin.type('5'))
         assertEquals("1234", pin.digits)
+    }
+
+    @Test
+    fun aDateAndTimeFollowTheLocale() {
+        val at = ZonedDateTime.of(2026, 11, 14, 18, 12, 0, 0, ZoneOffset.UTC)
+        assertEquals("14.11.2026, 18:12", Format.dateTime(at, Locale.GERMANY))
+        assertEquals("14 Nov 2026, 18:12", Format.dateTime(at, Locale.UK))
+        assertEquals("14.11.2026", Format.date(at.toLocalDate(), Locale.GERMANY))
     }
 }

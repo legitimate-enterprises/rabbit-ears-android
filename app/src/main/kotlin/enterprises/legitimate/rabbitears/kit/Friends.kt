@@ -13,8 +13,6 @@ import enterprises.legitimate.rabbitears.api.models.ProfileOfferInput
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -517,8 +515,8 @@ class FriendsModel(
             zone: ZoneId,
             locale: Locale,
         ): String {
-            val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
-            fun day(at: OffsetDateTime) = at.atZoneSameInstant(zone).format(date)
+            fun day(at: OffsetDateTime) =
+                Format.date(at.atZoneSameInstant(zone).toLocalDate(), locale)
             return "Sent ${day(created)} · Expires ${day(expires)}"
         }
     }

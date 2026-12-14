@@ -3,7 +3,9 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 /** The short strings shown for times, counts and dates. */
@@ -59,9 +61,16 @@ object Format {
     private fun bareCode(season: Int?, episode: Int?, title: String) =
         Regex("(?i)S0*${season ?: 0} ?E0*${episode ?: 0}").matches(title.trim())
 
-    /** `Jan 17, 2025`. */
-    fun date(day: LocalDate): String =
-        day.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US))
+    /** `Jan 17, 2025` in [locale]'s own form. */
+    fun date(day: LocalDate, locale: Locale = Locale.getDefault()): String =
+        day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+
+    /** `Jan 17, 2025, 6:12 AM` in [locale]'s own form. */
+    fun dateTime(at: ZonedDateTime, locale: Locale = Locale.getDefault()): String =
+        at.format(
+            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+                .withLocale(locale),
+        )
 
     /**
      * `4K`, `1080p` or `720p` as the server names an edition's copy, by width or height, so a
