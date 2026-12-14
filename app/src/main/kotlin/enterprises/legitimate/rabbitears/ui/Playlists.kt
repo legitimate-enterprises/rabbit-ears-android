@@ -26,13 +26,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -921,7 +919,7 @@ fun MediaRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(caption, fontSize = 12.sp, color = Palette.dim, maxLines = 1)
+                    Text(caption, fontSize = 12.sp, color = rowDetail(Palette.dim), maxLines = 1)
                 }
                 if (downloaded)
                     DownloadedMark(
@@ -932,9 +930,7 @@ fun MediaRow(
         }
     if (held != null) return Hold(held, null, onOpen, row = true, content = row)
     var focused by remember { mutableStateOf(false) }
-    CompositionLocalProvider(
-        LocalContentColor provides if (tv && focused) Palette.ground else LocalContentColor.current,
-    ) {
+    LitContent(tv && focused) {
         row(
             Modifier.onFocusChanged { focused = it.isFocused }
                 .tvLift(tv, row = true)

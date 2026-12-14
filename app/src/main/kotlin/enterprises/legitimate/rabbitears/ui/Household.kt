@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -190,17 +188,10 @@ private fun Member(profile: Account, note: String?) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Avatar(profile, 40.dp)
-        CompositionLocalProvider(
-            LocalContentColor provides if (lit) Palette.ground else LocalContentColor.current,
-        ) {
+        LitContent(lit) {
             Column(Modifier.weight(1f)) {
                 Text(profile.name, style = MaterialTheme.typography.titleMedium)
-                note?.let {
-                    Text(
-                        it,
-                        color = if (lit) Palette.ground.copy(alpha = 0.7f) else Palette.secondary,
-                    )
-                }
+                note?.let { Text(it, color = rowDetail()) }
             }
         }
     }

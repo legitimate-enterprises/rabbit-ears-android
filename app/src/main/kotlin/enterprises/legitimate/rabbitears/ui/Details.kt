@@ -880,13 +880,13 @@ private fun EpisodeRow(item: Item, current: Boolean, wide: Boolean, replace: Boo
                         }
                     },
                     fontSize = 12.sp,
-                    color = Palette.dim,
+                    color = rowDetail(Palette.dim),
                 )
                 item.metadata?.overview?.let {
                     Text(
                         it,
                         fontSize = 12.sp,
-                        color = Palette.secondary,
+                        color = rowDetail(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),

@@ -323,7 +323,7 @@ private fun SongRow(
     Hold(Held.Song(song), selection, onClick, row = true) { gesture ->
         val tv = LocalTv.current
         // A television's focused row fills light under dark text, where the accent is too faint.
-        val lit = tv && LocalContentColor.current == Palette.ground
+        val lit = LocalRowLit.current
         val color = if (current && !lit) Palette.accent else LocalContentColor.current
         Row(
             Modifier.fillMaxWidth()
@@ -337,7 +337,7 @@ private fun SongRow(
                 Text(
                     "$it",
                     Modifier.width(20.dp),
-                    color = if (current && !lit) Palette.accent else Palette.dim,
+                    color = if (current && !lit) Palette.accent else rowDetail(Palette.dim),
                     textAlign = TextAlign.End,
                 )
             }
@@ -355,13 +355,13 @@ private fun SongRow(
                     Text(
                         "${song.artistName} · ${song.albumTitle}",
                         fontSize = 12.sp,
-                        color = Palette.dim,
+                        color = rowDetail(Palette.dim),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
             }
             if (isDownloaded(song.id)) DownloadedMark()
-            Text(Format.length(song.durationMs), color = Palette.dim, fontSize = 13.sp)
+            Text(Format.length(song.durationMs), color = rowDetail(Palette.dim), fontSize = 13.sp)
             // A television stars a song from its long-press menu, the row being one focus.
             if (!tv) FavoriteStar(song.id, FavoriteKind.song, compact = true)
         }

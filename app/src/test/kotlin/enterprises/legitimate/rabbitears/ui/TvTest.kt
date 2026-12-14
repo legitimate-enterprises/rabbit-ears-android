@@ -2,6 +2,7 @@ package enterprises.legitimate.rabbitears.ui
 
 import android.content.res.Configuration
 import enterprises.legitimate.rabbitears.kit.LibrarySection
+import enterprises.legitimate.rabbitears.ui.theme.Palette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,6 +24,15 @@ class TvTest {
                 Configuration.UI_MODE_TYPE_VR_HEADSET,
             )
             .forEach { assertFalse("$it", isTelevision(it or night)) }
+    }
+
+    @Test
+    fun aLitRowsDetailIsATintOfItsDarkContentNotItsRestingGray() {
+        assertEquals(Palette.dim, detailColor(false, Palette.dim))
+        assertEquals(Palette.secondary, detailColor(false, Palette.secondary))
+        val lit = detailColor(true, Palette.dim)
+        assertEquals(detailColor(true, Palette.secondary), lit)
+        assertEquals(Palette.ground.copy(alpha = 0.7f), lit)
     }
 
     @Test

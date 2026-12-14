@@ -1,9 +1,7 @@
 package enterprises.legitimate.rabbitears.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,7 +20,6 @@ import enterprises.legitimate.rabbitears.kit.Subject
 import enterprises.legitimate.rabbitears.kit.WatchStatus
 import enterprises.legitimate.rabbitears.kit.resumeProgress
 import enterprises.legitimate.rabbitears.kit.status
-import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
 /** A movie, show, season, episode, video, album, artist or song that a tile or row stands for. */
@@ -112,10 +109,7 @@ fun Hold(
         if (!tv) Modifier
         else Modifier.tvOpener(opener).onFocusChanged { focused = it.isFocused }.tvLift(true, row)
     Box(modifier) {
-        CompositionLocalProvider(
-            LocalContentColor provides
-                if (row && focused) Palette.ground else LocalContentColor.current,
-        ) {
+        LitContent(row && focused) {
             content(gesture.pick(selection, held.id, { shown = true }, openLabel, opens))
         }
         when (held) {

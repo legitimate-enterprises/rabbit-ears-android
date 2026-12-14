@@ -79,6 +79,28 @@ object Tv {
     val tabText = Color(0xFFD1D1D6)
 }
 
+/** Whether the television row around is focused, so filled light under dark content. */
+val LocalRowLit = staticCompositionLocalOf { false }
+
+/** [content] on a television list row that is [lit]: dark content on the light fill. */
+@Composable
+fun LitContent(lit: Boolean, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalContentColor provides if (lit) Palette.ground else LocalContentColor.current,
+        LocalRowLit provides lit,
+        content = content,
+    )
+}
+
+/** The color of a row's secondary text: [rest], or a tint of the dark content on a lit row. */
+fun detailColor(lit: Boolean, rest: Color): Color =
+    if (lit) Palette.ground.copy(alpha = LIT_DETAIL_ALPHA) else rest
+
+/** [detailColor] for the row around, which gray text would be unreadable on when lit. */
+@Composable fun rowDetail(rest: Color = Palette.secondary) = detailColor(LocalRowLit.current, rest)
+
+private const val LIT_DETAIL_ALPHA = 0.7f
+
 /**
  * The focus treatment in place of the system's: focused, it grows by [scale], lifts on a shadow and
  * draws above its neighbors, and when [fills] puts a light [shape] behind itself. Place it before
