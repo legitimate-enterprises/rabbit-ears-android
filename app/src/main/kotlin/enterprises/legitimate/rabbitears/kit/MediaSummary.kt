@@ -93,19 +93,16 @@ class MediaSummary(
         get() = listOfNotNull(name, Format.bytes(sizeBytes)).joinToString(" · ")
 
     /**
-     * `English · 5.1` for audio, `AAC · Stereo` when it names no language; `English SDH` or
-     * `English (forced)` for subtitles.
+     * `English · 5.1` for audio, `5.1` alone when it names no language; `English SDH` or `English
+     * (forced)` for subtitles.
      */
     fun label(track: Track): String {
         val language = Format.language(track.language)
         if (track.kind == TrackKind.audio) {
-            val codec = track.codec.uppercase()
-            val channels = track.channels?.let { CHANNELS[it] ?: "$it ch" }
-            return if (Format.hasLanguage(track.language)) "$language · ${channels ?: codec}"
-            else
-                listOfNotNull(codec.ifEmpty { null }, channels).joinToString(" · ").ifEmpty {
-                    "Audio"
-                }
+            val sound =
+                track.channels?.let { CHANNELS[it] ?: "$it ch" }
+                    ?: track.codec.uppercase().ifEmpty { "Audio" }
+            return if (Format.hasLanguage(track.language)) "$language · $sound" else sound
         }
         val label = track.title?.let { "$language $it" } ?: language
         return if (track.isForced) "$label (forced)" else label

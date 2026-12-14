@@ -23,7 +23,7 @@ class DetailHeaderTest {
 
     private fun audio(
         language: String?,
-        channels: Int,
+        channels: Int?,
         profile: String? = null,
         codec: String = "eac3",
     ) =
@@ -66,17 +66,14 @@ class DetailHeaderTest {
     }
 
     @Test
-    fun audioWithNoLanguageIsNamedByItsCodecNotUnknown() {
+    fun audioWithNoLanguageShowsOnlyItsSoundType() {
         assertEquals(
-            listOf(FormatIcon.Audio to "AAC · Stereo"),
+            listOf(FormatIcon.Audio to "Stereo"),
             line(media(audio("und", 2, codec = "aac"))),
         )
-        assertEquals(
-            listOf(FormatIcon.Audio to "AC3 · 5.1"),
-            line(media(audio(null, 6, codec = "ac3"))),
-        )
-        val m = media(audio("und", 2, codec = "aac"))
-        assertEquals("AAC · Stereo", m.label(m.defaultAudio!!))
+        assertEquals(listOf(FormatIcon.Audio to "5.1"), line(media(audio(null, 6, codec = "ac3"))))
+        val m = media(audio("und", null, codec = "aac"))
+        assertEquals("AAC", m.label(m.defaultAudio!!))
     }
 
     private fun credit(person: String, name: String, job: String?) =
