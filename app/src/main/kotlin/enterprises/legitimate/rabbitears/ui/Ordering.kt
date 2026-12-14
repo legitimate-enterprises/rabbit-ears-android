@@ -18,7 +18,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -65,9 +64,8 @@ fun <T> rememberOrdering(
 private fun MoveButton(icon: Int, label: String, enabled: Boolean, onClick: () -> Unit) {
     FocusLift(
         { if (enabled) onClick() },
-        Modifier.size(44.dp).alpha(if (enabled) 1f else 0.3f).focusProperties {
-            canFocus = enabled
-        },
+        // Still focusable when it cannot move, so the focus a move puts at an end is not lost.
+        Modifier.size(44.dp).alpha(if (enabled) 1f else 0.3f),
         rest = Palette.secondary,
     ) {
         Icon(painterResource(icon), label, Modifier.align(Alignment.Center).size(24.dp))

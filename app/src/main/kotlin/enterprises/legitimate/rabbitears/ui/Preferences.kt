@@ -15,18 +15,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -35,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -318,21 +323,42 @@ internal fun LinkRow(
     callout: String? = null,
     onClick: () -> Unit,
 ) {
+    val tv = LocalTv.current
+    var focused by remember { mutableStateOf(false) }
+    // On a television the focused row fills light, under dark text.
+    val lit = tv && focused
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 72.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = 8.dp),
+            .onFocusChanged { focused = it.isFocused }
+            .tvLift(tv, row = true)
+            .clickable(
+                null,
+                tvIndication(tv),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(vertical = 8.dp, horizontal = if (tv) 14.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            detail?.let { Text(it, color = Palette.secondary) }
-            callout?.let { Text(it, color = Palette.warn) }
+        CompositionLocalProvider(
+            LocalContentColor provides if (lit) Palette.ground else LocalContentColor.current,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                detail?.let {
+                    Text(
+                        it,
+                        color = if (lit) Palette.ground.copy(alpha = 0.7f) else Palette.secondary,
+                    )
+                }
+                callout?.let { Text(it, color = Palette.warn) }
+            }
+            trailing()
         }
-        trailing()
     }
     HorizontalDivider(color = Palette.divider)
 }
@@ -552,27 +578,30 @@ private fun HomeRowsPreferences() {
     model.error?.let { Text(it, color = Palette.accent) }
     Column {
         model.rows.forEachIndexed { index, row ->
-            val name = HomeRows.name(row.kind)
-            OrderRow(order, row, row.kind.value, index, model.rows.size, name) {
-                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                if (tv)
-                    FocusLift(
-                        { scope.launch { model.toggle(row.kind) } },
-                        Modifier.semantics { contentDescription = "Show $name" },
-                        shape = RoundedCornerShape(8.dp),
-                    ) {
-                        Text(
-                            if (row.enabled) "On" else "Off",
-                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            // On a television, the focus on a Move button stays with its row as the row moves.
+            key(if (tv) row.kind else index) {
+                val name = HomeRows.name(row.kind)
+                OrderRow(order, row, row.kind.value, index, model.rows.size, name) {
+                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    if (tv)
+                        FocusLift(
+                            { scope.launch { model.toggle(row.kind) } },
+                            Modifier.semantics { contentDescription = "Show $name" },
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text(
+                                if (row.enabled) "On" else "Off",
+                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                    else
+                        Switch(
+                            row.enabled,
+                            { scope.launch { model.toggle(row.kind) } },
+                            Modifier.semantics { contentDescription = "Show $name" },
+                            colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent),
                         )
-                    }
-                else
-                    Switch(
-                        row.enabled,
-                        { scope.launch { model.toggle(row.kind) } },
-                        Modifier.semantics { contentDescription = "Show $name" },
-                        colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent),
-                    )
+                }
             }
         }
     }
@@ -591,18 +620,43 @@ internal fun Toggle(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
+    val tv = LocalTv.current
+    var focused by remember { mutableStateOf(false) }
+    val lit = tv && focused
+    // On a television the whole row takes focus and toggles, lifting as a list row does.
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth()
+            .then(
+                if (!tv) Modifier
+                else
+                    Modifier.onFocusChanged { focused = it.isFocused }
+                        .tvLift(true, row = true)
+                        .toggleable(
+                            checked,
+                            null,
+                            null,
+                            enabled = enabled,
+                            role = Role.Switch,
+                            onValueChange = onChange,
+                        )
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            detail?.let { Text(it, color = Palette.secondary) }
+            Text(
+                title,
+                color = if (lit) Palette.ground else Color.Unspecified,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            detail?.let {
+                Text(it, color = if (lit) Palette.ground.copy(alpha = 0.7f) else Palette.secondary)
+            }
         }
         Switch(
             checked,
-            onChange,
+            if (tv) null else onChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent),
         )
