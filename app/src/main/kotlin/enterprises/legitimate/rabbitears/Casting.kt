@@ -1,11 +1,15 @@
 package enterprises.legitimate.rabbitears
 
+import android.app.Activity
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.annotation.VisibleForTesting
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,13 +23,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.media3.cast.MediaRouteButton
+import androidx.media3.cast.R
 import androidx.media3.cast.RemoteCastPlayer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
+import androidx.mediarouter.app.MediaRouteChooserDialog
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaLoadRequestData
 import com.google.android.gms.cast.MediaMetadata
@@ -34,7 +42,6 @@ import com.google.android.gms.cast.MediaTrack
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastOptions
 import com.google.android.gms.cast.framework.CastSession
-import com.google.android.gms.cast.framework.CastState
 import com.google.android.gms.cast.framework.OptionsProvider
 import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.cast.framework.SessionProvider
@@ -69,7 +76,9 @@ private const val RECEIVER_FAILED = "The Cast receiver could not play the stream
 class CastOptionsProvider : OptionsProvider {
     override fun getCastOptions(context: Context): CastOptions =
         CastOptions.Builder()
-            .setReceiverApplicationId(CAST_RECEIVER_APP_ID)
+            .apply { if (Casting.configured) setReceiverApplicationId(Casting.appId) }
+            // Keeps Cast devices out of the system's output switcher.
+            .setSessionTransferEnabled(false)
             // The app's own media sessions carry the controls; the SDK's would be a second.
             .setCastMediaOptions(
                 CastMediaOptions.Builder()
@@ -90,15 +99,68 @@ interface CastListener {
     fun onEnded(reason: String)
 }
 
+/** Casting's way into Google's Cast SDK, which tests replace. */
+interface CastSdk {
+    /** Initializes the SDK; [done] gets its context, or null where Cast is unavailable. */
+    fun start(context: Context, done: (CastContext?) -> Unit)
+
+    /** Opens the device picker over [context]'s screen. */
+    fun pick(context: Context, cast: CastContext)
+}
+
+@OptIn(UnstableApi::class)
+object GoogleCast : CastSdk {
+    override fun start(context: Context, done: (CastContext?) -> Unit) {
+        try {
+            CastContext.getSharedInstance(
+                    context.applicationContext,
+                    Executors.newSingleThreadExecutor(),
+                )
+                .addOnSuccessListener { done(it) }
+                .addOnFailureListener {
+                    Log.w(TAG, "Cast is unavailable", it)
+                    done(null)
+                }
+        } catch (e: Exception) {
+            Log.w(TAG, "Cast is unavailable", e)
+            done(null)
+        }
+    }
+
+    override fun pick(context: Context, cast: CastContext) {
+        val selector = cast.mergedSelector ?: return
+        // The screen pressed on may have closed while the SDK started.
+        if ((context as? Activity)?.isDestroyed == true) return
+        // The theme media3's button gives its picker under the app's platform theme.
+        MediaRouteChooserDialog(context, R.style.AppThemeDialog)
+            .apply { routeSelector = selector }
+            .show()
+    }
+
+    private const val TAG = "Casting"
+}
+
 /**
- * The process's Cast state: whether a Cast device is in reach, and the receiver connected once it
- * has said what it plays. Without the Cast SDK, as without Google Play services or with an
- * application ID it refuses, nothing is in reach and no Cast button shows.
+ * The process's Cast state. The SDK is not reached, and discovers nothing, until the first press of
+ * the Cast button; with no receiver application ID configured, not even then. Without Google Play
+ * services the button goes once pressed.
  */
 @OptIn(UnstableApi::class)
 object Casting {
-    var available by mutableStateOf(false)
+    var appId = CAST_RECEIVER_APP_ID
         private set
+
+    private var sdk: CastSdk = GoogleCast
+
+    val configured: Boolean
+        get() = appId.isNotBlank() && appId != "REPLACE_ME"
+
+    /** The SDK is up; media3's button, which shows the connection, takes over from the press. */
+    var ready by mutableStateOf(false)
+        private set
+
+    private var unavailable by mutableStateOf(false)
+    private var starting = false
 
     var receiver by mutableStateOf<CastReceiver?>(null)
         private set
@@ -112,23 +174,38 @@ object Casting {
     /** The Cast session's player for every receiver, made once the SDK is up. */
     private var player: Player? = null
 
-    fun start(context: Context) {
-        val app = context.applicationContext
-        try {
-            CastContext.getSharedInstance(app, Executors.newSingleThreadExecutor())
-                .addOnSuccessListener { started(app, it) }
-                .addOnFailureListener { Log.w(TAG, "Cast is unavailable", it) }
-        } catch (e: Exception) {
-            Log.w(TAG, "Cast is unavailable", e)
+    fun showsButton(tv: Boolean) = !tv && configured && !unavailable
+
+    /**
+     * The Cast button's first press: initializes the SDK, which resumes a session it saved, and
+     * opens the device picker over [screen].
+     */
+    fun press(screen: Context) {
+        if (!configured || starting) return
+        starting = true
+        sdk.start(screen) { cast ->
+            if (cast == null) unavailable = true
+            else {
+                started(screen.applicationContext, cast)
+                sdk.pick(screen, cast)
+            }
         }
+    }
+
+    @VisibleForTesting
+    fun reset(sdk: CastSdk, appId: String) {
+        this.sdk = sdk
+        this.appId = appId
+        ready = false
+        unavailable = false
+        starting = false
     }
 
     private fun started(app: Context, cast: CastContext) {
         player = RemoteCastPlayer.Builder(app).build()
-        available = cast.castState != CastState.NO_DEVICES_AVAILABLE
-        cast.addCastStateListener { available = it != CastState.NO_DEVICES_AVAILABLE }
         cast.sessionManager.addSessionManagerListener(sessions, CastSession::class.java)
         cast.sessionManager.currentCastSession?.takeIf { it.isConnected }?.let(::connect)
+        ready = true
     }
 
     /** Asks the receiver what it plays; it becomes [receiver] once it answers. */
@@ -561,12 +638,24 @@ fun FollowCast(output: CastableOutput, moved: suspend (switch: () -> Unit) -> Un
     LaunchedEffect(receiver) { if (output.cast !== receiver) moved { output.cast = receiver } }
 }
 
-/** The Cast button, shown only while a Cast device is in reach, and never on a TV. */
+/** The Cast button, shown wherever Cast is configured, and never on a TV. */
 @OptIn(UnstableApi::class)
 @Composable
 fun CastButton() {
-    if (LocalTv.current || !Casting.available) return
-    CompositionLocalProvider(LocalContentColor provides Palette.text) { MediaRouteButton() }
+    if (!Casting.showsButton(LocalTv.current)) return
+    CompositionLocalProvider(LocalContentColor provides Palette.text) {
+        // media3's button initializes the SDK as it composes, so it waits for the first press.
+        if (Casting.ready) MediaRouteButton()
+        else {
+            val context = LocalContext.current
+            IconButton({ Casting.press(context) }) {
+                Icon(
+                    painterResource(R.drawable.media_route_button_disconnected),
+                    stringResource(R.string.media_route_button_disconnected),
+                )
+            }
+        }
+    }
 }
 
 /** Where the video plays while [output] is on a receiver. */

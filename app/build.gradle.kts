@@ -145,6 +145,8 @@ dependencies {
     // Casting: the Cast SDK's sessions and channel, the route picker, and media3's Compose cast
     // button and the Player over a Cast session that the video media session publishes.
     implementation("androidx.media3:media3-cast:1.11.1")
+    // The device picker the Cast button opens on its first press is an AppCompat dialog.
+    implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("androidx.mediarouter:mediarouter:1.8.1")
     implementation("com.google.android.gms:play-services-cast-framework:22.3.1")
     implementation("androidx.sqlite:sqlite-bundled:2.7.1")
