@@ -110,6 +110,7 @@ fun Details(id: String) {
             ItemKind.show -> Show(item)
             ItemKind.season -> Season(item)
             ItemKind.episode -> Episode(item, cuts)
+            ItemKind.unknown_default_open_api -> Unit
         }
     }
 }

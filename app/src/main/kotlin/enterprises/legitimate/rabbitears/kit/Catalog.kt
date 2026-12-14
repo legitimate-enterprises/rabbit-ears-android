@@ -313,6 +313,7 @@ class Catalog(
                     null,
                 )
             ItemKind.episode -> Subline.episodeIn(minutes, item.metadata?.releaseDate)
+            ItemKind.unknown_default_open_api -> ""
         }
     }
 

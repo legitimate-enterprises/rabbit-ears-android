@@ -108,6 +108,7 @@ fun Home() {
                 val entries = row.propertyEntries
                 val items = entries.mapNotNull { it.item }
                 when (row.kind) {
+                    HomeRowKind.unknown_default_open_api -> Unit
                     HomeRowKind.continue_watching -> {
                         val hero = entries.first()
                         val also = entries.drop(1)

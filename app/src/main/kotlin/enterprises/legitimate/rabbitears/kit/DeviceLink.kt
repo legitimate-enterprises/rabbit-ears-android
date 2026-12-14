@@ -83,7 +83,8 @@ class DeviceLinkModel(
                     return
                 }
             when (status) {
-                DeviceLinkStatus.pending -> {}
+                DeviceLinkStatus.pending,
+                DeviceLinkStatus.unknown_default_open_api -> {}
                 // The approval that signs in moves the app on; one without a sign-in was handed
                 // over.
                 DeviceLinkStatus.approved -> if (app.phase != AppModel.Phase.SignedOut) return

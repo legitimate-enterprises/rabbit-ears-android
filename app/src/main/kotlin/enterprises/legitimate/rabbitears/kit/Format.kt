@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.Item
+import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -10,6 +11,10 @@ import java.util.Locale
 
 /** The short strings shown for times, counts and dates. */
 object Format {
+    /** A skip's seconds; a profile that never chose, or chose a value this app lacks, has 10. */
+    fun skip(chosen: SkipSeconds?): Int =
+        chosen?.takeIf { it != SkipSeconds.unknown_default_open_api }?.value ?: 10
+
     fun runtime(minutes: Int): String {
         val (hours, rest) = minutes / 60 to minutes % 60
         if (hours == 0) return "${rest}m"
@@ -119,6 +124,7 @@ object Format {
             Verdict.remux -> "Remux"
             Verdict.audio_transcode -> "Audio transcode"
             Verdict.video_transcode -> "Transcode"
+            Verdict.unknown_default_open_api -> "Unknown"
         }
 
     /** The quality menu's second line: what caps the stream, or where it plays. */

@@ -14,7 +14,12 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 val PlaylistShareAccess.label: String
-    get() = if (this == PlaylistShareAccess.read) "Can view" else "Can edit"
+    get() =
+        when (this) {
+            PlaylistShareAccess.read -> "Can view"
+            PlaylistShareAccess.write -> "Can edit"
+            PlaylistShareAccess.unknown_default_open_api -> "Shared"
+        }
 
 /**
  * A row of the share sheet's Profiles section: [subtitle] names the profile's labeling household

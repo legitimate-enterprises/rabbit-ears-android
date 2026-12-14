@@ -586,6 +586,7 @@ class WatchTogetherModel(
                 WatchTogetherHoldStatus.buffering -> "(buffering)" to HoldMark.Spinner
                 WatchTogetherHoldStatus.ready -> "(ready)" to HoldMark.Ready
                 WatchTogetherHoldStatus.not_responding -> "(not responding)" to HoldMark.Ring
+                WatchTogetherHoldStatus.unknown_default_open_api -> "(waiting)" to HoldMark.Spinner
             }
         return HoldRow(
             listOfNotNull(d.name, d.deviceName).joinToString(" · "),

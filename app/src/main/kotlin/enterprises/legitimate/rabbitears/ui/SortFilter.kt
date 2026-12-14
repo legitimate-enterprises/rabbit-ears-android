@@ -138,9 +138,13 @@ fun Navigator.controls(
                         update { it.copy(audience = null) }
                     },
                 ) +
-                    Audience.entries.map { a ->
-                        Option(a.label, a == filters.audience) { update { it.copy(audience = a) } }
-                    },
+                    Audience.entries
+                        .filter { it != Audience.unknown_default_open_api }
+                        .map { a ->
+                            Option(a.label, a == filters.audience) {
+                                update { it.copy(audience = a) }
+                            }
+                        },
             )
             .takeIf { audiences && !app.isKid }
     return Controls(

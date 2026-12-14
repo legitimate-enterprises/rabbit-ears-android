@@ -857,7 +857,9 @@ fun Checked(label: String, checked: Boolean, onClick: () -> Unit) {
 }
 
 val Audience.label: String
-    get() = value.replaceFirstChar { it.uppercase() }
+    get() =
+        if (this == Audience.unknown_default_open_api) ""
+        else value.replaceFirstChar { it.uppercase() }
 
 /** A menu's "For" and the three audiences under it, [current] checked. */
 @Composable
@@ -868,7 +870,9 @@ fun AudienceChoices(current: Audience?, choose: (Audience) -> Unit) {
         color = Palette.dim,
         style = MaterialTheme.typography.labelMedium,
     )
-    Audience.entries.forEach { Checked(it.label, it == current) { choose(it) } }
+    Audience.entries
+        .filter { it != Audience.unknown_default_open_api }
+        .forEach { Checked(it.label, it == current) { choose(it) } }
 }
 
 @Composable

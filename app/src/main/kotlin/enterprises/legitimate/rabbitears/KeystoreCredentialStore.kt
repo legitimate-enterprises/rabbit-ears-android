@@ -79,7 +79,10 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
         prefs.getStringSet("kinds:$server", null)?.mapNotNull { LibraryKind.decode(it) }?.toSet()
 
     override fun setLibraryKinds(server: String, kinds: Set<LibraryKind>) = prefs.edit {
-        putStringSet("kinds:$server", kinds.map { it.value }.toSet())
+        putStringSet(
+            "kinds:$server",
+            kinds.filter { it != LibraryKind.unknown_default_open_api }.map { it.value }.toSet(),
+        )
     }
 
     override fun plainHttp(server: String) = prefs.getBoolean("plainHttp:$server", false)

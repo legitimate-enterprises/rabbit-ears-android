@@ -491,8 +491,8 @@ private fun PlayerScreen(route: Route.Player) {
     val subtitle = item?.takeIf { it.kind == ItemKind.episode }?.let(Format::episodeLine)
     model.title = title
     model.subtitle = subtitle
-    val skipForward = nav.app.activeProfile?.skipForwardSeconds?.value ?: 10
-    val skipBack = nav.app.activeProfile?.skipBackSeconds?.value ?: 10
+    val skipForward = Format.skip(nav.app.activeProfile?.skipForwardSeconds)
+    val skipBack = Format.skip(nav.app.activeProfile?.skipBackSeconds)
     val controls =
         sessionControls(
             title,

@@ -230,6 +230,7 @@ internal object PlaylistRows {
                         channel =
                             YouTubeRows.channels(db, Uid.text(profile), id = itemId).firstOrNull(),
                     )
+                PlaylistEntryKind.unknown_default_open_api -> named
                 else -> named.copy(item = items[itemId]?.first, show = items[itemId]?.second)
             }
         }
