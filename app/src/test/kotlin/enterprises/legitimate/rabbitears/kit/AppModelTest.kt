@@ -284,7 +284,7 @@ class AppModelTest {
         server.on("POST /me/lock", 204)
         app.signIn("192.168.1.20", "a@example.com", "pw")
         assertEquals(
-            listOf("GET /health", "POST /auth/sign-in", "POST /me/lock", "GET /health"),
+            listOf("GET /health", "POST /auth/sign-in", "GET /health", "POST /me/lock"),
             server.calls.map { it.route },
         )
         assertTrue(app.locked)
@@ -520,6 +520,26 @@ class AppModelTest {
         assertEquals("Home Media", store.serverName)
         assertEquals("Home Media", app.placeName("192.168.1.20"))
         assertEquals("Rabbit Ears", app.placeName("192.168.1.30"))
+    }
+
+    @Test
+    fun aSignInKeepsTheServersNameWhenItsScreenLeavesAsThePhaseMoves() = runBlocking {
+        server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()}}""")
+        server.on("POST /me/lock", 204)
+        server.on("GET /health", body = health("Home Media"))
+        // The sign-in's own coroutine ends with its screen, which leaves once Who's watching shows.
+        server.before = { route ->
+            if (server.called("POST /auth/sign-in").isNotEmpty() && route == "GET /health")
+                Thread.sleep(300)
+        }
+        val signIn = launch { app.signIn("192.168.1.20", "a@example.com", "pw") }
+        val leaves = launch {
+            while (app.phase != Phase.ChoosingProfile) delay(5)
+            signIn.cancel()
+        }
+        signIn.join()
+        leaves.join()
+        assertEquals("Home Media", store.serverName)
     }
 
     @Test

@@ -647,6 +647,8 @@ class AppModel(
         }
         connect(endpoint, result.token, fresh = true)
         val api = Api(endpoint, result.token, http, ::lockedOut, ::unreachable)
+        // Before the phase moves: the sign-in screen's own scope ends with it.
+        refreshName(api)
         val choices = result.households.orEmpty()
         if (askHousehold && choices.size > 1) {
             this.api = api
@@ -654,7 +656,6 @@ class AppModel(
             households = choices
             phase = Phase.ChoosingHousehold
         } else enter(api, result.me)
-        refreshName(api)
     }
 
     /** Puts this device in [household], one of [households], then asks who's watching there. */
