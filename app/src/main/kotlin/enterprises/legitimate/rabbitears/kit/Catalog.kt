@@ -276,6 +276,7 @@ class Catalog(
             ItemKind.episode ->
                 if (inContext) Subline.episodeIn(minutes, item.metadata?.releaseDate)
                 else Subline.episodeOut(minutes, show(item)?.let(::title))
+            ItemKind.unknown_default_open_api -> ""
         }
     }
 
