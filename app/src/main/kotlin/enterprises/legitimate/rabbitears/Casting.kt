@@ -53,6 +53,7 @@ import enterprises.legitimate.rabbitears.kit.CastOwner
 import enterprises.legitimate.rabbitears.kit.Receiver
 import enterprises.legitimate.rabbitears.kit.ReceiverMessage
 import enterprises.legitimate.rabbitears.kit.VideoOutput
+import enterprises.legitimate.rabbitears.ui.LocalTv
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import java.util.concurrent.Executors
 import kotlin.math.abs
@@ -560,11 +561,11 @@ fun FollowCast(output: CastableOutput, moved: suspend (switch: () -> Unit) -> Un
     LaunchedEffect(receiver) { if (output.cast !== receiver) moved { output.cast = receiver } }
 }
 
-/** The Cast button, shown only while a Cast device is in reach. */
+/** The Cast button, shown only while a Cast device is in reach, and never on a TV. */
 @OptIn(UnstableApi::class)
 @Composable
 fun CastButton() {
-    if (!Casting.available) return
+    if (LocalTv.current || !Casting.available) return
     CompositionLocalProvider(LocalContentColor provides Palette.text) { MediaRouteButton() }
 }
 

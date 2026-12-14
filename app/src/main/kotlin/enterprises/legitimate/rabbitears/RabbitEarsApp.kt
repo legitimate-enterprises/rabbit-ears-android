@@ -111,7 +111,8 @@ class RabbitEarsApp : Application() {
                 rememberProfileByDefault = !tv,
                 forgetChoices = { getSharedPreferences("browse", MODE_PRIVATE).edit { clear() } },
             )
-        Casting.start(this)
+        // A TV is a Cast receiver, not a sender; Casting never starts there, so nothing casts.
+        if (!tv) Casting.start(this)
         scope.launch {
             snapshotFlow { Casting.receiver }
                 .collect { receiver ->
