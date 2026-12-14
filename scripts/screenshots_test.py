@@ -1,5 +1,7 @@
 """The pure parts of screenshots.py: its env check, UI tree reading, seek and layout checks."""
 
+import inspect
+import re
 import struct
 import tempfile
 import unittest
@@ -261,6 +263,22 @@ class RemoteTest(unittest.TestCase):
         ):
             dev.focus("B", max_steps=5)
         self.assertEqual(len(keys), 5)
+
+
+class TvRunTest(unittest.TestCase):
+    """The tv run shoots the standard set every client shows in the store."""
+
+    def test_the_tv_steps_shoot_the_standard_set(self):
+        shot = re.findall(r"\"(\d\d-[a-z-]+\.png)\"", inspect.getsource(s.tv_shots))
+        self.assertEqual(sorted(set(shot)), sorted(s.SHOTS))
+
+    def test_the_tv_run_keeps_no_shot_list_of_its_own(self):
+        self.assertFalse(hasattr(s, "TV_SHOTS"))
+
+    def test_every_tv_text_entry_is_used(self):
+        source = inspect.getsource(s)
+        unused = [key for key in s.TV_TEXT if len(re.findall(rf'"{key}"(?!:)', source)) == 0]
+        self.assertEqual(unused, [])
 
 
 if __name__ == "__main__":

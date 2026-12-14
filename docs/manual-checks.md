@@ -41,7 +41,11 @@ plus anything a device must show.
   `screenshots/tv/04-now-playing.png`.
 - Who's watching offers Maya, Theo, Ivy and Leo:
   `screenshots/tv/05-whos-watching.png`.
-- Search shows results, not the keyboard: `screenshots/tv/08-search.png`.
+- Every person's picture looks the same wherever it appears, only its size
+  differs: Maya's in Who's watching and in the Watch Together lobby wear the
+  same color: `screenshots/tv/05-whos-watching.png` against
+  `screenshots/tv/07-watch-together.png`.
+- Every movie station shows its art: `screenshots/tv/06-stations.png`.
 - On a real TV, the remote alone does everything: arrows reach every control,
   Center selects, Play/Pause toggles playback, Rewind and Fast-forward and
   the arrows seek, and Back leaves each screen, stops nothing it should not,

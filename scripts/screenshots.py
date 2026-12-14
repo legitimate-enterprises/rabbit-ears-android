@@ -52,16 +52,6 @@ SHOTS = [
     "06-stations.png",
     "07-watch-together.png",
 ]
-TV_SHOTS = [
-    "01-home.png",
-    "02-movie-details.png",
-    "03-player.png",
-    "04-now-playing.png",
-    "05-whos-watching.png",
-    "06-library.png",
-    "07-show.png",
-    "08-search.png",
-]
 # Play's TV screenshots are 16:9.
 TV_SIZE = (1920, 1080)
 # Text no shot may show.
@@ -805,12 +795,12 @@ TV_TEXT = {
     "movie_title": r"Sprite Fright \(\d{4}\)",
     "movie_resume": r"Resume",
     "tab_movies": r"Movies",
-    "tab_search": r"Search",
+    "tab_stations": r"Stations",
+    "on_now": r"On now: .*",
+    "more": r"More",
+    "watch_together": r"Watch together",
+    "together_lobby": r"Watch Together · 2 here",
     "library_title": r"Sort:",
-    "season": r"Seasons|Season \d+",
-    "search_field": r"Movies, shows, music, videos and people",
-    "search_query": "Sprite",
-    "search_result": r"Sprite Fright",
     "tab_music": r"Music",
     "songs": r"Songs",
     "track": r"Are You Afraid of the Dark Content\?",
@@ -972,29 +962,40 @@ def tv_shots(dev, out, api, ids, env):
     dev.key("MEDIA_STOP")
     time.sleep(1)
 
-    # 06 Library
+    # 06 Stations, from the Movies tab's own views
+    set_clock(dev)
     tv_home(dev)
     dev.select(TV_TEXT["tab_movies"])
     dev.wait(TV_TEXT["library_title"], 30)
-    tv_shoot(dev, out, "06-library.png")
-
-    # 07 Show, with its seasons
-    dev.link(f"rabbit-ears://item/{ids['show']}")
-    dev.wait("Caminandes", 30)
-    dev.wait(TV_TEXT["season"], 20)
-    tv_shoot(dev, out, "07-show.png")
-
-    # 08 Search, with results
-    tv_home(dev)
-    dev.select(TV_TEXT["tab_search"])
-    dev.wait(TV_TEXT["search_field"], 10)
-    # The field sits below and left of the tab, where the arrow toward it would leave Search.
     dev.key("DPAD_DOWN")
-    dev.type_into(TV_TEXT["search_field"], TV_TEXT["search_query"])
-    if dev.keyboard_shown():
-        dev.key("BACK")
-    dev.wait(TV_TEXT["search_result"], 30)
-    tv_shoot(dev, out, "08-search.png")
+    dev.select(TV_TEXT["tab_stations"])
+    dev.wait(TV_TEXT["on_now"], 30)
+    nodes = dev.ui()
+    if len(find(nodes, TV_TEXT["on_now"])) < 2:
+        raise Failed("Stations shows fewer than 2 stations on air")
+    tv_shoot(dev, out, "06-stations.png", nodes)
+
+    # 07 Watch Together, with Theo joined
+    guest = Api(
+        env["SCREENSHOTS_SERVER"], env["SCREENSHOTS_GUEST_EMAIL"], env["SCREENSHOTS_GUEST_PASSWORD"]
+    )
+    session = None
+    try:
+        dev.link(f"rabbit-ears://item/{ids['movie']}")
+        dev.wait(TV_TEXT["movie_title"], 30)
+        dev.select(TV_TEXT["more"])
+        dev.select(TV_TEXT["watch_together"])
+        session = lobby(guest, ids["movie"])
+        guest.call("POST", f"/watch-together/{session}/join")
+        dev.wait(TV_TEXT["together_lobby"], 30)
+        nodes = dev.ui()
+        if not find(nodes, "Theo"):
+            raise Failed("the Watch Together lobby does not show Theo")
+        tv_shoot(dev, out, "07-watch-together.png", nodes)
+    finally:
+        if session:
+            guest.call("DELETE", f"/watch-together/{session}", query={"scope": "everyone"})
+    dev.key("BACK")
 
 
 # --- runs -----------------------------------------------------------------------------------
@@ -1033,8 +1034,6 @@ def run_avd(kind, apk, env):
             "movie": api.search("Sprite Fright", "movies", "Sprite Fright")["id"],
             "album": api.search("Best of 2014", "albums", "Best of 2014")["id"],
         }
-        if kind == "tv":
-            ids["show"] = api.search("Caminandes", "shows", "Caminandes")["id"]
         print(f"installing on {avd} ({serial})")
         dev.run("install", "-r", apk, timeout=300)
         dev.shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS", check=False)
@@ -1074,7 +1073,7 @@ def run_avd(kind, apk, env):
         if started:
             print(f"stopping {avd}")
             subprocess.run([*android, "emulator", "stop", serial], check=False)
-    for name in TV_SHOTS if kind == "tv" else SHOTS:
+    for name in SHOTS:
         if not (out / name).exists():
             raise Failed(f"{out / name} was not written")
 
