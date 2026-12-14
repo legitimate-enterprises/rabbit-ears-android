@@ -15,7 +15,9 @@
       "An audio track with no language shows only its sound type, such as Stereo or 5.1.",
       "Details labels line up in one column that fits at any text size.",
       "Up next names an untitled episode by its code once.",
-      "An interrupted profile switch no longer unlocks the profile."
+      "An interrupted profile switch no longer unlocks the profile.",
+      "A video that never starts now reports the failure instead of staying black.",
+      "Who's watching says This device in place of tablet, phone or TV."
     ]
   },
   {
