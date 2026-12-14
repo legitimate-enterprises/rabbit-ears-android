@@ -151,14 +151,14 @@ class DeviceLinkModelTest {
         val clock = Clock()
         val link = model(this, clock)
         link.start()
-        until("pending") { pending(link) != null }
+        until { pending(link) != null }
         server.respond = { throw java.net.ConnectException("refused") }
         clock.tick()
-        until("first poll") { server.called("GET /device-links/L1").size == 1 }
+        until { server.called("GET /device-links/L1").size == 1 }
         server.respond = { null }
         server.on("GET /device-links/L1", body = poll("denied"))
         clock.tick()
-        until("denied") { link.state == DeviceLinkModel.State.Denied }
+        until { link.state == DeviceLinkModel.State.Denied }
     }
 
     @Test
@@ -176,9 +176,9 @@ class DeviceLinkModelTest {
         val clock = Clock()
         val link = DeviceLinkModel(app, "192.168.1.20", this, clock::sleep)
         link.start()
-        until("pending") { pending(link) != null }
+        until { pending(link) != null }
         clock.tick()
-        until("failed") { link.state is DeviceLinkModel.State.Failed }
+        until { link.state is DeviceLinkModel.State.Failed }
         assertEquals(
             AppError.TokenNotKept.message,
             (link.state as DeviceLinkModel.State.Failed).message,
@@ -203,9 +203,9 @@ class DeviceLinkModelTest {
             val link =
                 DeviceLinkModel(AppModel(store, "TV"), "127.0.0.1:${tls.port}", this, clock::sleep)
             link.start()
-            until("pending") { pending(link) != null }
+            until { pending(link) != null }
             clock.tick()
-            until("failed") { link.state is DeviceLinkModel.State.Failed }
+            until { link.state is DeviceLinkModel.State.Failed }
             assertEquals(
                 AppError.KeyMismatch.message,
                 (link.state as DeviceLinkModel.State.Failed).message,
