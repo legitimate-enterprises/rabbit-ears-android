@@ -43,7 +43,7 @@ class CastingTest {
         assertNull(Casting.receiver)
         assertNull(Casting.videoSession)
         assertFalse(Casting.ready)
-        assertTrue(Casting.showsButton(tv = false))
+        assertTrue(Casting.showsButton(tv = false, PUBLIC))
         assertEquals(emptyList<String>(), sdk.calls)
     }
 
@@ -51,15 +51,24 @@ class CastingTest {
     fun placeholderHidesTheButtonAndReachesNoSdkOnAPress() {
         for (id in listOf("REPLACE_ME", "", " ")) {
             Casting.reset(sdk, id)
-            assertFalse(Casting.showsButton(tv = false))
+            assertFalse(Casting.showsButton(tv = false, PUBLIC))
             Casting.press(screen)
             assertEquals(emptyList<String>(), sdk.calls)
         }
     }
 
+    // The receiver, an https page, reaches the server only at its https public address.
+    @Test
+    fun withoutAnHttpsPublicAddressThereIsNoButton() {
+        for (url in listOf(null, "", "http://media.example.com", "media.example.com")) {
+            assertFalse(url, Casting.showsButton(tv = false, url))
+        }
+        assertTrue(Casting.showsButton(tv = false, "HTTPS://media.example.com/"))
+    }
+
     @Test
     fun aTvShowsNoButton() {
-        assertFalse(Casting.showsButton(tv = true))
+        assertFalse(Casting.showsButton(tv = true, PUBLIC))
     }
 
     @Test
@@ -86,6 +95,10 @@ class CastingTest {
         Casting.press(screen)
         Casting.press(screen)
         assertEquals(1, failing.starts)
-        assertFalse(Casting.showsButton(tv = false))
+        assertFalse(Casting.showsButton(tv = false, PUBLIC))
+    }
+
+    private companion object {
+        const val PUBLIC = "https://media.example.com"
     }
 }

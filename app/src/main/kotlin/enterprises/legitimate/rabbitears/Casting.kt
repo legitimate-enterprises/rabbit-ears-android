@@ -58,6 +58,7 @@ import enterprises.legitimate.rabbitears.kit.CastOwner
 import enterprises.legitimate.rabbitears.kit.Receiver
 import enterprises.legitimate.rabbitears.kit.ReceiverMessage
 import enterprises.legitimate.rabbitears.kit.VideoOutput
+import enterprises.legitimate.rabbitears.ui.LocalNav
 import enterprises.legitimate.rabbitears.ui.LocalTv
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import java.util.concurrent.Executors
@@ -174,7 +175,9 @@ object Casting {
     /** The Cast session's player for every receiver, made once the SDK is up. */
     private var player: Player? = null
 
-    fun showsButton(tv: Boolean) = !tv && configured && !unavailable
+    /** The receiver, an https page, reaches the server only at an https [publicUrl]. */
+    fun showsButton(tv: Boolean, publicUrl: String?) =
+        !tv && configured && !unavailable && publicUrl?.startsWith("https://", true) == true
 
     /**
      * The Cast button's first press: initializes the SDK, which resumes a session it saved, and
@@ -638,11 +641,14 @@ fun FollowCast(output: CastableOutput, moved: suspend (switch: () -> Unit) -> Un
     LaunchedEffect(receiver) { if (output.cast !== receiver) moved { output.cast = receiver } }
 }
 
-/** The Cast button, shown wherever Cast is configured, and never on a TV. */
+/**
+ * The Cast button, shown wherever Cast is configured and the server has an https public address,
+ * and never on a TV.
+ */
 @OptIn(UnstableApi::class)
 @Composable
 fun CastButton() {
-    if (!Casting.showsButton(LocalTv.current)) return
+    if (!Casting.showsButton(LocalTv.current, LocalNav.current.app.serverPublicUrl)) return
     CompositionLocalProvider(LocalContentColor provides Palette.text) {
         // media3's button initializes the SDK as it composes, so it waits for the first press.
         if (Casting.ready) MediaRouteButton()
