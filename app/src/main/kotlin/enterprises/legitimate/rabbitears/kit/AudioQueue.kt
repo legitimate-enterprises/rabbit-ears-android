@@ -6,7 +6,15 @@ import kotlin.random.Random
 enum class RepeatMode {
     Off,
     All,
-    One,
+    One;
+
+    /** What a press of Repeat turns it to: Off, All, One and round again. */
+    val next: RepeatMode
+        get() = entries[(ordinal + 1) % entries.size]
+
+    /** The Repeat button's description: `Repeat: all`. */
+    val label: String
+        get() = "Repeat: ${name.lowercase()}"
 }
 
 /**

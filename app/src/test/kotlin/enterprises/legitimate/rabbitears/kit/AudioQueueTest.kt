@@ -91,4 +91,12 @@ class AudioQueueTest {
         assertEquals(4, AudioQueue.of(songs, source = "x", random = Random(0)).jump(4)?.index)
         assertNull(AudioQueue().next(auto = false))
     }
+
+    @Test
+    fun repeatCyclesOffAllOneAndSaysWhichItIs() {
+        assertEquals(RepeatMode.All, RepeatMode.Off.next)
+        assertEquals(RepeatMode.One, RepeatMode.All.next)
+        assertEquals(RepeatMode.Off, RepeatMode.One.next)
+        assertEquals("Repeat: one", RepeatMode.One.label)
+    }
 }

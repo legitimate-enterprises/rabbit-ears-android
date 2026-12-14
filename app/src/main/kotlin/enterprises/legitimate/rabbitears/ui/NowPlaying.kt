@@ -392,15 +392,14 @@ private fun Transport(player: MusicPlayer, big: Dp) {
             )
         }
         IconAction(R.drawable.ic_next, "Next", { player.scope.launch { player.next() } })
-        Toggle(
-            if (q.repeatMode == RepeatMode.One) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
-            "Repeat: ${q.repeatMode.name.lowercase()}",
-            q.repeatMode != RepeatMode.Off,
-        ) {
-            player.setRepeat(RepeatMode.entries[(q.repeatMode.ordinal + 1) % 3])
+        Toggle(q.repeatMode.icon, q.repeatMode.label, q.repeatMode != RepeatMode.Off) {
+            player.setRepeat(q.repeatMode.next)
         }
     }
 }
+
+private val RepeatMode.icon: Int
+    get() = if (this == RepeatMode.One) R.drawable.ic_repeat_one else R.drawable.ic_repeat
 
 @Composable
 private fun Toggle(icon: Int, label: String, on: Boolean, onClick: () -> Unit) {
@@ -1034,12 +1033,8 @@ private fun TvTransport(player: MusicPlayer, song: MusicSong, modifier: Modifier
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         toggle(R.drawable.ic_shuffle, "Shuffle", q.shuffled) { player.setShuffle(!q.shuffled) }
-        toggle(
-            if (q.repeatMode == RepeatMode.One) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
-            "Repeat: ${q.repeatMode.name.lowercase()}",
-            q.repeatMode != RepeatMode.Off,
-        ) {
-            player.setRepeat(RepeatMode.entries[(q.repeatMode.ordinal + 1) % 3])
+        toggle(q.repeatMode.icon, q.repeatMode.label, q.repeatMode != RepeatMode.Off) {
+            player.setRepeat(q.repeatMode.next)
         }
         toggle(
             if (starred) R.drawable.ic_star_filled else R.drawable.ic_star,
