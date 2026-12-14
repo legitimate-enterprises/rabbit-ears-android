@@ -84,8 +84,11 @@ object Format {
         else "%.1f Mb/s".format(Locale.US, mbps)
     }
 
+    /** Whether a track's language is named: not absent and not `und`, undetermined. */
+    fun hasLanguage(code: String?) = !code.isNullOrEmpty() && code != "und"
+
     fun language(code: String?): String {
-        if (code.isNullOrEmpty() || code == "und") return "Unknown"
+        if (code == null || !hasLanguage(code)) return "Unknown"
         val name = Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH)
         return if (name.isEmpty() || name.equals(code, true)) code.uppercase() else name
     }
