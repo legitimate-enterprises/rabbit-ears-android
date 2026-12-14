@@ -338,6 +338,9 @@ private fun Overview(item: Item) {
                 color = Palette.secondary,
                 style =
                     MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                // Three lines on a TV, as tvOS has it, so what follows stays on the first screen.
+                maxLines = if (LocalTv.current) 3 else Int.MAX_VALUE,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 }
@@ -644,6 +647,19 @@ private fun Show(item: Item) {
                 Meta({ Facts(c.facts(item)) }, null, left)
             }
         }
+    val tv = LocalTv.current
+    val seasonStrip =
+        @Composable {
+            Strip("Seasons", seasons) { season ->
+                PosterTile(
+                    season,
+                    c.caption(season),
+                    { nav.open(Route.Details(season.id)) },
+                    Modifier.width(if (tv) 110.dp else if (wide) 140.dp else 104.dp),
+                    kind = PlaceholderKind.Show,
+                )
+            }
+        }
     Page("Back") {
         item {
             Row(
@@ -658,6 +674,8 @@ private fun Show(item: Item) {
                     Titles(emptyList(), c.detailTitle(item), c.rating(item), meta, big = wide)
                     if (wide) ContainerActions(item, Subject.Show, FavoriteKind.show)
                     if (wide) Overview(item)
+                    // Beside the poster, as tvOS has it, so the first screen holds them whole.
+                    if (tv) seasonStrip()
                 }
             }
         }
@@ -665,17 +683,7 @@ private fun Show(item: Item) {
             item { ContainerActions(item, Subject.Show, FavoriteKind.show) }
             item { Overview(item) }
         }
-        item {
-            Strip("Seasons", seasons) { season ->
-                PosterTile(
-                    season,
-                    c.caption(season),
-                    { nav.open(Route.Details(season.id)) },
-                    Modifier.width(if (wide) 140.dp else 104.dp),
-                    kind = PlaceholderKind.Show,
-                )
-            }
-        }
+        if (!tv) item { seasonStrip() }
         occasionStrips(occasions) { if (wide) 140.dp else 104.dp }
         item { Cast(credits) }
         item { Crew(credits) }
@@ -761,6 +769,7 @@ private fun Season(item: Item) {
         }
     val back = "Back to ${show?.let(Catalog::title) ?: "show"}"
     if (twoPanes) {
+        val tv = LocalTv.current
         Column {
             BackBar(back)
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
@@ -768,12 +777,12 @@ private fun Season(item: Item) {
                     Modifier.width(340.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Poster(item, 180.dp, 16.dp, c.resumeProgress(item))
+                    // Smaller on a TV, so the column holds Play without scrolling the poster away.
+                    Poster(item, if (tv) 130.dp else 180.dp, 16.dp, c.resumeProgress(item))
                     heading()
                     actions()
                     Overview(item)
                 }
-                val tv = LocalTv.current
                 LazyColumn(
                     Modifier.weight(1f).tvBleed(tv),
                     contentPadding = tvLiftRoom(tv),
