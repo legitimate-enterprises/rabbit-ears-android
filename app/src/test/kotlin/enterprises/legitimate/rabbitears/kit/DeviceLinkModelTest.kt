@@ -147,6 +147,78 @@ class DeviceLinkModelTest {
     }
 
     @Test
+    fun anUnreachableServerWhilePollingKeepsWaiting() = runBlocking {
+        server.on("POST /device-links", 201, created())
+        val clock = Clock()
+        val link = model(this, clock)
+        link.start()
+        until("pending") { pending(link) != null }
+        server.respond = { throw java.net.ConnectException("refused") }
+        clock.tick()
+        until("first poll") { server.called("GET /device-links/L1").size == 1 }
+        server.respond = { null }
+        server.on("GET /device-links/L1", body = poll("denied"))
+        clock.tick()
+        until("denied") { link.state == DeviceLinkModel.State.Denied }
+    }
+
+    @Test
+    fun anApprovalTheDeviceCannotKeepIsFailedWithThatErrorAndStopsPolling() = runBlocking {
+        val forgetful =
+            object : CredentialStore by MemoryCredentialStore() {
+                override var token: String?
+                    get() = null
+                    set(_) {}
+            }
+        val app = AppModel(forgetful, "Living Room TV", server.http)
+        server.on("POST /device-links", 201, created())
+        server.on("GET /device-links/L1", body = poll("approved", signIn))
+        server.on("POST /auth/sign-out", 204)
+        val clock = Clock()
+        val link = DeviceLinkModel(app, "192.168.1.20", this, clock::sleep)
+        link.start()
+        until("pending") { pending(link) != null }
+        clock.tick()
+        until("failed") { link.state is DeviceLinkModel.State.Failed }
+        assertEquals(
+            AppError.TokenNotKept.message,
+            (link.state as DeviceLinkModel.State.Failed).message,
+        )
+        clock.tick()
+        delay(50)
+        assertEquals(1, server.called("GET /device-links/L1").size)
+    }
+
+    @Test
+    fun anApprovalWhoseSignInNamesAnotherKeyIsFailedWithThatErrorAndStopsPolling() = runBlocking {
+        val other = TlsServer.FIXTURE_PINS.getValue("rsa2048")
+        val me =
+            Json.me().dropLast(1) +
+                ""","serverKey":{"serverId":"${PinnedTrustTest.SERVER_ID}","spkiSha256":"$other","certificate":"PEM"}}"""
+        TlsServer("p384").use { tls ->
+            tls.routes["GET /health"] = 200 to PinnedTrustTest.HEALTH
+            tls.routes["POST /device-links"] = 201 to created()
+            tls.routes["GET /device-links/L1"] =
+                200 to poll("approved", """{"token":"t1","me":$me}""")
+            val clock = Clock()
+            val link =
+                DeviceLinkModel(AppModel(store, "TV"), "127.0.0.1:${tls.port}", this, clock::sleep)
+            link.start()
+            until("pending") { pending(link) != null }
+            clock.tick()
+            until("failed") { link.state is DeviceLinkModel.State.Failed }
+            assertEquals(
+                AppError.KeyMismatch.message,
+                (link.state as DeviceLinkModel.State.Failed).message,
+            )
+            assertNull(store.token)
+            clock.tick()
+            delay(50)
+            assertEquals(1, tls.seen.count { it.startsWith("GET /device-links/L1") })
+        }
+    }
+
+    @Test
     fun cancelStopsPolling() = runBlocking {
         server.on("POST /device-links", 201, created())
         server.on("GET /device-links/L1", body = poll("pending"))

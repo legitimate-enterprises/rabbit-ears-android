@@ -22,8 +22,10 @@ import enterprises.legitimate.rabbitears.api.models.SignInResult
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.UnlockRequest
 import java.io.File
+import java.io.IOException
 import java.net.URLEncoder
 import java.time.ZoneId
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -548,7 +550,7 @@ class AppModel(
     /**
      * One poll of a link; the answer carrying the sign-in signs this device in without asking which
      * household. A link the server no longer knows, such as one handed over already, reads as
-     * expired.
+     * expired. A poll that failed on the network or with a 5xx throws what it met, for a retry.
      */
     suspend fun pollLink(link: DeviceLinkCreated, server: String): DeviceLinkStatus {
         val found = secure(server)
@@ -558,10 +560,22 @@ class AppModel(
                     auth.pollDeviceLink(link.id, link.pollToken)
                 }
             } catch (e: Exception) {
-                if (ApiError.from(e)?.status == 404) return DeviceLinkStatus.expired
+                val status = ApiError.from(e)?.status
+                if (status == 404) return DeviceLinkStatus.expired
+                // Left as thrown, so the caller can tell a poll worth repeating.
+                if (e is IOException || status in 500..599) throw e
                 throw AppError.from(e)
             }
-        poll.signIn?.let { adopt(found, it, askHousehold = false) }
+        // Whatever fails after the approval is final: the link is spent.
+        poll.signIn?.let {
+            try {
+                adopt(found, it, askHousehold = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw AppError.from(e)
+            }
+        }
         return poll.status
     }
 

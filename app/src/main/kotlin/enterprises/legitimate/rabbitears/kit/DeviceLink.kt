@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.DeviceLinkCreated
 import enterprises.legitimate.rabbitears.api.models.DeviceLinkStatus
+import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -69,15 +70,17 @@ class DeviceLinkModel(
         state = State.Pending(offer)
         while (true) {
             sleep(POLL_MS)
-            // An unreachable server or a server error keeps waiting; the code may still be
-            // approved.
             val status =
                 try {
                     app.pollLink(offer.link, server)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    continue
+                    // An unreachable server or a server error keeps waiting; the code may still be
+                    // approved. Anything else, such as a sign-in that failed, is final.
+                    if (e is IOException || ApiError.from(e)?.status in 500..599) continue
+                    state = State.Failed(AppError.from(e).message.orEmpty())
+                    return
                 }
             when (status) {
                 DeviceLinkStatus.pending -> {}
