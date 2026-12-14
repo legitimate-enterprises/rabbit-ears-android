@@ -29,10 +29,12 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -240,11 +242,9 @@ internal enum class Sheet {
 private fun PlayerScreen(route: Route.Player) {
     val nav = LocalNav.current
     val context = LocalContext.current
-    val activity = LocalActivity.current
     val tv = LocalTv.current
     val scope = rememberCoroutineScope()
     val output = remember { CastableOutput(context) }
-    val captions = rememberCaptionStyle()
     val capabilities = remember { SystemCapabilities(context) }
     val model = remember {
         val edition = route.run?.editionId ?: route.editionId
@@ -428,44 +428,21 @@ private fun PlayerScreen(route: Route.Player) {
     }
     output.onStopped = { nav.back() }
     FollowCast(output) { model.moved(it) }
-    val view = LocalView.current
-    SideEffect { view.keepScreenOn = output.playing }
-    activity?.let { FullScreen(it) }
-    val pip = activity?.let { rememberPictureInPicture(it) } == true
-    val pipActivity = activity?.takeIf { !tv && canPip(it) }
-    val pipRemote =
-        rememberPipActions(
-            pipActivity,
+    val window =
+        rememberPlayerWindow(
+            output,
             pipActions(station = false, synced = synced, hasNext = nextId != null),
-            output.playing,
         )
-    var bounds by remember { mutableStateOf<Rect?>(null) }
-    LaunchedEffect(output.aspect, bounds, output.playing, pipRemote) {
-        runCatching {
-            pipActivity?.setPictureInPictureParams(
-                pipParams(output.aspect, bounds, output.playing, pipRemote),
-            )
-        }
-    }
-    DisposableEffect(pipActivity) {
-        onDispose {
-            runCatching { pipActivity?.setPictureInPictureParams(pipParams(1f, null, false)) }
-        }
-    }
-
-    var shown by remember { mutableStateOf(true) }
-    var idle by remember { mutableStateOf(false) }
+    val pip = window.pip
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var scrubbing by remember { mutableStateOf<Long?>(null) }
     BackHandler(sheet != null) { sheet = null }
     BackHandler(sheet == null && synced) { close() }
-    var touches by remember { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
-    val poke: () -> Unit = {
-        shown = true
-        touches++
-    }
+    val chrome =
+        rememberControlsShown(tv, output.playing, busy = sheet != null || scrubbing != null)
+    val poke = chrome::poke
     val commands =
         remember(together) {
             PlayerCommands(output, { together }, scope) { model.reportPosition() }
@@ -484,7 +461,7 @@ private fun PlayerScreen(route: Route.Player) {
         commands.skip(it)
         poke()
     }
-    PipActionReceiver(pipActivity, { setPlaying(!output.playing) }, { playNext() })
+    PipActionReceiver(window.pipActivity, { setPlaying(!output.playing) }, { playNext() })
     val title =
         Editions.titled(
             item?.let { catalog.show(it) ?: it }?.let(Catalog::title) ?: route.title.orEmpty(),
@@ -518,51 +495,12 @@ private fun PlayerScreen(route: Route.Player) {
             delay(POSITION_POLL_MS)
         }
     }
-    LaunchedEffect(touches, sheet, scrubbing, output.playing) {
-        delay(if (tv) REMOTE_CONTROLS_MS else CONTROLS_MS)
-        if (sheet == null && scrubbing == null && output.playing) {
-            idle = true
-            shown = false
-        }
-    }
-    val fade = controlsAlpha(shown, idle)
+    val fade = controlsAlpha(chrome.shown, chrome.idle)
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        AndroidView(
-            factory = { SurfaceView(it).also(output.player::setVideoSurfaceView) },
-            modifier =
-                Modifier.align(Alignment.Center).aspectRatio(output.aspect).onGloballyPositioned {
-                    bounds = it.boundsInWindow().toAndroidRect()
-                },
-        )
-        CastingNotice(output, Modifier.align(Alignment.Center))
-        if (!tv)
-            Box(
-                Modifier.fillMaxSize().clickable(
-                    remember { MutableInteractionSource() },
-                    null,
-                    onClickLabel = "Show controls",
-                ) {
-                    if (sheet != null) sheet = null
-                    else if (shown) {
-                        idle = false
-                        shown = false
-                    } else poke()
-                },
-            )
-        model.cue(now)?.let {
-            Caption(
-                it,
-                captions,
-                pip,
-                Modifier.align(Alignment.BottomCenter)
-                    .padding(
-                        bottom = if (shown && !pip) 120.dp else 32.dp,
-                        start = 24.dp,
-                        end = 24.dp,
-                    ),
-            )
-        }
+        VideoSurface(output, window)
+        TapToToggle(chrome, sheet != null) { sheet = null }
+        Cue(model, now, chrome.shown, pip)
         if (together?.waiting == true && !pip)
             WaitingForEveryone(together.holdRows, together.finishing)
         if (fade > 0f && !pip && !tv) {
@@ -584,16 +522,7 @@ private fun PlayerScreen(route: Route.Player) {
                 skipForward = skipForward,
                 skipBack = skipBack,
                 onBack = close,
-                onPip =
-                    pipActivity?.let {
-                        {
-                            runCatching {
-                                it.enterPictureInPictureMode(
-                                    pipParams(output.aspect, bounds, true, pipRemote),
-                                )
-                            }
-                        }
-                    },
+                onPip = window.enterPip,
                 onSheet = {
                     sheet = it
                     poke()
@@ -633,7 +562,7 @@ private fun PlayerScreen(route: Route.Player) {
         if (tv)
             TvVideoControls(
                 fade,
-                shown,
+                chrome.shown,
                 poke,
                 model,
                 capabilities,
@@ -739,6 +668,192 @@ private const val CONTROLS_MS = 2_000L
 private const val REMOTE_CONTROLS_MS = 3_000L
 private const val FADE_MS = 1_000
 
+/** Whether a player's controls show: a touch or a key shows them, playing untouched hides them. */
+private class ControlsShown {
+    var shown by mutableStateOf(true)
+    /** Hidden by the idle timer, so fading out rather than gone at once. */
+    var idle by mutableStateOf(false)
+    var touches by mutableLongStateOf(0L)
+
+    fun poke() {
+        shown = true
+        touches++
+    }
+
+    fun hide() {
+        idle = false
+        shown = false
+    }
+}
+
+/** The controls go once playing has gone untouched a while, unless the screen is [busy]. */
+@Composable
+private fun rememberControlsShown(tv: Boolean, playing: Boolean, busy: Boolean): ControlsShown {
+    val controls = remember { ControlsShown() }
+    LaunchedEffect(controls.touches, busy, playing) {
+        delay(if (tv) REMOTE_CONTROLS_MS else CONTROLS_MS)
+        if (!busy && playing) {
+            controls.idle = true
+            controls.shown = false
+        }
+    }
+    return controls
+}
+
+/**
+ * The window around a player: kept on while it plays, full screen, and where picture in picture can
+ * be, a window shaped to the video with the [pipActions] as its buttons.
+ */
+private class PlayerWindow(
+    val pip: Boolean,
+    /** The activity that goes into picture in picture; null on a TV or a device without it. */
+    val pipActivity: Activity?,
+    val onBounds: (Rect) -> Unit,
+    val enterPip: (() -> Unit)?,
+)
+
+@Composable
+private fun rememberPlayerWindow(
+    output: CastableOutput,
+    pipActions: List<PipAction>,
+): PlayerWindow {
+    val activity = LocalActivity.current
+    val view = LocalView.current
+    SideEffect { view.keepScreenOn = output.playing }
+    activity?.let { FullScreen(it) }
+    val pip = activity?.let { rememberPictureInPicture(it) } == true
+    val pipActivity = activity?.takeIf { !LocalTv.current && canPip(it) }
+    val remote = rememberPipActions(pipActivity, pipActions, output.playing)
+    var bounds by remember { mutableStateOf<Rect?>(null) }
+    LaunchedEffect(output.aspect, bounds, output.playing, remote) {
+        runCatching {
+            pipActivity?.setPictureInPictureParams(
+                pipParams(output.aspect, bounds, output.playing, remote),
+            )
+        }
+    }
+    DisposableEffect(pipActivity) {
+        onDispose {
+            runCatching { pipActivity?.setPictureInPictureParams(pipParams(1f, null, false)) }
+        }
+    }
+    val enter = pipActivity?.let {
+        {
+            runCatching {
+                it.enterPictureInPictureMode(pipParams(output.aspect, bounds, true, remote))
+            }
+            Unit
+        }
+    }
+    return PlayerWindow(pip, pipActivity, { bounds = it }, enter)
+}
+
+/** The video at its shape, centered, and over it the notice while a receiver plays it. */
+@Composable
+private fun BoxScope.VideoSurface(output: CastableOutput, window: PlayerWindow) {
+    AndroidView(
+        factory = { SurfaceView(it).also(output.player::setVideoSurfaceView) },
+        modifier =
+            Modifier.align(Alignment.Center).aspectRatio(output.aspect).onGloballyPositioned {
+                window.onBounds(it.boundsInWindow().toAndroidRect())
+            },
+    )
+    CastingNotice(output, Modifier.align(Alignment.Center))
+}
+
+/** On a phone, a tap on the video closes an open sheet, else hides or shows the controls. */
+@Composable
+private fun TapToToggle(controls: ControlsShown, sheetOpen: Boolean, closeSheet: () -> Unit) {
+    if (LocalTv.current) return
+    Box(
+        Modifier.fillMaxSize().clickable(
+            remember { MutableInteractionSource() },
+            null,
+            onClickLabel = "Show controls",
+        ) {
+            if (sheetOpen) closeSheet()
+            else if (controls.shown) controls.hide() else controls.poke()
+        },
+    )
+}
+
+/** The subtitle cue at [now] in the device's caption style, above the controls while they show. */
+@Composable
+private fun BoxScope.Cue(model: PlayerModel, now: Long, shown: Boolean, pip: Boolean) {
+    val captions = rememberCaptionStyle()
+    model.cue(now)?.let {
+        Caption(
+            it,
+            captions,
+            pip,
+            Modifier.align(Alignment.BottomCenter)
+                .padding(bottom = if (shown && !pip) 120.dp else 32.dp, start = 24.dp, end = 24.dp),
+        )
+    }
+}
+
+/** The phone controls' backdrop, dark at the top and bottom where they sit. */
+@Composable
+private fun ControlsScrim(fade: Float, content: @Composable BoxScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().alpha(fade).background(CONTROLS_SCRIM), content = content)
+}
+
+private val CONTROLS_SCRIM =
+    Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = 0.6f),
+        0.24f to Color.Transparent,
+        0.62f to Color.Transparent,
+        1f to Color.Black.copy(alpha = 0.78f),
+    )
+
+/** Back, the title over its [subtitle], then [extra], Cast and picture in picture. */
+@Composable
+private fun TopBar(
+    title: String,
+    subtitle: String?,
+    onBack: () -> Unit,
+    onPip: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    extra: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier.padding(top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        IconAction(R.drawable.ic_back, "Back", onBack)
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 24.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            subtitle?.let { Text(it, color = Palette.secondary, fontSize = 13.sp, maxLines = 1) }
+        }
+        extra()
+        CastButton()
+        onPip?.let { IconAction(R.drawable.ic_pip, "Picture in picture", it) }
+    }
+}
+
+/** The time played, the [bar], and the time left. */
+@Composable
+private fun TimeRow(now: Long, length: Long, bar: @Composable RowScope.() -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(Format.clock(now / 1000), color = CLOCK, fontSize = 13.sp)
+        bar()
+        Text("-" + Format.clock((length - now) / 1000), color = CLOCK, fontSize = 13.sp)
+    }
+}
+
+private val CLOCK = Color(0xFFE5E5EA)
+
 @Composable
 private fun Controls(
     fade: Float,
@@ -762,42 +877,9 @@ private fun Controls(
     onSkip: (Long) -> Unit,
     onNext: () -> Unit,
 ) {
-    Box(
-        Modifier.fillMaxSize()
-            .alpha(fade)
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.6f),
-                    0.24f to Color.Transparent,
-                    0.62f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.78f),
-                ),
-            ),
-    ) {
+    ControlsScrim(fade) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
-            Row(
-                Modifier.padding(top = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                IconAction(R.drawable.ic_back, "Back", onBack)
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 24.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    subtitle?.let {
-                        Text(it, color = Palette.secondary, fontSize = 13.sp, maxLines = 1)
-                    }
-                }
-                sync?.invoke()
-                CastButton()
-                onPip?.let { IconAction(R.drawable.ic_pip, "Picture in picture", it) }
-            }
+            TopBar(title, subtitle, onBack, onPip) { sync?.invoke() }
             Row(
                 Modifier.fillMaxWidth().weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(44.dp, Alignment.CenterHorizontally),
@@ -829,12 +911,7 @@ private fun Controls(
             ) {
                 if (model.chapters.list.isNotEmpty())
                     ChapterLine(model.chapters, now, onCommit) { onSheet(Sheet.Chapters) }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    val clock = Color(0xFFE5E5EA)
-                    Text(Format.clock(now / 1000), color = clock, fontSize = 13.sp)
+                TimeRow(now, duration) {
                     ScrubBar(
                         model,
                         now,
@@ -843,11 +920,6 @@ private fun Controls(
                         onScrub,
                         onCommit,
                         Modifier.weight(1f),
-                    )
-                    Text(
-                        "-" + Format.clock((duration - now) / 1000),
-                        color = clock,
-                        fontSize = 13.sp,
                     )
                 }
                 Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -1346,11 +1418,9 @@ private fun rememberPictureInPicture(activity: Activity): Boolean {
 private fun StationPlayerScreen(station: Station) {
     val nav = LocalNav.current
     val context = LocalContext.current
-    val activity = LocalActivity.current
     val tv = LocalTv.current
     val scope = rememberCoroutineScope()
     val output = remember { CastableOutput(context) }
-    val captions = rememberCaptionStyle()
     val capabilities = remember { SystemCapabilities(context) }
     val tuner = remember {
         StationTuner(nav.catalog.api, station, scope, { nav.stations.get(station.id)?.onAir })
@@ -1397,89 +1467,36 @@ private fun StationPlayerScreen(station: Station) {
     val controls = VideoControls.station(station.name) { nav.back() }
     if (output.cast != null) CastVideoSessionEffect(output.sessionPlayer, controls)
     else VideoSessionEffect(output.sessionPlayer, controls)
-    val view = LocalView.current
-    SideEffect { view.keepScreenOn = output.playing }
-    activity?.let { FullScreen(it) }
-    val pip = activity?.let { rememberPictureInPicture(it) } == true
-    val pipActivity = activity?.takeIf { !tv && canPip(it) }
-    var bounds by remember { mutableStateOf<Rect?>(null) }
-    LaunchedEffect(output.aspect, bounds, output.playing) {
-        runCatching {
-            pipActivity?.setPictureInPictureParams(pipParams(output.aspect, bounds, output.playing))
-        }
-    }
-    DisposableEffect(pipActivity) {
-        onDispose {
-            runCatching { pipActivity?.setPictureInPictureParams(pipParams(1f, null, false)) }
-        }
-    }
-
-    var shown by remember { mutableStateOf(true) }
-    var idle by remember { mutableStateOf(false) }
+    val window =
+        rememberPlayerWindow(output, pipActions(station = true, synced = false, hasNext = false))
+    val pip = window.pip
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     BackHandler(sheet != null) { sheet = null }
-    var touches by remember { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(0L) }
-    val poke: () -> Unit = {
-        shown = true
-        touches++
-    }
+    val chrome = rememberControlsShown(tv, output.playing, busy = sheet != null)
+    val poke = chrome::poke
     LaunchedEffect(Unit) {
         while (true) {
             now = if (model.stream?.live == true) tuner.elapsedMs() else output.positionMs
             delay(POSITION_POLL_MS)
         }
     }
-    LaunchedEffect(touches, sheet, output.playing) {
-        delay(if (tv) REMOTE_CONTROLS_MS else CONTROLS_MS)
-        if (sheet == null && output.playing) {
-            idle = true
-            shown = false
-        }
-    }
-    val fade = controlsAlpha(shown, idle)
+    val fade = controlsAlpha(chrome.shown, chrome.idle)
     val onAir = tuner.onAir
     val lines = Stations.caption(onAir, station.kind, LocalNav.current.app.serverZone)
-    val onPip = pipActivity?.let {
-        {
-            runCatching { it.enterPictureInPictureMode(pipParams(output.aspect, bounds, true)) }
-            Unit
-        }
-    }
     val topBar =
         @Composable { subtitle: String? ->
-            Row(
-                Modifier.safeDrawingPadding().padding(horizontal = 16.dp).padding(top = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                IconAction(R.drawable.ic_back, "Back", { nav.back() })
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        station.name,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    subtitle?.let {
-                        Text(it, color = Palette.secondary, fontSize = 13.sp, maxLines = 1)
-                    }
-                }
-                CastButton()
-                onPip?.let { IconAction(R.drawable.ic_pip, "Picture in picture", it) }
-            }
+            TopBar(
+                station.name,
+                subtitle,
+                { nav.back() },
+                window.enterPip,
+                Modifier.safeDrawingPadding().padding(horizontal = 16.dp),
+            )
         }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        AndroidView(
-            factory = { SurfaceView(it).also(output.player::setVideoSurfaceView) },
-            modifier =
-                Modifier.align(Alignment.Center).aspectRatio(output.aspect).onGloballyPositioned {
-                    bounds = it.boundsInWindow().toAndroidRect()
-                },
-        )
-        CastingNotice(output, Modifier.align(Alignment.Center))
+        VideoSurface(output, window)
         // A live stream is on between programs too, with the station's ident.
         val live = model.stream?.live == true
         if (model.stream == null || !live && onAir.status != StationStatus.on_air) {
@@ -1504,37 +1521,12 @@ private fun StationPlayerScreen(station: Station) {
             model.error?.let { ErrorCard(it) { nav.back() } }
             return@Box
         }
-        if (!tv)
-            Box(
-                Modifier.fillMaxSize().clickable(
-                    remember { MutableInteractionSource() },
-                    null,
-                    onClickLabel = "Show controls",
-                ) {
-                    if (sheet != null) sheet = null
-                    else if (shown) {
-                        idle = false
-                        shown = false
-                    } else poke()
-                },
-            )
-        model.cue(now)?.let {
-            Caption(
-                it,
-                captions,
-                pip,
-                Modifier.align(Alignment.BottomCenter)
-                    .padding(
-                        bottom = if (shown && !pip) 120.dp else 32.dp,
-                        start = 24.dp,
-                        end = 24.dp,
-                    ),
-            )
-        }
+        TapToToggle(chrome, sheet != null) { sheet = null }
+        Cue(model, now, chrome.shown, pip)
         if (tv)
             TvStationControls(
                 fade,
-                shown,
+                chrome.shown,
                 poke,
                 model,
                 capabilities,
@@ -1552,18 +1544,7 @@ private fun StationPlayerScreen(station: Station) {
             )
         else if (fade > 0f && !pip) {
             val length = onAir.now?.durationMs ?: 0
-            Box(
-                Modifier.fillMaxSize()
-                    .alpha(fade)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.6f),
-                            0.24f to Color.Transparent,
-                            0.62f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.78f),
-                        ),
-                    ),
-            ) {
+            ControlsScrim(fade) {
                 topBar(lines.first())
                 Column(
                     Modifier.align(Alignment.BottomCenter)
@@ -1572,13 +1553,8 @@ private fun StationPlayerScreen(station: Station) {
                         .padding(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        val clock = Color(0xFFE5E5EA)
+                    TimeRow(now, length) {
                         val fraction = Format.fraction(now, length)
-                        Text(Format.clock(now / 1000), color = clock, fontSize = 13.sp)
                         ProgressBar(
                             fraction,
                             Modifier.weight(1f).semantics {
@@ -1586,11 +1562,6 @@ private fun StationPlayerScreen(station: Station) {
                                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
                             },
                             track = Color.White.copy(alpha = 0.25f),
-                        )
-                        Text(
-                            "-" + Format.clock((length - now) / 1000),
-                            color = clock,
-                            fontSize = 13.sp,
                         )
                     }
                     Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
