@@ -66,6 +66,7 @@ import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.ImageRequest
 import enterprises.legitimate.rabbitears.kit.ImageTarget
 import enterprises.legitimate.rabbitears.kit.MenuId
+import enterprises.legitimate.rabbitears.kit.Nouns
 import enterprises.legitimate.rabbitears.kit.Place
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.PlaylistRun
@@ -98,13 +99,7 @@ fun playlistCaption(p: Playlist): String =
     listOf(
             Format.plural(
                 p.itemCount,
-                when (p.kind) {
-                    PlaylistKind.movies -> "movie"
-                    PlaylistKind.tv -> "episode"
-                    PlaylistKind.music -> "song"
-                    PlaylistKind.youtube -> "video"
-                    PlaylistKind.unknown_default_open_api -> "item"
-                },
+                Nouns.held(p.kind),
             ),
             Format.minutes(p.durationMs),
         )
