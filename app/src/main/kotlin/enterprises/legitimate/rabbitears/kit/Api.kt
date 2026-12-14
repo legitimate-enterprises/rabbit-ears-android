@@ -61,12 +61,13 @@ class Api(
                         0,
                         Interceptor { chain ->
                             val request = chain.request()
+                            val headers = authorization(request.url.toString())
                             chain.proceed(
-                                if (token == null) request
+                                if (headers.isEmpty()) request
                                 else
                                     request
                                         .newBuilder()
-                                        .header("Authorization", "Bearer $token")
+                                        .apply { headers.forEach { (k, v) -> header(k, v) } }
                                         .build(),
                             )
                         },
@@ -86,7 +87,10 @@ class Api(
             }
             .build()
 
-    /** The device token's header for [url], which only this server's own origin is given. */
+    /**
+     * The device token's header for [url], which only this server's own origin (scheme, host and
+     * port) is given. The only place the token is attached to a request.
+     */
     fun authorization(url: String): Map<String, String> =
         if (token != null && endpoint.serves(url)) mapOf("Authorization" to "Bearer $token")
         else emptyMap()

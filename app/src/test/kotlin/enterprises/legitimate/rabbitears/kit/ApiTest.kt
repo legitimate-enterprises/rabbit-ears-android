@@ -1,6 +1,12 @@
 package enterprises.legitimate.rabbitears.kit
 
+import com.sun.net.httpserver.HttpServer
 import enterprises.legitimate.rabbitears.api.models.ItemKind
+import java.net.InetSocketAddress
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -129,5 +135,86 @@ class ApiTest {
             Api(ServerEndpoint("https://media.example.com"), null)
                 .authorization("https://media.example.com/a.jpg"),
         )
+    }
+
+    /** The Authorization header [api]'s own client sends to [url], read at the wire's last hop. */
+    private fun bearerSentTo(api: Api, url: String): String? {
+        var sent: String? = null
+        api.http
+            .newBuilder()
+            .addInterceptor { chain ->
+                sent = chain.request().header("Authorization")
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(204)
+                    .message("")
+                    .body(ByteArray(0).toResponseBody())
+                    .build()
+            }
+            .build()
+            .newCall(Request.Builder().url(url).build())
+            .execute()
+            .close()
+        return sent
+    }
+
+    @Test
+    fun theClientSendsTheTokenOnlyToTheServersOwnOrigin() {
+        val api = Api(ServerEndpoint("https://media.example.com"), "secret")
+        assertEquals("Bearer secret", bearerSentTo(api, "https://media.example.com/api/v2/a.jpg"))
+        assertEquals("Bearer secret", bearerSentTo(api, "HTTPS://Media.Example.com:443/a.jpg"))
+        for (other in
+            listOf(
+                "https://gravatar.com/avatar/0bc83cb571cd1c50ba6f3e8a78ef1346?d=404",
+                "https://image.tmdb.org/t/p/w500/poster.jpg",
+                "http://media.example.com/a.jpg",
+                "https://media.example.com:8443/a.jpg",
+                "https://media.example.com.attacker.example/a.jpg",
+            )) assertNull(other, bearerSentTo(api, other))
+        val local = Api(ServerEndpoint("http://192.168.1.4:8477"), "secret")
+        assertEquals("Bearer secret", bearerSentTo(local, "http://192.168.1.4:8477/a.jpg"))
+        assertNull(bearerSentTo(local, "http://192.168.1.4/a.jpg"))
+        val signedOut = Api(ServerEndpoint("https://media.example.com"), null)
+        assertNull(bearerSentTo(signedOut, "https://media.example.com/a.jpg"))
+    }
+
+    /** OkHttp drops Authorization when following a redirect to another origin; pinned here. */
+    @Test
+    fun aRedirectFromTheServerToAnotherHostCarriesNoToken() {
+        val elsewhere = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        var seen: String? = "unset"
+        elsewhere.createContext("/x") { exchange ->
+            seen = exchange.requestHeaders.getFirst("Authorization")
+            exchange.sendResponseHeaders(204, -1)
+            exchange.close()
+        }
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        var own: String? = null
+        server.createContext("/a") { exchange ->
+            own = exchange.requestHeaders.getFirst("Authorization")
+            exchange.responseHeaders.add(
+                "Location",
+                "http://127.0.0.1:${elsewhere.address.port}/x",
+            )
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        elsewhere.start()
+        server.start()
+        try {
+            val api = Api(ServerEndpoint("http://127.0.0.1:${server.address.port}"), "secret")
+            api.http
+                .newCall(
+                    Request.Builder().url("http://127.0.0.1:${server.address.port}/a").build(),
+                )
+                .execute()
+                .close()
+            assertEquals("Bearer secret", own)
+            assertNull(seen)
+        } finally {
+            server.stop(0)
+            elsewhere.stop(0)
+        }
     }
 }
