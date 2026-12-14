@@ -24,7 +24,7 @@
 package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
-import enterprises.legitimate.rabbitears.api.models.Platform
+import enterprises.legitimate.rabbitears.api.models.PlaybackPlatform
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -76,7 +76,7 @@ data class PlaybackRequest (
 
     /* The platform the stream plays on when it is not the calling device: `chromecast` when a sender starts the session for a Cast receiver, whose capability snapshot it passes on. A chromecast player renders only WebVTT, so a bitmap subtitle is burned in whatever subtitleFormats says. Absent means the calling device. */
     @Contextual @SerialName(value = "platform")
-    val platform: Platform? = null,
+    val platform: PlaybackPlatform? = null,
 
     /* The playlist, the profile's own or shared with it, this item plays from, as a row of its play order; it stamps the playlist's lastPlayedAt for Recently played. */
     @SerialName(value = "playlistId")

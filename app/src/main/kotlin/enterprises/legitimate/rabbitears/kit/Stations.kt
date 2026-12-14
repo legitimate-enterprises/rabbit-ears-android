@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
-import enterprises.legitimate.rabbitears.api.models.Platform
+import enterprises.legitimate.rabbitears.api.models.PlaybackPlatform
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
@@ -423,7 +423,7 @@ class StationTuner(
         subtitleTrackId: String? = null,
         live: Boolean = false,
         /** Set for a stream that plays on another device: `chromecast` for a receiver. */
-        platform: Platform? = null,
+        platform: PlaybackPlatform? = null,
         again: suspend () -> Unit,
         cue: suspend () -> Unit,
     ): PlaybackStream? {

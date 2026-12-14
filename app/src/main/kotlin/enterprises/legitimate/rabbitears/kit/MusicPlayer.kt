@@ -4,9 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.MusicSong
-import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.PlaybackEvent
 import enterprises.legitimate.rabbitears.api.models.PlaybackEventKind
+import enterprises.legitimate.rabbitears.api.models.PlaybackPlatform
 import enterprises.legitimate.rabbitears.api.models.PlaybackRequest
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.PlaybackUpdate
@@ -310,7 +310,7 @@ class MusicPlayer(
             try {
                 tuner.tune(
                     snapshot,
-                    platform = Platform.chromecast.takeIf { receiver != null },
+                    platform = PlaybackPlatform.chromecast.takeIf { receiver != null },
                     again = ::tuneIn,
                     cue = ::programEnded,
                 )
@@ -371,7 +371,7 @@ class MusicPlayer(
                         Cast.snapshot(receiver, facts, api.endpoint, QualityChoice.Auto),
                         positionMs = fromMs,
                         playlistId = candidate.playlistId,
-                        platform = Platform.chromecast.takeIf { receiver != null },
+                        platform = PlaybackPlatform.chromecast.takeIf { receiver != null },
                     )
                 startSession(request, copy, fromMs, mine, patient = !picked)
             }

@@ -458,6 +458,156 @@ open class PlaybackApi(basePath: kotlin.String = defaultBasePath, client: Call.F
     }
 
     /**
+     * GET /playback/streams/{streamKey}/artwork
+     * The poster of the item the session plays, for a Cast receiver, by the session&#39;s stream key.
+     * The image the item&#39;s posterUrl names, and only that: no other item or image is reachable here. On a live station the item changes under the same key, so every use revalidates. Not found while the item has no poster.
+     * @param streamKey PlaybackStream.streamKey.
+     * @param ifNoneMatch  (optional)
+     * @return java.io.File
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getStreamArtwork(streamKey: kotlin.String, ifNoneMatch: kotlin.String? = null) : java.io.File {
+        val localVarResponse = getStreamArtworkWithHttpInfo(streamKey = streamKey, ifNoneMatch = ifNoneMatch)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as java.io.File
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /playback/streams/{streamKey}/artwork
+     * The poster of the item the session plays, for a Cast receiver, by the session&#39;s stream key.
+     * The image the item&#39;s posterUrl names, and only that: no other item or image is reachable here. On a live station the item changes under the same key, so every use revalidates. Not found while the item has no poster.
+     * @param streamKey PlaybackStream.streamKey.
+     * @param ifNoneMatch  (optional)
+     * @return ApiResponse<java.io.File?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getStreamArtworkWithHttpInfo(streamKey: kotlin.String, ifNoneMatch: kotlin.String?) : ApiResponse<java.io.File?> {
+        val localVariableConfig = getStreamArtworkRequestConfig(streamKey = streamKey, ifNoneMatch = ifNoneMatch)
+
+        return request<Unit, java.io.File>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getStreamArtwork
+     *
+     * @param streamKey PlaybackStream.streamKey.
+     * @param ifNoneMatch  (optional)
+     * @return RequestConfig
+     */
+    fun getStreamArtworkRequestConfig(streamKey: kotlin.String, ifNoneMatch: kotlin.String?) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+        ifNoneMatch?.apply { localVariableHeaders["If-None-Match"] = this.toString() }
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/playback/streams/{streamKey}/artwork".replace("{"+"streamKey"+"}", encodeURIComponent(streamKey.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = false,
+            body = localVariableBody
+        )
+    }
+
+    /**
+     * GET /playback/streams/{streamKey}
+     * The stream of the session&#39;s plan entry in use, for a Cast receiver, by the session&#39;s stream key.
+     * A fallback after an encoder failure keeps the stream key and moves the session to its next plan entry, whose URLs differ: a receiver whose media answers 404 asks here and loads the stream answered. A key that answers 404 here has ended with its session, or been replaced by a restart its sender loads.
+     * @param streamKey PlaybackStream.streamKey.
+     * @return PlaybackStream
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun getStreamPlayback(streamKey: kotlin.String) : PlaybackStream {
+        val localVarResponse = getStreamPlaybackWithHttpInfo(streamKey = streamKey)
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> (localVarResponse as Success<*>).data as PlaybackStream
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * GET /playback/streams/{streamKey}
+     * The stream of the session&#39;s plan entry in use, for a Cast receiver, by the session&#39;s stream key.
+     * A fallback after an encoder failure keeps the stream key and moves the session to its next plan entry, whose URLs differ: a receiver whose media answers 404 asks here and loads the stream answered. A key that answers 404 here has ended with its session, or been replaced by a restart its sender loads.
+     * @param streamKey PlaybackStream.streamKey.
+     * @return ApiResponse<PlaybackStream?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Throws(IllegalStateException::class, IOException::class)
+    fun getStreamPlaybackWithHttpInfo(streamKey: kotlin.String) : ApiResponse<PlaybackStream?> {
+        val localVariableConfig = getStreamPlaybackRequestConfig(streamKey = streamKey)
+
+        return request<Unit, PlaybackStream>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation getStreamPlayback
+     *
+     * @param streamKey PlaybackStream.streamKey.
+     * @return RequestConfig
+     */
+    fun getStreamPlaybackRequestConfig(streamKey: kotlin.String) : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.GET,
+            path = "/playback/streams/{streamKey}".replace("{"+"streamKey"+"}", encodeURIComponent(streamKey.toString())),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = false,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * GET /playback/sessions
      * What the active profile is playing now, on any device, newest first.
      * The profile&#39;s open sessions on a movie, episode or YouTube video that reported a position or telemetry within the last 30 seconds, on every device of the household, this one included (&#x60;thisDevice&#x60;). Station sessions and songs are left out. A client asks with the title&#39;s &#x60;itemId&#x60; when its viewer presses Play or Resume: a session on another device is offered as \&quot;Playing on &lt;deviceName&gt; at m:ss\&quot; with Move here, Watch together and Cancel. 

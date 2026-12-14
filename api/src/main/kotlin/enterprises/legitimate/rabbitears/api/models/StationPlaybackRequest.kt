@@ -24,7 +24,7 @@
 package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
-import enterprises.legitimate.rabbitears.api.models.Platform
+import enterprises.legitimate.rabbitears.api.models.PlaybackPlatform
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -56,7 +56,7 @@ data class StationPlaybackRequest (
 
     /* As PlaybackRequest's. */
     @Contextual @SerialName(value = "platform")
-    val platform: Platform? = null,
+    val platform: PlaybackPlatform? = null,
 
     /* The client plays a movies or tv station as one continuous stream. Absent means false. */
     @SerialName(value = "live")
