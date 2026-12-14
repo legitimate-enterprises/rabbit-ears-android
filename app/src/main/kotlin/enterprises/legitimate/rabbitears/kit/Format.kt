@@ -12,9 +12,12 @@ import java.util.Locale
 
 /** The short strings shown for times, counts and dates. */
 object Format {
+    /** The server's skip for a profile that never chose. */
+    const val DEFAULT_SKIP_SECONDS = 10
+
     /** A skip's seconds; a profile that never chose, or chose a value this app lacks, has 10. */
     fun skip(chosen: SkipSeconds?): Int =
-        chosen?.takeIf { it != SkipSeconds.unknown_default_open_api }?.value ?: 10
+        chosen?.takeIf { it != SkipSeconds.unknown_default_open_api }?.value ?: DEFAULT_SKIP_SECONDS
 
     fun runtime(minutes: Int): String {
         val (hours, rest) = minutes / 60 to minutes % 60

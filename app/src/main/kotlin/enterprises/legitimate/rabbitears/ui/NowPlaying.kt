@@ -107,6 +107,7 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.kit.AudioQueue
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
+import enterprises.legitimate.rabbitears.kit.POSITION_POLL_MS
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.RepeatMode
 import enterprises.legitimate.rabbitears.kit.StationTuner
@@ -126,7 +127,7 @@ private fun rememberClock(player: MusicPlayer): Pair<Long, Long> {
     LaunchedEffect(player) {
         while (true) {
             now = player.positionMs
-            delay(500)
+            delay(POSITION_POLL_MS)
         }
     }
     return now to (player.current?.durationMs ?: 0)

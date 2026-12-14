@@ -141,6 +141,7 @@ import enterprises.legitimate.rabbitears.kit.Chapters
 import enterprises.legitimate.rabbitears.kit.Editions
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.Handoff
+import enterprises.legitimate.rabbitears.kit.POSITION_POLL_MS
 import enterprises.legitimate.rabbitears.kit.PlayerModel
 import enterprises.legitimate.rabbitears.kit.QualityChoice
 import enterprises.legitimate.rabbitears.kit.StationTuner
@@ -513,7 +514,7 @@ private fun PlayerScreen(route: Route.Player) {
         while (true) {
             now = output.positionMs
             duration = output.durationMs
-            delay(250)
+            delay(POSITION_POLL_MS)
         }
     }
     LaunchedEffect(touches, sheet, scrubbing, output.playing) {
@@ -1421,7 +1422,7 @@ private fun StationPlayerScreen(station: Station) {
     LaunchedEffect(Unit) {
         while (true) {
             now = if (model.stream?.live == true) tuner.elapsedMs() else output.positionMs
-            delay(250)
+            delay(POSITION_POLL_MS)
         }
     }
     LaunchedEffect(touches, sheet, output.playing) {

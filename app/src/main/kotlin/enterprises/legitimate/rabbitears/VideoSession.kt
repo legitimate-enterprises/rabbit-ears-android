@@ -12,6 +12,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
+import enterprises.legitimate.rabbitears.kit.Format
 
 /**
  * What a video screen does for each command its session offers, through its own logic (a Watch
@@ -26,8 +27,8 @@ class VideoControls(
     val seekTo: ((Long) -> Unit)? = null,
     /** Fast-forward and rewind, by [forwardMs] or minus [backMs]. */
     val skip: ((Long) -> Unit)? = null,
-    val forwardMs: Long = 10_000,
-    val backMs: Long = 10_000,
+    val forwardMs: Long = Format.DEFAULT_SKIP_SECONDS * 1_000L,
+    val backMs: Long = Format.DEFAULT_SKIP_SECONDS * 1_000L,
     val next: (() -> Unit)? = null,
 ) {
     /** The [Player] commands offered. */

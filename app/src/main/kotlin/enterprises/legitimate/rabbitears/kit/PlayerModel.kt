@@ -816,6 +816,9 @@ class PlayerModel(
     }
 }
 
+/** How often a video or music screen reads the playing position for its clock and bar. */
+const val POSITION_POLL_MS = 250L
+
 /** Whether this app can open the stream; one of a kind it does not know is refused whole. */
 val PlaybackStream.playable: Boolean
     get() = streamKind != PlaybackStream.StreamKind.unknown_default_open_api
