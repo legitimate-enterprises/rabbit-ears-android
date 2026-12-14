@@ -30,6 +30,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -721,7 +723,11 @@ class AppModel(
         locking?.await()
         try {
             unlockOnServer(api, profile, pin)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            // A cancelled request fails as an IOException, which is not the server out of reach.
+            currentCoroutineContext().ensureActive()
             if (ApiError.from(e)?.code == "forbidden") throw AppError.WrongPin
             // Out of reach, a profile without a PIN is switched to on this device alone.
             val failure = AppError.from(e, AppError.SignedOut)

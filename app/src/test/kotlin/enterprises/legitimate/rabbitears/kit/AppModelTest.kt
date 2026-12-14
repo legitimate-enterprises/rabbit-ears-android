@@ -446,6 +446,25 @@ class AppModelTest {
     }
 
     @Test
+    fun anUnlockCancelledInFlightLeavesTheDeviceLocked() = runBlocking {
+        stored(locked(Json.me()), ProfileMemory(remember = false))
+        app.restore()
+        lateinit var unlocking: Job
+        server.respond = { request ->
+            if (request.url.encodedPath.endsWith("/profiles/1/unlock")) {
+                unlocking.cancel()
+                throw IOException("cancelled")
+            } else {
+                null
+            }
+        }
+        unlocking = launch { app.unlock(app.profiles.first()) }
+        unlocking.join()
+        assertTrue(unlocking.isCancelled)
+        assertTrue(app.locked)
+    }
+
+    @Test
     fun skipPinContinuesAsAPinProfileTheDeviceStillHas() = runBlocking {
         stored(Json.me(2, Json.account("1", "Helga"), gary))
         app.restore()
