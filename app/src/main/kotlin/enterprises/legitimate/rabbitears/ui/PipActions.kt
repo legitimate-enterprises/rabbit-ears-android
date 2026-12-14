@@ -57,7 +57,9 @@ internal fun rememberPipActions(
                 PendingIntent.getBroadcast(
                     activity,
                     it.ordinal,
-                    Intent(PIP_CONTROL).setPackage(activity.packageName).putExtra(PIP_EXTRA, it.name),
+                    Intent(PIP_CONTROL)
+                        .setPackage(activity.packageName)
+                        .putExtra(PIP_EXTRA, it.name),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
             )

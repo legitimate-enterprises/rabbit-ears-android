@@ -84,6 +84,6 @@ class ProfilePickTest {
     fun theHouseholdLineNamesTheHouseholdOrSaysYours() = runBlocking {
         assertEquals("This tablet is in your household.", app.householdLine("tablet"))
         signedIn(Json.account("1", "Helga"))
-        assertEquals("This TV is in Helga's household.", app.householdLine("TV"))
+        assertEquals("This TV is in Helga’s household.", app.householdLine("TV"))
     }
 }

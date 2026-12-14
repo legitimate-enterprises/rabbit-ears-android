@@ -281,7 +281,8 @@ class FriendsModel(
             .getOrDefault(emptyList())
         val friends = got {
             pages { o ->
-                api.call { profiles.listFriends(Paging.PAGE, o ?: 0) }.let { it.items to it.nextOffset }
+                api.call { profiles.listFriends(Paging.PAGE, o ?: 0) }
+                    .let { it.items to it.nextOffset }
             }
         }
         val requests = got { api.call { profiles.listFriendRequests() }.incoming }

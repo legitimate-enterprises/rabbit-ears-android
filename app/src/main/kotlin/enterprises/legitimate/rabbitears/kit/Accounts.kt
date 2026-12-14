@@ -96,4 +96,4 @@ fun householdChoiceNote(device: String) = "Your choice will be remembered on thi
 
 /** Who's watching's line naming the household this device shows. */
 fun AppModel.householdLine(device: String): String =
-    "This $device is in ${householdName?.let { "$it's" } ?: "your"} household."
+    "This $device is in ${householdName?.let { "$it’s" } ?: "your"} household."

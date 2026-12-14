@@ -441,7 +441,7 @@ private fun PlayerScreen(route: Route.Player) {
     LaunchedEffect(output.aspect, bounds, output.playing, pipRemote) {
         runCatching {
             pipActivity?.setPictureInPictureParams(
-                pipParams(output.aspect, bounds, output.playing, pipRemote)
+                pipParams(output.aspect, bounds, output.playing, pipRemote),
             )
         }
     }
@@ -587,7 +587,7 @@ private fun PlayerScreen(route: Route.Player) {
                         {
                             runCatching {
                                 it.enterPictureInPictureMode(
-                                    pipParams(output.aspect, bounds, true, pipRemote)
+                                    pipParams(output.aspect, bounds, true, pipRemote),
                                 )
                             }
                         }
