@@ -726,7 +726,7 @@ def shots(dev, out, kind, api, ids, env):
         dev.link(f"rabbit-ears://item/{ids['movie']}")
         dev.wait(r"Sprite Fright \(\d{4}\)", 30)
         dev.tap("More")
-        dev.tap("Watch together")
+        dev.tap("Watch Together")
         session = lobby(guest, ids["movie"])
         guest.call("POST", f"/watch-together/{session}/join")
         dev.wait(r"Watch Together · 2 here", 30)
@@ -822,7 +822,7 @@ TV_TEXT = {
     "tab_stations": r"Stations",
     "on_now": r"On now: .*",
     "more": r"More",
-    "watch_together": r"Watch together",
+    "watch_together": r"Watch Together",
     "together_lobby": r"Watch Together · 2 here",
     "library_title": r"Sort:",
     "tab_music": r"Music",
