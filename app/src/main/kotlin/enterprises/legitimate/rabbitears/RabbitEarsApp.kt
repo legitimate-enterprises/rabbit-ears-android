@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.edit
 import enterprises.legitimate.rabbitears.api.models.Me
 import enterprises.legitimate.rabbitears.kit.Api
@@ -44,6 +45,9 @@ class RabbitEarsApp : Application() {
     val tv by lazy { isTelevision(resources.configuration.uiMode) }
 
     val audio by lazy { ExoAudioOutput(this, ::startPlaybackService) }
+
+    /** The music's output, which moves to a Cast receiver while one is connected. */
+    private val musicOutput by lazy { CastableAudio(audio) }
 
     private val capabilities by lazy { SystemCapabilities(this) }
 
@@ -107,6 +111,16 @@ class RabbitEarsApp : Application() {
                 rememberProfileByDefault = !tv,
                 forgetChoices = { getSharedPreferences("browse", MODE_PRIVATE).edit { clear() } },
             )
+        Casting.start(this)
+        scope.launch {
+            snapshotFlow { Casting.receiver }
+                .collect { receiver ->
+                    if (musicOutput.cast === receiver) return@collect
+                    val player = music
+                    if (player == null) musicOutput.cast = receiver
+                    else player.moved { musicOutput.cast = receiver }
+                }
+        }
         // Back on a network, a sync waiting out a failure tries again at once.
         getSystemService(ConnectivityManager::class.java)
             .registerDefaultNetworkCallback(
@@ -127,7 +141,7 @@ class RabbitEarsApp : Application() {
         return MusicPlayer(
                 api,
                 profileId,
-                audio,
+                musicOutput,
                 capabilities,
                 scope,
                 local = { store.local(profileId, it) },

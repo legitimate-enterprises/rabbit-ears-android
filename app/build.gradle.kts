@@ -139,6 +139,11 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
+    // Casting: the Cast SDK's sessions and channel, the route picker, and media3's Compose cast
+    // button and the Player over a Cast session that the video media session publishes.
+    implementation("androidx.media3:media3-cast:1.11.1")
+    implementation("androidx.mediarouter:mediarouter:1.8.1")
+    implementation("com.google.android.gms:play-services-cast-framework:22.3.1")
     implementation("androidx.sqlite:sqlite-bundled:2.7.1")
     implementation("androidx.work:work-runtime:2.11.2")
     implementation(project(":api"))

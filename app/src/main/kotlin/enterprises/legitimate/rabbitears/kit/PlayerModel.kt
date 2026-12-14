@@ -7,12 +7,12 @@ import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
 import enterprises.legitimate.rabbitears.api.models.HdrFormat
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
+import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.PlaybackEvent
 import enterprises.legitimate.rabbitears.api.models.PlaybackEventKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackRequest
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.PlaybackUpdate
-import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.PositionReport
 import enterprises.legitimate.rabbitears.api.models.StationStatus
 import enterprises.legitimate.rabbitears.api.models.ThroughputTelemetry
@@ -630,15 +630,18 @@ class PlayerModel(
         val play = !output.isPaused
         output.pause()
         if (isLocal) recordLocal(position)
-        else stream?.sessionId?.let { session ->
-            runCatching { api.call { playback.endPlayback(session, position) } }
-        }
+        else
+            stream?.sessionId?.let { session ->
+                runCatching { api.call { playback.endPlayback(session, position) } }
+            }
         stream = null
         switch()
         start(if (station != null) 0 else position, audioTrackId, play)
     }
 
-    /** The receiver moved to [stream] itself: a station's next program, or the server's fallback. */
+    /**
+     * The receiver moved to [stream] itself: a station's next program, or the server's fallback.
+     */
     suspend fun streamChanged(stream: PlaybackStream) {
         if (stopped || output.receiver == null) return
         this.stream = stream
@@ -670,7 +673,9 @@ class PlayerModel(
                 is SubtitleChoice.Track -> stream.sidecars.firstOrNull { it.trackId == choice.id }
             }
         // A receiver draws the sidecars as its own text tracks, in the stream's order.
-        output.receiver?.let { return it.showText(wanted?.let(stream.sidecars::indexOf)) }
+        output.receiver?.let {
+            return it.showText(wanted?.let(stream.sidecars::indexOf))
+        }
         wanted ?: return
         val text = api.call { LocalPlayback.text(this, wanted.url) } ?: return
         cues = SubtitleCue.parse(text)

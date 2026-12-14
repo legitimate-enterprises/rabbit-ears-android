@@ -5,8 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
-import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.Platform
+import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
@@ -429,7 +429,13 @@ class StationTuner(
     ): PlaybackStream? {
         cancel()
         val request =
-            StationPlaybackRequest(snapshot, audioTrackId, subtitleTrackId, platform, live.takeIf { it })
+            StationPlaybackRequest(
+                snapshot,
+                audioTrackId,
+                subtitleTrackId,
+                platform,
+                live.takeIf { it },
+            )
         val tuned =
             try {
                 api.call { stations.startStationPlayback(station.id, request) }

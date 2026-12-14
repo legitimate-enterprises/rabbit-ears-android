@@ -4,12 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.MusicSong
+import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.PlaybackEvent
 import enterprises.legitimate.rabbitears.api.models.PlaybackEventKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackRequest
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.PlaybackUpdate
-import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.PositionReport
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationStatus

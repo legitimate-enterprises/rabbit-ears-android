@@ -109,7 +109,8 @@ class CastTest {
         val base = "http://h:1"
         assertEquals("video/x-matroska", Cast.load(base, stream(), "mkv", "", null).contentType)
         assertEquals("video/mp4", Cast.load(base, stream(), "mp4", "", null).contentType)
-        val song = """{"source":{"codec":"aac","container":"mp4","lossless":false},"delivered":{"verdict":"direct_play","codec":"aac","lossless":false}}"""
+        val song =
+            """{"source":{"codec":"aac","container":"mp4","lossless":false},"delivered":{"verdict":"direct_play","codec":"aac","lossless":false}}"""
         assertEquals(
             "a song's mp4 is audio",
             "audio/mp4",
@@ -121,7 +122,8 @@ class CastTest {
             "video/mp4",
             Cast.load(base, stream(), null, "", null).contentType,
         )
-        val station = Cast.load(base, stream(kind = "hls", live = true), null, "", null, live = true)
+        val station =
+            Cast.load(base, stream(kind = "hls", live = true), null, "", null, live = true)
         assertTrue(station.live)
         assertNull("a live stream joins at its live edge", station.positionMs)
         val program = Cast.load(base, stream(), "mp4", "", null, live = true)
@@ -228,7 +230,12 @@ class CastPlayerModelTest {
     fun aDownloadedTitleStartsASessionOnTheServerForAReceiver() = runBlocking {
         val dir = java.nio.file.Files.createTempDirectory("cast").toFile()
         val copy =
-            LocalCopy(java.io.File(dir, "m.mp4").apply { writeText("media") }, emptyList(), null, null)
+            LocalCopy(
+                java.io.File(dir, "m.mp4").apply { writeText("media") },
+                emptyList(),
+                null,
+                null,
+            )
         output.cast = receiver
         server.on("POST /playback/sessions", 201, stream(7))
         model(copy).start(0)
@@ -246,7 +253,10 @@ class CastPlayerModelTest {
         output.inner.positionMs = 1_234_000
         server.on("POST /playback/sessions", 201, stream(8))
         model.moved { output.cast = receiver }
-        assertEquals("1234000", server.called("DELETE /playback/sessions/7").single().query?.substringAfter("="))
+        assertEquals(
+            "1234000",
+            server.called("DELETE /playback/sessions/7").single().query?.substringAfter("="),
+        )
         val second = server.called("POST /playback/sessions").last().body
         assertTrue(second.contains(""""platform":"chromecast""""))
         assertTrue(second.contains(""""positionMs":1234000"""))
@@ -276,7 +286,11 @@ class CastPlayerModelTest {
                 """{"trackId":"21","format":"webvtt","forced":true,"url":"/s/21.vtt","language":"eng"}]"""
         output.cast = receiver
         server.on("POST /playback/sessions", 201, stream(7, sidecars))
-        server.on("PUT /playback/sessions/7/tracks", 200, """{"action":"continue","stream":${stream(7, sidecars)}}""")
+        server.on(
+            "PUT /playback/sessions/7/tracks",
+            200,
+            """{"action":"continue","stream":${stream(7, sidecars)}}""",
+        )
         server.on("PUT /playback/sessions/7/position", 204)
         val model = model()
         model.start(0)
@@ -321,7 +335,12 @@ class CastMusicTest {
             PlayerModelTest.Capabilities(facts),
             scope,
             local = {
-                LocalCopy(java.io.File(dir, "$it.flac").apply { writeText("x") }, emptyList(), null, null)
+                LocalCopy(
+                    java.io.File(dir, "$it.flac").apply { writeText("x") },
+                    emptyList(),
+                    null,
+                    null,
+                )
             },
             preferLocal = { true },
             retryMs = 0,

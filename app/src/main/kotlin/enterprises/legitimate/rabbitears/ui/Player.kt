@@ -117,7 +117,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import enterprises.legitimate.rabbitears.ExoOutput
+import enterprises.legitimate.rabbitears.CastButton
+import enterprises.legitimate.rabbitears.CastableOutput
+import enterprises.legitimate.rabbitears.CastingNotice
+import enterprises.legitimate.rabbitears.FollowCast
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.SystemCapabilities
 import enterprises.legitimate.rabbitears.SystemCaptions
@@ -173,7 +176,7 @@ private fun PlayerScreen(route: Route.Player) {
     val activity = LocalActivity.current
     val tv = LocalTv.current
     val scope = rememberCoroutineScope()
-    val output = remember { ExoOutput(context) }
+    val output = remember { CastableOutput(context) }
     val captions = rememberCaptionStyle()
     val capabilities = remember { SystemCapabilities(context) }
     val model = remember {
@@ -217,9 +220,11 @@ private fun PlayerScreen(route: Route.Player) {
     LaunchedEffect(synced, ready) {
         if (synced && ready)
             together?.attach(output) {
-                model.stream?.entry?.verdict.let {
-                    it == Verdict.video_transcode || it == Verdict.audio_transcode
-                }
+                // A receiver answers over the network, so it drifts as a transcode does.
+                output.cast != null ||
+                    model.stream?.entry?.verdict.let {
+                        it == Verdict.video_transcode || it == Verdict.audio_transcode
+                    }
             }
     }
     LaunchedEffect(synced) {
@@ -349,10 +354,13 @@ private fun PlayerScreen(route: Route.Player) {
                 if (next == null) nav.back() else upNext = next
             }
     }
+    // A receiver plays on with the app out of sight.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        output.pause()
+        if (output.cast == null) output.pause()
         sessions.launch { model.reportPosition() }
     }
+    output.onStopped = { nav.back() }
+    FollowCast(output) { model.moved(it) }
     val view = LocalView.current
     SideEffect { view.keepScreenOn = output.playing }
     activity?.let { FullScreen(it) }
@@ -413,10 +421,12 @@ private fun PlayerScreen(route: Route.Player) {
             route.run?.editionName,
         )
     val subtitle = item?.takeIf { it.kind == ItemKind.episode }?.let(Format::episodeLine)
+    model.title = title
+    model.subtitle = subtitle
     val skipForward = nav.app.activeProfile?.skipForwardSeconds?.value ?: 10
     val skipBack = nav.app.activeProfile?.skipBackSeconds?.value ?: 10
     VideoSessionEffect(
-        output.player,
+        output.sessionPlayer,
         VideoControls(
             title,
             subtitle,
@@ -453,6 +463,7 @@ private fun PlayerScreen(route: Route.Player) {
                     bounds = it.boundsInWindow().toAndroidRect()
                 },
         )
+        CastingNotice(output, Modifier.align(Alignment.Center))
         if (!tv)
             Box(
                 Modifier.fillMaxSize().clickable(
@@ -658,7 +669,7 @@ private const val FADE_MS = 1_000
 private fun Controls(
     fade: Float,
     model: PlayerModel,
-    output: ExoOutput,
+    output: CastableOutput,
     title: String,
     subtitle: String?,
     now: Long,
@@ -710,6 +721,7 @@ private fun Controls(
                     }
                 }
                 sync?.invoke()
+                CastButton()
                 onPip?.let { IconAction(R.drawable.ic_pip, "Picture in picture", it) }
             }
             Row(
@@ -1253,7 +1265,7 @@ private fun StationPlayerScreen(station: Station) {
     val activity = LocalActivity.current
     val tv = LocalTv.current
     val scope = rememberCoroutineScope()
-    val output = remember { ExoOutput(context) }
+    val output = remember { CastableOutput(context) }
     val captions = rememberCaptionStyle()
     val capabilities = remember { SystemCapabilities(context) }
     val tuner = remember {
@@ -1261,14 +1273,15 @@ private fun StationPlayerScreen(station: Station) {
     }
     val model = remember {
         PlayerModel(
-            nav.catalog.api,
-            nav.catalog.profileId,
-            "",
-            output,
-            capabilities,
-            scope,
-            station = tuner,
-        )
+                nav.catalog.api,
+                nav.catalog.profileId,
+                "",
+                output,
+                capabilities,
+                scope,
+                station = tuner,
+            )
+            .also { it.title = station.name }
     }
     DisposableEffect(Unit) {
         sessions.launch {
@@ -1283,7 +1296,9 @@ private fun StationPlayerScreen(station: Station) {
     output.onEnded = { scope.launch { model.programEnded() } }
     // Away from the screen the station is left; coming back joins it where it is then.
     var away by remember { mutableStateOf(false) }
+    // A receiver plays on with the app out of sight.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (output.cast != null) return@LifecycleEventEffect
         away = true
         sessions.launch { model.standBy() }
     }
@@ -1293,7 +1308,9 @@ private fun StationPlayerScreen(station: Station) {
             scope.launch { model.start(0) }
         }
     }
-    VideoSessionEffect(output.player, VideoControls.station(station.name) { nav.back() })
+    output.onStopped = { nav.back() }
+    FollowCast(output) { model.moved(it) }
+    VideoSessionEffect(output.sessionPlayer, VideoControls.station(station.name) { nav.back() })
     val view = LocalView.current
     SideEffect { view.keepScreenOn = output.playing }
     activity?.let { FullScreen(it) }
@@ -1363,6 +1380,7 @@ private fun StationPlayerScreen(station: Station) {
                         Text(it, color = Palette.secondary, fontSize = 13.sp, maxLines = 1)
                     }
                 }
+                CastButton()
                 onPip?.let { IconAction(R.drawable.ic_pip, "Picture in picture", it) }
             }
         }
@@ -1375,6 +1393,7 @@ private fun StationPlayerScreen(station: Station) {
                     bounds = it.boundsInWindow().toAndroidRect()
                 },
         )
+        CastingNotice(output, Modifier.align(Alignment.Center))
         // A live stream is on between programs too, with the station's ident.
         val live = model.stream?.live == true
         if (model.stream == null || !live && onAir.status != StationStatus.on_air) {

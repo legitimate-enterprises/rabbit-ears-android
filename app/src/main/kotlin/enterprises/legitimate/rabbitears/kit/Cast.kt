@@ -11,8 +11,8 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /**
- * A Cast receiver that plays sessions in this device's place: a session is started for it with
- * its own [snapshot], and its stream goes to it as a standard media LOAD.
+ * A Cast receiver that plays sessions in this device's place: a session is started for it with its
+ * own [snapshot], and its stream goes to it as a standard media LOAD.
  */
 interface Receiver {
     val snapshot: CapabilitySnapshot
@@ -70,33 +70,32 @@ object Cast {
         )
 
     /** A message from the receiver; null for one this app does not know or cannot read. */
-    fun parse(text: String): ReceiverMessage? =
-        runCatching {
-                val message = json.parseToJsonElement(text).jsonObject
-                when (message["type"]?.jsonPrimitive?.content) {
-                    "capabilities" ->
-                        ReceiverMessage.Capabilities(
-                            json.decodeFromJsonElement(
-                                CapabilitySnapshot.serializer(),
-                                message.getValue("snapshot"),
-                            ),
-                        )
-                    "stream" ->
-                        ReceiverMessage.Stream(
-                            json.decodeFromJsonElement(
-                                PlaybackStream.serializer(),
-                                message.getValue("stream"),
-                            ),
-                        )
-                    "ended" ->
-                        ReceiverMessage.Ended(
-                            message.getValue("reason").jsonPrimitive.content,
-                            message["positionMs"]?.jsonPrimitive?.longOrNull ?: 0,
-                        )
-                    else -> null
-                }
-            }
-            .getOrNull()
+    fun parse(text: String): ReceiverMessage? = runCatching {
+        val message = json.parseToJsonElement(text).jsonObject
+        when (message["type"]?.jsonPrimitive?.content) {
+            "capabilities" ->
+                ReceiverMessage.Capabilities(
+                    json.decodeFromJsonElement(
+                        CapabilitySnapshot.serializer(),
+                        message.getValue("snapshot"),
+                    ),
+                )
+            "stream" ->
+                ReceiverMessage.Stream(
+                    json.decodeFromJsonElement(
+                        PlaybackStream.serializer(),
+                        message.getValue("stream"),
+                    ),
+                )
+            "ended" ->
+                ReceiverMessage.Ended(
+                    message.getValue("reason").jsonPrimitive.content,
+                    message["positionMs"]?.jsonPrimitive?.longOrNull ?: 0,
+                )
+            else -> null
+        }
+    }
+        .getOrNull()
 
     /**
      * The server's address for the receiver: [publicUrl] when it is https, as a receiver page on
@@ -106,8 +105,8 @@ object Cast {
         publicUrl?.takeIf { it.startsWith("https://", ignoreCase = true) }?.trimEnd('/') ?: own
 
     /**
-     * The LOAD of [stream] on [base]. A file goes as its [container]'s type, a station [live];
-     * a live stream joins at its live edge, anything else at the session's position.
+     * The LOAD of [stream] on [base]. A file goes as its [container]'s type, a station [live]; a
+     * live stream joins at its live edge, anything else at the session's position.
      */
     fun load(
         base: String,
@@ -161,8 +160,12 @@ object Cast {
         live: Boolean = false,
         imageUrl: String? = null,
     ): CastLoad {
-        val publicUrl =
-            runCatching { api.call { system.getHealth() } }.getOrNull()?.publicUrl?.toString()
+        val publicUrl = runCatching {
+            api.call { system.getHealth() }
+        }
+            .getOrNull()
+            ?.publicUrl
+            ?.toString()
         val container =
             if (stream.streamKind != PlaybackStream.StreamKind.file) null
             else

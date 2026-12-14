@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import enterprises.legitimate.rabbitears.CastButton
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.AudioDetails
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
@@ -755,6 +756,7 @@ fun NowPlaying(route: Route.NowPlaying) {
                         )
                     }
                 }
+                CastButton()
                 SubjectMore(songMenu(song))
             }
             val art =
@@ -1251,7 +1253,7 @@ private fun StationNowPlaying(player: MusicPlayer, tuner: StationTuner) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Box(Modifier.size(48.dp))
+                Box(Modifier.size(48.dp)) { CastButton() }
             }
             Column(
                 Modifier.widthIn(max = 480.dp).fillMaxHeight().padding(horizontal = 16.dp),
