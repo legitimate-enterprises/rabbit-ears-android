@@ -7,6 +7,7 @@ import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import java.net.URI
+import java.net.URLEncoder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -108,7 +109,8 @@ object Cast {
         publicUrl?.takeIf { it.startsWith("https://", ignoreCase = true) }?.trimEnd('/') ?: own
 
     /**
-     * The LOAD of [stream] on [base]. A file goes as its [container]'s type, a station [live]; a
+     * The LOAD of [stream] on [base], with [imageUrl] or else the session's poster as its image,
+     * which the notification shows too. A file goes as its [container]'s type, a station [live]; a
      * live stream joins at its live edge, anything else at the session's position.
      */
     fun load(
@@ -136,7 +138,7 @@ object Cast {
             if (stream.live == true) null else stream.positionMs,
             title,
             subtitle,
-            imageUrl,
+            imageUrl ?: stream.streamKey?.let { artwork(base, it) },
             custom.toString(),
         )
     }
@@ -153,6 +155,15 @@ object Cast {
     ): CapabilitySnapshot =
         receiver?.snapshot?.copy(network = Snapshot.network(facts.path, server, quality))
             ?: Snapshot.snapshot(facts, server, quality)
+
+    /**
+     * The poster of the item a session plays, which needs no credential; 404 when the item has
+     * none.
+     */
+    private fun artwork(base: String, streamKey: String) =
+        "$base/api/v2/playback/streams/" +
+            URLEncoder.encode(streamKey, "UTF-8").replace("+", "%20") +
+            "/artwork"
 
     /** [load], with the server's public address and the file's container asked of [api]. */
     suspend fun request(

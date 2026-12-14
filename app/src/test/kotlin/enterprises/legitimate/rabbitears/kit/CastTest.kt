@@ -427,3 +427,40 @@ class CastOwnerTest {
         assertFalse(owner.release(music))
     }
 }
+
+class CastArtworkTest {
+    private val stream =
+        Serializer.kotlinxSerializationJson.decodeFromString(
+            PlaybackStream.serializer(),
+            """{"sessionId":"s7","entry":{"position":0,"verdict":"direct_play","videoAction":"copy",""" +
+                """"audioAction":"copy","subtitleAction":"none","bad":false},""" +
+                """"streamUrl":"/api/v2/streams/k%2F7/index","streamKey":"k/7","mediaFileId":"f1",""" +
+                """"streamKind":"hls","positionMs":0,"negotiated":{"verdict":"direct_play",""" +
+                """"width":1920,"height":1080,"bitrate":8000000},"rungs":[],"sidecars":[]}""",
+        )
+
+    @Test
+    fun theSessionsPosterIsTheImageUnlessOneIsGiven() {
+        assertEquals(
+            "the key is one path segment",
+            "https://media.example.com/api/v2/playback/streams/k%2F7/artwork",
+            Cast.load("https://media.example.com", stream, null, "Heat", null).imageUrl,
+        )
+        assertEquals(
+            "https://media.example.com/art/a1.jpg",
+            Cast.load(
+                    "https://media.example.com",
+                    stream,
+                    null,
+                    "Song",
+                    null,
+                    imageUrl = "https://media.example.com/art/a1.jpg",
+                )
+                .imageUrl,
+        )
+        assertNull(
+            "no key, no poster",
+            Cast.load("https://h", stream.copy(streamKey = null), null, "", null).imageUrl,
+        )
+    }
+}
