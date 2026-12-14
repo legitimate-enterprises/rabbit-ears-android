@@ -120,7 +120,7 @@ fun PlaylistTile(p: Playlist, modifier: Modifier = Modifier) {
             Art(
                 p.imageUrl ?: p.artItemId?.let { p.posterUrl },
                 artColor(p.id),
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small),
+                Modifier.fillMaxWidth().aspectRatio(Aspect.SQUARE).clip(MaterialTheme.shapes.small),
                 PlaceholderKind.Playlist,
             ) {
                 StatusBadges(

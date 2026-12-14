@@ -327,7 +327,7 @@ private fun VideoTile(
             Art(
                 video.posterUrl,
                 artColor(video.id),
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small),
+                Modifier.fillMaxWidth().aspectRatio(Aspect.WIDE).clip(MaterialTheme.shapes.small),
                 PlaceholderKind.Video,
             ) {
                 StatusDot(video.status())
@@ -484,7 +484,7 @@ fun VideoScreen(id: String) {
                 artColor(v.id),
                 Modifier.widthIn(max = Layout.READING_MAX)
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
+                    .aspectRatio(Aspect.WIDE)
                     .clip(MaterialTheme.shapes.large),
                 PlaceholderKind.Video,
             ) {

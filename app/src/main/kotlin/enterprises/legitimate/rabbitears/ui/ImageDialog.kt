@@ -161,8 +161,8 @@ fun ImageDialog(request: ImageRequest, onDone: (Boolean) -> Unit) {
                                             else 56.dp,
                                         )
                                         .aspectRatio(
-                                            if (choice.kind == ArtworkKind.backdrop) 16f / 9
-                                            else 2f / 3,
+                                            if (choice.kind == ArtworkKind.backdrop) Aspect.WIDE
+                                            else Aspect.POSTER,
                                         )
                                         .clip(MaterialTheme.shapes.small)
                                         .semantics { contentDescription = choice.label }

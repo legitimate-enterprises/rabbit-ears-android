@@ -238,7 +238,7 @@ private fun FlipArt(albumId: String, url: String?, audio: AudioDetails?) {
     ) {
         Box(
             Modifier.weight(1f, fill = false)
-                .aspectRatio(1f)
+                .aspectRatio(Aspect.SQUARE)
                 .graphicsLayer {
                     rotationY = turn
                     cameraDistance = 12 * density
@@ -1263,7 +1263,7 @@ private fun StationNowPlaying(player: MusicPlayer, tuner: StationTuner) {
                 // The art takes what the rest leaves, so Stop and Up next always fit.
                 val art =
                     Modifier.padding(vertical = 24.dp)
-                        .aspectRatio(1f)
+                        .aspectRatio(Aspect.SQUARE)
                         .clip(RoundedCornerShape(16.dp))
                 val slot = Modifier.weight(1f).fillMaxWidth()
                 if (song == null) {

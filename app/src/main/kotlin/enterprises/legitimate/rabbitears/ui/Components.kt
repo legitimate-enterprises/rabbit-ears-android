@@ -520,7 +520,7 @@ fun Avatar(name: String, color: String?, avatarUrl: String?, size: Dp, locked: B
     }
 }
 
-private fun Modifier.matchParent() = fillMaxWidth().aspectRatio(1f)
+private fun Modifier.matchParent() = fillMaxWidth().aspectRatio(Aspect.SQUARE)
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
@@ -626,7 +626,7 @@ fun PosterTile(
             Art(
                 item.posterUrl,
                 artColor(item.id),
-                Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small),
+                Modifier.fillMaxWidth().aspectRatio(Aspect.POSTER).clip(MaterialTheme.shapes.small),
                 kind,
             ) {
                 overlay()
@@ -691,7 +691,7 @@ fun WideTile(
             Art(
                 art,
                 artColor(held.id),
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small),
+                Modifier.fillMaxWidth().aspectRatio(Aspect.WIDE).clip(MaterialTheme.shapes.small),
                 kind,
             ) {
                 if (plays != null) PlayMark()

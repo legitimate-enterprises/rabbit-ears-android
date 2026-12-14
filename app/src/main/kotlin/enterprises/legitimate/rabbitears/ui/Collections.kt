@@ -59,7 +59,7 @@ fun CollectionTile(c: Collection, modifier: Modifier = Modifier) {
             Art(
                 c.posterUrl,
                 artColor(c.id),
-                Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small),
+                Modifier.fillMaxWidth().aspectRatio(Aspect.POSTER).clip(MaterialTheme.shapes.small),
                 PlaceholderKind.Collection,
             ) {
                 nav.collections.statuses[c.id]?.let { StatusDot(it) }
@@ -126,7 +126,7 @@ fun CollectionScreen(id: String) {
                         collection.posterUrl,
                         artColor(id),
                         Modifier.width(width)
-                            .height(width * 1.5f)
+                            .height(width / Aspect.POSTER)
                             .clip(MaterialTheme.shapes.medium),
                         PlaceholderKind.Collection,
                     )

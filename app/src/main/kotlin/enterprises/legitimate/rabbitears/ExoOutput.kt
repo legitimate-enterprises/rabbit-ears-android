@@ -33,6 +33,7 @@ import androidx.media3.exoplayer.trackselection.ExoTrackSelection
 import enterprises.legitimate.rabbitears.kit.Api
 import enterprises.legitimate.rabbitears.kit.Telemetry
 import enterprises.legitimate.rabbitears.kit.VideoOutput
+import enterprises.legitimate.rabbitears.ui.Aspect
 import kotlin.math.abs
 
 /**
@@ -134,7 +135,7 @@ class ExoOutput(context: Context) : VideoOutput {
     var playing by mutableStateOf(false)
         private set
 
-    var aspect by mutableFloatStateOf(16f / 9)
+    var aspect by mutableFloatStateOf(Aspect.WIDE)
         private set
 
     private var stalls = 0

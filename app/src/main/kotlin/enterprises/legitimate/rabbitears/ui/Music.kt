@@ -222,7 +222,7 @@ fun MusicTab() {
                                 ) {
                                     // The badge sits outside the circle's clip, on its square's
                                     // corner.
-                                    Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                                    Box(Modifier.fillMaxWidth().aspectRatio(Aspect.SQUARE)) {
                                         Art(
                                             artist.posterUrl,
                                             artColor(artist.id),
@@ -292,7 +292,7 @@ fun AlbumTile(
             Art(
                 album.posterUrl,
                 artColor(album.id),
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small),
+                Modifier.fillMaxWidth().aspectRatio(Aspect.SQUARE).clip(MaterialTheme.shapes.small),
                 PlaceholderKind.Album,
             ) {
                 StatusBadges(isDownloaded(album.id))

@@ -126,7 +126,8 @@ fun StationArt(station: Station, modifier: Modifier, onAir: StationOnAir = stati
     else Art(programArt(program), artColor(station.id), modifier, PlaceholderKind.Station)
 }
 
-private fun shape(station: Station) = if (station.kind == PlaylistKind.music) 1f else 16f / 9
+private fun shape(station: Station) =
+    if (station.kind == PlaylistKind.music) Aspect.SQUARE else Aspect.WIDE
 
 @Composable
 private fun CaptionLines(lines: List<String>) {

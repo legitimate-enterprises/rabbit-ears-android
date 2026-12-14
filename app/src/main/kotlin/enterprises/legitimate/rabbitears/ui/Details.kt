@@ -218,7 +218,7 @@ private fun Poster(item: Item, width: Dp, radius: Dp = 12.dp, progress: Double? 
     Art(
         item.posterUrl,
         artColor(item.id),
-        Modifier.width(width).height(width * 1.5f).clip(RoundedCornerShape(radius)),
+        Modifier.width(width).height(width / Aspect.POSTER).clip(RoundedCornerShape(radius)),
         placeholderKind(item.kind),
     ) {
         progress?.let { TileBar(it) }
