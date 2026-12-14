@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.ui
 
 import android.content.res.Configuration
+import android.view.KeyEvent as AndroidKey
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
@@ -158,6 +159,40 @@ fun Modifier.tvFieldExits(): Modifier {
             Key.DirectionDown -> focus.moveFocus(FocusDirection.Down)
             else -> false
         }
+    }
+}
+
+/** A remote's key as the television's screens hear it. */
+enum class RemoteKey {
+    Select,
+    PlayPause,
+    Play,
+    Pause,
+    Up,
+    Down,
+    Left,
+    Right,
+    Rewind,
+    FastForward,
+    Other;
+
+    companion object {
+        fun of(keyCode: Int): RemoteKey =
+            when (keyCode) {
+                AndroidKey.KEYCODE_DPAD_CENTER,
+                AndroidKey.KEYCODE_ENTER,
+                AndroidKey.KEYCODE_NUMPAD_ENTER -> Select
+                AndroidKey.KEYCODE_MEDIA_PLAY_PAUSE -> PlayPause
+                AndroidKey.KEYCODE_MEDIA_PLAY -> Play
+                AndroidKey.KEYCODE_MEDIA_PAUSE -> Pause
+                AndroidKey.KEYCODE_DPAD_UP -> Up
+                AndroidKey.KEYCODE_DPAD_DOWN -> Down
+                AndroidKey.KEYCODE_DPAD_LEFT -> Left
+                AndroidKey.KEYCODE_DPAD_RIGHT -> Right
+                AndroidKey.KEYCODE_MEDIA_REWIND -> Rewind
+                AndroidKey.KEYCODE_MEDIA_FAST_FORWARD -> FastForward
+                else -> Other
+            }
     }
 }
 

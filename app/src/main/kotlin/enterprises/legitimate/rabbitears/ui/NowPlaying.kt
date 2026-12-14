@@ -1,6 +1,5 @@
 package enterprises.legitimate.rabbitears.ui
 
-import android.view.KeyEvent
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -851,12 +850,13 @@ internal enum class NowPlayingKey {
     Controls,
 }
 
+/** Select and the media keys are not its: the surface's click and the media session take them. */
 internal fun nowPlayingKey(keyCode: Int): NowPlayingKey? =
-    when (keyCode) {
-        KeyEvent.KEYCODE_DPAD_LEFT -> NowPlayingKey.Previous
-        KeyEvent.KEYCODE_DPAD_RIGHT -> NowPlayingKey.Next
-        KeyEvent.KEYCODE_DPAD_UP -> NowPlayingKey.Art
-        KeyEvent.KEYCODE_DPAD_DOWN -> NowPlayingKey.Controls
+    when (RemoteKey.of(keyCode)) {
+        RemoteKey.Left -> NowPlayingKey.Previous
+        RemoteKey.Right -> NowPlayingKey.Next
+        RemoteKey.Up -> NowPlayingKey.Art
+        RemoteKey.Down -> NowPlayingKey.Controls
         else -> null
     }
 

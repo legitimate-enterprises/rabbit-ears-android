@@ -1,7 +1,6 @@
 package enterprises.legitimate.rabbitears.ui
 
 import android.os.SystemClock
-import android.view.KeyEvent as AndroidKey
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -90,40 +89,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-
-/** A remote's key as the TV player hears it. */
-enum class RemoteKey {
-    Select,
-    PlayPause,
-    Play,
-    Pause,
-    Up,
-    Down,
-    Left,
-    Right,
-    Rewind,
-    FastForward,
-    Other;
-
-    companion object {
-        fun of(keyCode: Int): RemoteKey =
-            when (keyCode) {
-                AndroidKey.KEYCODE_DPAD_CENTER,
-                AndroidKey.KEYCODE_ENTER,
-                AndroidKey.KEYCODE_NUMPAD_ENTER -> Select
-                AndroidKey.KEYCODE_MEDIA_PLAY_PAUSE -> PlayPause
-                AndroidKey.KEYCODE_MEDIA_PLAY -> Play
-                AndroidKey.KEYCODE_MEDIA_PAUSE -> Pause
-                AndroidKey.KEYCODE_DPAD_UP -> Up
-                AndroidKey.KEYCODE_DPAD_DOWN -> Down
-                AndroidKey.KEYCODE_DPAD_LEFT -> Left
-                AndroidKey.KEYCODE_DPAD_RIGHT -> Right
-                AndroidKey.KEYCODE_MEDIA_REWIND -> Rewind
-                AndroidKey.KEYCODE_MEDIA_FAST_FORWARD -> FastForward
-                else -> Other
-            }
-    }
-}
 
 /** Where the TV player's focus is: [Modal] is the Up next card or the leave dialog. */
 enum class TvFocus {
