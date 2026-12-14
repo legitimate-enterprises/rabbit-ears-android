@@ -504,7 +504,9 @@ fun <T> Strip(
             Modifier.tvBleed(tv),
             contentPadding = tvLiftRoom(tv),
             horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 12.dp),
-            verticalAlignment = if (tv) Alignment.CenterVertically else Alignment.Top,
+            // Centered beside See all; otherwise tiles of mixed shape, as On now's, align on top.
+            verticalAlignment =
+                if (tv && seeAll != null) Alignment.CenterVertically else Alignment.Top,
         ) {
             items(items) { tile(it) }
             if (tv && seeAll != null)
