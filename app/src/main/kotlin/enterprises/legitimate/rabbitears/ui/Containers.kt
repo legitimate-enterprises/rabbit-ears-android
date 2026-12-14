@@ -146,6 +146,7 @@ fun containerMenu(
             together = together != null,
             page = nav.page,
             owner = ownerIds,
+            tv = LocalTv.current,
         ),
         collection = collection,
         on =

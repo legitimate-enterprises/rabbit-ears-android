@@ -38,13 +38,16 @@ import kotlinx.coroutines.launch
  * A tap opens, or picks while [selection] is active. A long press runs [more], which opens a menu
  * that has Select in it, unless a selection is active; without [more] it begins selecting.
  */
+@Composable
 fun Modifier.pick(
-    selection: Selection?,
+    selectionOffered: Selection?,
     id: String,
     more: (() -> Unit)? = null,
     openLabel: String? = null,
     open: () -> Unit,
 ): Modifier {
+    // A television does not select.
+    val selection = selectionOffered.takeIf { !LocalTv.current }
     if (selection == null && more == null)
         return clickable(onClickLabel = openLabel, onClick = open)
     val active = selection?.active == true
@@ -68,7 +71,7 @@ fun Modifier.pick(
 /** The header's Select; the selection bar's Done and Back end what it begins. */
 @Composable
 fun SelectButton(selection: Selection, kind: SelectKind?) {
-    if (!selection.offers(kind, adult = !LocalNav.current.app.isKid)) return
+    if (LocalTv.current || !selection.offers(kind, adult = !LocalNav.current.app.isKid)) return
     IconAction(R.drawable.ic_check_circle, "Select", { selection.begin() })
 }
 

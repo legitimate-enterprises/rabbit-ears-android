@@ -417,7 +417,7 @@ fun LazyGridScope.playlistCells(
     onNew: () -> Unit,
 ) {
     val mine = nav.playlists.of(kind)
-    if (!nav.app.isKid)
+    if (!nav.app.isKid && !nav.tv)
         item(span = { GridItemSpan(maxLineSpan) }) {
             Pill("New playlist", onNew, icon = R.drawable.ic_playlist_add)
         }

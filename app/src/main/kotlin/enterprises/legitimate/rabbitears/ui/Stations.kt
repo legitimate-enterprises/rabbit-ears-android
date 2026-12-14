@@ -232,7 +232,7 @@ private fun StationRow(station: Station) {
 
 fun LazyGridScope.stationCells(kind: PlaylistKind, nav: Navigator, wide: Boolean) {
     val all = nav.stations.of(kind)
-    if (!nav.app.isKid)
+    if (!nav.app.isKid && !nav.tv)
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row {
                 Pill(
@@ -394,7 +394,7 @@ fun StationScreen(id: String) {
                     primary = true,
                     icon = R.drawable.ic_play,
                 )
-                if (owned) {
+                if (owned && !nav.tv) {
                     Pill("Edit station", { nav.open(Route.StationEditor(station.id)) })
                     if (station.smart == true)
                         Pill("Edit rules…", { editing = true }, enabled = !nav.app.offline)

@@ -17,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -59,9 +61,23 @@ fun <T> rememberOrdering(
     }
 }
 
+@Composable
+private fun MoveButton(icon: Int, label: String, enabled: Boolean, onClick: () -> Unit) {
+    FocusLift(
+        { if (enabled) onClick() },
+        Modifier.size(44.dp).alpha(if (enabled) 1f else 0.3f).focusProperties {
+            canFocus = enabled
+        },
+        rest = Palette.secondary,
+    ) {
+        Icon(painterResource(icon), label, Modifier.align(Alignment.Center).size(24.dp))
+    }
+}
+
 /**
  * The row at [index] of [count] in an [ordering]'s list: its place, [content], and a handle that
- * drags it, with Move up and Move down for a screen reader.
+ * drags it, with Move up and Move down for a screen reader. On a television the handle is those two
+ * as buttons.
  */
 @Composable
 fun <T> OrderRow(
@@ -97,6 +113,16 @@ fun <T> OrderRow(
     ) {
         Text("${index + 1}", Modifier.width(24.dp), color = Palette.dim, textAlign = TextAlign.End)
         content()
+        if (LocalTv.current) {
+            // A remote cannot drag: each place is a button.
+            MoveButton(R.drawable.ic_chevron_up, "Move $title up", index > 0) {
+                ordering.step(row, -1)
+            }
+            MoveButton(R.drawable.ic_chevron_down, "Move $title down", index < count - 1) {
+                ordering.step(row, 1)
+            }
+            return@Row
+        }
         Icon(
             painterResource(R.drawable.ic_drag),
             "Reorder $title",

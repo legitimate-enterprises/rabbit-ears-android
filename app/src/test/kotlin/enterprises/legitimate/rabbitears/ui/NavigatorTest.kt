@@ -42,6 +42,37 @@ class NavigatorTest {
     }
 
     @Test
+    fun aTelevisionNeverOpensTheScreensItHidesAndAPhoneOpensThem() {
+        val hidden =
+            listOf(
+                Route.StationEditor(),
+                Route.Friends,
+                Route.LinkTV,
+                Route.Password,
+                Route.Pin,
+                Route.Preferences(PreferenceSection.Downloads),
+                Route.Preferences(PreferenceSection.ThisPhone),
+                Route.Preferences(PreferenceSection.Friends),
+                Route.Preferences(PreferenceSection.Account),
+            )
+        val shown =
+            listOf(
+                Route.Preferences(),
+                Route.Preferences(PreferenceSection.Playback),
+                Route.Preferences(PreferenceSection.ThisTv),
+                Route.Preferences(PreferenceSection.Household),
+                Route.WhatsNew,
+                Route.Troubleshooting,
+            )
+        val tv = Navigator(app, catalog("1"), tv = true)
+        (hidden + shown).forEach { tv.open(it) }
+        assertEquals(shown, tv.stack.toList())
+        val phone = Navigator(app, catalog("2"))
+        hidden.forEach { phone.open(it) }
+        assertEquals(hidden, phone.stack.toList())
+    }
+
+    @Test
     fun eachTabKeepsItsOwnScreensAndTappingItAgainClearsThem() {
         val nav = Navigator(app, catalog("1"))
         nav.select(Tab.Movies)

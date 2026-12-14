@@ -207,9 +207,10 @@ fun SignIn(app: AppModel) {
                     email.isNotBlank() &&
                     password.isNotEmpty(),
         )
-        TextButton({ joining = true }, Modifier.fillMaxWidth()) {
-            Text("Have an invite code?", color = Palette.accent)
-        }
+        if (!LocalTv.current)
+            TextButton({ joining = true }, Modifier.fillMaxWidth()) {
+                Text("Have an invite code?", color = Palette.accent)
+            }
         Text(
             "The owner of your household adds you. Sign in with the email and password you chose.",
             Modifier.fillMaxWidth(),

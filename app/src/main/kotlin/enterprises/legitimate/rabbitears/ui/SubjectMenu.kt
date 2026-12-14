@@ -213,7 +213,8 @@ fun HoldTop(
     select: (() -> Unit)? = null,
     enabled: Boolean = true,
 ) {
-    holdSection(subject, resuming, watched, starred, select != null).forEach { id ->
+    val selectable = select != null && !LocalTv.current
+    holdSection(subject, resuming, watched, starred, selectable).forEach { id ->
         MenuAction(
             id.label,
             enabled = enabled || (id != HoldId.Play && id != HoldId.Resume),

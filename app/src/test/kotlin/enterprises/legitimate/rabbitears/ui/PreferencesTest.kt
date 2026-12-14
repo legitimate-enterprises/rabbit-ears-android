@@ -13,6 +13,7 @@ import enterprises.legitimate.rabbitears.ui.PreferenceSection.Friends
 import enterprises.legitimate.rabbitears.ui.PreferenceSection.Household
 import enterprises.legitimate.rabbitears.ui.PreferenceSection.Playback
 import enterprises.legitimate.rabbitears.ui.PreferenceSection.ThisPhone
+import enterprises.legitimate.rabbitears.ui.PreferenceSection.ThisTv
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -23,6 +24,19 @@ class PreferencesTest {
             listOf(Browsing, Playback, Downloads, ThisPhone, Household, Friends, Account),
             PreferenceSection.shown(downloads = true, kid = false),
         )
+    }
+
+    @Test
+    fun aTelevisionHasTheReducedSetAndAKidThereHasPlaybackAlone() {
+        assertEquals(
+            listOf(Browsing, Playback, ThisTv, Household),
+            PreferenceSection.shown(downloads = true, kid = false, tv = true),
+        )
+        assertEquals(
+            listOf(Playback),
+            PreferenceSection.shown(downloads = true, kid = true, tv = true),
+        )
+        assertEquals("This TV", ThisTv.title)
     }
 
     @Test

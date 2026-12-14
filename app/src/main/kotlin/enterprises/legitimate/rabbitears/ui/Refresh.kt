@@ -1,5 +1,6 @@
 package enterprises.legitimate.rabbitears.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -21,7 +22,7 @@ import kotlinx.coroutines.launch
 /**
  * Pull to refresh over a screen's scrolling [content]. [reload] reads what the screen shows again
  * and returns once it is applied, which the indicator waits for; the content stays as it is
- * meanwhile.
+ * meanwhile. A television has no pull: it shows [content] alone.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,6 +31,8 @@ fun Refreshable(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    // A remote cannot pull; a television's screens read on opening and on the server's live events.
+    if (LocalTv.current) return Box(modifier.fillMaxSize(), content = content)
     val app = LocalNav.current.app
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }

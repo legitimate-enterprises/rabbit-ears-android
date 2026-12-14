@@ -58,6 +58,7 @@ fun itemMenu(
         MenuContext(
             adult = !nav.app.isKid,
             downloads = nav.downloads != null,
+            tv = LocalTv.current,
             inProgress = progress,
             together = together != null,
             goTo = goTo,
@@ -107,6 +108,7 @@ fun videoMenu(
         MenuContext(
             adult = !nav.app.isKid,
             downloads = nav.downloads != null,
+            tv = LocalTv.current,
             inProgress = video.positionMs > 0,
             together = together != null,
             goTo = listOf(GoTo(MenuId.GoToChannel, video.channelId)),
@@ -140,7 +142,12 @@ fun channelMenu(channel: YouTubeChannel, changed: () -> Unit): MenuSpec {
         channel.title,
         PlaylistKind.youtube,
         DownloadTarget(itemId = channel.id),
-        MenuContext(adult = !nav.app.isKid, downloads = nav.downloads != null, page = nav.page),
+        MenuContext(
+            adult = !nav.app.isKid,
+            downloads = nav.downloads != null,
+            page = nav.page,
+            tv = LocalTv.current,
+        ),
         mark = channel.shownAudience,
         audience = { audience ->
             audience?.let {
@@ -170,6 +177,7 @@ fun musicMenu(
         MenuContext(
             adult = !nav.app.isKid,
             downloads = nav.downloads != null,
+            tv = LocalTv.current,
             goTo = goTo,
             page = nav.page,
         ),

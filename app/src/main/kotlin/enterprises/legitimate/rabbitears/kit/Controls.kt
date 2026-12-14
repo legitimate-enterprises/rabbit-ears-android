@@ -164,6 +164,8 @@ class MenuContext(
     val page: String? = null,
     /** The owner actions a playlist's menu ends with, before For. */
     val owner: List<MenuId> = emptyList(),
+    /** A television offers no Download and no owner actions. */
+    val tv: Boolean = false,
 )
 
 /** A row of a More menu. */
@@ -203,7 +205,7 @@ fun moreMenu(
             MenuId.StartOver.takeIf { item && context.inProgress },
             MenuId.Dismiss.takeIf { item && context.inProgress },
             MenuId.WatchTogether.takeIf { subject.together && context.together },
-            MenuId.Download.takeIf { context.downloads },
+            MenuId.Download.takeIf { context.downloads && !context.tv },
         )
     val filing =
         context.goTo.filter { it.target != context.page }.map { MenuEntry.Action(it.id) } +
@@ -211,7 +213,7 @@ fun moreMenu(
                 MenuId.AddToPlaylist.takeIf { adult },
                 MenuId.AddToStation.takeIf { adult },
             )
-    val owner = context.owner.map(MenuEntry::Action)
+    val owner = context.owner.takeIf { !context.tv }.orEmpty().map(MenuEntry::Action)
     val audience =
         if (adult && subject.hasAudience) listOf(MenuEntry.For(forOptions(subject, mark)))
         else emptyList()

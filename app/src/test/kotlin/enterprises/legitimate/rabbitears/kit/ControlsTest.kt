@@ -186,6 +186,31 @@ class ControlsTest {
     }
 
     @Test
+    fun aTelevisionHasNoDownloadAndNoOwnerActionsButKeepsPlaceFilingAndFor() {
+        val context =
+            MenuContext(
+                adult = true,
+                downloads = true,
+                hasProgress = true,
+                together = true,
+                owner = listOf(Share, EditRules, EditOrder, Rename, SetImage, RemoveImage, Delete),
+                tv = true,
+            )
+        assertEquals(
+            listOf(
+                listOf("StartOver", "SkipToNext", "ClearProgress"),
+                listOf("WatchTogether"),
+                listOf("AddToPlaylist", "AddToStation"),
+            ),
+            menu(Subject.VideoPlaylist, context),
+        )
+        assertEquals(
+            listOf(listOf("AddToPlaylist", "AddToStation")),
+            menu(Subject.Song, MenuContext(adult = true, downloads = true, tv = true)),
+        )
+    }
+
+    @Test
     fun aPlaylistWithAPlaceLeadsWithItAndEndsWithItsOwnerActionsAndNoFor() {
         val context =
             MenuContext(

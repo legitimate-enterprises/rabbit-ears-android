@@ -237,7 +237,7 @@ private fun Browse(app: AppModel) {
                     offline,
                     profile.hideKidsContent == true,
                 )
-            Navigator(app, catalog, process.music(api, profile.id), downloads, tab)
+            Navigator(app, catalog, process.music(api, profile.id), downloads, tab, process.tv)
         }
     val scope = rememberCoroutineScope()
     LaunchReports(app, nav, session)

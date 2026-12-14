@@ -38,11 +38,12 @@ import kotlinx.coroutines.launch
 fun HouseholdEntry() {
     val nav = LocalNav.current
     val model = nav.friends
-    FriendsLoad(model)
+    val tv = LocalTv.current
+    if (!tv) FriendsLoad(model)
     LinkRow(
         PreferenceSection.Household.title,
         nav.app.householdName,
-        { if (!nav.app.visiting) ToAnswer(model.offerBadge) },
+        { if (!nav.app.visiting && !tv) ToAnswer(model.offerBadge) },
     ) {
         nav.open(PreferenceSection.Household.route)
     }
@@ -64,8 +65,9 @@ internal fun HouseholdPage() {
     var error by remember { mutableStateOf<String?>(null) }
     var sharing by remember { mutableStateOf(false) }
     val members = app.householdMembers
-    val owns = !app.visiting
-    FriendsLoad(model)
+    val tv = LocalTv.current
+    val owns = !app.visiting && !tv
+    if (!tv) FriendsLoad(model)
     Page(PreferenceSection.Household.title, error ?: model.error.takeIf { owns }) {
         if (owns)
             HouseholdName(app.householdName.orEmpty(), !app.offline) { name ->
@@ -77,6 +79,8 @@ internal fun HouseholdPage() {
         Heading("Kids")
         if (members.kids.isEmpty()) Text("No kids yet.", color = Palette.dim)
         members.kids.forEach { Member(it, null) }
+        if (tv)
+            Text("Renamed and managed on a phone, a tablet or the web.", color = Palette.secondary)
         if (!owns) return@Page
         Heading("Pending offers")
         model.notice?.let { Text(it, color = Palette.secondary) }
@@ -105,7 +109,7 @@ internal fun HouseholdPage() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Manage your household ", color = Palette.secondary)
                 Row(
-                    Modifier.clickable(role = Role.Button) { uri.openUri(url) },
+                    Modifier.clickable(role = Role.Button) { runCatching { uri.openUri(url) } },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {

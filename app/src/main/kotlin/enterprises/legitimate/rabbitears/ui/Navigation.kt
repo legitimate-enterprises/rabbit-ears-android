@@ -104,6 +104,29 @@ sealed interface Route {
 }
 
 /**
+ * Whether a television never shows [this]: the screens of editing stations, friends, the account,
+ * linking a TV and what a device keeps. A phone's Preferences pages are among them.
+ */
+val Route.hiddenOnTv: Boolean
+    get() =
+        when (this) {
+            is Route.StationEditor,
+            Route.Friends,
+            Route.LinkTV,
+            Route.Password,
+            Route.Pin -> true
+            is Route.Preferences ->
+                section in
+                    setOf(
+                        PreferenceSection.Downloads,
+                        PreferenceSection.ThisPhone,
+                        PreferenceSection.Friends,
+                        PreferenceSection.Account,
+                    )
+            else -> false
+        }
+
+/**
  * The browsing state of one profile: its catalog, music, YouTube, playlists, collections and
  * stations, and the screens pushed over the tabs. [music] is the process's player. [tab] holds the
  * tab shown, so a holder that outlives this navigator opens the next one on it.
@@ -112,9 +135,12 @@ class Navigator(
     val app: AppModel,
     val catalog: CatalogModel,
     val music: MusicPlayer? = null,
-    val downloads: Downloads? = null,
+    downloads: Downloads? = null,
     tab: MutableState<Tab> = mutableStateOf(Tab.Home),
+    /** On a television: no downloads, and [open] drops the screens [hiddenOnTv] names. */
+    val tv: Boolean = false,
 ) {
+    val downloads = downloads.takeIf { !tv }
     private val offline = catalog.offline
     val downloadedFilter = DownloadedFilter()
 
@@ -234,6 +260,7 @@ class Navigator(
     val invites by lazy { WatchTogetherInvites(catalog.api) }
 
     fun open(route: Route) {
+        if (tv && route.hiddenOnTv) return
         stack += route
     }
 

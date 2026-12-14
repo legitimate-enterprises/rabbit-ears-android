@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,6 +69,7 @@ enum class PreferenceSection(val title: String) {
     Playback("Playback"),
     Downloads("Downloads"),
     ThisPhone("This phone"),
+    ThisTv("This TV"),
     Household("Household"),
     Friends("Friends"),
     Account("Account");
@@ -77,9 +79,17 @@ enum class PreferenceSection(val title: String) {
         get() = if (this == Friends) Route.Friends else Route.Preferences(this)
 
     companion object {
-        /** A kid sets only their own playback; Downloads shows where the device keeps them. */
-        fun shown(downloads: Boolean, kid: Boolean) =
-            if (kid) listOf(Playback) else entries.filter { it != Downloads || downloads }
+        /**
+         * A kid sets only their own playback; Downloads shows where the device keeps them. A
+         * television has This TV in place of This phone, and neither Downloads, Friends nor
+         * Account.
+         */
+        fun shown(downloads: Boolean, kid: Boolean, tv: Boolean = false) =
+            when {
+                kid -> listOf(Playback)
+                tv -> listOf(Browsing, Playback, ThisTv, Household)
+                else -> entries.filter { (it != Downloads || downloads) && it != ThisTv }
+            }
     }
 }
 
@@ -128,7 +138,8 @@ fun Preferences(section: PreferenceSection?) {
         PreferenceSection.Browsing -> BrowsingPage()
         PreferenceSection.Playback -> PlaybackPage()
         PreferenceSection.Downloads -> DownloadsPage()
-        PreferenceSection.ThisPhone -> ThisPhonePage()
+        PreferenceSection.ThisPhone,
+        PreferenceSection.ThisTv -> ThisDevicePage(section)
         PreferenceSection.Household -> HouseholdPage()
         PreferenceSection.Friends -> Friends()
         PreferenceSection.Account -> AccountPage()
@@ -160,6 +171,7 @@ private fun Sections() {
     val nav = LocalNav.current
     val app = nav.app
     val profile = app.activeProfile ?: return
+    val tv = LocalTv.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     val open = { s: PreferenceSection -> nav.open(s.route) }
@@ -171,17 +183,17 @@ private fun Sections() {
             Avatar(profile, 56.dp)
             Column {
                 Text(profile.name, style = MaterialTheme.typography.titleMedium)
-                if (profile.avatarUrl == null && !app.isKid)
+                if (profile.avatarUrl == null && !app.isKid && !tv)
                     Text("Color", color = Palette.secondary)
             }
         }
         // A Gravatar stands in for the color, which stays stored as it is.
-        if (profile.avatarUrl == null && !app.isKid)
+        if (profile.avatarUrl == null && !app.isKid && !tv)
             Swatches(profile.color) {
                 scope.launch { error = failure { app.setPreferences(profile, it, null) } }
             }
         Column {
-            PreferenceSection.shown(nav.downloads != null, app.isKid).forEach { s ->
+            PreferenceSection.shown(nav.downloads != null, app.isKid, tv).forEach { s ->
                 when (s) {
                     PreferenceSection.Browsing -> {
                         val rows = nav.homeRows
@@ -220,6 +232,13 @@ private fun Sections() {
                             }
                         }
                     PreferenceSection.ThisPhone ->
+                        LinkRow(
+                            s.title,
+                            "Remember profile ${if (app.profileMemory.remember) "on" else "off"}",
+                        ) {
+                            open(s)
+                        }
+                    PreferenceSection.ThisTv ->
                         LinkRow(
                             s.title,
                             "Remember profile ${if (app.profileMemory.remember) "on" else "off"}",
@@ -432,14 +451,16 @@ private fun DownloadsPage() {
 }
 
 @Composable
-private fun ThisPhonePage() {
+private fun ThisDevicePage(section: PreferenceSection) {
     val nav = LocalNav.current
     val app = nav.app
     val memory = app.profileMemory
-    Page(PreferenceSection.ThisPhone.title, null) {
+    val tv = LocalTv.current
+    val device = if (tv) "TV" else "phone"
+    Page(section.title, null) {
         Toggle(
             "Remember profile",
-            "Opens this phone as the profile last watching, without Who’s watching.",
+            "Opens this $device as the profile last watching, without Who’s watching.",
             memory.remember,
         ) {
             app.rememberProfiles(memory.copy(remember = it))
@@ -452,7 +473,7 @@ private fun ThisPhonePage() {
             ) {
                 app.rememberProfiles(memory.copy(skipPin = it))
             }
-        if (!app.isKid)
+        if (!app.isKid && !tv)
             LinkRow("Link a TV", "Sign in a TV with the code it shows.") { nav.open(Route.LinkTV) }
     }
 }
@@ -496,7 +517,7 @@ private fun AccountPage() {
                                 )
                             },
                         ) {
-                            admin?.let(uri::openUri)
+                            admin?.let { runCatching { uri.openUri(it) } }
                         }
                     AccountRow.Delete -> Column(Modifier.padding(top = 16.dp)) { DeleteAccount() }
                 }
@@ -513,6 +534,7 @@ private fun AccountPage() {
 private fun HomeRowsPreferences() {
     val nav = LocalNav.current
     val model = nav.homeRows
+    val tv = LocalTv.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(model, nav.app.live.household) { model.load() }
     if (model.rows.isEmpty()) return
@@ -533,16 +555,32 @@ private fun HomeRowsPreferences() {
             val name = HomeRows.name(row.kind)
             OrderRow(order, row, row.kind.value, index, model.rows.size, name) {
                 Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Switch(
-                    row.enabled,
-                    { scope.launch { model.toggle(row.kind) } },
-                    Modifier.semantics { contentDescription = "Show $name" },
-                    colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent),
-                )
+                if (tv)
+                    FocusLift(
+                        { scope.launch { model.toggle(row.kind) } },
+                        Modifier.semantics { contentDescription = "Show $name" },
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(
+                            if (row.enabled) "On" else "Off",
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                else
+                    Switch(
+                        row.enabled,
+                        { scope.launch { model.toggle(row.kind) } },
+                        Modifier.semantics { contentDescription = "Show $name" },
+                        colors = SwitchDefaults.colors(checkedTrackColor = Palette.accent),
+                    )
             }
         }
     }
-    Text("Drag to reorder. Continue watching is always first.", color = Palette.secondary)
+    Text(
+        (if (tv) "Move rows with the arrows." else "Drag to reorder.") +
+            " Continue watching is always first.",
+        color = Palette.secondary,
+    )
 }
 
 @Composable
