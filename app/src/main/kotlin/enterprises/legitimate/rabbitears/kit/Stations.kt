@@ -470,9 +470,12 @@ class StationTuner(
         }
     }
 
-    /** Returns once the program on at last word is over by its schedule. */
+    /**
+     * Returns once the program on at last word is over by its schedule; with none on, a second
+     * later, so a stream that keeps ending between programs is not asked for in a loop.
+     */
     suspend fun programOver() {
-        onAir.now?.let { sleep(until(it.endsAt)) }
+        sleep(onAir.now?.let { until(it.endsAt) } ?: MIN_WAIT_MS)
     }
 
     /** How far into its slot the program on is by the clock, which is where a live stream is. */
@@ -482,7 +485,7 @@ class StationTuner(
 
     /** At least a second, so a clock ahead of the server's never asks in a loop. */
     private fun until(time: OffsetDateTime) =
-        maxOf(1_000, Duration.between(clock(), time.toInstant()).toMillis())
+        maxOf(MIN_WAIT_MS, Duration.between(clock(), time.toInstant()).toMillis())
 
     /** Stops waiting; nothing more is asked. */
     fun cancel() {
@@ -497,6 +500,10 @@ class StationTuner(
      */
     fun resume() {
         due?.let { (time, cue) -> at(time, cue) }
+    }
+
+    private companion object {
+        const val MIN_WAIT_MS = 1_000L
     }
 
     private fun at(time: OffsetDateTime, cue: suspend () -> Unit) {

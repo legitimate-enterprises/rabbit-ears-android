@@ -118,6 +118,27 @@ class StationPlayerTest {
     }
 
     @Test
+    fun anIdentThatEndsBetweenProgramsIsAskedAboutASecondLater() = runBlocking {
+        val later =
+            StationJson.program("9", "Later", "2025-01-03T21:30:00Z", "2025-01-03T23:00:00Z")
+        val between = StationJson.onAir("between_programs", next = later)
+        server.on("POST /stations/3/playback", 201, live(between))
+        server.on("GET /stations/3", 200, StationJson.station("3", between))
+        server.on("DELETE /playback/sessions/7", 204)
+        model.start(0)
+        held.waits.receive()
+        // The wait for the next program's start is not the one under test.
+        held.tuner.cancel()
+        val ended = launch { model.programEnded() }
+        // No program is on to wait out, but a stream that keeps ending is not asked for in a loop.
+        assertEquals(1_000L, held.waits.receive())
+        assertEquals(1, server.called("POST /stations/3/playback").size)
+        held.wake.send(Unit)
+        ended.join()
+        assertEquals(2, server.called("POST /stations/3/playback").size)
+    }
+
+    @Test
     fun aLiveStreamsEndWaitsForItsProgramsEndThenAsksAgain() = runBlocking {
         server.on("POST /stations/3/playback", 201, live(onAir))
         server.on("GET /stations/3", 200, StationJson.station("3", onAir))
