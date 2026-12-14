@@ -34,6 +34,14 @@ class LibrarySectionsTest {
     }
 
     @Test
+    fun everyLibraryKindTheServerHasHasOneSection() {
+        assertEquals(
+            LibraryKind.entries.filter { it != LibraryKind.unknown_default_open_api },
+            LibrarySection.entries.map { it.kind },
+        )
+    }
+
+    @Test
     fun aKindWithNoLibraryHidesItsSection() {
         assertEquals(
             setOf(LibrarySection.movies, LibrarySection.tv, LibrarySection.youtube),
