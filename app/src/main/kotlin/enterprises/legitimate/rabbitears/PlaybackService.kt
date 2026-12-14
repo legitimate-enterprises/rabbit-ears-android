@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -83,14 +84,7 @@ class PlaybackService : MediaLibraryService() {
                 .build()
         session =
             MediaLibrarySession.Builder(this, player, Callback())
-                .setSessionActivity(
-                    PendingIntent.getActivity(
-                        this,
-                        0,
-                        Intent(this, MainActivity::class.java),
-                        PendingIntent.FLAG_IMMUTABLE,
-                    ),
-                )
+                .setSessionActivity(openApp(this))
                 .setBitmapLoader(CacheBitmapLoader(ServerArt(art) { app.app.api }))
                 .build()
         watch =
@@ -388,6 +382,15 @@ class PlaybackService : MediaLibraryService() {
     }
 
     companion object {
+        /** What a tap on a media notification does: open the app. */
+        fun openApp(context: Context): PendingIntent =
+            PendingIntent.getActivity(
+                context,
+                0,
+                Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+
         private val STATION_COMMANDS =
             Player.Commands.Builder()
                 .addAll(

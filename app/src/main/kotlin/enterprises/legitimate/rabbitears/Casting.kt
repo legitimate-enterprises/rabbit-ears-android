@@ -1,8 +1,6 @@
 package enterprises.legitimate.rabbitears
 
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -64,6 +62,8 @@ import org.json.JSONObject
  * page is registered there.
  */
 const val CAST_RECEIVER_APP_ID = "REPLACE_ME"
+
+private const val RECEIVER_FAILED = "The Cast receiver could not play the stream"
 
 /** Named in the manifest; the Cast SDK reads its options here. */
 class CastOptionsProvider : OptionsProvider {
@@ -455,7 +455,7 @@ class CastableOutput(context: Context) : VideoOutput, CastListener {
     override fun onEnded(reason: String) {
         when (reason) {
             "finished" -> onEnded?.invoke()
-            "error" -> onFailure?.invoke("The Cast receiver could not play the stream")
+            "error" -> onFailure?.invoke(RECEIVER_FAILED)
             else -> onStopped?.invoke()
         }
     }
@@ -525,7 +525,7 @@ class CastableAudio(private val local: ExoAudioOutput, private val onPlay: () ->
     override fun onEnded(reason: String) {
         when (reason) {
             "finished" -> onEnd?.invoke()
-            "error" -> onFailure?.invoke("The Cast receiver could not play the stream")
+            "error" -> onFailure?.invoke(RECEIVER_FAILED)
         }
     }
 
@@ -588,14 +588,7 @@ fun CastVideoSessionEffect(player: Player, controls: VideoControls) {
     val current by rememberUpdatedState(controls)
     DisposableEffect(player) {
         val session = videoSession(context, player) { current }
-        session.setSessionActivity(
-            PendingIntent.getActivity(
-                context,
-                0,
-                Intent(context, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE,
-            ),
-        )
+        session.setSessionActivity(PlaybackService.openApp(context))
         (context.applicationContext as RabbitEarsApp).startPlaybackService()
         Casting.videoSession = session
         onDispose {

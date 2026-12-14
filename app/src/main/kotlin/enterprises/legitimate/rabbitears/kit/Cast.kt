@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
+import enterprises.legitimate.rabbitears.api.models.PlaybackPlatform
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import java.net.URI
 import java.net.URLEncoder
@@ -155,6 +156,10 @@ object Cast {
     ): CapabilitySnapshot =
         receiver?.snapshot?.copy(network = Snapshot.network(facts.path, server, quality))
             ?: Snapshot.snapshot(facts, server, quality)
+
+    /** The platform a session is started for: `chromecast` on a [receiver], else this device's. */
+    fun platform(receiver: Receiver?): PlaybackPlatform? =
+        PlaybackPlatform.chromecast.takeIf { receiver != null }
 
     /**
      * The poster of the item a session plays, which needs no credential; 404 when the item has

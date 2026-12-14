@@ -9,7 +9,6 @@ import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackEvent
 import enterprises.legitimate.rabbitears.api.models.PlaybackEventKind
-import enterprises.legitimate.rabbitears.api.models.PlaybackPlatform
 import enterprises.legitimate.rabbitears.api.models.PlaybackRequest
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.PlaybackUpdate
@@ -320,7 +319,7 @@ class PlayerModel(
         val facts = capabilities.facts()
         api.endpoint.confirmHome(api, facts.path)
         val snapshot = Cast.snapshot(receiver, facts, api.endpoint, quality)
-        val platform = PlaybackPlatform.chromecast.takeIf { receiver != null }
+        val platform = Cast.platform(receiver)
         sent = snapshot
         val mine = ++attempt
         val started =
