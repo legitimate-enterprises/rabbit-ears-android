@@ -68,12 +68,15 @@ object Tv {
  * The focus treatment in place of the system's: focused, it grows by [scale], lifts on a shadow and
  * draws above its neighbors, and when [fills] puts a light [shape] behind itself. Place it before
  * the clickable or focusable it follows. The light fill wants dark content; [FocusLift] sets it.
+ * Content not opaque across [shape], as a tile's text under its art, takes no [shadow], which would
+ * show through it.
  */
 fun Modifier.focusLift(
     scale: Float = Tv.LIFT,
     shape: Shape = CircleShape,
     fills: Boolean = true,
-): Modifier = this then FocusLiftElement(scale, shape, fills)
+    shadow: Boolean = true,
+): Modifier = this then FocusLiftElement(scale, shape, fills, shadow)
 
 /**
  * A clickable with [focusLift], whose content is [rest] colored, and dark on the focused fill. Its
@@ -126,14 +129,19 @@ enum class TvBack {
     }
 }
 
-private data class FocusLiftElement(val scale: Float, val shape: Shape, val fills: Boolean) :
-    ModifierNodeElement<FocusLiftNode>() {
-    override fun create() = FocusLiftNode(scale, shape, fills)
+private data class FocusLiftElement(
+    val scale: Float,
+    val shape: Shape,
+    val fills: Boolean,
+    val shadow: Boolean,
+) : ModifierNodeElement<FocusLiftNode>() {
+    override fun create() = FocusLiftNode(scale, shape, fills, shadow)
 
     override fun update(node: FocusLiftNode) {
         node.scale = scale
         node.shape = shape
         node.fills = fills
+        node.shadow = shadow
         node.invalidateDraw()
     }
 
@@ -142,11 +150,16 @@ private data class FocusLiftElement(val scale: Float, val shape: Shape, val fill
         properties["scale"] = scale
         properties["shape"] = shape
         properties["fills"] = fills
+        properties["shadow"] = shadow
     }
 }
 
-private class FocusLiftNode(var scale: Float, var shape: Shape, var fills: Boolean) :
-    Modifier.Node(), FocusEventModifierNode, LayoutModifierNode, DrawModifierNode {
+private class FocusLiftNode(
+    var scale: Float,
+    var shape: Shape,
+    var fills: Boolean,
+    var shadow: Boolean,
+) : Modifier.Node(), FocusEventModifierNode, LayoutModifierNode, DrawModifierNode {
     private val lift = Animatable(0f)
     private var focused by mutableStateOf(false)
     private var layer: GraphicsLayer? = null
@@ -185,7 +198,7 @@ private class FocusLiftNode(var scale: Float, var shape: Shape, var fills: Boole
         val outline = shape.createOutline(size, layoutDirection, this)
         layer.scaleX = 1 + (scale - 1) * p
         layer.scaleY = layer.scaleX
-        layer.shadowElevation = Tv.shadow.toPx() * p
+        layer.shadowElevation = if (shadow) Tv.shadow.toPx() * p else 0f
         layer.ambientShadowColor = Color.Black
         layer.spotShadowColor = Color.Black
         layer.setOutline(outline)

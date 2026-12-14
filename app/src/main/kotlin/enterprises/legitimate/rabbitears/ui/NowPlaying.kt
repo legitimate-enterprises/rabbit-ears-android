@@ -970,6 +970,8 @@ private fun TvArt(
                         .focusProperties { down = surface }
                         .focusLift(1.05f, shape, fills = false)
                         .clickable(
+                            interactionSource = null,
+                            indication = null,
                             onClickLabel = if (details) "Show album art" else "Show file details",
                         ) {
                             details = !details
@@ -1096,6 +1098,8 @@ private fun TvUpNextRow(player: MusicPlayer, index: Int, entry: AudioQueue.Entry
                 .onFocusChanged { focused = it.isFocused }
                 .tvLift(true, row = true)
                 .combinedClickable(
+                    interactionSource = null,
+                    indication = null,
                     onLongClickLabel = "More actions",
                     onLongClick = { menu = true },
                 ) {

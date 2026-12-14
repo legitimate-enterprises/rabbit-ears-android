@@ -416,7 +416,10 @@ private fun PeopleRow(title: String, people: List<Billed>) {
     val tv = LocalTv.current
     Strip(title, people) { person ->
         Column(
-            Modifier.width(if (Wide) 112.dp else 84.dp).tvLift(tv).clickable {
+            Modifier.width(if (Wide) 112.dp else 84.dp).tvLift(tv).clickable(
+                null,
+                tvIndication(tv),
+            ) {
                 nav.open(Route.Person(person.personId))
             },
             horizontalAlignment = Alignment.CenterHorizontally,

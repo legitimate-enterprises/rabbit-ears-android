@@ -4,6 +4,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Indication
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -213,6 +215,9 @@ fun TvButton(
     }
 }
 
+/** A clickable's ripple; none on a television, where its lift alone shows focus. */
+@Composable fun tvIndication(tv: Boolean): Indication? = if (tv) null else LocalIndication.current
+
 /** The corners of a television's buttons and focused rows. */
 val TvCorner = RoundedCornerShape(6.dp)
 
@@ -224,12 +229,12 @@ fun Modifier.tvLift(tv: Boolean, row: Boolean = false): Modifier =
     when {
         !tv -> this
         row -> focusLift(1.03f, RoundedCornerShape(10.dp), fills = true)
-        else -> focusLift(1.1f, TvCorner, fills = false)
+        else -> focusLift(1.1f, TvCorner, fills = false, shadow = false)
     }
 
 /** On a television, the small lift of a link in a line of text; place it before the clickable. */
 fun Modifier.tvLink(tv: Boolean): Modifier =
-    if (tv) focusLift(1.04f, TvCorner, fills = false) else this
+    if (tv) focusLift(1.04f, TvCorner, fills = false, shadow = false) else this
 
 /** The room a lazy row or grid leaves around its tiles on a television, so their lift shows. */
 private val LIFT_ROOM_X = 16.dp
@@ -663,7 +668,7 @@ fun ProfileButton(named: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     Box {
         Column(
-            Modifier.clickable { open = true }
+            Modifier.clickable(null, tvIndication(LocalTv.current)) { open = true }
                 .padding(6.dp)
                 .semantics { contentDescription = "Profile: ${profile.name}" },
             horizontalAlignment = Alignment.CenterHorizontally,

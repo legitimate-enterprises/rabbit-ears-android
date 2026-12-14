@@ -179,7 +179,9 @@ internal fun Round(
     onClick: () -> Unit,
 ) {
     Column(
-        Modifier.width(96.dp).tvLift(LocalTv.current).clickable(onClick = onClick),
+        Modifier.width(96.dp)
+            .tvLift(LocalTv.current)
+            .clickable(null, tvIndication(LocalTv.current), onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

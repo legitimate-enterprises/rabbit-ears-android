@@ -939,7 +939,7 @@ fun MediaRow(
         row(
             Modifier.onFocusChanged { focused = it.isFocused }
                 .tvLift(tv, row = true)
-                .clickable(onClick = onOpen),
+                .clickable(null, tvIndication(tv), onClick = onOpen),
         )
     }
 }

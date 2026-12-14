@@ -47,9 +47,10 @@ fun Modifier.pick(
     open: () -> Unit,
 ): Modifier {
     // A television does not select.
-    val selection = selectionOffered.takeIf { !LocalTv.current }
+    val tv = LocalTv.current
+    val selection = selectionOffered.takeIf { !tv }
     if (selection == null && more == null)
-        return clickable(onClickLabel = openLabel, onClick = open)
+        return clickable(null, tvIndication(tv), onClickLabel = openLabel, onClick = open)
     val active = selection?.active == true
     val picked = selection != null && selection.active && id in selection.picked
     val menu = more.takeIf { !active }
@@ -60,6 +61,8 @@ fun Modifier.pick(
         )
         .semantics { if (active) selected = picked }
         .combinedClickable(
+            interactionSource = null,
+            indication = tvIndication(tv),
             onClickLabel = openLabel,
             // The long-click label is what TalkBack lists as the tile's action.
             onLongClickLabel = if (menu != null) "More actions" else "Select",
