@@ -47,7 +47,7 @@ enum class Clearing(val button: String) {
     }
 
     /** The row's line: what it would remove, or why it cannot run. */
-    fun detail(sizes: Sizes, device: String, offline: Boolean): String =
+    fun detail(sizes: Sizes, offline: Boolean): String =
         if (needsServer && offline) Troubleshooting.NEEDS_SERVER
         else
             when (this) {

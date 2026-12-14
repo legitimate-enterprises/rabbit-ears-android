@@ -272,7 +272,7 @@ fun MusicTab() {
             }
             SelectionBar(selection, selectKind, shown, Modifier.align(Alignment.BottomCenter)) {}
         }
-        if (pane && player != null)
+        if (pane)
             NowPlayingPane(
                 player,
                 Modifier.width(360.dp)

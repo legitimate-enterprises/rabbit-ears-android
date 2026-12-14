@@ -92,8 +92,6 @@ class Catalog(
     fun holding(kinds: Collection<ItemKind>, found: List<Item>): Catalog =
         copy(kids = kids.values.filter { it.kind !in kinds } + found)
 
-    fun withoutKids(): Catalog = copy(kids = emptyList())
-
     fun item(id: String): Item? = items[id] ?: kids[id]
 
     fun watchState(id: String): WatchState? = watch[id]
@@ -275,7 +273,6 @@ class Catalog(
             ItemKind.episode ->
                 if (inContext) Subline.episodeIn(minutes, item.metadata?.releaseDate)
                 else Subline.episodeOut(minutes, show(item)?.let(::title))
-            else -> ""
         }
     }
 

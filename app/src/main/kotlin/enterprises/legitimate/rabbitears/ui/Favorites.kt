@@ -49,19 +49,6 @@ fun FavoriteStar(id: String, kind: FavoriteKind, compact: Boolean = false) {
     }
 }
 
-/** The star of a tile's or row's menu, where none is on screen; the menu stays open. */
-@Composable
-fun FavoriteMenuItem(id: String, kind: FavoriteKind) {
-    val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
-    val on = id in nav.favorites
-    MenuAction(
-        if (on) "Remove from Favorites" else "Add to Favorites",
-    ) {
-        scope.launch { nav.favorites.set(id, !on, kind.containerKind()) }
-    }
-}
-
 /** A playlist's or collection's stars are kept apart from items', so only those name their kind. */
 private fun FavoriteKind.containerKind() = takeIf {
     it == FavoriteKind.playlist || it == FavoriteKind.collection

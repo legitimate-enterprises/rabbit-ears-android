@@ -233,10 +233,6 @@ fun Format.channelParts(channel: YouTubeChannel, today: LocalDate = LocalDate.no
         channel.lastVideoOn?.let { "Last video ${published(it, today)}" },
     )
 
-/** Where the video's channel avatar is asked for. */
-val YouTubeVideo.channelArt: String?
-    get() = channelPosterUrl
-
 /** The [Subline] of a video's tile; [showChannel] is false on that channel's own page. */
 fun YouTubeVideo.caption(showChannel: Boolean = true, today: LocalDate = LocalDate.now()) =
     Subline.video(durationMs, publishedOn, channelTitle.takeIf { showChannel }, today)

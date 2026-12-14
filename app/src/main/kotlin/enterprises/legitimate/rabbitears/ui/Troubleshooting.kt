@@ -127,7 +127,7 @@ fun TroubleshootingPage() {
                     val offline = clearing.needsServer && app.offline
                     LinkRow(
                         clearing.rowTitle,
-                        clearing.detail(page.sizes, device, app.offline),
+                        clearing.detail(page.sizes, app.offline),
                         enabled = !offline,
                         callout = clearing.callout,
                     ) {

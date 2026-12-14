@@ -62,15 +62,15 @@ class TroubleshootingTest {
     fun eachRowSaysWhatItWouldRemove() {
         assertEquals(
             "Library 12.0 MB · Artwork 3.4 MB",
-            Clearing.Cache.detail(sizes, "phone", offline = false),
+            Clearing.Cache.detail(sizes, offline = false),
         )
         assertEquals(
             "Library 12.0 MB · Artwork 3.4 MB · Downloads 5.6 GB",
-            Clearing.All.detail(sizes, "phone", offline = false),
+            Clearing.All.detail(sizes, offline = false),
         )
         assertEquals(
             "Library 12.0 MB · Artwork 3.4 MB · Downloads 5.6 GB · Preferences",
-            Clearing.Reset.detail(sizes, "phone", offline = false),
+            Clearing.Reset.detail(sizes, offline = false),
         )
     }
 
@@ -90,15 +90,15 @@ class TroubleshootingTest {
         )
         assertEquals(
             "Needs a connection to your server",
-            Clearing.Cache.detail(sizes, "phone", offline = true),
+            Clearing.Cache.detail(sizes, offline = true),
         )
         assertEquals(
             "Needs a connection to your server",
-            Clearing.All.detail(sizes, "phone", offline = true),
+            Clearing.All.detail(sizes, offline = true),
         )
         assertEquals(
             "Library 12.0 MB · Artwork 3.4 MB · Downloads 5.6 GB · Preferences",
-            Clearing.Reset.detail(sizes, "phone", offline = true),
+            Clearing.Reset.detail(sizes, offline = true),
         )
     }
 

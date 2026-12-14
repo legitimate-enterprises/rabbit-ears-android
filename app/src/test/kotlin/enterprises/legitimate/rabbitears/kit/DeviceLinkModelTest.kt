@@ -44,8 +44,7 @@ class DeviceLinkModelTest {
         }
     }
 
-    private suspend fun until(what: String, done: () -> Boolean) =
-        withTimeout(5_000) { while (!done()) delay(5) }
+    private suspend fun until(done: () -> Boolean) = withTimeout(5_000) { while (!done()) delay(5) }
 
     private fun model(scope: CoroutineScope, clock: Clock) =
         DeviceLinkModel(app, "192.168.1.20", scope, clock::sleep)
@@ -59,7 +58,7 @@ class DeviceLinkModelTest {
         val clock = Clock()
         val link = model(this, clock)
         link.start()
-        until("pending") { pending(link) != null }
+        until { pending(link) != null }
         val offer = pending(link)!!
         assertEquals("7KQ4-MNP2", offer.link.code)
         assertEquals(
@@ -83,16 +82,16 @@ class DeviceLinkModelTest {
         val clock = Clock()
         val link = model(this, clock)
         link.start()
-        until("pending") { pending(link) != null }
+        until { pending(link) != null }
         assertTrue(server.called("GET /device-links/L1").isEmpty())
         clock.tick()
-        until("first poll") { server.called("GET /device-links/L1").size == 1 }
+        until { server.called("GET /device-links/L1").size == 1 }
         assertEquals("token=tok-1_x", server.called("GET /device-links/L1").single().query)
         assertEquals(Phase.Starting, app.phase)
 
         server.on("GET /device-links/L1", body = poll("approved", signIn))
         clock.tick()
-        until("signed in") { app.phase == Phase.ChoosingProfile }
+        until { app.phase == Phase.ChoosingProfile }
         assertEquals("t1", store.token)
         assertTrue(app.households.isEmpty())
         assertEquals(listOf(5_000L, 5_000L), clock.waits)
@@ -109,9 +108,9 @@ class DeviceLinkModelTest {
         val clock = Clock()
         val link = model(this, clock)
         link.start()
-        until("pending") { pending(link) != null }
+        until { pending(link) != null }
         clock.tick()
-        until("denied") { link.state == DeviceLinkModel.State.Denied }
+        until { link.state == DeviceLinkModel.State.Denied }
         clock.tick()
         delay(50)
         assertEquals(1, server.called("GET /device-links/L1").size)
@@ -125,9 +124,9 @@ class DeviceLinkModelTest {
         val clock = Clock()
         val link = model(this, clock)
         link.start()
-        until("pending") { pending(link) != null }
+        until { pending(link) != null }
         clock.tick()
-        until("expired") { link.state == DeviceLinkModel.State.Expired }
+        until { link.state == DeviceLinkModel.State.Expired }
     }
 
     @Test
@@ -137,13 +136,13 @@ class DeviceLinkModelTest {
         val clock = Clock()
         val link = model(this, clock)
         link.start()
-        until("pending") { pending(link) != null }
+        until { pending(link) != null }
         clock.tick()
-        until("first poll") { server.called("GET /device-links/L1").size == 1 }
+        until { server.called("GET /device-links/L1").size == 1 }
         assertTrue(pending(link) != null)
         server.on("GET /device-links/L1", body = poll("denied"))
         clock.tick()
-        until("denied") { link.state == DeviceLinkModel.State.Denied }
+        until { link.state == DeviceLinkModel.State.Denied }
     }
 
     @Test
@@ -225,7 +224,7 @@ class DeviceLinkModelTest {
         val clock = Clock()
         val link = model(this, clock)
         link.start()
-        until("pending") { pending(link) != null }
+        until { pending(link) != null }
         link.cancel()
         clock.tick()
         delay(50)
@@ -240,12 +239,12 @@ class DeviceLinkModelTest {
         val clock = Clock()
         val link = model(this, clock)
         link.start()
-        until("first") { pending(link)?.link?.id == "L1" }
+        until { pending(link)?.link?.id == "L1" }
         server.on("POST /device-links", 201, created("L2", "BBBB-BBBB"))
         link.newCode()
-        until("second") { pending(link)?.link?.id == "L2" }
+        until { pending(link)?.link?.id == "L2" }
         clock.tick()
-        until("polled") { server.called("GET /device-links/L2").isNotEmpty() }
+        until { server.called("GET /device-links/L2").isNotEmpty() }
         assertTrue(server.called("GET /device-links/L1").isEmpty())
         assertEquals("BBBB-BBBB", pending(link)!!.link.code)
         link.cancel()
@@ -260,7 +259,7 @@ class DeviceLinkModelTest {
         )
         val link = model(this, Clock())
         link.start()
-        until("failed") { link.state is DeviceLinkModel.State.Failed }
+        until { link.state is DeviceLinkModel.State.Failed }
         assertEquals(
             "Too many attempts. Try again in 1 minute.",
             (link.state as DeviceLinkModel.State.Failed).message,

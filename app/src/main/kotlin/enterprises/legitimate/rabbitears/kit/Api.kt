@@ -8,7 +8,6 @@ import enterprises.legitimate.rabbitears.api.apis.ItemsApi
 import enterprises.legitimate.rabbitears.api.apis.LibrariesApi
 import enterprises.legitimate.rabbitears.api.apis.MediaApi
 import enterprises.legitimate.rabbitears.api.apis.MusicApi
-import enterprises.legitimate.rabbitears.api.apis.PeopleApi
 import enterprises.legitimate.rabbitears.api.apis.PlaybackApi
 import enterprises.legitimate.rabbitears.api.apis.PlaylistsApi
 import enterprises.legitimate.rabbitears.api.apis.ProfilesApi
@@ -103,7 +102,6 @@ class Api(
     val libraries by lazy { LibrariesApi(endpoint.api, http) }
     val media by lazy { MediaApi(endpoint.api, http) }
     val music by lazy { MusicApi(endpoint.api, http) }
-    val people by lazy { PeopleApi(endpoint.api, http) }
     val playback by lazy { PlaybackApi(endpoint.api, http) }
     val playlists by lazy { PlaylistsApi(endpoint.api, http) }
     val profiles by lazy { ProfilesApi(endpoint.api, http) }
