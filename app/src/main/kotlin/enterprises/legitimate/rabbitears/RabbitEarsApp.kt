@@ -25,6 +25,7 @@ import enterprises.legitimate.rabbitears.kit.QualityChoice
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
 import enterprises.legitimate.rabbitears.kit.Snapshot
 import enterprises.legitimate.rabbitears.kit.local
+import enterprises.legitimate.rabbitears.ui.isTelevision
 import java.io.File
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -38,6 +39,9 @@ class RabbitEarsApp : Application() {
         private set
 
     val scope = MainScope()
+
+    /** Whether this device is a television, which it stays for the life of the process. */
+    val tv by lazy { isTelevision(resources.configuration.uiMode) }
 
     val audio by lazy { ExoAudioOutput(this, ::startPlaybackService) }
 

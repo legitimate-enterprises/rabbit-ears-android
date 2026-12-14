@@ -87,18 +87,29 @@ enum class Tab(
     @DrawableRes val icon: Int,
     /** The library kind the server must have for this tab to show; Home always shows. */
     val section: LibrarySection? = null,
+    /** Only a television's top bar shows it; elsewhere Search opens from each page's header. */
+    val tvOnly: Boolean = false,
 ) {
     Home(R.string.tab_home, R.drawable.ic_home),
     TV(R.string.tab_tv, R.drawable.ic_tv, LibrarySection.tv),
     Movies(R.string.tab_movies, R.drawable.ic_movies, LibrarySection.movies),
     Music(R.string.tab_music, R.drawable.ic_music, LibrarySection.music),
     YouTube(R.string.tab_youtube, R.drawable.ic_youtube, LibrarySection.youtube),
+    Search(R.string.tab_search, R.drawable.ic_search, tvOnly = true);
+
+    companion object {
+        /** The tabs to show, in bar order, for the libraries the server has. */
+        fun shown(sections: Set<LibrarySection>, tv: Boolean): List<Tab> = entries.filter {
+            (it.section == null || it.section in sections) && (tv || !it.tvOnly)
+        }
+    }
 }
 
 @Composable
 fun Root(app: AppModel) {
     val scope = rememberCoroutineScope()
     val process = LocalContext.current.applicationContext as RabbitEarsApp
+    val tv = process.tv
     // The session outlives the activity; only a cold start restores it.
     LaunchedEffect(app) { if (app.phase == Phase.Starting) app.restore() }
     // Music belongs to the profile browsing; choosing another or signing out ends it.
@@ -129,7 +140,10 @@ fun Root(app: AppModel) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints {
             CompositionLocalProvider(
-                LocalWidth provides WidthClass.of(maxWidth.value.toInt()),
+                // A television takes the wide layouts, whatever its density makes of its width.
+                LocalWidth provides
+                    if (tv) WidthClass.Expanded else WidthClass.of(maxWidth.value.toInt()),
+                LocalTv provides tv,
                 LocalArtwork provides artwork,
             ) {
                 Box(if (revealed) Modifier else Modifier.clearAndSetSemantics {}) {
@@ -353,7 +367,8 @@ private fun LaunchReports(app: AppModel, nav: Navigator, session: SyncSession) {
 fun Shell(nav: Navigator) {
     val tab = nav.tab
     val shown = nav.app.librarySections
-    val tabs = Tab.entries.filter { it.section == null || it.section in shown }
+    val tv = LocalTv.current
+    val tabs = Tab.shown(shown, tv)
     // A tab whose library the server lacks goes away, and its screens with it.
     val staying = LibrarySection.stay(tab.section, shown)
     LaunchedEffect(shown) { if (tab.section != staying) nav.home() }
@@ -374,6 +389,7 @@ fun Shell(nav: Navigator) {
     if (route is Route.Player) return Player(route)
     if (route is Route.NowPlaying) return NowPlaying(route)
     if (route is Route.Tune) return StationPlayer(route)
+    if (tv) return TvShell(nav, tabs, route)
     // The expanded Music tab shows the now-playing pane in place of the bar, but not for a station.
     val pane =
         tab == Tab.Music &&
@@ -479,7 +495,7 @@ private fun TabLabel(tab: Tab, selected: Boolean) {
 }
 
 @Composable
-private fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp, bottom: Boolean) {
+internal fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp, bottom: Boolean) {
     // The bottom bar, the rail or the now-playing bar already pads for the system bars on its
     // side.
     val sides =
@@ -524,6 +540,7 @@ private fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp,
                         Tab.Movies -> Grid(ItemKind.movie)
                         Tab.Music -> MusicTab()
                         Tab.YouTube -> YouTubeTab()
+                        Tab.Search -> Search()
                     }
         }
     }

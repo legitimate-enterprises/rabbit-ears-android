@@ -13,6 +13,9 @@
     <!-- Downloads run under WorkManager in the foreground, with their notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- One APK for phones, tablets and televisions: none of these is required. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <!-- Home servers are reached by plain http on the LAN. Android Auto browses the library;
          it offers no voice search. -->
@@ -20,6 +23,7 @@
         android:name=".RabbitEarsApp"
         android:usesCleartextTraffic="true"
         android:allowBackup="false"
+        android:banner="@drawable/tv_banner"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -38,6 +42,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <!-- rabbit-ears://item/<id> and rabbit-ears://play/<id>, from any app or page; one
                  activity, so a link reaches the running app in onNewIntent. -->

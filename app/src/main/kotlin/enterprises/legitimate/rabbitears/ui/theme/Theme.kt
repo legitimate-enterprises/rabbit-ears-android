@@ -77,6 +77,30 @@ private val typography =
         labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp),
     )
 
+/**
+ * The Apple TV app's type, its points halved to sp: displayLarge a details title, headlineMedium a
+ * page title, titleLarge a row title, labelLarge a button, labelMedium a tab, labelSmall a tag.
+ */
+private val tvTypography =
+    Typography(
+        displayLarge =
+            TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Bold, lineHeight = 48.sp),
+        headlineLarge =
+            TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp),
+        headlineMedium =
+            TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp),
+        titleLarge = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 22.sp),
+        titleMedium =
+            TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp),
+        bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+        bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+        bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+        labelLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp),
+        labelMedium =
+            TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
+        labelSmall = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp),
+    )
+
 private val shapes =
     Shapes(
         extraSmall = RoundedCornerShape(4.dp),
@@ -87,6 +111,11 @@ private val shapes =
     )
 
 @Composable
-fun RabbitEarsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes, content = content)
+fun RabbitEarsTheme(tv: Boolean = false, content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = colors,
+        typography = if (tv) tvTypography else typography,
+        shapes = shapes,
+        content = content,
+    )
 }
