@@ -108,7 +108,7 @@ class NavigatorTest {
         assertEquals(Tab.Music, Navigator(app, catalog("2"), tab = saved).tab)
     }
 
-    /** The server offers a kid Watch together only on titles the kid may see. */
+    /** The server offers a kid Watch Together only on titles the kid may see. */
     @Test
     fun aKidWatchesTogetherAsAnAdultDoes() = runBlocking {
         val kid = Json.account("3", "Joan", kind = "kid")

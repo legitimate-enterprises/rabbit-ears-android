@@ -36,7 +36,7 @@ data class HoldRow(
 )
 
 /**
- * Watch together on one title, from its details screen through the player. The server holds the
+ * Watch Together on one title, from its details screen through the player. The server holds the
  * shared state and answers each change at once to a held poll; its answer always wins. Every play,
  * pause and seek takes effect at one instant on the server's clock, which this model estimates, and
  * the attached player follows it there. [now] is the wall clock in milliseconds.

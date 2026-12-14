@@ -376,13 +376,13 @@ private fun EditionEntries(
     }
 }
 
-/** Play for every member of a Watch together; the answer opens each one's player. */
+/** Play for every member of a Watch Together; the answer opens each one's player. */
 @Composable
 private fun PlayTogether(onClick: () -> Unit) {
     Pill("Play together", onClick, primary = true, icon = R.drawable.ic_play)
 }
 
-/** Play or Resume, or while a Watch together is in sync, Play together. */
+/** Play or Resume, or while a Watch Together is in sync, Play together. */
 @Composable
 internal fun PlayButton(
     resuming: Boolean,
@@ -395,7 +395,7 @@ internal fun PlayButton(
     else PlayPill(resuming, onClick, enabled = enabled)
 }
 
-/** Watch together of the title Play plays, which a show or season has once it has one. */
+/** Watch Together of the title Play plays, which a show or season has once it has one. */
 @Composable
 internal fun rememberTogetherOf(id: String?): WatchTogetherModel? = id?.let { rememberTogether(it) }
 
@@ -511,7 +511,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
     val together = rememberTogether(item.id)
     val watch = c.watchState(item.id)
     var picked by remember(item.id) { mutableStateOf<String?>(null) }
-    // Watch together always plays the default edition, so neither member picks one.
+    // Watch Together always plays the default edition, so neither member picks one.
     val choosing = editions.size > 1 && together?.current == null
     val edition =
         if (choosing)
@@ -909,7 +909,7 @@ private fun Episode(item: Item, editions: List<Edition>) {
     val together = rememberTogether(item.id)
     val watch = c.watchState(item.id)
     var picked by remember(item.id) { mutableStateOf<String?>(null) }
-    // Watch together always plays the default edition, so neither member picks one.
+    // Watch Together always plays the default edition, so neither member picks one.
     val choosing = editions.size > 1 && together?.current == null
     val edition =
         if (choosing)

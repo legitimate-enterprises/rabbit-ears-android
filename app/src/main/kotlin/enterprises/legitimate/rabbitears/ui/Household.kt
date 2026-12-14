@@ -109,7 +109,7 @@ internal fun HouseholdPage() {
             }
         }
         if (model.offerable.isNotEmpty())
-            Pill("Share a Profile…", { sharing = true }, enabled = !app.offline)
+            Pill("Share a profile…", { sharing = true }, enabled = !app.offline)
         app.householdWebUrl?.let { url ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Manage your household ", color = Palette.secondary)

@@ -85,7 +85,7 @@ fun Held.progress(): Double? =
 
 /**
  * A tile or row's long press opens the menu of what [held] offers, anchored to it: Select where the
- * screen has a [selection], Play or Resume, Mark watched and Favorite, then the More of its page.
+ * screen has a [selection], Play or Resume, Mark as watched and Favorite, then the More of its page.
  * [content] takes the gesture to put on its root; [open] is its tap. [details], for a tile whose
  * tap plays, adds Go to details. On a television the gesture lifts it when focused, as a list [row]
  * or a tile, a long press of the remote's center opens the menu, and the one that opened a screen

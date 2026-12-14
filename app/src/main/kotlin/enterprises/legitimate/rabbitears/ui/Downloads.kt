@@ -400,7 +400,7 @@ private fun RequestRow(request: DownloadRequest) {
             failed.firstNotNullOfOrNull { it.error }?.let { Text(it, color = Palette.dim) }
         }
         if (failed.isNotEmpty())
-            TextButton({ failed.forEach { downloads.retry(it.itemId) } }) { Text("Retry") }
+            TextButton({ failed.forEach { downloads.retry(it.itemId) } }) { Text("Try again") }
         TextButton({ downloads.remove(request.profileId, request.target) }) { Text("Remove") }
     }
 }

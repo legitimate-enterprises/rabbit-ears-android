@@ -276,7 +276,7 @@ private fun uptime() = SystemClock.uptimeMillis()
  * The TV player's controls and remote, after the Apple TV app's: focus rests on an invisible
  * surface standing for the seek bar, which Left and Right scrub; Up reaches the buttons and Down
  * the chapters. Every key shows the controls. [now] is the position playing and [scrubbing] the
- * pending one; [seek] and [setPlaying] are the screen's, which a Watch together goes through.
+ * pending one; [seek] and [setPlaying] are the screen's, which a Watch Together goes through.
  */
 @Composable
 internal fun TvVideoControls(

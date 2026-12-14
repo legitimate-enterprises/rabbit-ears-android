@@ -22,7 +22,7 @@ val StatusMark.label: String
         when (this) {
             StatusMark.Downloaded -> "Downloaded"
             StatusMark.Shared -> "Shared"
-            StatusMark.Smart -> "Smart Playlist"
+            StatusMark.Smart -> "Smart playlist"
         }
 
 /** `Downloaded (1080p)`; a copy kept at its original quality has no resolution to name. */

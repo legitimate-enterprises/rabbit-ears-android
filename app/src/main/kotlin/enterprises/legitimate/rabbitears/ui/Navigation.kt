@@ -231,18 +231,18 @@ class Navigator(
     }
     private val togethers = mutableMapOf<String, WatchTogetherModel>()
 
-    /** Watch together on a title, kept from details into the player. */
+    /** Watch Together on a title, kept from details into the player. */
     fun together(itemId: String): WatchTogetherModel? =
         togethers.getOrPut(itemId) { WatchTogetherModel(catalog.api, catalog.profileId, itemId) }
 
     /**
-     * Runs Watch together's requests, which outlive the menu or banner that asked: the answer can
+     * Runs Watch Together's requests, which outlive the menu or banner that asked: the answer can
      * take either away mid-request.
      */
     val togetherScope = MainScope()
 
     /**
-     * Tells every Watch together whether [route] is a screen of its title, so one leaves when the
+     * Tells every Watch Together whether [route] is a screen of its title, so one leaves when the
      * screens give way to anything else.
      */
     fun shown(route: Route?) {

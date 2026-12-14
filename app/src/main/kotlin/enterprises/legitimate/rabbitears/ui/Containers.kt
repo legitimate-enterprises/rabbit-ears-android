@@ -97,7 +97,7 @@ fun shuffleRun(rows: List<PlaylistPlayOrderItem>): PlaylistRun? =
 
 /**
  * The More menu of a playlist or collection [id]: its place's own entries while [place] is set,
- * then Watch together, Download, Add to, and its owner's [ownerIds] under [ownerOn]. [changed] runs
+ * then Watch Together, Download, Add to, and its owner's [ownerIds] under [ownerOn]. [changed] runs
  * once a place has been written, after it reaches the server where it can.
  */
 @Composable
@@ -165,7 +165,7 @@ fun Container.favoriteKind() =
     if (this is Container.OfCollection) FavoriteKind.collection else FavoriteKind.playlist
 
 /**
- * A container tile's long-press menu: Play or Resume, Mark watched and Favorite, then its More. Its
+ * A container tile's long-press menu: Play or Resume, Mark as watched and Favorite, then its More. Its
  * place and rows are read once it first opens ([shown]), and its dialogs outlive it closing.
  */
 @Composable

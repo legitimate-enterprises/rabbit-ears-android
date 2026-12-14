@@ -126,7 +126,7 @@ class LiveFeed {
 
 /**
  * A title still playing on another device of the profile is asked about before it plays here: Move
- * here, Watch together or Cancel.
+ * here, Watch Together or Cancel.
  */
 object Handoff {
     /**
@@ -159,7 +159,7 @@ object Handoff {
         it.kind == EventKind.playback && it.change == "moved" && it.sessionId == sessionId
     }
 
-    /** The Watch together another device opened from the player's session, for it to join. */
+    /** The Watch Together another device opened from the player's session, for it to join. */
     fun asked(batch: List<Event>, sessionId: String): String? =
         batch
             .firstOrNull {

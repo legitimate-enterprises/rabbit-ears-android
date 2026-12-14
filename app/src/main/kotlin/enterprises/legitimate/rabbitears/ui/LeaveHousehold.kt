@@ -20,7 +20,7 @@ fun LeaveHousehold(error: (String?) -> Unit) {
     val app = LocalNav.current.app
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
-    TextButton({ asking = true }) { Text("Leave this household…", color = Palette.accent) }
+    TextButton({ asking = true }) { Text("Leave this household", color = Palette.accent) }
     if (asking)
         AlertDialog(
             { asking = false },

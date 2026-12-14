@@ -142,13 +142,13 @@ fun SelectionBar(
             DropdownMenu(open, { open = false }) {
                 if (kind.watches) {
                     MenuAction(
-                        "Mark watched",
+                        "Mark as watched",
                         leading = { StatusGlyph(WatchStatus.Watched, 20.dp) },
                     ) {
                         watched(true)
                     }
                     MenuAction(
-                        "Mark unwatched",
+                        "Mark as unwatched",
                         leading = { StatusGlyph(WatchStatus.Unwatched, 20.dp) },
                     ) {
                         watched(false)
@@ -156,11 +156,11 @@ fun SelectionBar(
                 }
                 if (adult && kind.kidsContent) AudienceChoices(null) { mark(it) }
                 if (adult && kind.playlistKind != null) {
-                    MenuAction("Add to playlist") {
+                    MenuAction("Add to playlist…") {
                         open = false
                         adding = AddTarget.Playlist
                     }
-                    MenuAction("Add to station") {
+                    MenuAction("Add to station…") {
                         open = false
                         adding = AddTarget.Station
                     }

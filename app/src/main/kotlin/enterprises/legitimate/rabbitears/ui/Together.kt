@@ -82,14 +82,14 @@ fun rememberTogether(itemId: String, title: String? = null): WatchTogetherModel?
     return together
 }
 
-/** Watch together's entry in a page's More menu: start, join or leave, as the model stands. */
+/** Watch Together's entry in a page's More menu: start, join or leave, as the model stands. */
 @Composable
 fun TogetherEntry(together: WatchTogetherModel, close: () -> Unit) {
     val scope = LocalNav.current.togetherScope
     val join = together.joinLabel
     when {
         together.lobby || together.inSync ->
-            MenuAction("Leave Watch together") {
+            MenuAction("Leave Watch Together") {
                 close()
                 scope.launch { together.leave(ScopeLeaveWatchTogether.self) }
             }
@@ -99,7 +99,7 @@ fun TogetherEntry(together: WatchTogetherModel, close: () -> Unit) {
                 scope.launch { together.join() }
             }
         else ->
-            MenuAction("Watch together") {
+            MenuAction("Watch Together") {
                 close()
                 scope.launch { together.open() }
             }

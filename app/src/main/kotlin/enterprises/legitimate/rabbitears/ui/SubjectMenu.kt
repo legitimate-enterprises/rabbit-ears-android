@@ -197,7 +197,7 @@ private fun AudienceGroup(group: MenuEntry.For, spec: MenuSpec, close: () -> Uni
 
 /**
  * The top of a tile's or row's long-press menu, ahead of its More: [holdSection]'s Play or Resume,
- * Mark watched and Favorite. [watched] and [starred] pick each toggle's side; [select] is a list's
+ * Mark as watched and Favorite. [watched] and [starred] pick each toggle's side; [select] is a list's
  * Select.
  */
 @Composable

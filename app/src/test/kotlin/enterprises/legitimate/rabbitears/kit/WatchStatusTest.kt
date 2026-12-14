@@ -52,7 +52,7 @@ class WatchStatusTest {
 
     @Test
     fun theSmallMarksAreNamedForTheirMeaning() {
-        assertEquals("Smart Playlist", StatusMark.Smart.label)
+        assertEquals("Smart playlist", StatusMark.Smart.label)
         assertEquals("Shared", StatusMark.Shared.label)
         assertEquals("Downloaded", StatusMark.Downloaded.label)
     }

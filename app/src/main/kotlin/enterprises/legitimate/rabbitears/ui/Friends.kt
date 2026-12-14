@@ -106,7 +106,7 @@ fun Friends() {
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.headlineMedium,
                 )
-                Pill("Add Friend", { adding = true }, primary = true)
+                Pill("Add friend", { adding = true }, primary = true)
             }
         }
         model.notice?.let { item { Text(it, color = Palette.secondary) } }
@@ -266,7 +266,7 @@ private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
                 Icon(painterResource(R.drawable.ic_more), "More for ${friend.name}")
             }
             DropdownMenu(open, { open = false }) {
-                MenuAction("Remove Friend") {
+                MenuAction("Remove friend") {
                     open = false
                     remove()
                 }
@@ -279,9 +279,9 @@ private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
 @Composable
 private fun AddFriend(model: FriendsModel, close: () -> Unit) =
     EmailSheet(
-        "Add Friend",
+        "Add friend",
         "Friends can share playlists and watch together with you. They don't join your household.",
-        "Send Request",
+        "Send request",
         true,
         model::send,
         close,
@@ -293,12 +293,12 @@ internal fun ShareProfile(model: FriendsModel, close: () -> Unit) {
     var picked by remember { mutableStateOf(model.offerable.singleOrNull()) }
     val name = picked?.name
     EmailSheet(
-        "Share a Profile",
+        "Share a profile",
         "Offer ${name ?: "a profile"} to an adult in another household by their email. Once " +
             "they accept, ${name ?: "it"} appears in Who's watching there with the same watch " +
             "history, playlists and limits, and the adults there can change " +
             "${name?.let { "$it's" } ?: "its"} settings as you can.",
-        "Send Offer",
+        "Send offer",
         picked != null,
         { email -> picked?.let { model.offer(it, email) } },
         close,

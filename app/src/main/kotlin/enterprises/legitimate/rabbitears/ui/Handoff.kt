@@ -36,7 +36,7 @@ fun HandoffDialog(
         confirmButton = { TextButton(move) { Text("Move here") } },
         dismissButton = {
             Row {
-                TextButton(watch) { Text("Watch together") }
+                TextButton(watch) { Text("Watch Together") }
                 TextButton(cancel) { Text("Cancel") }
             }
         },
