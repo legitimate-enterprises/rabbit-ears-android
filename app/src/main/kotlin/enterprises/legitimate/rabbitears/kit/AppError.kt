@@ -24,7 +24,14 @@ open class AppError(override val message: String) : Exception(message) {
     object Unreachable : AppError("Can’t reach that server.")
 
     /** The server answers only over plain http and the person has not opted in to that. */
-    object NotEncrypted : AppError("This connection isn’t encrypted.")
+    object NotEncrypted : AppError("This connection isn’t encrypted.") {
+        const val TITLE = "This connection isn’t encrypted"
+        const val DECLINE = "Cancel"
+
+        fun warning(server: String, address: String) =
+            "$server at $address answers only over plain HTTP. Anyone on the network between " +
+                "this device and it could read your password and see what you watch."
+    }
 
     /** A check of the address typed found no server to use; the words name [host] as typed. */
     class NoServer(val kind: Kind, host: String) : AppError(kind.words(host)) {

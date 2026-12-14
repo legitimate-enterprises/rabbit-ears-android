@@ -18,6 +18,15 @@ import org.junit.Test
 
 class AppErrorTest {
     @Test
+    fun thePlainHttpWarningNamesTheServerAndItsAddress() {
+        assertEquals(
+            "Den at den.local:8080 answers only over plain HTTP. Anyone on the network between " +
+                "this device and it could read your password and see what you watch.",
+            AppError.NotEncrypted.warning("Den", "den.local:8080"),
+        )
+    }
+
+    @Test
     fun anErrorNotWrittenForPeopleSaysSomethingWentWrong() {
         val decoding = SerializationException("Unexpected JSON token at offset 0: Expected '{'")
         assertEquals("Something went wrong.", AppError.from(decoding).message)

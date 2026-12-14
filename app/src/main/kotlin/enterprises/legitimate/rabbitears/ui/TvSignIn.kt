@@ -257,14 +257,13 @@ private fun TvNotEncrypted(app: AppModel, at: ServerCheck, back: () -> Unit, con
     BackHandler(onBack = back)
     TvPage(app.placeName(at.endpoint.typed), plain = true) {
         Column(Modifier.widthIn(max = 600.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("This connection isn’t encrypted", style = MaterialTheme.typography.displayLarge)
+            Text(AppError.NotEncrypted.TITLE, style = MaterialTheme.typography.displayLarge)
             Text(
-                "${at.name ?: "The server"} at ${at.endpoint.typed} answers only over plain " +
-                    "HTTP. Anyone on this network could read your password and see what you watch.",
+                AppError.NotEncrypted.warning(at.name ?: "The server", at.endpoint.typed),
                 color = Palette.secondary,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TvButton("Go back", back, Modifier.focusRequester(first))
+                TvButton(AppError.NotEncrypted.DECLINE, back, Modifier.focusRequester(first))
                 TvButton("Connect without encryption", connect)
             }
         }
