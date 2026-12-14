@@ -3,7 +3,9 @@ name: release
 # Every push to main already sent its bundle to Internal testing (ci.yaml), so
 # the tag promotes that versionCode to Closed testing and sends nothing again.
 # Play takes a versionCode once only, so a rerun after commit can only
-# recover the GitHub Release or the workflow artifact.
+# recover the GitHub Release or the workflow artifact. While Play has changes in
+# review it refuses the promotion; `make release` then warns and succeeds, and
+# the GitHub Release is still published with the APK it staged.
 #
 # Runs on Linux, on the runner's own JDK 21 and Android SDK, which must hold
 # the build tools `make release` names.
@@ -57,5 +59,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ github.ref_name }}
-          path: app/build/outputs/bundle/release/app-release.aab
+          path: |
+            app/build/outputs/bundle/release/app-release.aab
+            build/rabbit-ears-android-${{ github.ref_name }}.apk
           if-no-files-found: ignore

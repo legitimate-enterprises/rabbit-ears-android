@@ -5,13 +5,16 @@
 b64url() { openssl base64 -A | tr '/+' '_-' | tr -d '='; }
 
 # call <curl args>... <url>: the response body, or Google's error on stderr
-# and a failure. Credentials go to curl on file descriptors, never in its
-# arguments, which any process on the runner can list.
+# and a failure, leaving that body in $call_error. Credentials go to curl on
+# file descriptors, never in its arguments, which any process on the runner
+# can list.
+call_error=""
 call() {
     local out
     out="$(curl --silent --show-error --connect-timeout 30 --max-time 1800 --write-out '\n%{http_code}' "$@")"
     if [[ "${out##*$'\n'}" != 2?? ]]; then
-        echo "error: ${*: -1} answered HTTP ${out##*$'\n'}: ${out%$'\n'*}" >&2
+        call_error="${out%$'\n'*}"
+        echo "error: ${*: -1} answered HTTP ${out##*$'\n'}: $call_error" >&2
         return 1
     fi
     printf '%s\n' "${out%$'\n'*}"

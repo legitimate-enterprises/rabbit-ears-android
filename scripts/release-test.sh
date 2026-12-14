@@ -62,6 +62,8 @@ done
 echo "$method $url${headers:+ $headers}${body:+ $body}" >> "$FAKE_DIR/log"
 case "$url" in
     *"${FAKE_FAIL:-none}"*) code=403 answer='{"error":{"message":"The caller does not have permission"}}' ;;
+    *:commit*) if [ -n "${FAKE_REVIEW:-}" ]; then code=400 answer='{"error":{"code":400,"message":"You already have changes in review.","status":"FAILED_PRECONDITION","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"'"$FAKE_REVIEW"'"}]}}'
+        else code=200 answer='{}'; fi ;;
     */token) code=200 answer='{"access_token":"fake-access-token"}' ;;
     */edits) code=200 answer='{"id":"e1"}' ;;
     *uploadType=media*) code=200 answer='{"versionCode":7}' ;;
@@ -283,10 +285,43 @@ out="$(release CI=true "${secrets[@]}" FAKE_FAIL=/tracks/alpha)" && fail "a refu
 out="$(release CI=true "${secrets[@]}" FAKE_FAIL=:commit)" && fail "a refused commit passed"
 [[ "$out" == *"answered HTTP 403: "*"The caller does not have permission"* ]] || fail "refused commit: $out"
 [ ! -e "$tmp/runner/upload.keystore" ] || fail "the keystore outlived a failed release"
-[ ! -e "$apk" ] || fail "a refused commit left an APK ready to publish"
+[ "$(cat "$apk")" = apk-bytes ] || fail "a refused commit left no staged APK"
 
 out="$(release CI=true "${secrets[@]}" FAKE_FAIL=/token)" && fail "a refused token passed"
-[ ! -e "$apk" ] || fail "a refused token left an APK ready to publish"
+[ "$(cat "$apk")" = apk-bytes ] || fail "a refused token left no staged APK"
+
+# Changes already in review: the commit's refusal is tolerated, the edit is
+# deleted, the APK stays staged. Another 400 on the commit still fails.
+delete="DELETE $edit_url/e1 $auth"
+rm -f "$apk"
+out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES="$held7" FAKE_REVIEW=CHANGES_ALREADY_IN_REVIEW)" ||
+    fail "in review: $out"
+[[ "$out" == *"::warning::Closed testing was not updated because Play has changes in review; the next tag promotes."* ]] ||
+    fail "in review said: $out"
+[[ "$out" != *"is on Google Play"* ]] || fail "in review claimed the track was updated: $out"
+[ "$(cat "$apk")" = apk-bytes ] || fail "in review left no staged APK"
+expect "$head
+$track
+$list
+$(put_alpha)
+$commit
+$delete" "in review"
+rm -f "$apk"
+out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES="$held7" FAKE_REVIEW=SOMETHING_ELSE)" && fail "another 400 passed"
+[[ "$out" == *"answered HTTP 400"* ]] || fail "another 400: $out"
+[ "$(cat "$apk")" = apk-bytes ] || fail "another 400 left no staged APK"
+! grep -q '^DELETE' "$tmp/log" || fail "another 400 deleted the edit"
+
+out="$(MODE=upload release CI=true "${secrets[@]}" GITHUB_REF_NAME= FAKE_REVIEW=CHANGES_ALREADY_IN_REVIEW)" ||
+    fail "upload in review: $out"
+[[ "$out" == *"::warning::Internal testing was not updated because Play has changes in review; the next push to main promotes."* ]] ||
+    fail "upload in review said: $out"
+expect "$head
+$upload
+$(put)
+$commit
+$delete" "upload in review"
+out="$(MODE=upload release CI=true "${secrets[@]}" GITHUB_REF_NAME= FAKE_REVIEW=SOMETHING_ELSE)" && fail "upload: another 400 passed"
 
 for fault in FAKE_UNSIGNED FAKE_DEBUGGABLE; do
     out="$(release CI=true "${secrets[@]}" "$fault=1")" && fail "$fault passed"

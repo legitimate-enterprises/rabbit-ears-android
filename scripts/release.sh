@@ -11,6 +11,12 @@
 #
 # Production is promoted by hand in Play Console.
 #
+# The APK is built, verified and staged at build/rabbit-ears-android-<tag>.apk
+# before Play is called, so the GitHub Release has it whatever Play answers.
+# When Play has changes in review it refuses the commit with the reason
+# CHANGES_ALREADY_IN_REVIEW; the script then discards its edit, warns that the
+# track was not updated, and succeeds. Every other Play failure fails it.
+#
 #   ANDROID_UPLOAD_KEYSTORE           the upload keystore, PKCS12, base64; key alias "upload"
 #   ANDROID_UPLOAD_KEYSTORE_PASSWORD  its password, which is also the key's
 #   GOOGLE_PLAY_SERVICE_ACCOUNT_KEY   the service account's JSON key, base64
@@ -69,6 +75,8 @@ if [ "$mode" = promote ]; then
     [[ "$badging" != *application-debuggable* ]] || die "release APK has debugging enabled"
     code="$(sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p" <<< "$badging")"
     [ -n "$code" ] || die "the release APK names no versionCode"
+    mkdir -p build
+    mv "$apk" "$release_apk"
 fi
 
 source "$(dirname "$0")/play-api.sh"
@@ -134,11 +142,12 @@ call -H @<(auth) -X PUT \
         + if $notes == "" then {} else {releaseNotes: [{language: "en-US", text: $notes}]} end]}')" \
     "$edits/$edit/tracks/$track" >/dev/null
 # A release already in review, such as a production promotion made in Play
-# Console, stays in review: the commit fails instead of cancelling it.
-call -H @<(auth) --data '' "$edits/$edit:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW" >/dev/null
-# The APK GitHub publishes is staged only once Play has taken the release.
-if [ "$mode" = promote ]; then
-    mkdir -p build
-    mv "$apk" "$release_apk"
+# Console, stays in review: the commit fails instead of cancelling it. That
+# refusal alone is tolerated; the next release sends this versionCode on.
+if ! call -H @<(auth) --data '' "$edits/$edit:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW" >/dev/null; then
+    jq -e '[.error.details[]?.reason] | index("CHANGES_ALREADY_IN_REVIEW")' <<< "$call_error" >/dev/null || exit 1
+    call -H @<(auth) -X DELETE "$edits/$edit" >/dev/null || true
+    echo "::warning::$track_name was not updated because Play has changes in review; the next $([ "$mode" = promote ] && echo tag || echo push to main) promotes."
+    exit 0
 fi
 echo "versionCode $code is on Google Play's $track_name track"
