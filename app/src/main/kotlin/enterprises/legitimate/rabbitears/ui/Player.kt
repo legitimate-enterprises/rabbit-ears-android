@@ -155,6 +155,7 @@ import enterprises.legitimate.rabbitears.kit.nextEpisode
 import enterprises.legitimate.rabbitears.kit.plays
 import enterprises.legitimate.rabbitears.kit.upNext
 import enterprises.legitimate.rabbitears.ui.theme.Palette
+import enterprises.legitimate.rabbitears.ui.theme.PillShape
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
@@ -623,7 +624,7 @@ private fun PlayerScreen(route: Route.Player) {
                     it,
                     Modifier.align(Alignment.Center)
                         .offset(y = (-68).dp)
-                        .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                        .background(Color.Black.copy(alpha = 0.7f), MaterialTheme.shapes.large)
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
@@ -877,7 +878,7 @@ private fun ChapterLine(
     val previous = chapters.previous(now)
     val next = chapters.next(now)
     Row(
-        Modifier.clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = 0.5f)),
+        Modifier.clip(PillShape).background(Color.Black.copy(alpha = 0.5f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconAction(
@@ -942,7 +943,7 @@ private fun QualityPill(model: PlayerModel, modifier: Modifier, onClick: () -> U
     Row(
         modifier
             .height(36.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(PillShape)
             .background(Color.White.copy(alpha = 0.14f))
             .clickable(onClickLabel = "Playback quality", onClick = onClick)
             .padding(horizontal = 12.dp),
@@ -1706,7 +1707,7 @@ private fun UpNextCard(
     Column(
         modifier
             .widthIn(max = 360.dp)
-            .background(Palette.raised, RoundedCornerShape(12.dp))
+            .background(Palette.raised, MaterialTheme.shapes.medium)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

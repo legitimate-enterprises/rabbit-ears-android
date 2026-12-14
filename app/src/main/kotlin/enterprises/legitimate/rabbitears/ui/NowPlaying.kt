@@ -221,7 +221,7 @@ private fun FlipArt(albumId: String, url: String?, audio: AudioDetails?) {
     var flipped by remember(audio == null) { mutableStateOf(false) }
     // The system's animation scale applies, so a phone set to remove animations turns it at once.
     val turn by animateFloatAsState(if (flipped) 180f else 0f, tween(FLIP_MS))
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MaterialTheme.shapes.large
     val turnable =
         if (audio == null) Modifier
         else
@@ -566,7 +566,7 @@ fun MiniPlayer(player: MusicPlayer) {
     Box(
         Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(Palette.raised)
             .clickable { nav.open(Route.NowPlaying()) },
     ) {
@@ -971,7 +971,7 @@ private fun TvArt(
                 else
                     modifier
                         .focusProperties { down = surface }
-                        .focusLift(1.05f, shape, fills = false)
+                        .focusLift(Tv.LIFT_SMALL, shape, fills = false)
                         .clickable(
                             interactionSource = null,
                             indication = null,
@@ -1020,7 +1020,7 @@ private fun TvTransport(player: MusicPlayer, song: MusicSong, modifier: Modifier
                 onClick,
                 Modifier.semantics { selected = on },
                 rest = if (on) Palette.accent else Palette.text,
-                scale = 1.05f,
+                scale = Tv.LIFT_SMALL,
                 shape = CircleShape,
                 padding = 12.dp,
                 height = 32.dp,
@@ -1172,7 +1172,7 @@ private fun StationMini(player: MusicPlayer, tuner: StationTuner) {
     Box(
         Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(Palette.raised)
             .clickable { nav.open(Route.NowPlaying()) },
     ) {
@@ -1264,7 +1264,7 @@ private fun StationNowPlaying(player: MusicPlayer, tuner: StationTuner) {
                 val art =
                     Modifier.padding(vertical = 24.dp)
                         .aspectRatio(Aspect.SQUARE)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(MaterialTheme.shapes.large)
                 val slot = Modifier.weight(1f).fillMaxWidth()
                 if (song == null) {
                     Box(slot, contentAlignment = Alignment.Center) {
