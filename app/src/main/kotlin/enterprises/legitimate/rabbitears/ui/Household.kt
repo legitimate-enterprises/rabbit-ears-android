@@ -1,16 +1,20 @@
 package enterprises.legitimate.rabbitears.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -167,15 +172,36 @@ private fun HouseholdName(current: String, online: Boolean, save: suspend (Strin
 
 @Composable
 private fun Member(profile: Account, note: String?) {
+    val tv = LocalTv.current
+    var focused by remember { mutableStateOf(false) }
+    // A television's page has nothing else to focus, so each row takes it, to scroll by and leave.
+    val lit = tv && focused
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth()
+            .then(
+                if (tv)
+                    Modifier.onFocusChanged { focused = it.isFocused }
+                        .tvLift(true, row = true)
+                        .focusable()
+                        .padding(vertical = 6.dp, horizontal = 14.dp)
+                else Modifier,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Avatar(profile, 40.dp)
-        Column(Modifier.weight(1f)) {
-            Text(profile.name, style = MaterialTheme.typography.titleMedium)
-            note?.let { Text(it, color = Palette.secondary) }
+        CompositionLocalProvider(
+            LocalContentColor provides if (lit) Palette.ground else LocalContentColor.current,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(profile.name, style = MaterialTheme.typography.titleMedium)
+                note?.let {
+                    Text(
+                        it,
+                        color = if (lit) Palette.ground.copy(alpha = 0.7f) else Palette.secondary,
+                    )
+                }
+            }
         }
     }
 }
