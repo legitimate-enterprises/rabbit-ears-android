@@ -4,6 +4,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 
 /** One title a target stands for; [editionId] null plays the item's default edition. */
 data class DownloadSeed(
@@ -83,11 +84,11 @@ internal object DownloadRows {
                     it.getText(0)
                 }
                 .firstOrNull() ?: throw notFound()
-        return when (kind) {
-            "movie",
-            "episode",
-            "song",
-            "video" ->
+        return when (replicaKind(kind)) {
+            FavoriteKind.movie,
+            FavoriteKind.episode,
+            FavoriteKind.song,
+            FavoriteKind.video ->
                 db.rows(
                         "$COLUMNS FROM item WHERE item.id = ?2 AND $OPEN",
                         me,
@@ -96,34 +97,41 @@ internal object DownloadRows {
                         seed(it, target.editionId)
                     }
                     .filterNotNull()
-            "show" ->
+            FavoriteKind.show ->
                 seeds(
-                    "FROM item se JOIN item ON item.parent_id = se.id AND item.kind = 'episode' " +
-                        "WHERE se.kind = 'season' AND se.parent_id = ?2",
+                    "FROM item se JOIN item ON item.parent_id = se.id AND " +
+                        "item.kind = ${FavoriteKind.episode.sql} WHERE " +
+                        "se.kind = ${FavoriteKind.season.sql} AND se.parent_id = ?2",
                     "COALESCE(se.season_number, 0) = 0, se.season_number, se.id, " +
                         "item.episode_number, item.id",
                     id,
                 )
-            "season" ->
+            FavoriteKind.season ->
                 seeds(
-                    "FROM item WHERE item.kind = 'episode' AND item.parent_id = ?2",
+                    "FROM item WHERE item.kind = ${FavoriteKind.episode.sql} AND item.parent_id = ?2",
                     "item.episode_number, item.id",
                     id,
                 )
-            "album" ->
-                seeds("FROM item WHERE item.kind = 'song' AND item.parent_id = ?2", SONG_ORDER, id)
-            "artist" ->
+            FavoriteKind.album ->
                 seeds(
-                    "FROM item JOIN item al ON al.id = item.parent_id WHERE item.kind = 'song' " +
+                    "FROM item WHERE item.kind = ${FavoriteKind.song.sql} AND item.parent_id = ?2",
+                    SONG_ORDER,
+                    id,
+                )
+            FavoriteKind.artist ->
+                seeds(
+                    "FROM item JOIN item al ON al.id = item.parent_id WHERE " +
+                        "item.kind = ${FavoriteKind.song.sql} " +
                         "AND (al.parent_id = ?2 OR item.artist_id = ?2)",
                     "al.parsed_year IS NULL, -al.parsed_year, " +
                         "COALESCE(al.sort_title, al.parsed_title), al.id, $SONG_ORDER",
                     id,
                 )
-            "channel" ->
+            FavoriteKind.channel ->
                 seeds(
                     "FROM item LEFT JOIN item_metadata m ON m.item_id = item.id " +
-                        "AND m.source = 'local' WHERE item.kind = 'video' AND item.parent_id = ?2",
+                        "AND m.source = 'local' WHERE item.kind = ${FavoriteKind.video.sql} AND " +
+                        "item.parent_id = ?2",
                     VIDEO_ORDER,
                     id,
                 )

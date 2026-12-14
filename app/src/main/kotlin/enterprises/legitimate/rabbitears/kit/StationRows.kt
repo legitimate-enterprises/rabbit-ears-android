@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
@@ -260,7 +261,8 @@ object StationRows {
         val rows =
             db.rows(
                 "SELECT sp.item_id, sp.edition_id, sp.starts_at, sp.ends_at, i.kind, " +
-                    "CASE WHEN i.kind IN ('season', 'episode') THEN (SELECT CASE WHEN up.kind = 'season' " +
+                    "CASE WHEN i.kind IN (${FavoriteKind.season.sql}, ${FavoriteKind.episode.sql}) " +
+                    "THEN (SELECT CASE WHEN up.kind = ${FavoriteKind.season.sql} " +
                     "THEN up.parent_id ELSE up.id END FROM item up WHERE up.id = i.parent_id) END AS show_id " +
                     "FROM station_program sp JOIN item i ON i.id = sp.item_id " +
                     "WHERE sp.station_id = ?1 " +
@@ -272,20 +274,24 @@ object StationRows {
                 it.row()
             }
         fun text(value: Any?) = (value as ByteArray?)?.let(Uid::text)
-        val films = rows.filter { it["kind"] != "song" && it["kind"] != "video" }
+        val films = rows.filter {
+            it["kind"] != FavoriteKind.song.value && it["kind"] != FavoriteKind.video.value
+        }
         val ids = films.map { text(it["item_id"])!! } + films.mapNotNull { text(it["show_id"]) }
         val items = ReplicaRows.items(db, ids, profile).associateBy { it.id }
         val songs =
             MusicRows.songsById(
                 db,
                 profile,
-                rows.filter { it["kind"] == "song" }.map { text(it["item_id"])!! },
+                rows.filter { it["kind"] == FavoriteKind.song.value }.map { text(it["item_id"])!! },
             )
         val videos =
             YouTubeRows.videos(
                 db,
                 profile,
-                rows.filter { it["kind"] == "video" }.map { text(it["item_id"])!! },
+                rows
+                    .filter { it["kind"] == FavoriteKind.video.value }
+                    .map { text(it["item_id"])!! },
             )
         return rows.mapNotNull { row ->
             val kind =

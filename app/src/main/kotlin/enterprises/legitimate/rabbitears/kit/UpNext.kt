@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 
 /** The seconds Autoplay waits at a title's end before playing what is up next. */
@@ -57,14 +58,16 @@ internal object UpNext {
             if (run == null) {
                 val (from, order) =
                     when (
-                        db.rows("SELECT kind FROM item WHERE id = ?", ReplicaRows.id(id)) {
-                                it.getText(0)
-                            }
-                            .firstOrNull()
+                        replicaKind(
+                            db.rows("SELECT kind FROM item WHERE id = ?", ReplicaRows.id(id)) {
+                                    it.getText(0)
+                                }
+                                .firstOrNull(),
+                        )
                     ) {
-                        "episode" -> SHOW_EPISODES to EPISODE_ORDER
-                        "movie" -> FRANCHISE to CollectionRows.ORDER
-                        "video" -> CHANNEL_VIDEOS to VIDEO_ORDER
+                        FavoriteKind.episode -> SHOW_EPISODES to EPISODE_ORDER
+                        FavoriteKind.movie -> FRANCHISE to CollectionRows.ORDER
+                        FavoriteKind.video -> CHANNEL_VIDEOS to VIDEO_ORDER
                         else -> return null
                     }
                 val after = ReplicaRows.next(db, from, order, id, profile)?.takeIf(plays)
@@ -163,7 +166,7 @@ internal object UpNext {
      */
     private fun titled(id: String, profile: String, db: SQLiteConnection): Next? {
         db.rows(
-                "SELECT v.parsed_title FROM item v JOIN item c ON c.id = v.parent_id WHERE v.id = ? AND v.kind = 'video'",
+                "SELECT v.parsed_title FROM item v JOIN item c ON c.id = v.parent_id WHERE v.id = ? AND v.kind = ${FavoriteKind.video.sql}",
                 ReplicaRows.id(id),
             ) {
                 it.getText(0)

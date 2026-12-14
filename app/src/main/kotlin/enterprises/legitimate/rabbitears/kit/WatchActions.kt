@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.PlayInput
 import enterprises.legitimate.rabbitears.api.models.SyncTouched
 import enterprises.legitimate.rabbitears.api.models.WatchStateBatchInput
@@ -205,29 +206,29 @@ internal fun ActionQueue.Companion.targets(
                 }
                 .firstOrNull() ?: throw WatchRefusal.NotFound
         targets +=
-            when (kind) {
-                "movie",
-                "episode",
-                "video" -> listOf(item)
-                "show" ->
+            when (replicaKind(kind)) {
+                FavoriteKind.movie,
+                FavoriteKind.episode,
+                FavoriteKind.video -> listOf(item)
+                FavoriteKind.show ->
                     all(
                         "SELECT e.id FROM item e JOIN item s ON s.id = e.parent_id " +
-                            "WHERE s.parent_id = ?1 AND e.kind = 'episode' AND e.id $seen " +
+                            "WHERE s.parent_id = ?1 AND e.kind = ${FavoriteKind.episode.sql} AND e.id $seen " +
                             "ORDER BY s.season_number, e.episode_number",
                         id(item),
                         id(profile),
                     )
-                "season" ->
+                FavoriteKind.season ->
                     all(
-                        "SELECT i.id FROM item i WHERE i.parent_id = ?1 AND i.kind = 'episode' " +
+                        "SELECT i.id FROM item i WHERE i.parent_id = ?1 AND i.kind = ${FavoriteKind.episode.sql} " +
                             "AND i.id $seen ORDER BY ${ReplicaSearch.TITLE_ORDER}",
                         id(item),
                         id(profile),
                     )
                 // Every video of it, as the server marks them whoever sees them.
-                "channel" ->
+                FavoriteKind.channel ->
                     all(
-                        "SELECT id FROM item WHERE parent_id = ? AND kind = 'video' ORDER BY id",
+                        "SELECT id FROM item WHERE parent_id = ? AND kind = ${FavoriteKind.video.sql} ORDER BY id",
                         id(item),
                     )
                 else -> throw WatchRefusal.NotWatchable

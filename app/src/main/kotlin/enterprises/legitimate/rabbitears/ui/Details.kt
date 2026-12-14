@@ -219,7 +219,7 @@ private fun Poster(item: Item, width: Dp, radius: Dp = 12.dp, progress: Double? 
         item.posterUrl,
         artColor(item.id),
         Modifier.width(width).height(width * 1.5f).clip(RoundedCornerShape(radius)),
-        placeholderKind(item.kind.value),
+        placeholderKind(item.kind),
     ) {
         progress?.let { TileBar(it) }
     }
@@ -844,7 +844,7 @@ private fun EpisodeRow(item: Item, current: Boolean, wide: Boolean, replace: Boo
                 Modifier.width(if (wide) 176.dp else 120.dp)
                     .height(if (wide) 99.dp else 68.dp)
                     .clip(MaterialTheme.shapes.small),
-                placeholderKind(item.kind.value),
+                placeholderKind(item.kind),
             ) {
                 StatusDot(c.status(item))
                 c.progress(item.id)?.let { TileBar(it) }
@@ -913,7 +913,7 @@ private fun Episode(item: Item, editions: List<Edition>) {
                 item.posterUrl,
                 artColor(item.id),
                 modifier.clip(MaterialTheme.shapes.large),
-                placeholderKind(item.kind.value),
+                placeholderKind(item.kind),
             ) {
                 c.progress(item.id)?.let { TileBar(it) }
             }

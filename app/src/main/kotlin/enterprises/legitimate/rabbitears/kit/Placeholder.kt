@@ -1,5 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.ItemKind
+
 /** What a tile shows over its color while its image loads, and for good when it has none. */
 enum class PlaceholderKind {
     Movie,
@@ -16,15 +18,11 @@ enum class PlaceholderKind {
 }
 
 /** The placeholder of an item of this kind; a season and an episode show their show's. */
-fun placeholderKind(itemKind: String): PlaceholderKind =
+fun placeholderKind(itemKind: ItemKind): PlaceholderKind =
     when (itemKind) {
-        "show",
-        "season",
-        "episode" -> PlaceholderKind.Show
-        "album" -> PlaceholderKind.Album
-        "artist" -> PlaceholderKind.Artist
-        "song" -> PlaceholderKind.Song
-        "channel" -> PlaceholderKind.Channel
-        "video" -> PlaceholderKind.Video
-        else -> PlaceholderKind.Movie
+        ItemKind.movie,
+        ItemKind.unknown_default_open_api -> PlaceholderKind.Movie
+        ItemKind.show,
+        ItemKind.season,
+        ItemKind.episode -> PlaceholderKind.Show
     }

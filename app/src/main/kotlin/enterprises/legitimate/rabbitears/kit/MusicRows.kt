@@ -1,6 +1,8 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.AccountKind
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicArtist
@@ -170,11 +172,12 @@ object MusicRows {
         val me = ReplicaRows.id(profile)
         val kid =
             db.rows("SELECT kind FROM account WHERE id = ?", me) { it.getText(0) }.firstOrNull() ==
-                "kid"
+                AccountKind.kid.value
         val albums =
-            "SELECT 'album' AS kind, s.parent_id AS id, MAX(w.last_played_at) AS at " +
+            "SELECT ${FavoriteKind.album.sql} AS kind, s.parent_id AS id, MAX(w.last_played_at) AS at " +
                 "FROM watch_state w JOIN item s ON s.id = w.item_id " +
-                "WHERE w.account_id = ?1 AND s.kind = 'song' AND w.last_played_at IS NOT NULL " +
+                "WHERE w.account_id = ?1 AND s.kind = ${FavoriteKind.song.sql} AND " +
+                "w.last_played_at IS NOT NULL " +
                 "AND s.parent_id IN (SELECT item_id FROM profile_item WHERE account_id = ?1) " +
                 "GROUP BY s.parent_id"
         val playlists =
@@ -190,7 +193,10 @@ object MusicRows {
                 it.row()
             }
         val played =
-            rows.filter { it["kind"] == "album" }.map { Uid.text(it["id"] as ByteArray) }.toSet()
+            rows
+                .filter { it["kind"] == FavoriteKind.album.value }
+                .map { Uid.text(it["id"] as ByteArray) }
+                .toSet()
         val found =
             albums(db, profile, Filter(limit = Filter.ALL, onDevice = played)).first.associateBy {
                 it.id
@@ -198,7 +204,7 @@ object MusicRows {
         return rows.mapNotNull { row ->
             val id = row["id"] as ByteArray
             val at = ReplicaRows.instant(row["at"] as Long)
-            if (row["kind"] == "album")
+            if (row["kind"] == FavoriteKind.album.value)
                 found[Uid.text(id)]?.let { MusicRecent(MusicRecentKind.album, at, album = it) }
             else
                 PlaylistRows.playlist(db, me, id)?.let {

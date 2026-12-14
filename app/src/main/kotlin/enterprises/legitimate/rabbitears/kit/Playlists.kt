@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.Edition
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.Playlist
@@ -434,16 +435,18 @@ class PlaylistsModel(
 
     companion object {
         /** The kinds of item whose entry plays one edition. */
-        private val TITLES = setOf("movie", "episode", "song")
+        private val TITLES = setOf(FavoriteKind.movie, FavoriteKind.episode, FavoriteKind.song)
         private const val NAME_MAX = 100
         private const val WRONG_KIND = "The item does not belong in this kind of playlist."
 
         private val HOLDS =
             mapOf(
-                PlaylistKind.movies to setOf("movie"),
-                PlaylistKind.tv to setOf("show", "season", "episode"),
-                PlaylistKind.music to setOf("artist", "album", "song"),
-                PlaylistKind.youtube to setOf("video", "channel"),
+                PlaylistKind.movies to setOf(FavoriteKind.movie),
+                PlaylistKind.tv to
+                    setOf(FavoriteKind.show, FavoriteKind.season, FavoriteKind.episode),
+                PlaylistKind.music to
+                    setOf(FavoriteKind.artist, FavoriteKind.album, FavoriteKind.song),
+                PlaylistKind.youtube to setOf(FavoriteKind.video, FavoriteKind.channel),
             )
 
         private fun name(name: String): String? =
@@ -463,11 +466,14 @@ class PlaylistsModel(
         }
 
         /** The kind of an item the playlist holds, as service.Holds decides. */
-        private fun kind(db: SQLiteConnection, item: ByteArray, playlist: Playlist): String {
+        private fun kind(db: SQLiteConnection, item: ByteArray, playlist: Playlist): FavoriteKind {
             val kind =
-                db.rows("SELECT kind FROM item WHERE id = ?", item) { it.getText(0) }.firstOrNull()
-                    ?: throw AppError("not found")
-            if (HOLDS[playlist.kind]?.contains(kind) != true) throw AppError(WRONG_KIND)
+                replicaKind(
+                    db.rows("SELECT kind FROM item WHERE id = ?", item) { it.getText(0) }
+                        .firstOrNull() ?: throw AppError("not found"),
+                )
+            if (kind == null || HOLDS[playlist.kind]?.contains(kind) != true)
+                throw AppError(WRONG_KIND)
             return kind
         }
     }

@@ -664,7 +664,7 @@ fun TitleTile(
         { if (replace) nav.replace(route) else nav.open(route) },
         modifier,
         selection,
-        placeholderKind(shown.kind.value),
+        placeholderKind(shown.kind),
     )
 }
 

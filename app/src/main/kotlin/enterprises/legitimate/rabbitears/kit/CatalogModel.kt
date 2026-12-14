@@ -8,6 +8,7 @@ import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.Collection
 import enterprises.legitimate.rabbitears.api.models.Credit
 import enterprises.legitimate.rabbitears.api.models.Edition
+import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemCredits
 import enterprises.legitimate.rabbitears.api.models.ItemKind
@@ -431,23 +432,27 @@ class CatalogModel(
         /** The movies each related collection lists at most. */
         const val RELATED_LIMIT = 10
 
+        private val RELATED =
+            listOf(FavoriteKind.movie, FavoriteKind.show, FavoriteKind.season, FavoriteKind.episode)
+
         private fun related(id: String, profile: String, db: SQLiteConnection): ItemRelated? {
             val kind =
                 db.rows(
                         "SELECT kind FROM item WHERE id = ? " +
-                            "AND kind IN ('movie', 'show', 'season', 'episode') AND id $SEEN_BY",
+                            "AND kind IN (${RELATED.joinToString { it.sql }}) AND id $SEEN_BY",
                         ReplicaRows.id(id),
                         ReplicaRows.id(profile),
                     ) {
                         it.getText(0)
                     }
-                    .firstOrNull() ?: return null
+                    .firstOrNull()
+                    .let(::replicaKind) ?: return null
             var around: Pair<String?, String?> = null to null
             var collections = emptyList<Pair<Collection, List<String>>>()
-            if (kind == "movie") {
+            if (kind == FavoriteKind.movie) {
                 around = ReplicaRows.neighbors(db, FRANCHISE, CollectionRows.ORDER, id, profile)
                 collections = collections(holding = id, profile, db)
-            } else if (kind == "episode") {
+            } else if (kind == FavoriteKind.episode) {
                 around = ReplicaRows.neighbors(db, SHOW_EPISODES, EPISODE_ORDER, id, profile)
             }
             val ids = listOfNotNull(around.first, around.second) + collections.flatMap { it.second }

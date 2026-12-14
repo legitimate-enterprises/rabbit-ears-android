@@ -192,7 +192,7 @@ fun Home() {
                                             )
                                     },
                                     Modifier.width(tileWidth),
-                                    kind = placeholderKind(it.kind.value),
+                                    kind = placeholderKind(it.kind),
                                     plays = c.playLabel(it).takeIf { playable },
                                     details = { open(it) },
                                 )
@@ -295,7 +295,7 @@ private fun HomeEntry.pick(c: Catalog, nav: Navigator): Pick {
                     c.heading(item),
                     listOfNotNull(c.leftCaption(item), inContainer()?.line).joinToString(" · "),
                     { nav.open(Route.Details(item.id)) },
-                    placeholderKind(item.kind.value),
+                    placeholderKind(item.kind),
                 )
             }
     return Pick(
