@@ -45,7 +45,7 @@ class SyncSessionTest {
         server.respond = { request ->
             when {
                 request.url.encodedPath.endsWith("/sync/changes") ->
-                    if ("since=" in request.url.query.orEmpty()) 200 to SyncFixture.diff(1)
+                    if ("afterVersion=" in request.url.query.orEmpty()) 200 to SyncFixture.diff(1)
                     else 200 to SyncFixture.mode("snapshot")
                 request.url.encodedPath.endsWith("/sync/actions") ->
                     replay(
@@ -447,7 +447,7 @@ class SyncSessionTest {
         until { server.called("GET /sync/version").isNotEmpty() }
         delay(100)
 
-        assertEquals(listOf("after=1"), server.called("GET /sync/version").map { it.query })
+        assertEquals(listOf("afterVersion=1"), server.called("GET /sync/version").map { it.query })
         sync.unfollow()
         sync.unfollow()
     }

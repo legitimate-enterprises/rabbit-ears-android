@@ -51,8 +51,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.apis.TogetherApi.ScopeLeaveWatchTogether
+import enterprises.legitimate.rabbitears.api.models.VideoTitleKind
 import enterprises.legitimate.rabbitears.api.models.WatchTogether
-import enterprises.legitimate.rabbitears.api.models.WatchTogetherKind
 import enterprises.legitimate.rabbitears.kit.HoldMark
 import enterprises.legitimate.rabbitears.kit.HoldRow
 import enterprises.legitimate.rabbitears.kit.WatchTogetherModel
@@ -193,7 +193,7 @@ fun TogetherBanner(t: WatchTogether) {
                     scope.launch {
                         val error = nav.invites.join(t)
                         if (error != null) nav.app.live.notice = error
-                        else if (t.kind == WatchTogetherKind.video) nav.open(Route.Video(t.itemId))
+                        else if (t.kind == VideoTitleKind.video) nav.open(Route.Video(t.itemId))
                         else nav.open(Route.Details(t.itemId))
                     }
                 },

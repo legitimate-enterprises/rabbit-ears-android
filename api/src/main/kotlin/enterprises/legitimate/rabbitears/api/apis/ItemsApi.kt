@@ -27,6 +27,7 @@ import java.io.IOException
 import okhttp3.Call
 import okhttp3.HttpUrl
 
+import enterprises.legitimate.rabbitears.api.models.AnyItemKind
 import enterprises.legitimate.rabbitears.api.models.ArtworkStore
 import enterprises.legitimate.rabbitears.api.models.AudienceBatchInput
 import enterprises.legitimate.rabbitears.api.models.AudienceInput
@@ -1333,6 +1334,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * Genres by name. A kid sees only genres of items visible to them.
      * 
      * @param libraryId Only genres of items in this library. (optional)
+     * @param kind Only genres of items of this kind, such as album for the genres songs are filed under. (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
      * @return GenrePage
@@ -1344,8 +1346,8 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listGenres(libraryId: kotlin.String? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : GenrePage {
-        val localVarResponse = listGenresWithHttpInfo(libraryId = libraryId, limit = limit, offset = offset)
+    fun listGenres(libraryId: kotlin.String? = null, kind: AnyItemKind? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : GenrePage {
+        val localVarResponse = listGenresWithHttpInfo(libraryId = libraryId, kind = kind, limit = limit, offset = offset)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as GenrePage
@@ -1367,6 +1369,7 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * Genres by name. A kid sees only genres of items visible to them.
      * 
      * @param libraryId Only genres of items in this library. (optional)
+     * @param kind Only genres of items of this kind, such as album for the genres songs are filed under. (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
      * @return ApiResponse<GenrePage?>
@@ -1375,8 +1378,8 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listGenresWithHttpInfo(libraryId: kotlin.String?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<GenrePage?> {
-        val localVariableConfig = listGenresRequestConfig(libraryId = libraryId, limit = limit, offset = offset)
+    fun listGenresWithHttpInfo(libraryId: kotlin.String?, kind: AnyItemKind?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<GenrePage?> {
+        val localVariableConfig = listGenresRequestConfig(libraryId = libraryId, kind = kind, limit = limit, offset = offset)
 
         return request<Unit, GenrePage>(
             localVariableConfig
@@ -1387,16 +1390,20 @@ open class ItemsApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * To obtain the request config of the operation listGenres
      *
      * @param libraryId Only genres of items in this library. (optional)
+     * @param kind Only genres of items of this kind, such as album for the genres songs are filed under. (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
      * @return RequestConfig
      */
-    fun listGenresRequestConfig(libraryId: kotlin.String?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
+    fun listGenresRequestConfig(libraryId: kotlin.String?, kind: AnyItemKind?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
                 if (libraryId != null) {
                     put("libraryId", listOf(libraryId.toString()))
+                }
+                if (kind != null) {
+                    put("kind", listOf(kind.toString()))
                 }
                 if (limit != null) {
                     put("limit", listOf(limit.toString()))

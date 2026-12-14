@@ -166,8 +166,8 @@ class SyncEngine(
             val page = api.call {
                 sync.getSyncChanges(
                     schema = held.schema.toInt(),
-                    since = held.version,
-                    cursor = held.cursor,
+                    afterVersion = held.version,
+                    after = held.cursor,
                     limit = null,
                 )
             }
@@ -215,7 +215,7 @@ class SyncEngine(
 
     private suspend fun rang(): Boolean {
         val version = held().version ?: return true
-        return api.call { sync.waitSyncVersion(after = version) }.changed
+        return api.call { sync.waitSyncVersion(afterVersion = version) }.changed
     }
 
     private suspend fun pause(wait: Long, sleep: suspend (Long) -> Unit) {

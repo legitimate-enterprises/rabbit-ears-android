@@ -1,8 +1,8 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import enterprises.legitimate.rabbitears.api.models.StationOnAir
@@ -122,7 +122,7 @@ object StationJson {
 class StationCaptionTest {
     private val york = ZoneId.of("America/New_York")
 
-    private fun lines(onAir: String, kind: PlaylistKind = PlaylistKind.movies, locale: Locale) =
+    private fun lines(onAir: String, kind: LibraryKind = LibraryKind.movies, locale: Locale) =
         Stations.caption(StationJson.decode<StationOnAir>(onAir), kind, york, locale)
 
     @Test
@@ -145,9 +145,9 @@ class StationCaptionTest {
                     timing = "hologram",
                 ),
             )
-        assertEquals(PlaylistKind.unknown_default_open_api, station.kind)
+        assertEquals(LibraryKind.unknown_default_open_api, station.kind)
         assertEquals("Marvel", Stations.onNowName(station))
-        assertNull(Stations.timing(PlaylistKind.unknown_default_open_api))
+        assertNull(Stations.timing(LibraryKind.unknown_default_open_api))
         assertEquals("", Stations.timingName(StationTiming.unknown_default_open_api))
     }
 
@@ -192,7 +192,7 @@ class StationCaptionTest {
             StationJson.onAir("on_air", song("21", "Paper Lanterns"), song("22", "Slow Tide"), 1000)
         assertEquals(
             listOf("On now: Paper Lanterns", "Next: Slow Tide"),
-            lines(onAir, PlaylistKind.music, Locale.UK),
+            lines(onAir, LibraryKind.music, Locale.UK),
         )
         val episode =
             StationJson.program(
@@ -251,7 +251,7 @@ class StationsModelTest {
 
     private fun at(instant: String) = ReplicaRows.instant(ms(instant))
 
-    private suspend fun list(model: StationsModel, kind: PlaylistKind? = null): List<String> {
+    private suspend fun list(model: StationsModel, kind: LibraryKind? = null): List<String> {
         model.load(kind)
         return (if (kind == null) model.stations else model.of(kind)).map { it.id }
     }
@@ -263,7 +263,7 @@ class StationsModelTest {
         val replica = fixture.stationHousehold()
         val model = stationsModel(replica, server = server)
         assertEquals(ids(8, 5, 11, 10), list(model))
-        assertEquals(ids(5, 11), list(model, PlaylistKind.movies))
+        assertEquals(ids(5, 11), list(model, LibraryKind.movies))
         assertTrue(model.loaded)
         assertNull(model.error)
         assertEquals(ids(8, 7, 5, 10), list(stationsModel(replica, profile = 2)))
@@ -273,9 +273,9 @@ class StationsModelTest {
     @Test
     fun loadingOneKindKeepsTheOthers() = runBlocking {
         val model = stationsModel(fixture.stationHousehold())
-        model.load(PlaylistKind.movies)
+        model.load(LibraryKind.movies)
         assertEquals(ids(5, 11), model.stations.map { it.id })
-        model.load(PlaylistKind.music)
+        model.load(LibraryKind.music)
         assertEquals(ids(5, 11, 8), model.stations.map { it.id })
     }
 
@@ -295,7 +295,7 @@ class StationsModelTest {
         assertEquals(ids(8, 14, 5, 11, 10), list(model))
         val far = model.get(uid(14))!!
         assertEquals(false, far.mine)
-        assertTrue(model.mine(PlaylistKind.movies).none { it.id == uid(14) })
+        assertTrue(model.mine(LibraryKind.movies).none { it.id == uid(14) })
         assertEquals(uid(22), far.onAir.now?.itemId)
         assertEquals(
             ids(22),
@@ -304,7 +304,7 @@ class StationsModelTest {
         assertEquals(
             "a kid sees it by its play order",
             ids(14),
-            list(stationsModel(replica, profile = 3), PlaylistKind.movies),
+            list(stationsModel(replica, profile = 3), LibraryKind.movies),
         )
         assertNull("another household's own", model.get(uid(15)))
     }
@@ -337,7 +337,7 @@ class StationsModelTest {
     fun aStationReadsAsTheServerAnswersIt() = runBlocking {
         val station = stationsModel(fixture.stationHousehold()).get(uid(5))!!
         assertEquals("The Big Screen", station.name)
-        assertEquals(PlaylistKind.movies, station.kind)
+        assertEquals(LibraryKind.movies, station.kind)
         assertEquals(true, station.mine)
         assertEquals(uid(105), station.playlistId)
         assertEquals(StationOrder.random, station.order)
@@ -377,7 +377,7 @@ class StationsModelTest {
     @Test
     fun aSongIsAnsweredAsMusicAnswersIt() = runBlocking {
         val station = stationsModel(fixture.stationHousehold()).get(uid(8))!!
-        assertEquals(PlaylistKind.music, station.kind)
+        assertEquals(LibraryKind.music, station.kind)
         assertNull(station.imageUrl)
         assertNull(station.rating)
         val song = station.onAir.now?.song!!
@@ -471,7 +471,7 @@ class StationsModelTest {
             db.entry(5, station = 13, item = 22)
         }
         val kid = stationsModel(replica, profile = 3)
-        assertEquals(ids(12, 13), list(kid, PlaylistKind.movies))
+        assertEquals(ids(12, 13), list(kid, LibraryKind.movies))
         val corner = kid.get(uid(12))!!
         assertEquals(
             "a program the kid may not see is left out",
@@ -481,7 +481,7 @@ class StationsModelTest {
         assertNull(corner.onAir.now)
         assertEquals(ids(22), corner.onAir.upNext.map { it.itemId })
         assertNull(kid.get(uid(5)))
-        assertEquals(ids(12, 5), list(stationsModel(replica, profile = 4), PlaylistKind.movies))
+        assertEquals(ids(12, 5), list(stationsModel(replica, profile = 4), LibraryKind.movies))
     }
 
     @Test
@@ -591,12 +591,12 @@ class StationsModelTest {
         val model = stationsModel(replica)
         model.load()
         assertEquals(true, model.stations.single { it.id == uid(11) }.smart)
-        assertEquals(ids(5), model.mine(PlaylistKind.movies).map { it.id })
+        assertEquals(ids(5), model.mine(LibraryKind.movies).map { it.id })
         assertEquals(
             ids(7),
             stationsModel(replica, profile = 2)
                 .also { it.load() }
-                .mine(PlaylistKind.movies)
+                .mine(LibraryKind.movies)
                 .map { it.id },
         )
     }
@@ -626,7 +626,7 @@ class StationsModelWriteTest {
     fun aCreateShowsAtOnceOfflineUnderItsClientIds() = runBlocking {
         val replica = fixture.stationHousehold()
         val model = stationsModel(replica, server = server)
-        val form = StationForm(kind = PlaylistKind.tv)
+        val form = StationForm(kind = LibraryKind.tv)
         form.name = " Late show "
         form.order = StationOrder.random
         form.visibility = StationVisibility.household
@@ -635,7 +635,7 @@ class StationsModelWriteTest {
         form.times = listOf(StationTimeRange("22:00", "02:00"), StationTimeRange("10:00", "11:00"))
         val made = model.save(null, form.input)!!
         assertEquals("Late show", made.name)
-        assertEquals(PlaylistKind.tv, made.kind)
+        assertEquals(LibraryKind.tv, made.kind)
         assertEquals(true, made.mine)
         assertEquals(StationOrder.random, made.order)
         assertEquals(StationVisibility.household, made.visibility)
@@ -650,7 +650,7 @@ class StationsModelWriteTest {
         assertTrue(model.stations.contains(made))
         assertEquals(
             listOf(made.id, uid(10)),
-            model.also { it.load(PlaylistKind.tv) }.of(PlaylistKind.tv).map { it.id },
+            model.also { it.load(LibraryKind.tv) }.of(LibraryKind.tv).map { it.id },
         )
 
         val action = lastAction(replica)
@@ -801,7 +801,7 @@ class StationsModelWriteTest {
     fun aFormWithoutANameSavesNothing() = runBlocking {
         val replica = fixture.stationHousehold()
         val model = stationsModel(replica, server = server)
-        assertNull(model.save(null, StationForm(kind = PlaylistKind.movies).input))
+        assertNull(model.save(null, StationForm(kind = LibraryKind.movies).input))
         assertEquals(emptyMap<String, String>(), model.fieldErrors)
         assertEquals(emptyList<String>(), queued(replica))
     }
@@ -810,7 +810,7 @@ class StationsModelWriteTest {
     fun aStationIsMadeForAKindAndAddedToByItsOwnersOnly() = runBlocking {
         val replica = fixture.stationHousehold()
         val model = stationsModel(replica, server = server)
-        val made = model.create("  Kitchen Radio ", PlaylistKind.music)!!
+        val made = model.create("  Kitchen Radio ", LibraryKind.music)!!
         assertEquals("Kitchen Radio", made.name)
         assertEquals(StationTiming.continuous, made.timing)
         assertEquals(StationVisibility.private, made.visibility)
@@ -818,15 +818,15 @@ class StationsModelWriteTest {
         assertEquals("music", body.string("kind"))
         assertEquals("Kitchen Radio", body.string("name"))
         assertTrue(body.unset("playlistId"))
-        assertEquals(listOf(made.id), model.mine(PlaylistKind.music).map { it.id })
+        assertEquals(listOf(made.id), model.mine(LibraryKind.music).map { it.id })
         assertEquals(
             listOf(uid(8)),
             stationsModel(replica, profile = 2, server = server)
                 .also { it.load() }
-                .mine(PlaylistKind.music)
+                .mine(LibraryKind.music)
                 .map { it.id },
         )
-        assertTrue(model.mine(PlaylistKind.movies).isEmpty())
+        assertTrue(model.mine(LibraryKind.movies).isEmpty())
     }
 
     /**
@@ -861,9 +861,9 @@ class StationsModelWriteTest {
         val replica = fixture.stationHousehold()
         val model = stationsModel(replica, server = server)
         model.load()
-        assertEquals(ids(5, 11), model.mine(PlaylistKind.movies).map { it.id })
+        assertEquals(ids(5, 11), model.mine(LibraryKind.movies).map { it.id })
         assertTrue(model.delete(model.get(uid(5))!!))
-        assertEquals(ids(11), model.mine(PlaylistKind.movies).map { it.id })
+        assertEquals(ids(11), model.mine(LibraryKind.movies).map { it.id })
         model.load()
         assertEquals(ids(8, 11, 10), model.stations.map { it.id })
         assertNull(model.get(uid(5)))
@@ -1030,15 +1030,15 @@ class StationFormTest {
 
     @Test
     fun aNewStationNamesItsKindOnceAndNoPlaylist() {
-        val form = StationForm(kind = PlaylistKind.tv)
+        val form = StationForm(kind = LibraryKind.tv)
         assertEquals(StationTiming.half_hour, form.input.timing)
-        form.choose(PlaylistKind.movies)
+        form.choose(LibraryKind.movies)
         assertEquals(StationTiming.hour, form.input.timing)
-        form.choose(PlaylistKind.music)
+        form.choose(LibraryKind.music)
         assertEquals(StationTiming.continuous, form.input.timing)
-        form.choose(PlaylistKind.tv)
+        form.choose(LibraryKind.tv)
         assertNull(form.input.playlistId)
-        assertEquals(PlaylistKind.tv, form.input.kind)
+        assertEquals(LibraryKind.tv, form.input.kind)
         assertTrue(form.continuous)
         assertFalse(form.ready)
         form.name = "Movie night"
@@ -1075,7 +1075,7 @@ class StationFormTest {
 
     @Test
     fun aNewStationOfAKindThisBuildLacksNamesNoKindOrTiming() {
-        val form = StationForm(kind = PlaylistKind.unknown_default_open_api)
+        val form = StationForm(kind = LibraryKind.unknown_default_open_api)
         assertNull(form.timing)
         assertNull(form.input.kind)
         assertNull(form.input.timing)

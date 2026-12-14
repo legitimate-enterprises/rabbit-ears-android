@@ -4,7 +4,7 @@ import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 
 /** What a page, tile or row stands for, as its controls and menus see it. */
 enum class Subject(val favoriteKind: FavoriteKind?) {
@@ -58,8 +58,8 @@ enum class Subject(val favoriteKind: FavoriteKind?) {
                 ItemKind.unknown_default_open_api -> null
             }
 
-        fun ofPlaylist(kind: PlaylistKind) =
-            if (kind == PlaylistKind.music) MusicPlaylist else VideoPlaylist
+        fun ofPlaylist(kind: LibraryKind) =
+            if (kind == LibraryKind.music) MusicPlaylist else VideoPlaylist
     }
 }
 

@@ -36,7 +36,9 @@ class SyncEngineTest {
         signOut: suspend () -> Unit = { signOuts.incrementAndGet() },
     ) = SyncEngine(replica, server.api("tok"), flush, signOut)
 
-    /** Answers getSyncChanges by its query, as "schema=1&since=5"; the rest go to the routes. */
+    /**
+     * Answers getSyncChanges by its query, as "schema=1&afterVersion=5"; the rest go to the routes.
+     */
     private fun changes(answer: (String) -> Pair<Int, String>?) {
         server.respond = {
             if (it.url.encodedPath.endsWith("/sync/changes")) answer(query(it.url.query)) else null
@@ -108,12 +110,13 @@ class SyncEngineTest {
     fun aColdStartTakesASnapshotThenCatchesUpFromItsVersion() = runBlocking {
         serve(version = 9, titles = listOf("Antenna", "Bunny"))
         changes {
-            if ("since=" in it) 200 to SyncFixture.diff(9) else 200 to SyncFixture.mode("snapshot")
+            if ("afterVersion=" in it) 200 to SyncFixture.diff(9)
+            else 200 to SyncFixture.mode("snapshot")
         }
 
         engine().catchUp()
 
-        assertEquals(listOf("schema=1", "schema=1&since=9"), queries)
+        assertEquals(listOf("schema=1", "schema=1&afterVersion=9"), queries)
         assertEquals(listOf("schema=1"), queries("GET /sync/snapshot"))
         assertEquals("Bearer tok", server.calls.first().auth)
         assertEquals(listOf("Antenna", "Bunny"), rows("SELECT parsed_title FROM item ORDER BY id"))
@@ -185,7 +188,7 @@ class SyncEngineTest {
 
         engine().catchUp()
 
-        assertEquals(listOf("schema=1&since=5"), queries)
+        assertEquals(listOf("schema=1&afterVersion=5"), queries)
         assertEquals(
             "a column the page leaves out keeps its value",
             listOf("1 Cable 1", "3 Dish nil"),
@@ -216,8 +219,9 @@ class SyncEngineTest {
         var failing = true
         changes { query ->
             when (query) {
-                "schema=1&since=5" -> 200 to SyncFixture.diff(5, cursor, listOf(movie(3, "Dish")))
-                "schema=1&since=5&cursor=$cursor" ->
+                "schema=1&afterVersion=5" ->
+                    200 to SyncFixture.diff(5, cursor, listOf(movie(3, "Dish")))
+                "schema=1&afterVersion=5&after=$cursor" ->
                     if (failing) error(500, "internal")
                     else 200 to SyncFixture.diff(8, tables = listOf(movie(4, "Eel")))
                 else -> null
@@ -233,7 +237,7 @@ class SyncEngineTest {
         val restarted = fixture.open()
         engine(restarted).catchUp()
 
-        assertEquals("schema=1&since=5&cursor=$cursor", queries.last())
+        assertEquals("schema=1&afterVersion=5&after=$cursor", queries.last())
         assertEquals(listOf("1", "3", "4"), rows("SELECT id FROM item ORDER BY id", restarted))
         assertEquals(listOf("8 nil"), state(restarted))
     }
@@ -341,13 +345,13 @@ class SyncEngineTest {
         adopt(version = 5, titles = listOf("Antenna"))
         serve(version = 12, titles = listOf("Zed"))
         changes {
-            if (it == "schema=1&since=5") 200 to SyncFixture.mode("snapshot")
+            if (it == "schema=1&afterVersion=5") 200 to SyncFixture.mode("snapshot")
             else 200 to SyncFixture.diff(12)
         }
 
         engine().catchUp()
 
-        assertEquals(listOf("schema=1&since=5", "schema=1&since=12"), queries)
+        assertEquals(listOf("schema=1&afterVersion=5", "schema=1&afterVersion=12"), queries)
         assertEquals(listOf("Zed"), rows("SELECT parsed_title FROM item"))
         assertEquals(listOf("12 nil"), state())
         assertEquals(listOf(uid(1)), search("zed"))
@@ -489,7 +493,7 @@ class SyncEngineTest {
             val query = query(request.url.query)
             when {
                 request.url.encodedPath.endsWith("/sync/changes") ->
-                    if (query == "schema=1&since=5")
+                    if (query == "schema=1&afterVersion=5")
                         200 to SyncFixture.diff(6, tables = listOf(movie(3, "Dish")))
                     else 200 to SyncFixture.diff(7)
                 request.url.encodedPath.endsWith("/sync/version") ->
@@ -504,8 +508,11 @@ class SyncEngineTest {
 
         engine().follow()
 
-        assertEquals(listOf("schema=1&since=5", "schema=1&since=6"), queries)
-        assertEquals(listOf("after=6", "after=6", "after=7"), queries("GET /sync/version"))
+        assertEquals(listOf("schema=1&afterVersion=5", "schema=1&afterVersion=6"), queries)
+        assertEquals(
+            listOf("afterVersion=6", "afterVersion=6", "afterVersion=7"),
+            queries("GET /sync/version"),
+        )
         assertEquals("a device the server no longer knows is signed out", 1, signOuts.get())
     }
 
@@ -517,7 +524,7 @@ class SyncEngineTest {
             val query = query(request.url.query)
             when {
                 request.url.encodedPath.endsWith("/sync/changes") ->
-                    if (query == "schema=1&since=5") 200 to SyncFixture.diff(5, "p2")
+                    if (query == "schema=1&afterVersion=5") 200 to SyncFixture.diff(5, "p2")
                     else 200 to SyncFixture.diff(6)
                 request.url.encodedPath.endsWith("/sync/version") ->
                     if (++rings == 1)
@@ -531,13 +538,13 @@ class SyncEngineTest {
 
         fun keys(raw: String) = raw.split("&").map { it.substringBefore("=") }
         assertEquals(
-            "getSyncChanges sends since and cursor, never afterVersion or after beside them",
-            listOf(listOf("schema", "since"), listOf("schema", "since", "cursor")),
+            "getSyncChanges sends afterVersion and after, never since or cursor beside them",
+            listOf(listOf("schema", "afterVersion"), listOf("schema", "afterVersion", "after")),
             queries.map(::keys),
         )
         assertEquals(
-            "waitSyncVersion sends after, never afterVersion beside it",
-            listOf(listOf("after"), listOf("after")),
+            "waitSyncVersion sends afterVersion, never after beside it",
+            listOf(listOf("afterVersion"), listOf("afterVersion")),
             queries("GET /sync/version").map(::keys),
         )
     }
@@ -594,7 +601,7 @@ class SyncEngineTest {
 
         withTimeout(5_000) { done.await() }
         following.join()
-        assertEquals(listOf("schema=1&since=5", "schema=1&since=5"), queries)
+        assertEquals(listOf("schema=1&afterVersion=5", "schema=1&afterVersion=5"), queries)
     }
 
     @Test
@@ -611,7 +618,7 @@ class SyncEngineTest {
             .awaitAll()
         engine.catchUp()
 
-        assertEquals(listOf("schema=1&since=5", "schema=1&since=8"), queries)
+        assertEquals(listOf("schema=1&afterVersion=5", "schema=1&afterVersion=8"), queries)
         assertEquals(2, flushes.get())
     }
 
@@ -631,7 +638,7 @@ class SyncEngineTest {
         engine.catchUp()
         starter.join()
 
-        assertEquals(listOf("schema=1&since=5", "schema=1&since=8"), queries)
+        assertEquals(listOf("schema=1&afterVersion=5", "schema=1&afterVersion=8"), queries)
     }
 
     @Test
@@ -652,7 +659,7 @@ class SyncEngineTest {
         assertEquals(2, flushes.get())
         assertEquals(
             "the dropped page is read again",
-            listOf("schema=1&since=5", "schema=1&since=5"),
+            listOf("schema=1&afterVersion=5", "schema=1&afterVersion=5"),
             queries,
         )
         assertEquals(listOf("1", "3"), rows("SELECT id FROM item ORDER BY id"))
@@ -677,7 +684,8 @@ class SyncEngineTest {
         replica.write { it.execute(ReplicaFixture.keep("a")) }
         serve(version = 12, titles = listOf("Zed"))
         changes {
-            if ("since=" in it) 200 to SyncFixture.diff(12) else 200 to SyncFixture.mode("snapshot")
+            if ("afterVersion=" in it) 200 to SyncFixture.diff(12)
+            else 200 to SyncFixture.mode("snapshot")
         }
         val queues = mutableListOf<List<String>>()
 
@@ -685,7 +693,7 @@ class SyncEngineTest {
 
         assertEquals("the queue outlives the reset", listOf(listOf("a")), queues)
         assertEquals(listOf("a"), fixture.kept())
-        assertEquals(listOf("schema=1", "schema=1&since=12"), queries)
+        assertEquals(listOf("schema=1", "schema=1&afterVersion=12"), queries)
         assertEquals(listOf("Zed"), rows("SELECT parsed_title FROM item"))
         assertEquals(listOf("12 nil"), state())
     }

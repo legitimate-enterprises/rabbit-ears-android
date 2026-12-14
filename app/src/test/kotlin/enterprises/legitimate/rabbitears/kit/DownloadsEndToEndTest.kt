@@ -1,7 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.apis.AdminApi
-import enterprises.legitimate.rabbitears.api.models.Download
+import enterprises.legitimate.rabbitears.api.models.ConversionStatus
 import enterprises.legitimate.rabbitears.api.models.DownloadQuality
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.DownloadTitle
@@ -189,13 +189,13 @@ class DownloadsEndToEndTest {
         val songs = store.state.titles.values
         assertTrue(songs.all { it.state == TitleState.WaitingForWifi && it.claim != null })
         suspend fun claims() = api.call { downloads.listDownloads(profileId = profile) }.items
-        suspend fun converting() = claims().any { it.status != Download.Status.ready }
+        suspend fun converting() = claims().any { it.status != ConversionStatus.ready }
         assertTrue("some songs need converting", converting())
         var tries = 0
         while (converting() && tries++ < CONVERT_TRIES) delay(1_000)
         assertEquals(
             "every conversion is ready with nothing transferred",
-            List(SONGS) { Download.Status.ready },
+            List(SONGS) { ConversionStatus.ready },
             claims().map { it.status },
         )
         assertEquals(0, transfers)

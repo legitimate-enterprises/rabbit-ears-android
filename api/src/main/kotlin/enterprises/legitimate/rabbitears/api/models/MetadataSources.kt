@@ -36,7 +36,8 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * @param tmdbConfigured A TMDB key is in use, saved in Settings or else from the server's environment; the key itself is never served.
+ * @param hasTmdbKey A TMDB key is in use, saved in Settings or else from the server's environment; the key itself is never served.
+ * @param tmdbConfigured hasTmdbKey.
  * @param source Always present.
  * @param mode Always present.
  */
@@ -45,7 +46,12 @@ import kotlinx.serialization.encoding.Encoder
 data class MetadataSources (
 
     /* A TMDB key is in use, saved in Settings or else from the server's environment; the key itself is never served. */
+    @SerialName(value = "hasTmdbKey")
+    val hasTmdbKey: kotlin.Boolean,
+
+    /* hasTmdbKey. */
     @SerialName(value = "tmdbConfigured")
+    @Deprecated(message = "This property is deprecated.")
     val tmdbConfigured: kotlin.Boolean,
 
     /* Always present. */

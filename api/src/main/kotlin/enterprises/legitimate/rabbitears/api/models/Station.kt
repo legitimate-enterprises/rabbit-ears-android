@@ -23,7 +23,6 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.StationOnAir
 import enterprises.legitimate.rabbitears.api.models.StationOrder
 import enterprises.legitimate.rabbitears.api.models.StationTimeRange
@@ -59,6 +58,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param modifiedAt
  * @param smart True while rules choose what its playlist plays (getPlaylistRules on playlistId). Always sent; optional so a copy a client stored before the field existed still reads.
  * @param mine Whether the active profile owns it. Always sent; optional so a copy a client stored before the field existed still reads.
+ * @param ownerAccountId On the admin operations only: the adult profile that owns it.
+ * @param ownerHouseholdId On the admin operations only: the owner's household.
  * @param rating For display: the highest rating of anything the playlist contains, on the MPAA scale for movies and the TV Parental Guidelines for tv. Absent for music, for an empty playlist, and when anything it contains is unrated or rated off that scale. Recalculated hourly and by rescheduleStation only. Which kids see the station does not follow it; see listStations.
  * @param imageUrl Server-relative URL of the custom image the owner set, served by getStationImage with the device token like artwork; it changes whenever the image does. Absent while none is set, and while getStationImage would not find it.
  * @param createdBy The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
@@ -74,8 +75,8 @@ data class Station (
     @SerialName(value = "name")
     val name: kotlin.String,
 
-    @Contextual @SerialName(value = "kind")
-    val kind: PlaylistKind,
+    @SerialName(value = "kind")
+    val kind: enterprises.legitimate.rabbitears.api.models.LibraryKind,
 
     /* The adult profile that owns it; outside an admin operation, 00000000-0000-7000-8000-000000000000, which names no row, when the active profile does not see the owner. */
     @SerialName(value = "ownerId")
@@ -122,6 +123,14 @@ data class Station (
     /* Whether the active profile owns it. Always sent; optional so a copy a client stored before the field existed still reads. */
     @SerialName(value = "mine")
     val mine: kotlin.Boolean? = null,
+
+    /* On the admin operations only: the adult profile that owns it. */
+    @SerialName(value = "ownerAccountId")
+    val ownerAccountId: kotlin.String? = null,
+
+    /* On the admin operations only: the owner's household. */
+    @SerialName(value = "ownerHouseholdId")
+    val ownerHouseholdId: kotlin.String? = null,
 
     /* For display: the highest rating of anything the playlist contains, on the MPAA scale for movies and the TV Parental Guidelines for tv. Absent for music, for an empty playlist, and when anything it contains is unrated or rated off that scale. Recalculated hourly and by rescheduleStation only. Which kids see the station does not follow it; see listStations. */
     @SerialName(value = "rating")

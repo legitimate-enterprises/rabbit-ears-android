@@ -9,7 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import enterprises.legitimate.rabbitears.kit.Container
 import enterprises.legitimate.rabbitears.kit.MenuContext
@@ -105,7 +105,7 @@ fun containerMenu(
     subject: Subject,
     container: Container,
     name: String,
-    kind: PlaylistKind,
+    kind: LibraryKind,
     rows: List<PlaylistPlayOrderItem>,
     place: Place?,
     changed: () -> Unit,
@@ -173,7 +173,7 @@ fun ContainerHoldMenu(
     subject: Subject,
     container: Container,
     name: String,
-    kind: PlaylistKind,
+    kind: LibraryKind,
     shown: Boolean,
     close: () -> Unit,
     play: suspend () -> Unit,

@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
+import enterprises.legitimate.rabbitears.api.models.ConversionStatus
 import enterprises.legitimate.rabbitears.api.models.Download
 import enterprises.legitimate.rabbitears.api.models.DownloadBatchInput
 import enterprises.legitimate.rabbitears.api.models.DownloadBatchTitle
@@ -278,8 +279,8 @@ class Downloads(
                             }
                     // A status this app does not know keeps waiting, as queued does.
                     while (
-                        download.status != Download.Status.ready &&
-                            download.status != Download.Status.failed
+                        download.status != ConversionStatus.ready &&
+                            download.status != ConversionStatus.failed
                     ) {
                         delay(pollMs)
                         download = api.call {
@@ -290,7 +291,7 @@ class Downloads(
                     if (lost(e)) continue
                     throw e
                 }
-                if (download.status == Download.Status.failed) {
+                if (download.status == ConversionStatus.failed) {
                     store.setTitle(id) {
                         it.copy(
                             state = TitleState.Failed,

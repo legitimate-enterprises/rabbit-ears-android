@@ -19,7 +19,7 @@ class DetailHeaderTest {
         )
 
     private fun video(height: Int, hdr: String? = null) =
-        """{"id":"v","streamIndex":0,"kind":"video","codec":"hevc","isDefault":true,"isForced":false,"width":${height * 16 / 9},"height":$height${hdr?.let { ""","hdrFormat":"$it"""" } ?: ""}}"""
+        """{"id":"v","streamIndex":0,"kind":"video","codec":"hevc","isDefault":true,"forced":false,"isForced":false,"width":${height * 16 / 9},"height":$height${hdr?.let { ""","hdrFormat":"$it"""" } ?: ""}}"""
 
     private fun audio(
         language: String?,
@@ -27,10 +27,10 @@ class DetailHeaderTest {
         profile: String? = null,
         codec: String = "eac3",
     ) =
-        """{"id":"a","streamIndex":1,"kind":"audio","codec":"$codec","isDefault":true,"isForced":false,${language?.let { """"language":"$it",""" } ?: ""}"channels":$channels${profile?.let { ""","profile":"$it"""" } ?: ""}}"""
+        """{"id":"a","streamIndex":1,"kind":"audio","codec":"$codec","isDefault":true,"forced":false,"isForced":false,${language?.let { """"language":"$it",""" } ?: ""}"channels":$channels${profile?.let { ""","profile":"$it"""" } ?: ""}}"""
 
     private fun subtitle(language: String, index: Int) =
-        """{"id":"s$index","streamIndex":${index + 2},"kind":"subtitle","codec":"subrip","isDefault":false,"isForced":false,"language":"$language"}"""
+        """{"id":"s$index","streamIndex":${index + 2},"kind":"subtitle","codec":"subrip","isDefault":false,"forced":false,"isForced":false,"language":"$language"}"""
 
     private fun line(media: MediaSummary) = media.formatLine().map { it.icon to it.text }
 

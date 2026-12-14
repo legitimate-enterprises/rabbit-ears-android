@@ -381,7 +381,7 @@ class WatchTogetherModel(
             val next = api.call {
                 together.getWatchTogether(
                     watchTogetherId = c.id,
-                    after = if (held) c.version else null,
+                    afterVersion = if (held) c.version else null,
                     rttMs = latestTrip,
                     waits = true,
                 )

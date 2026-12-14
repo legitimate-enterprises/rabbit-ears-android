@@ -5,9 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackPlatform
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import enterprises.legitimate.rabbitears.api.models.StationOnAir
@@ -57,13 +57,13 @@ object Stations {
      */
     fun caption(
         onAir: StationOnAir,
-        kind: PlaylistKind,
+        kind: LibraryKind,
         zone: ZoneId,
         locale: Locale = Locale.getDefault(),
     ): List<String> {
         val next = onAir.next
         val nextLine = next?.let {
-            if (kind == PlaylistKind.music) "Next: ${it.title}"
+            if (kind == LibraryKind.music) "Next: ${it.title}"
             else "Next: ${it.title} at ${time(it.startsAt, zone, locale)}"
         }
         val lines =
@@ -94,18 +94,18 @@ object Stations {
     fun onNowName(station: Station): String {
         val kind =
             when (station.kind) {
-                PlaylistKind.movies -> "Movies"
-                PlaylistKind.tv -> "TV"
-                PlaylistKind.music -> "Music"
-                PlaylistKind.youtube -> "YouTube"
-                PlaylistKind.unknown_default_open_api -> return station.name
+                LibraryKind.movies -> "Movies"
+                LibraryKind.tv -> "TV"
+                LibraryKind.music -> "Music"
+                LibraryKind.youtube -> "YouTube"
+                LibraryKind.unknown_default_open_api -> return station.name
             }
         return "$kind: ${station.name}"
     }
 
     /** What a screen reader says of that tile, which tunes in: `Watch Movies: Marvel`. */
     fun onNowLabel(station: Station): String =
-        "${if (station.kind == PlaylistKind.music) "Listen to" else "Watch"} ${onNowName(station)}"
+        "${if (station.kind == LibraryKind.music) "Listen to" else "Watch"} ${onNowName(station)}"
 
     /**
      * How far through the program on, 0 to 1, as the server answered; null with none or no length.
@@ -120,13 +120,13 @@ object Stations {
      * A new station's timing: the hour for movies, the half hour for tv, back to back for music and
      * youtube; none for a kind this app does not know.
      */
-    fun timing(kind: PlaylistKind): StationTiming? =
+    fun timing(kind: LibraryKind): StationTiming? =
         when (kind) {
-            PlaylistKind.movies -> StationTiming.hour
-            PlaylistKind.tv -> StationTiming.half_hour
-            PlaylistKind.music,
-            PlaylistKind.youtube -> StationTiming.continuous
-            PlaylistKind.unknown_default_open_api -> null
+            LibraryKind.movies -> StationTiming.hour
+            LibraryKind.tv -> StationTiming.half_hour
+            LibraryKind.music,
+            LibraryKind.youtube -> StationTiming.continuous
+            LibraryKind.unknown_default_open_api -> null
         }
 
     fun timingName(timing: StationTiming): String =
@@ -177,19 +177,19 @@ class StationsModel(
     private var wakeAt: Instant? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun of(kind: PlaylistKind) = stations.filter { it.kind == kind }
+    fun of(kind: LibraryKind) = stations.filter { it.kind == kind }
 
     /**
      * The stations of [kind] the profile owns and may add to: one on rules plays what they match.
      */
-    fun mine(kind: PlaylistKind) = of(kind).filter { it.mine == true && it.smart != true }
+    fun mine(kind: LibraryKind) = of(kind).filter { it.mine == true && it.smart != true }
 
     /** A new private station of [kind], continuous and in order, with its own empty contents. */
-    suspend fun create(name: String, kind: PlaylistKind): Station? =
+    suspend fun create(name: String, kind: LibraryKind): Station? =
         save(null, StationForm(kind = kind).also { it.name = name }.input)
 
     /** Reads one kind's stations, or every station without [kind]. */
-    suspend fun load(kind: PlaylistKind? = null) {
+    suspend fun load(kind: LibraryKind? = null) {
         val read = read(kind = kind)
         if (read != null)
             stations = if (kind == null) read else stations.filter { it.kind != kind } + read
@@ -251,7 +251,7 @@ class StationsModel(
 
     private fun newId() = ClientErrors.uuid7(now().toEpochMilli())
 
-    private suspend fun read(kind: PlaylistKind? = null, id: String? = null): List<Station>? {
+    private suspend fun read(kind: LibraryKind? = null, id: String? = null): List<Station>? {
         val zone = zone()
         val read = read { db, at -> StationRows.stations(db, profileId, kind, id, at, zone) }
         wake(read.orEmpty())
@@ -330,7 +330,7 @@ class StationsModel(
 /** The station editor: values and the request they become. */
 class StationForm(
     private val station: Station? = null,
-    kind: PlaylistKind = PlaylistKind.movies,
+    kind: LibraryKind = LibraryKind.movies,
 ) {
     var name by mutableStateOf(station?.name.orEmpty())
     /** Chosen when the station is made and fixed after. */
@@ -348,7 +348,7 @@ class StationForm(
         get() = name.isNotBlank()
 
     /** A new station's kind, with that kind's timing. */
-    fun choose(kind: PlaylistKind) {
+    fun choose(kind: LibraryKind) {
         this.kind = kind
         timing = Stations.timing(kind)
     }
@@ -374,9 +374,7 @@ class StationForm(
                 days = if (continuous) emptySet() else days,
                 times = if (continuous) emptyList() else times,
                 kind =
-                    kind.takeIf {
-                        station == null && kind != PlaylistKind.unknown_default_open_api
-                    },
+                    kind.takeIf { station == null && kind != LibraryKind.unknown_default_open_api },
             )
 
     fun addRange() {

@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.ConversionStatus
 import enterprises.legitimate.rabbitears.api.models.Verdict
 
 import kotlinx.serialization.Serializable
@@ -66,8 +67,8 @@ data class Conversion (
     @SerialName(value = "mediaFileId")
     val mediaFileId: kotlin.String,
 
-    @SerialName(value = "status")
-    val status: Conversion.Status,
+    @Contextual @SerialName(value = "status")
+    val status: ConversionStatus,
 
     @Contextual @SerialName(value = "verdict")
     val verdict: Verdict,
@@ -119,31 +120,6 @@ data class Conversion (
 
 ) {
 
-    /**
-     * Values: queued,converting,ready,failed,unknown_default_open_api
-     */
-    @Serializable(with = StatusSerializer::class)
-    enum class Status(val value: kotlin.String) {
-        @SerialName(value = "queued") queued("queued"),
-        @SerialName(value = "converting") converting("converting"),
-        @SerialName(value = "ready") ready("ready"),
-        @SerialName(value = "failed") failed("failed"),
-        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
-    }
-
-    internal object StatusSerializer : KSerializer<Status> {
-        override val descriptor = kotlin.String.serializer().descriptor
-
-        override fun deserialize(decoder: Decoder): Status {
-            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
-            return Status.entries.firstOrNull { it.value == value }
-                ?: Status.unknown_default_open_api
-        }
-
-        override fun serialize(encoder: Encoder, value: Status) {
-            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
-        }
-    }
     /**
      * Values: mp4,m4a,unknown_default_open_api
      */

@@ -1,7 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -11,7 +11,7 @@ class NounsTest {
     fun aPlaylistCountsWhatItsKindHolds() {
         assertEquals(
             listOf("movie", "episode", "song", "video", "item"),
-            PlaylistKind.entries.map(Nouns::held),
+            LibraryKind.entries.map(Nouns::held),
         )
     }
 

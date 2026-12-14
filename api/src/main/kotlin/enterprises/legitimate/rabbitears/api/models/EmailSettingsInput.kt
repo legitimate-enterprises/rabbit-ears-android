@@ -42,7 +42,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param port
  * @param encryption
  * @param username Empty removes it.
- * @param password Write-only; empty removes it. See EmailSettings.passwordSet.
+ * @param password Write-only; empty removes it. See EmailSettings.hasPassword.
  * @param from An email address alone; empty removes it.
  */
 @Serializable
@@ -66,7 +66,7 @@ data class EmailSettingsInput (
     @SerialName(value = "username")
     val username: kotlin.String? = null,
 
-    /* Write-only; empty removes it. See EmailSettings.passwordSet. */
+    /* Write-only; empty removes it. See EmailSettings.hasPassword. */
     @SerialName(value = "password")
     val password: kotlin.String? = null,
 

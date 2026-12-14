@@ -371,6 +371,74 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     }
 
     /**
+     * POST /auth/media-cookie
+     * Sets the calling device&#39;s media cookie, which a browser&#39;s images are fetched with.
+     * One HttpOnly cookie for each path under which an operation takes the mediaCookie scheme, each SameSite&#x3D;Strict, Secure when the page was served over https (by the address it reached the server at, its Origin, or an X-Forwarded-Proto of https), and named rabbit-ears-media followed by &#x60;-&#x60; and the port of the address the page reached the server at, when it names one. Each counts only under that name and on its own path. Each lasts an hour, so a page sets them again well within that; they answer only as the device does at the time of use, and stop working once it is signed out.
+     * @return void
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     * @throws UnsupportedOperationException If the API returns an informational or redirection response
+     * @throws ClientException If the API returns a client error response
+     * @throws ServerException If the API returns a server error response
+     */
+    @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
+    fun createMediaCookie() : Unit {
+        val localVarResponse = createMediaCookieWithHttpInfo()
+
+        return when (localVarResponse.responseType) {
+            ResponseType.Success -> Unit
+            ResponseType.Informational -> throw UnsupportedOperationException("Client does not support Informational responses.")
+            ResponseType.Redirection -> throw UnsupportedOperationException("Client does not support Redirection responses.")
+            ResponseType.ClientError -> {
+                val localVarError = localVarResponse as ClientError<*>
+                throw ClientException("Client error : ${localVarError.statusCode} ${localVarError.message.orEmpty()}", localVarError.statusCode, localVarResponse)
+            }
+            ResponseType.ServerError -> {
+                val localVarError = localVarResponse as ServerError<*>
+                throw ServerException("Server error : ${localVarError.statusCode} ${localVarError.message.orEmpty()} ${localVarError.body}", localVarError.statusCode, localVarResponse)
+            }
+        }
+    }
+
+    /**
+     * POST /auth/media-cookie
+     * Sets the calling device&#39;s media cookie, which a browser&#39;s images are fetched with.
+     * One HttpOnly cookie for each path under which an operation takes the mediaCookie scheme, each SameSite&#x3D;Strict, Secure when the page was served over https (by the address it reached the server at, its Origin, or an X-Forwarded-Proto of https), and named rabbit-ears-media followed by &#x60;-&#x60; and the port of the address the page reached the server at, when it names one. Each counts only under that name and on its own path. Each lasts an hour, so a page sets them again well within that; they answer only as the device does at the time of use, and stop working once it is signed out.
+     * @return ApiResponse<Unit?>
+     * @throws IllegalStateException If the request is not correctly configured
+     * @throws IOException Rethrows the OkHttp execute method exception
+     */
+    @Throws(IllegalStateException::class, IOException::class)
+    fun createMediaCookieWithHttpInfo() : ApiResponse<Unit?> {
+        val localVariableConfig = createMediaCookieRequestConfig()
+
+        return request<Unit, Unit>(
+            localVariableConfig
+        )
+    }
+
+    /**
+     * To obtain the request config of the operation createMediaCookie
+     *
+     * @return RequestConfig
+     */
+    fun createMediaCookieRequestConfig() : RequestConfig<Unit> {
+        val localVariableBody = null
+        val localVariableQuery: MultiValueMap = mutableMapOf()
+        val localVariableHeaders: MutableMap<String, String> = mutableMapOf()
+        localVariableHeaders["Accept"] = "application/json"
+
+        return RequestConfig(
+            method = RequestMethod.POST,
+            path = "/auth/media-cookie",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            body = localVariableBody
+        )
+    }
+
+    /**
      * POST /me/deletion
      * Deletes the active adult&#39;s own account, as getAccountDeletion describes.
      * Needs the account&#39;s password again; a wrong one answers 403 and counts toward the limit of &#x60;signIn&#x60;, so ten failures from one source within ten minutes answer 429. A kid is refused. The server&#39;s only admin is refused with 409 until another account is an admin. Every device of the account, and every device acting as it, is signed out at once: its open playback sessions end and its next call, a held &#x60;listEvents&#x60; poll included, answers 401. 
@@ -1495,7 +1563,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * POST /auth/sign-out
      * Revokes the calling device&#39;s token.
-     * 
+     * Its media cookies stop working with it, and the answer clears them in this browser.
      * @return void
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception
@@ -1525,7 +1593,7 @@ open class AuthApi(basePath: kotlin.String = defaultBasePath, client: Call.Facto
     /**
      * POST /auth/sign-out
      * Revokes the calling device&#39;s token.
-     * 
+     * Its media cookies stop working with it, and the answer clears them in this browser.
      * @return ApiResponse<Unit?>
      * @throws IllegalStateException If the request is not correctly configured
      * @throws IOException Rethrows the OkHttp execute method exception

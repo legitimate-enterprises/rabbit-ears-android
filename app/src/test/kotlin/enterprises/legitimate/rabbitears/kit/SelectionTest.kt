@@ -1,7 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.Audience
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -68,8 +68,8 @@ class SelectionTest {
     fun nothingFromYouTubeGoesInAPlaylistAndMusicIsNeverWatched() {
         assertNull(SelectKind.Channel.playlistKind)
         assertNull(SelectKind.Video.playlistKind)
-        assertEquals(PlaylistKind.tv, SelectKind.Show.playlistKind)
-        assertEquals(PlaylistKind.music, SelectKind.Song.playlistKind)
+        assertEquals(LibraryKind.tv, SelectKind.Show.playlistKind)
+        assertEquals(LibraryKind.music, SelectKind.Song.playlistKind)
         assertFalse(SelectKind.Album.watches)
         assertFalse(SelectKind.Video.kidsContent)
     }

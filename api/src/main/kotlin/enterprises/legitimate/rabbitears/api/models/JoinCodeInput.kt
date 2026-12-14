@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.JoinCodeExpiryDays
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -49,35 +50,11 @@ data class JoinCodeInput (
     @SerialName(value = "id")
     val id: kotlin.String? = null,
 
-    @SerialName(value = "expiresInDays")
-    val expiresInDays: JoinCodeInput.ExpiresInDays? = ExpiresInDays._7
+    @Contextual @SerialName(value = "expiresInDays")
+    val expiresInDays: JoinCodeExpiryDays? = JoinCodeExpiryDays._7
 
 ) {
 
-    /**
-     * Values: _1,_7,_30,unknown_default_open_api
-     */
-    @Serializable(with = ExpiresInDaysSerializer::class)
-    enum class ExpiresInDays(val value: kotlin.Int) {
-        @SerialName(value = "1") _1(1),
-        @SerialName(value = "7") _7(7),
-        @SerialName(value = "30") _30(30),
-        @SerialName(value = "11184809") unknown_default_open_api(11184809);
-    }
-
-    internal object ExpiresInDaysSerializer : KSerializer<ExpiresInDays> {
-        override val descriptor = kotlin.Int.serializer().descriptor
-
-        override fun deserialize(decoder: Decoder): ExpiresInDays {
-            val value = decoder.decodeSerializableValue(kotlin.Int.serializer())
-            return ExpiresInDays.entries.firstOrNull { it.value == value }
-                ?: ExpiresInDays.unknown_default_open_api
-        }
-
-        override fun serialize(encoder: Encoder, value: ExpiresInDays) {
-            encoder.encodeSerializableValue(kotlin.Int.serializer(), value.value)
-        }
-    }
 
 }
 

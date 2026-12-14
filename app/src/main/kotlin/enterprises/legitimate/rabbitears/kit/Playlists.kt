@@ -8,12 +8,12 @@ import enterprises.legitimate.rabbitears.api.models.Edition
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.Playlist
 import enterprises.legitimate.rabbitears.api.models.PlaylistAccess
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import kotlin.random.Random
 
@@ -186,13 +186,13 @@ class PlaylistsModel(
 
     fun shares(playlistId: String) = PlaylistSharesModel(api, replica, queue, profileId, playlistId)
 
-    fun of(kind: PlaylistKind) = playlists.filter { it.kind == kind }
+    fun of(kind: LibraryKind) = playlists.filter { it.kind == kind }
 
     /** Whether the profile gets a Playlists view of [kind]: an adult always, a kid once shared. */
-    fun offersView(kind: PlaylistKind) = adult || of(kind).isNotEmpty()
+    fun offersView(kind: LibraryKind) = adult || of(kind).isNotEmpty()
 
     /** The playlists of [kind] an adult may add to: their own and those shared for write. */
-    fun editable(kind: PlaylistKind) = if (adult) of(kind).filter { it.isEditable } else emptyList()
+    fun editable(kind: LibraryKind) = if (adult) of(kind).filter { it.isEditable } else emptyList()
 
     /** Before the replica's first snapshot nothing is loaded. */
     suspend fun load() {
@@ -205,7 +205,7 @@ class PlaylistsModel(
     }
 
     /** Queued, so it shows at once under the id made here, which the server keeps. */
-    suspend fun create(name: String, kind: PlaylistKind): Playlist? {
+    suspend fun create(name: String, kind: LibraryKind): Playlist? {
         val trimmed = name(name) ?: return null
         val id = newId()
         var created: Playlist? = null
@@ -251,7 +251,7 @@ class PlaylistsModel(
     /**
      * A smart playlist's rules as a draft to edit, named [name]; null when they could not be read.
      */
-    suspend fun draft(playlistId: String, kind: PlaylistKind, name: String): SmartDraft? {
+    suspend fun draft(playlistId: String, kind: LibraryKind, name: String): SmartDraft? {
         var draft: SmartDraft? = null
         write {
             val rules = api.call {
@@ -364,7 +364,7 @@ class PlaylistsModel(
     suspend fun addCollection(collectionId: String, playlistId: String): Boolean = write {
         val entry = replica.read { db ->
             val target = ReplicaRows.id(playlistId)
-            if (playlist(db, me, target).kind != PlaylistKind.movies) throw AppError(WRONG_KIND)
+            if (playlist(db, me, target).kind != LibraryKind.movies) throw AppError(WRONG_KIND)
             PlaylistEntryInput(
                 id = newId(),
                 collectionId = collectionId,
@@ -455,12 +455,12 @@ class PlaylistsModel(
 
         private val HOLDS =
             mapOf(
-                PlaylistKind.movies to setOf(FavoriteKind.movie),
-                PlaylistKind.tv to
+                LibraryKind.movies to setOf(FavoriteKind.movie),
+                LibraryKind.tv to
                     setOf(FavoriteKind.show, FavoriteKind.season, FavoriteKind.episode),
-                PlaylistKind.music to
+                LibraryKind.music to
                     setOf(FavoriteKind.artist, FavoriteKind.album, FavoriteKind.song),
-                PlaylistKind.youtube to setOf(FavoriteKind.video, FavoriteKind.channel),
+                LibraryKind.youtube to setOf(FavoriteKind.video, FavoriteKind.channel),
             )
 
         private fun name(name: String): String? =

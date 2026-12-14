@@ -473,7 +473,7 @@ class WatchTogetherTest {
         assertEquals(60_000L, model.offsetMs)
         model.poll(held = true)
         assertEquals(
-            listOf("waits=true", "after=2&rttMs=0&waits=true"),
+            listOf("waits=true", "afterVersion=2&rttMs=0&waits=true"),
             server.called("GET /watch-together/5").map { it.query },
         )
     }
@@ -489,8 +489,8 @@ class WatchTogetherTest {
                 it.query!!.split("&").map { pair -> pair.substringBefore("=") }
             }
         assertEquals(
-            "getWatchTogether sends after, never afterVersion beside it",
-            listOf(listOf("waits"), listOf("after", "rttMs", "waits")),
+            "getWatchTogether sends afterVersion, never after beside it",
+            listOf(listOf("waits"), listOf("afterVersion", "rttMs", "waits")),
             keys,
         )
     }
@@ -512,9 +512,9 @@ class WatchTogetherTest {
         )
         assertEquals(
             listOf(
-                "after=2&rttMs=0&waits=true",
+                "afterVersion=2&rttMs=0&waits=true",
                 "rttMs=0&waits=true",
-                "after=2&rttMs=0&waits=true",
+                "afterVersion=2&rttMs=0&waits=true",
             ),
             server.called("GET /watch-together/5").map { it.query },
         )
@@ -533,7 +533,9 @@ class WatchTogetherTest {
         ticking.open()
         withTimeoutOrNull(400) { ticking.run() }
         val held =
-            server.called("GET /watch-together/5").count { it.query?.contains("after=") == true }
+            server.called("GET /watch-together/5").count {
+                it.query?.contains("afterVersion=") == true
+            }
         assertTrue("an unchanged answer that took 30 s waits for nothing: $held", held > 2)
     }
 

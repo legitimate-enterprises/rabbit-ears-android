@@ -1,8 +1,8 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.Playlist
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SmartCondition
 import enterprises.legitimate.rabbitears.api.models.SmartField
 import enterprises.legitimate.rabbitears.api.models.SmartGroup
@@ -62,7 +62,7 @@ class SmartRulesTest {
         Serializer.kotlinxSerializationJson.decodeFromString(Playlist.serializer(), json)
 
     /** "Rainy" titles from before 1990, or any unwatched one. */
-    private fun rainy(kind: PlaylistKind = PlaylistKind.movies) =
+    private fun rainy(kind: LibraryKind = LibraryKind.movies) =
         SmartDraft(kind).apply {
             name = " Rainy "
             match = SmartMatch.any
@@ -77,13 +77,13 @@ class SmartRulesTest {
 
     @Test
     fun eachKindOffersItsOwnFields() {
-        val movies = SmartCatalog.fields(PlaylistKind.movies)
+        val movies = SmartCatalog.fields(LibraryKind.movies)
         assertTrue(SmartField.director in movies && SmartField.watched in movies)
         assertFalse(SmartField.show in movies || SmartField.artist in movies)
-        val tv = SmartCatalog.fields(PlaylistKind.tv)
+        val tv = SmartCatalog.fields(LibraryKind.tv)
         assertTrue(SmartField.show in tv && SmartField.season in tv && SmartField.episode in tv)
         assertFalse(SmartField.director in tv)
-        val music = SmartCatalog.fields(PlaylistKind.music)
+        val music = SmartCatalog.fields(LibraryKind.music)
         assertTrue(SmartField.album in music && SmartField.lossless in music)
         assertFalse(SmartField.watched in music || SmartField.contentRating in music)
     }
@@ -111,7 +111,7 @@ class SmartRulesTest {
 
     @Test
     fun changingAFieldResetsTheOperatorAndClearsAValueOfTheWrongType() {
-        val draft = SmartDraft(PlaylistKind.movies)
+        val draft = SmartDraft(LibraryKind.movies)
         draft.setOperator(0, 0, SmartOperator.endsWith)
         draft.setValue(0, 0, "Harbor")
         draft.setField(0, 0, SmartField.cast)
@@ -132,12 +132,12 @@ class SmartRulesTest {
 
     @Test
     fun anotherKindReplacesTheFieldsItLacks() {
-        val draft = SmartDraft(PlaylistKind.movies)
+        val draft = SmartDraft(LibraryKind.movies)
         draft.setField(0, 0, SmartField.director)
         draft.setValue(0, 0, "Varda")
         draft.addCondition(0)
         draft.setField(0, 1, SmartField.year)
-        draft.choose(PlaylistKind.music)
+        draft.choose(LibraryKind.music)
         assertEquals(SmartField.title, draft.groups[0].conditions[0].field)
         assertEquals("Varda", draft.groups[0].conditions[0].value)
         assertEquals(SmartField.year, draft.groups[0].conditions[1].field)
@@ -145,7 +145,7 @@ class SmartRulesTest {
 
     @Test
     fun conditionsAndGroupsComeAndGoAndTheLastStays() {
-        val draft = SmartDraft(PlaylistKind.tv)
+        val draft = SmartDraft(LibraryKind.tv)
         draft.addGroup()
         draft.addCondition(1)
         assertEquals(listOf(1, 2), draft.groups.map { it.conditions.size })
@@ -159,7 +159,7 @@ class SmartRulesTest {
 
     @Test
     fun theFootnoteShowsOnlyWithAPersonalField() {
-        val draft = SmartDraft(PlaylistKind.music)
+        val draft = SmartDraft(LibraryKind.music)
         assertFalse(draft.personal)
         draft.setField(0, 0, SmartField.playCount)
         assertTrue(draft.personal)
@@ -220,9 +220,9 @@ class SmartRulesTest {
                     """{"field":"runtime","operator":"le","number":95},""" +
                     """{"field":"hdr","operator":"isTrue"}]}]}""",
         )
-        val draft = playlists.draft("5", PlaylistKind.movies, "Short")!!
+        val draft = playlists.draft("5", LibraryKind.movies, "Short")!!
         assertEquals("Short", draft.name)
-        assertEquals(PlaylistKind.movies, draft.kind)
+        assertEquals(LibraryKind.movies, draft.kind)
         assertEquals(SmartMatch.any, draft.groups[0].match)
         assertEquals("95", draft.groups[0].conditions[0].value)
         assertEquals(SmartOperator.isTrue, draft.groups[0].conditions[1].operator)
@@ -237,7 +237,7 @@ class SmartRulesTest {
                     """{"field":"added","operator":"le","number":30}]}],""" +
                     """"order":{"field":"added","limit":100}}""",
         )
-        val draft = playlists.draft("5", PlaylistKind.music, "New to the library")!!
+        val draft = playlists.draft("5", LibraryKind.music, "New to the library")!!
         assertEquals("Added", SmartCatalog.label(SmartField.added))
         assertEquals("days", SmartCatalog.unit(SmartField.added))
         assertTrue(draft.validate())
@@ -250,19 +250,19 @@ class SmartRulesTest {
 
     @Test
     fun theOrderOffersTheKindsNumberFieldsAndSendsTheUsualOrderByDefault() {
-        val draft = SmartDraft(PlaylistKind.movies, "Any").apply { setValue(0, 0, "x") }
+        val draft = SmartDraft(LibraryKind.movies, "Any").apply { setValue(0, 0, "x") }
         assertEquals(
             listOf(SmartField.year, SmartField.runtime, SmartField.playCount),
             draft.orderFields,
         )
-        assertTrue(SmartField.added in SmartDraft(PlaylistKind.music).orderFields)
+        assertTrue(SmartField.added in SmartDraft(LibraryKind.music).orderFields)
         assertTrue(draft.validate())
         assertEquals(SmartOrder(null, false, null, null), draft.rules().order)
     }
 
     @Test
     fun aChosenFieldSendsItsDirectionAndTheLimit() {
-        val draft = SmartDraft(PlaylistKind.movies, "Any").apply { setValue(0, 0, "x") }
+        val draft = SmartDraft(LibraryKind.movies, "Any").apply { setValue(0, 0, "x") }
         draft.sortBy(SmartField.year)
         draft.descending = true
         draft.limit = " 25 "
@@ -274,7 +274,7 @@ class SmartRulesTest {
 
     @Test
     fun directionsReadByWhetherTheFieldCountsDaysAgo() {
-        val draft = SmartDraft(PlaylistKind.music)
+        val draft = SmartDraft(LibraryKind.music)
         draft.sortBy(SmartField.year)
         assertEquals("lowest first" to "highest first", draft.directions)
         draft.sortBy(SmartField.added)
@@ -283,7 +283,7 @@ class SmartRulesTest {
 
     @Test
     fun theLimitIsBlankOrAWholeNumberFromOneTo1000() {
-        val draft = SmartDraft(PlaylistKind.movies, "Any").apply { setValue(0, 0, "x") }
+        val draft = SmartDraft(LibraryKind.movies, "Any").apply { setValue(0, 0, "x") }
         for (bad in listOf("0", "1001", "2.5", "-3", "abc")) {
             draft.limit = bad
             assertFalse(bad, draft.validate())
@@ -312,16 +312,16 @@ class SmartRulesTest {
                 ),
                 SmartOrder(SmartField.season, true, 10, 90),
             )
-        val draft = SmartDraft(PlaylistKind.tv, "t", read)
+        val draft = SmartDraft(LibraryKind.tv, "t", read)
         assertEquals(SmartOrder(SmartField.season, true, 10, 90), draft.rules().order)
-        draft.choose(PlaylistKind.movies)
+        draft.choose(LibraryKind.movies)
         assertNull(draft.orderField)
         assertEquals(SmartOrder(null, false, 10, 90), draft.rules().order)
     }
 
     @Test
     fun anOrderRefusalLandsOnTheOrder() = runBlocking {
-        val draft = SmartDraft(PlaylistKind.movies)
+        val draft = SmartDraft(LibraryKind.movies)
         draft.submit {
             throw ApiError(400, "invalid", "Bad.", fields = mapOf("order.limit" to "Too many."))
         }
@@ -330,7 +330,7 @@ class SmartRulesTest {
 
     @Test
     fun rulesHoldAtMostTwentyGroupsAndFiftyConditions() {
-        val draft = SmartDraft(PlaylistKind.movies)
+        val draft = SmartDraft(LibraryKind.movies)
         repeat(19) { draft.addGroup() }
         assertFalse(draft.canAddGroup)
         draft.addGroup()
@@ -343,11 +343,11 @@ class SmartRulesTest {
 
     @Test
     fun theNewListDialogsSmartSwitchCarriesTheNameIntoTheRulesOnlineOnly() = runBlocking {
-        assertNull(SmartDraft.next("Rainy", PlaylistKind.tv, smart = false, offline = false))
-        assertNull(SmartDraft.next("Rainy", PlaylistKind.tv, smart = true, offline = true))
-        val draft = SmartDraft.next("Rainy", PlaylistKind.tv, smart = true, offline = false)!!
+        assertNull(SmartDraft.next("Rainy", LibraryKind.tv, smart = false, offline = false))
+        assertNull(SmartDraft.next("Rainy", LibraryKind.tv, smart = true, offline = true))
+        val draft = SmartDraft.next("Rainy", LibraryKind.tv, smart = true, offline = false)!!
         assertEquals("Rainy", draft.name)
-        assertEquals(PlaylistKind.tv, draft.kind)
+        assertEquals(LibraryKind.tv, draft.kind)
         draft.setValue(0, 0, "Rain")
         val made = playlists.create(draft)!!
         val sent = replayed().single()
@@ -468,7 +468,7 @@ class SmartRulesTest {
         assertFalse(playlists.playlists[1].isEditable)
         assertTrue(playlists.playlists[1].editsRules)
         assertFalse(playlists.playlists[0].editsRules)
-        assertEquals(listOf(uid(1)), playlists.editable(PlaylistKind.movies).map { it.id })
+        assertEquals(listOf(uid(1)), playlists.editable(LibraryKind.movies).map { it.id })
         val shared = playlist(Json.playlist("3", access = "write", smart = true))
         assertFalse(shared.isEditable || shared.editsRules)
     }
@@ -498,7 +498,7 @@ class SmartRulesTest {
     @Test
     fun rulesHoldingWhatThisBuildLacksAreKeptAsLoadedAndNeverSaved() = runBlocking {
         server.on("GET /profiles/${uid(1)}/playlists/${uid(5)}/rules", body = NEWER_RULES)
-        val draft = playlists.draft(uid(5), PlaylistKind.movies, "Rain")!!
+        val draft = playlists.draft(uid(5), LibraryKind.movies, "Rain")!!
         val unknown = SmartField.unknown_default_open_api
         assertEquals(SmartMatch.unknown_default_open_api, draft.match)
         assertEquals(unknown, draft.groups[0].conditions[1].field)
@@ -506,7 +506,7 @@ class SmartRulesTest {
         assertEquals(unknown, draft.orderField)
         assertEquals(SmartDraft.UNSUPPORTED, draft.unsupported)
 
-        draft.choose(PlaylistKind.tv)
+        draft.choose(LibraryKind.tv)
         assertEquals(
             "a kind change does not replace it",
             unknown,
@@ -532,9 +532,9 @@ class SmartRulesTest {
         assertEquals(emptyList<SmartOperator>(), SmartCatalog.operators(unknown))
         assertEquals(
             emptyList<SmartField>(),
-            SmartCatalog.fields(PlaylistKind.unknown_default_open_api),
+            SmartCatalog.fields(LibraryKind.unknown_default_open_api),
         )
-        for (kind in listOf(PlaylistKind.tv, PlaylistKind.movies)) assertFalse(
+        for (kind in listOf(LibraryKind.tv, LibraryKind.movies)) assertFalse(
             SmartCatalog.suggestions(SmartField.contentRating, kind)
                 .contains("unknown_default_open_api"),
         )

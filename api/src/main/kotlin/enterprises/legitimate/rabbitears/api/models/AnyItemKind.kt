@@ -34,18 +34,36 @@ import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * What the title is, for opening its details.
+ * Any item's kind.
  *
- * Values: movie,episode,video,unknown_default_open_api
+ * Values: movie,show,season,episode,artist,album,song,channel,video,unknown_default_open_api
  */
-@Serializable(with = WatchTogetherKindSerializer::class)
-enum class WatchTogetherKind(val value: kotlin.String) {
+@Serializable(with = AnyItemKindSerializer::class)
+enum class AnyItemKind(val value: kotlin.String) {
 
     @SerialName(value = "movie")
     movie("movie"),
 
+    @SerialName(value = "show")
+    show("show"),
+
+    @SerialName(value = "season")
+    season("season"),
+
     @SerialName(value = "episode")
     episode("episode"),
+
+    @SerialName(value = "artist")
+    artist("artist"),
+
+    @SerialName(value = "album")
+    album("album"),
+
+    @SerialName(value = "song")
+    song("song"),
+
+    @SerialName(value = "channel")
+    channel("channel"),
 
     @SerialName(value = "video")
     video("video"),
@@ -66,12 +84,12 @@ enum class WatchTogetherKind(val value: kotlin.String) {
         /**
          * Converts the provided [data] to a [String] on success, null otherwise.
          */
-        fun encode(data: kotlin.Any?): kotlin.String? = if (data is WatchTogetherKind) "$data" else null
+        fun encode(data: kotlin.Any?): kotlin.String? = if (data is AnyItemKind) "$data" else null
 
         /**
-         * Returns a valid [WatchTogetherKind] for [data], null otherwise.
+         * Returns a valid [AnyItemKind] for [data], null otherwise.
          */
-        fun decode(data: kotlin.Any?): WatchTogetherKind? = data?.let {
+        fun decode(data: kotlin.Any?): AnyItemKind? = data?.let {
           val normalizedData = "$it".lowercase()
           entries.firstOrNull { value ->
             it == value || normalizedData == "$value".lowercase()
@@ -80,16 +98,16 @@ enum class WatchTogetherKind(val value: kotlin.String) {
     }
 }
 
-internal object WatchTogetherKindSerializer : KSerializer<WatchTogetherKind> {
+internal object AnyItemKindSerializer : KSerializer<AnyItemKind> {
     override val descriptor = kotlin.String.serializer().descriptor
 
-    override fun deserialize(decoder: Decoder): WatchTogetherKind {
+    override fun deserialize(decoder: Decoder): AnyItemKind {
         val value = decoder.decodeSerializableValue(kotlin.String.serializer())
-        return WatchTogetherKind.entries.firstOrNull { it.value == value }
-            ?: WatchTogetherKind.unknown_default_open_api
+        return AnyItemKind.entries.firstOrNull { it.value == value }
+            ?: AnyItemKind.unknown_default_open_api
     }
 
-    override fun serialize(encoder: Encoder, value: WatchTogetherKind) {
+    override fun serialize(encoder: Encoder, value: AnyItemKind) {
         encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }

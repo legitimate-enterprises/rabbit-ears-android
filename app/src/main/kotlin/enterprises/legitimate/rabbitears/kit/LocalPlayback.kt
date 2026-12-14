@@ -4,6 +4,7 @@ import enterprises.legitimate.rabbitears.api.models.Negotiated
 import enterprises.legitimate.rabbitears.api.models.PlanEntry
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.Sidecar
+import enterprises.legitimate.rabbitears.api.models.StreamAction
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import java.io.File
 import java.net.URI
@@ -34,8 +35,8 @@ object LocalPlayback {
                 PlanEntry(
                     0,
                     Verdict.direct_play,
-                    PlanEntry.VideoAction.copy,
-                    PlanEntry.AudioAction.copy,
+                    StreamAction.copy,
+                    StreamAction.copy,
                     PlanEntry.SubtitleAction.sidecar,
                     bad = false,
                 ),

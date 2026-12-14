@@ -2762,7 +2762,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * The filtered entries as plain text, one line each, oldest first.
      * 
      * @param level Minimum severity; entries at or above it match, and troubleshooting reports always do. &#x60;troubleshooting&#x60; matches only those reports. (optional)
-     * @param source  (optional)
+     * @param source Only entries from this source, as LogEntry.source. (optional)
      * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)
@@ -2799,7 +2799,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * The filtered entries as plain text, one line each, oldest first.
      * 
      * @param level Minimum severity; entries at or above it match, and troubleshooting reports always do. &#x60;troubleshooting&#x60; matches only those reports. (optional)
-     * @param source  (optional)
+     * @param source Only entries from this source, as LogEntry.source. (optional)
      * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)
@@ -2822,7 +2822,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * To obtain the request config of the operation downloadLogs
      *
      * @param level Minimum severity; entries at or above it match, and troubleshooting reports always do. &#x60;troubleshooting&#x60; matches only those reports. (optional)
-     * @param source  (optional)
+     * @param source Only entries from this source, as LogEntry.source. (optional)
      * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)
@@ -5147,7 +5147,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * Server log entries, newest first.
      * 
      * @param level Minimum severity; entries at or above it match, and troubleshooting reports always do. &#x60;troubleshooting&#x60; matches only those reports. (optional)
-     * @param source  (optional)
+     * @param source Only entries from this source, as LogEntry.source. (optional)
      * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)
@@ -5186,7 +5186,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * Server log entries, newest first.
      * 
      * @param level Minimum severity; entries at or above it match, and troubleshooting reports always do. &#x60;troubleshooting&#x60; matches only those reports. (optional)
-     * @param source  (optional)
+     * @param source Only entries from this source, as LogEntry.source. (optional)
      * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)
@@ -5211,7 +5211,7 @@ open class AdminApi(basePath: kotlin.String = defaultBasePath, client: Call.Fact
      * To obtain the request config of the operation listLogs
      *
      * @param level Minimum severity; entries at or above it match, and troubleshooting reports always do. &#x60;troubleshooting&#x60; matches only those reports. (optional)
-     * @param source  (optional)
+     * @param source Only entries from this source, as LogEntry.source. (optional)
      * @param platform Only client entries from this platform. (optional)
      * @param since  (optional)
      * @param until  (optional)

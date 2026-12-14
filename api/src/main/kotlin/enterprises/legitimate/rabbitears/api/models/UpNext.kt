@@ -24,6 +24,7 @@
 package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.Item
+import enterprises.legitimate.rabbitears.api.models.VideoTitleKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 
 import kotlinx.serialization.Serializable
@@ -54,8 +55,8 @@ data class UpNext (
     @SerialName(value = "itemId")
     val itemId: kotlin.String,
 
-    @SerialName(value = "kind")
-    val kind: UpNext.Kind,
+    @Contextual @SerialName(value = "kind")
+    val kind: VideoTitleKind,
 
     /* What the card names: a movie's or video's title, an episode's as `Show · S1 E2 · Title`, and from a playlist ` · Edition` while the title has more than one edition. */
     @SerialName(value = "title")
@@ -81,30 +82,6 @@ data class UpNext (
 
 ) {
 
-    /**
-     * Values: movie,episode,video,unknown_default_open_api
-     */
-    @Serializable(with = KindSerializer::class)
-    enum class Kind(val value: kotlin.String) {
-        @SerialName(value = "movie") movie("movie"),
-        @SerialName(value = "episode") episode("episode"),
-        @SerialName(value = "video") video("video"),
-        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
-    }
-
-    internal object KindSerializer : KSerializer<Kind> {
-        override val descriptor = kotlin.String.serializer().descriptor
-
-        override fun deserialize(decoder: Decoder): Kind {
-            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
-            return Kind.entries.firstOrNull { it.value == value }
-                ?: Kind.unknown_default_open_api
-        }
-
-        override fun serialize(encoder: Encoder, value: Kind) {
-            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
-        }
-    }
 
 }
 

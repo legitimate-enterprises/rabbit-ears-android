@@ -33,7 +33,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.SmartField
 import enterprises.legitimate.rabbitears.api.models.SmartMatch
 import enterprises.legitimate.rabbitears.kit.SmartCatalog
@@ -155,8 +155,8 @@ fun SmartRulesDialog(
                 val kind = draft.kind
                 if (!kindLocked)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlaylistKind.entries
-                            .filter { it != PlaylistKind.unknown_default_open_api }
+                        LibraryKind.entries
+                            .filter { it != LibraryKind.unknown_default_open_api }
                             .forEach {
                                 Chip(kindLabel(it), it == kind) { if (enabled) draft.choose(it) }
                             }

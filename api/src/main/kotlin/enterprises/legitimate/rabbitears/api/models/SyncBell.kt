@@ -35,14 +35,14 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * @param changed True when getSyncChanges since `after` has something to answer.
+ * @param changed True when getSyncChanges after `afterVersion` has something to answer.
  * @param ranges
  */
 @Serializable
 
 data class SyncBell (
 
-    /* True when getSyncChanges since `after` has something to answer. */
+    /* True when getSyncChanges after `afterVersion` has something to answer. */
     @SerialName(value = "changed")
     val changed: kotlin.Boolean,
 

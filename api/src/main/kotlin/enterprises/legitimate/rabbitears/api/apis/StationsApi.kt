@@ -29,7 +29,6 @@ import okhttp3.HttpUrl
 
 import enterprises.legitimate.rabbitears.api.models.CustomImageInput
 import enterprises.legitimate.rabbitears.api.models.Error
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import enterprises.legitimate.rabbitears.api.models.StationPage
@@ -444,6 +443,7 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * Every program that overlaps the day, in the server&#39;s local time, so the first may have started the day before. The schedule is written through the end of the next day; later days are empty, and so are days more than one before today. A program the active profile may not see is left out. 
      * @param stationId 
      * @param date The day, in the server&#39;s local time; absent is today. (optional)
+     * @param since Only programs that end after this instant, so the one on then comes first; absent is the whole day. (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
      * @return StationProgramPage
@@ -455,8 +455,8 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listStationSchedule(stationId: kotlin.String, date: java.time.LocalDate? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : StationProgramPage {
-        val localVarResponse = listStationScheduleWithHttpInfo(stationId = stationId, date = date, limit = limit, offset = offset)
+    fun listStationSchedule(stationId: kotlin.String, date: java.time.LocalDate? = null, since: java.time.OffsetDateTime? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : StationProgramPage {
+        val localVarResponse = listStationScheduleWithHttpInfo(stationId = stationId, date = date, since = since, limit = limit, offset = offset)
 
         return when (localVarResponse.responseType) {
             ResponseType.Success -> (localVarResponse as Success<*>).data as StationProgramPage
@@ -479,6 +479,7 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * Every program that overlaps the day, in the server&#39;s local time, so the first may have started the day before. The schedule is written through the end of the next day; later days are empty, and so are days more than one before today. A program the active profile may not see is left out. 
      * @param stationId 
      * @param date The day, in the server&#39;s local time; absent is today. (optional)
+     * @param since Only programs that end after this instant, so the one on then comes first; absent is the whole day. (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
      * @return ApiResponse<StationProgramPage?>
@@ -487,8 +488,8 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listStationScheduleWithHttpInfo(stationId: kotlin.String, date: java.time.LocalDate?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<StationProgramPage?> {
-        val localVariableConfig = listStationScheduleRequestConfig(stationId = stationId, date = date, limit = limit, offset = offset)
+    fun listStationScheduleWithHttpInfo(stationId: kotlin.String, date: java.time.LocalDate?, since: java.time.OffsetDateTime?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<StationProgramPage?> {
+        val localVariableConfig = listStationScheduleRequestConfig(stationId = stationId, date = date, since = since, limit = limit, offset = offset)
 
         return request<Unit, StationProgramPage>(
             localVariableConfig
@@ -500,16 +501,20 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      *
      * @param stationId 
      * @param date The day, in the server&#39;s local time; absent is today. (optional)
+     * @param since Only programs that end after this instant, so the one on then comes first; absent is the whole day. (optional)
      * @param limit  (optional, default to 50)
      * @param offset  (optional, default to 0)
      * @return RequestConfig
      */
-    fun listStationScheduleRequestConfig(stationId: kotlin.String, date: java.time.LocalDate?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
+    fun listStationScheduleRequestConfig(stationId: kotlin.String, date: java.time.LocalDate?, since: java.time.OffsetDateTime?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {
                 if (date != null) {
                     put("date", listOf(parseDateToQueryString<java.time.LocalDate>(date)))
+                }
+                if (since != null) {
+                    put("since", listOf(parseDateToQueryString<java.time.OffsetDateTime>(since)))
                 }
                 if (limit != null) {
                     put("limit", listOf(limit.toString()))
@@ -547,7 +552,7 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listStations(kind: PlaylistKind? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : StationPage {
+    fun listStations(kind: enterprises.legitimate.rabbitears.api.models.LibraryKind? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : StationPage {
         val localVarResponse = listStationsWithHttpInfo(kind = kind, limit = limit, offset = offset)
 
         return when (localVarResponse.responseType) {
@@ -578,7 +583,7 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listStationsWithHttpInfo(kind: PlaylistKind?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<StationPage?> {
+    fun listStationsWithHttpInfo(kind: enterprises.legitimate.rabbitears.api.models.LibraryKind?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<StationPage?> {
         val localVariableConfig = listStationsRequestConfig(kind = kind, limit = limit, offset = offset)
 
         return request<Unit, StationPage>(
@@ -594,7 +599,7 @@ open class StationsApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      * @param offset  (optional, default to 0)
      * @return RequestConfig
      */
-    fun listStationsRequestConfig(kind: PlaylistKind?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
+    fun listStationsRequestConfig(kind: enterprises.legitimate.rabbitears.api.models.LibraryKind?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {

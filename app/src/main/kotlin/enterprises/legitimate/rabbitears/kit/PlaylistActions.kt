@@ -1,12 +1,12 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntriesInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistHouseholdShareInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistInput
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistShareAccess
 import enterprises.legitimate.rabbitears.api.models.PlaylistShareChange
 import enterprises.legitimate.rabbitears.api.models.PlaylistShareInput
@@ -22,7 +22,7 @@ suspend fun ActionQueue.createPlaylist(
     profileId: String,
     id: String,
     name: String,
-    kind: PlaylistKind,
+    kind: LibraryKind,
 ) =
     act(
         "createPlaylist",
@@ -97,7 +97,7 @@ suspend fun ActionQueue.renamePlaylist(
     profileId: String,
     id: String,
     name: String,
-    kind: PlaylistKind,
+    kind: LibraryKind,
 ) =
     act(
         "replacePlaylist",

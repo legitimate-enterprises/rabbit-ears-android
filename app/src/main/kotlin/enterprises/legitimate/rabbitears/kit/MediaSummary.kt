@@ -83,7 +83,7 @@ class MediaSummary(
                 title.contains(language, ignoreCase = true) -> title
                 else -> "$language $title"
             }
-        return if (track.isForced) "$label (forced)" else label
+        return if (track.forced) "$label (forced)" else label
     }
 
     private fun isEnglish(code: String?) =
@@ -105,7 +105,7 @@ class MediaSummary(
             return if (Format.hasLanguage(track.language)) "$language · $sound" else sound
         }
         val label = track.title?.let { "$language $it" } ?: language
-        return if (track.isForced) "$label (forced)" else label
+        return if (track.forced) "$label (forced)" else label
     }
 
     companion object {
@@ -143,6 +143,7 @@ class MediaSummary(
                 kind = kind,
                 codec = row["codec"] as String? ?: "",
                 isDefault = row["is_default"] == 1L,
+                forced = row["is_forced"] == 1L,
                 isForced = row["is_forced"] == 1L,
                 profile = row["profile"] as String?,
                 level = int("level"),

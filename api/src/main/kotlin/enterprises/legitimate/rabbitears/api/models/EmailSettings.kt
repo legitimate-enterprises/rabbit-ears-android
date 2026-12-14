@@ -40,7 +40,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param enabled Starts off.
  * @param port Starts at 465.
  * @param encryption
- * @param passwordSet A password is saved; the password itself is never served.
+ * @param hasPassword A password is saved; the password itself is never served.
+ * @param passwordSet hasPassword.
  * @param host Absent until saved.
  * @param username Absent when none is saved; mail is then sent without signing in.
  * @param from Absent until saved.
@@ -61,7 +62,12 @@ data class EmailSettings (
     val encryption: EmailEncryption,
 
     /* A password is saved; the password itself is never served. */
+    @SerialName(value = "hasPassword")
+    val hasPassword: kotlin.Boolean,
+
+    /* hasPassword. */
     @SerialName(value = "passwordSet")
+    @Deprecated(message = "This property is deprecated.")
     val passwordSet: kotlin.Boolean,
 
     /* Absent until saved. */

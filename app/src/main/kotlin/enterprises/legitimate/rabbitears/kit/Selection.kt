@@ -3,7 +3,7 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 
 /** Selection mode over a library grid or list: the ids picked, in the order they were picked. */
 class Selection {
@@ -48,15 +48,15 @@ class Selection {
 }
 
 /** What a library selection holds, which decides the actions it offers. */
-enum class SelectKind(val playlistKind: PlaylistKind?) {
-    Movie(PlaylistKind.movies),
-    Show(PlaylistKind.tv),
+enum class SelectKind(val playlistKind: LibraryKind?) {
+    Movie(LibraryKind.movies),
+    Show(LibraryKind.tv),
     // Nothing from YouTube goes in a playlist.
     Channel(null),
     Video(null),
-    Album(PlaylistKind.music),
-    Artist(PlaylistKind.music),
-    Song(PlaylistKind.music);
+    Album(LibraryKind.music),
+    Artist(LibraryKind.music),
+    Song(LibraryKind.music);
 
     val watches
         get() = this in setOf(Movie, Show, Channel, Video)

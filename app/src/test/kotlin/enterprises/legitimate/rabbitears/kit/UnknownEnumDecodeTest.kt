@@ -3,14 +3,14 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.AccountDeletion
 import enterprises.legitimate.rabbitears.api.models.Audience
+import enterprises.legitimate.rabbitears.api.models.ConversionStatus
 import enterprises.legitimate.rabbitears.api.models.Device
-import enterprises.legitimate.rabbitears.api.models.Download
 import enterprises.legitimate.rabbitears.api.models.EventKind
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.HomeRowKind
 import enterprises.legitimate.rabbitears.api.models.ItemKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.Platform
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.SmartField
 import enterprises.legitimate.rabbitears.api.models.StationOrder
@@ -38,7 +38,7 @@ class UnknownEnumDecodeTest {
     @Test
     fun theMostUsedStringEnumsDecodeAValueTheyLackToTheirUnknownCase() {
         unknown(ItemKind.serializer(), ItemKind.unknown_default_open_api)
-        unknown(PlaylistKind.serializer(), PlaylistKind.unknown_default_open_api)
+        unknown(LibraryKind.serializer(), LibraryKind.unknown_default_open_api)
         unknown(Audience.serializer(), Audience.unknown_default_open_api)
         unknown(FavoriteKind.serializer(), FavoriteKind.unknown_default_open_api)
         unknown(StationVisibility.serializer(), StationVisibility.unknown_default_open_api)
@@ -46,7 +46,7 @@ class UnknownEnumDecodeTest {
         unknown(StationOrder.serializer(), StationOrder.unknown_default_open_api)
         unknown(StationStatus.serializer(), StationStatus.unknown_default_open_api)
         unknown(Verdict.serializer(), Verdict.unknown_default_open_api)
-        unknown(Download.Status.serializer(), Download.Status.unknown_default_open_api)
+        unknown(ConversionStatus.serializer(), ConversionStatus.unknown_default_open_api)
         unknown(SyncChanges.Mode.serializer(), SyncChanges.Mode.unknown_default_open_api)
         unknown(EventKind.serializer(), EventKind.unknown_default_open_api)
         unknown(HomeRowKind.serializer(), HomeRowKind.unknown_default_open_api)
@@ -70,8 +70,8 @@ class UnknownEnumDecodeTest {
     fun aKnownValueStillDecodesToItself() {
         assertEquals(ItemKind.show, json.decodeFromString(ItemKind.serializer(), "\"show\""))
         assertEquals(
-            Download.Status.ready,
-            json.decodeFromString(Download.Status.serializer(), "\"ready\""),
+            ConversionStatus.ready,
+            json.decodeFromString(ConversionStatus.serializer(), "\"ready\""),
         )
     }
 

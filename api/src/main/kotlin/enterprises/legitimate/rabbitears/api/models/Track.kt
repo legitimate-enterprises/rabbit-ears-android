@@ -41,7 +41,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param kind
  * @param codec
  * @param isDefault
- * @param isForced
+ * @param forced
+ * @param isForced forced.
  * @param profile
  * @param level
  * @param language ISO 639-2 code as probed.
@@ -79,7 +80,12 @@ data class Track (
     @SerialName(value = "isDefault")
     val isDefault: kotlin.Boolean,
 
+    @SerialName(value = "forced")
+    val forced: kotlin.Boolean,
+
+    /* forced. */
     @SerialName(value = "isForced")
+    @Deprecated(message = "This property is deprecated.")
     val isForced: kotlin.Boolean,
 
     @SerialName(value = "profile")

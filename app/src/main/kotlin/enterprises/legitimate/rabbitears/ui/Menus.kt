@@ -5,8 +5,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ItemKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.MusicSong
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannel
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.Catalog
@@ -18,8 +18,7 @@ import enterprises.legitimate.rabbitears.kit.WatchTogetherModel
 import kotlinx.coroutines.launch
 
 /** The kind of playlist or station a movie, show, season or episode is filed in. */
-fun filingKind(kind: ItemKind) =
-    if (kind == ItemKind.movie) PlaylistKind.movies else PlaylistKind.tv
+fun filingKind(kind: ItemKind) = if (kind == ItemKind.movie) LibraryKind.movies else LibraryKind.tv
 
 /**
  * The More menu of a movie, show, season or episode. [inProgress] says whether the item is being
@@ -103,7 +102,7 @@ fun videoMenu(
         Subject.Video,
         video.id,
         video.title,
-        PlaylistKind.youtube,
+        LibraryKind.youtube,
         DownloadTarget(itemId = video.id),
         MenuContext(
             adult = !nav.app.isKid,
@@ -140,7 +139,7 @@ fun channelMenu(channel: YouTubeChannel, changed: () -> Unit): MenuSpec {
         Subject.Channel,
         channel.id,
         channel.title,
-        PlaylistKind.youtube,
+        LibraryKind.youtube,
         DownloadTarget(itemId = channel.id),
         MenuContext(
             adult = !nav.app.isKid,
@@ -172,7 +171,7 @@ fun musicMenu(
         subject,
         id,
         name,
-        PlaylistKind.music,
+        LibraryKind.music,
         DownloadTarget(itemId = id),
         MenuContext(
             adult = !nav.app.isKid,

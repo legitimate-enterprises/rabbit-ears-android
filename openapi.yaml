@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Rabbit Ears API
-  version: 0.52.0
+  version: 0.53.0
   description: |
     REST API of the Rabbit Ears media server. This document's version is the
     server's. A breaking change takes a new path; additive changes bump the
@@ -48,6 +48,13 @@ info:
 
     An image is fetched at the posterUrl, backdropUrl or headshotUrl the
     data carries; see getArtwork.
+
+    Media bytes are served outside this document, at the server-relative
+    URLs the data carries: a PlaybackStream's streamUrl and the playlists,
+    segments, subtitles and seek previews under it, and a Download's url and
+    its subtitles. Each carries its own authorization. An error from a
+    stream URL is plain text; one from a download URL carries the Error
+    schema.
   license:
     name: MIT
     identifier: MIT
@@ -203,9 +210,44 @@ paths:
       x-no-api-key: true
       tags: [auth]
       summary: Revokes the calling device's token.
+      description: >-
+        Its media cookies stop working with it, and the answer clears them
+        in this browser.
       x-while-locked: true
       responses:
-        "204": { description: Signed out. }
+        "204":
+          description: Signed out.
+          headers:
+            Set-Cookie:
+              description: One per path createMediaCookie sets, each expired.
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/media-cookie:
+    post:
+      operationId: createMediaCookie
+      x-no-api-key: true
+      tags: [auth]
+      security: [{ device: [] }]
+      summary: Sets the calling device's media cookie, which a browser's images are fetched with.
+      description: >-
+        One HttpOnly cookie for each path under which an operation takes
+        the mediaCookie scheme, each SameSite=Strict, Secure when the page
+        was served over https (by the address it reached the server at, its
+        Origin, or an X-Forwarded-Proto of https), and named
+        rabbit-ears-media followed by `-` and the port of the address the
+        page reached the server at, when it names one. Each counts only
+        under that name and on its own path. Each lasts an hour, so a page
+        sets them again well within that; they answer only as the device
+        does at the time of use, and stop working once it is signed out.
+      x-while-locked: true
+      responses:
+        "204":
+          description: Set.
+          headers:
+            Set-Cookie:
+              description: One per path, as described.
+              schema: { type: string }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /auth/sso-providers:
@@ -1268,7 +1310,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/avatar:
     parameters:
@@ -1276,7 +1317,7 @@ paths:
     get:
       operationId: getProfileAvatar
       tags: [profiles]
-      security: [{ device: [] }, { deviceCookie: [] }]
+      security: [{ device: [] }, { mediaCookie: [] }, { deviceCookie: [] }]
       summary: An adult's Gravatar picture, which Account.avatarUrl points at.
       description: >-
         The server keeps a copy and refreshes it daily. Not found for a
@@ -1298,7 +1339,6 @@ paths:
               schema: { type: string, format: binary }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /ratings/suggestion:
     get:
@@ -1928,7 +1968,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /libraries:
     get:
@@ -2145,7 +2184,6 @@ paths:
               schema: { $ref: "#/components/schemas/SearchResult" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /items:
     get:
@@ -2333,7 +2371,7 @@ paths:
     get:
       operationId: getArtwork
       tags: [items]
-      security: [{ device: [] }, { deviceCookie: [] }]
+      security: [{ device: [] }, { mediaCookie: [] }, { deviceCookie: [] }]
       summary: The image a posterUrl, backdropUrl or headshotUrl names.
       description: >-
         An address names one image and never another, so the answer is
@@ -2469,7 +2507,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: clearAudience
       tags: [items]
@@ -2481,7 +2518,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /items/{itemId}/kids-content:
     parameters:
@@ -2513,7 +2549,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: clearKidsContent
       tags: [items]
@@ -2527,7 +2562,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /items/{itemId}/allowed-for:
     parameters:
@@ -2548,7 +2582,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /track-languages:
     get:
@@ -2573,6 +2606,10 @@ paths:
           in: query
           description: Only genres of items in this library.
           schema: { $ref: "#/components/schemas/Id" }
+        - name: kind
+          in: query
+          description: Only genres of items of this kind, such as album for the genres songs are filed under.
+          schema: { $ref: "#/components/schemas/AnyItemKind" }
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
       responses:
@@ -3767,7 +3804,7 @@ paths:
     get:
       operationId: getAccountAvatar
       tags: [admin]
-      security: [{ device: [admin] }, { deviceCookie: [admin] }]
+      security: [{ device: [admin] }, { mediaCookie: [admin] }, { deviceCookie: [admin] }]
       summary: Any adult's Gravatar picture, which listAccounts' avatarUrl points at.
       description: >-
         As getProfileAvatar serves it, for an admin: not found for a kid,
@@ -4839,7 +4876,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicArtistPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /music/artists/{artistId}:
     parameters:
@@ -4860,7 +4896,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicArtist" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /music/albums:
     get:
@@ -4902,7 +4937,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicAlbumPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /music/albums/{albumId}:
     parameters:
@@ -4920,7 +4954,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicAlbum" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /music/songs:
     get:
@@ -4963,7 +4996,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicSongPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /music/songs/{songId}:
     parameters:
@@ -4980,7 +5012,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicSong" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/music/recently-played:
     parameters:
@@ -5013,7 +5044,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/channels:
     get:
@@ -5049,7 +5079,6 @@ paths:
               schema: { $ref: "#/components/schemas/YouTubeChannelPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/channels/{channelId}:
     parameters:
@@ -5066,7 +5095,6 @@ paths:
               schema: { $ref: "#/components/schemas/YouTubeChannel" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/channels/{channelId}/for-kids:
     parameters:
@@ -5097,7 +5125,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/videos:
     get:
@@ -5143,7 +5170,6 @@ paths:
               schema: { $ref: "#/components/schemas/YouTubeVideoPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/videos/{videoId}:
     parameters:
@@ -5161,7 +5187,6 @@ paths:
               schema: { $ref: "#/components/schemas/YouTubeVideo" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/videos/{videoId}/related:
     parameters:
@@ -5179,7 +5204,6 @@ paths:
               schema: { $ref: "#/components/schemas/YouTubeVideoRelated" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/youtube/channels/{channelId}/watch-state:
     parameters:
@@ -5205,7 +5229,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists:
     parameters:
@@ -5248,7 +5271,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: createPlaylist
       tags: [playlists]
@@ -5270,7 +5292,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}:
     parameters:
@@ -5289,7 +5310,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     put:
       operationId: replacePlaylist
       tags: [playlists]
@@ -5311,7 +5331,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: deletePlaylist
       tags: [playlists]
@@ -5323,7 +5342,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/entries:
     parameters:
@@ -5346,7 +5364,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: addPlaylistEntry
       tags: [playlists]
@@ -5385,7 +5402,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/play-order:
     parameters:
@@ -5425,7 +5441,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/entries/{entryId}:
     parameters:
@@ -5444,7 +5459,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     put:
       operationId: replacePlaylistEntry
       tags: [playlists]
@@ -5467,7 +5481,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: removePlaylistEntry
       tags: [playlists]
@@ -5479,7 +5492,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/rules:
     parameters:
@@ -5498,7 +5510,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     put:
       operationId: replacePlaylistRules
       tags: [playlists]
@@ -5537,7 +5548,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/shares:
     parameters:
@@ -5560,7 +5570,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: createPlaylistShare
       tags: [playlists]
@@ -5592,7 +5601,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/shares/{shareProfileId}:
     parameters:
@@ -5612,7 +5620,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     put:
       operationId: replacePlaylistShare
       tags: [playlists]
@@ -5633,7 +5640,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: deletePlaylistShare
       tags: [playlists]
@@ -5644,7 +5650,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/household-shares:
     parameters:
@@ -5667,7 +5672,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: createPlaylistHouseholdShare
       tags: [playlists]
@@ -5697,7 +5701,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/household-shares/{householdId}:
     parameters:
@@ -5717,7 +5720,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     put:
       operationId: replacePlaylistHouseholdShare
       tags: [playlists]
@@ -5738,7 +5740,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: deletePlaylistHouseholdShare
       tags: [playlists]
@@ -5749,7 +5750,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/image:
     parameters:
@@ -5758,7 +5758,7 @@ paths:
     get:
       operationId: getPlaylistImage
       tags: [playlists]
-      security: [{ device: [] }, { deviceCookie: [] }]
+      security: [{ device: [] }, { mediaCookie: [] }, { deviceCookie: [] }]
       summary: The playlist's custom image, which Playlist.imageUrl points at.
       description: >-
         Anyone the playlist is shown to. Not found while it has none, and,
@@ -5821,7 +5821,7 @@ paths:
     get:
       operationId: getStationImage
       tags: [stations]
-      security: [{ device: [] }, { deviceCookie: [] }]
+      security: [{ device: [] }, { mediaCookie: [] }, { deviceCookie: [] }]
       summary: The station's custom image, which Station.imageUrl points at.
       description: >-
         Anyone who sees the station. Not found while it has none, and, for
@@ -5894,7 +5894,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/share-households:
     parameters:
@@ -5916,7 +5915,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /collections:
     get:
@@ -5940,7 +5938,6 @@ paths:
               schema: { $ref: "#/components/schemas/CollectionPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
   /collections/{collectionId}:
     parameters:
       - $ref: "#/components/parameters/CollectionId"
@@ -5956,7 +5953,6 @@ paths:
               schema: { $ref: "#/components/schemas/Collection" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
   /collections/{collectionId}/movies:
     parameters:
       - $ref: "#/components/parameters/CollectionId"
@@ -5979,7 +5975,6 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /watch-together:
     post:
@@ -6011,7 +6006,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     get:
       operationId: listWatchTogethers
       tags: [together]
@@ -6045,7 +6039,6 @@ paths:
               schema: { $ref: "#/components/schemas/WatchTogetherPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /watch-together/{watchTogetherId}:
     parameters:
@@ -6053,10 +6046,10 @@ paths:
     get:
       operationId: getWatchTogether
       tags: [together]
-      summary: The shared state. Members ask again, with `after`, as soon as each answer arrives, while waiting, on details and in the player.
+      summary: The shared state. Members ask again, with `afterVersion`, as soon as each answer arrives, while waiting, on details and in the player.
       description: |
         Plain HTTP long polling, so every client can follow along, Roku
-        included. With `after`, the answer waits until `version` passes it
+        included. With `afterVersion`, the answer waits until `version` passes it
         or the Watch together ends, at most 25 seconds, then answers the
         state as it stands; without, it answers at once. Each poll by a
         member marks that member present; a member unseen for 30 seconds is
@@ -6073,7 +6066,7 @@ paths:
         action, and one that sends neither, as a client written before them
         does, needs the full second. A client
         estimates its offset from the server's clock from the
-        `serverTimeMs` of a few answers without `after`, taking the one
+        `serverTimeMs` of a few answers without `afterVersion`, taking the one
         with the shortest round trip as answered at its midpoint. A change
         whose instant is still ahead is applied at that instant on the
         client's estimate of the server's clock, the sender's own player
@@ -6120,9 +6113,15 @@ paths:
         `version`, so a held poll hears it at once; `not_responding`, which
         only time brings, shows in the next answer.
       parameters:
-        - name: after
+        - name: afterVersion
           in: query
           description: The `version` the client holds; the answer waits for a later one.
+          schema: { type: integer, minimum: 0 }
+        - name: after
+          in: query
+          deprecated: true
+          x-deprecated-reason: Use afterVersion.
+          description: afterVersion; a bad_request with it.
           schema: { type: integer, minimum: 0 }
         - $ref: "#/components/parameters/WatchTogetherRttMs"
         - $ref: "#/components/parameters/WatchTogetherFloorMs"
@@ -6136,7 +6135,6 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: leaveWatchTogether
       tags: [together]
@@ -6157,7 +6155,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /watch-together/{watchTogetherId}/join:
     parameters:
@@ -6190,7 +6187,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /watch-together/{watchTogetherId}/state:
     parameters:
@@ -6228,7 +6224,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
 
   /watch-together/{watchTogetherId}/readiness:
@@ -6268,7 +6263,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
   /stations:
     get:
       operationId: listStations
@@ -6408,6 +6402,10 @@ paths:
           in: query
           description: The day, in the server's local time; absent is today.
           schema: { type: string, format: date }
+        - name: since
+          in: query
+          description: Only programs that end after this instant, so the one on then comes first; absent is the whole day.
+          schema: { type: string, format: date-time }
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
       responses:
@@ -7043,10 +7041,11 @@ paths:
         waitSyncVersion.
 
         Every change the server makes moves a version, one global counter.
-        A pass asks with `since`, the version the replica holds, and without
-        `cursor`. An answer with mode `diff` and a `cursor` has more to read:
-        the client asks again with the same `since` and `schema` and that
-        cursor, until an answer comes without one. Each row appears at most
+        A pass asks with `afterVersion`, the version the replica holds, and
+        without `after`. An answer with mode `diff` and a `cursor` has more
+        to read: the client asks again with the same `afterVersion` and
+        `schema` and that cursor as `after`, until an answer comes without
+        one. Each row appears at most
         once per pass, in its state at the time it was read; it replaces the
         replica's row of the same key in that table. Each tombstone deletes
         the replica's row of that key, if it holds one. The replica has no
@@ -7055,18 +7054,20 @@ paths:
 
         `version` is the watermark: a client that applied every page of a
         pass holds everything up to `version`, and asks from it next time.
-        A page with a `cursor` reports `since` as its `version`, so a client
-        that stops mid-pass keeps its `since` and loses nothing by starting
-        the pass again.
+        A page with a `cursor` reports `afterVersion` as its `version`, so a
+        client that stops mid-pass keeps its `afterVersion` and loses nothing
+        by starting the pass again.
 
         Mode `snapshot` carries no rows: the client replaces its replica with
         getSyncSnapshot, then catches up from that snapshot's version. It is
-        the answer, on any page, when `since` is absent; when `since` is older
-        than the deletions the server keeps (90 days) or newer than the
-        server's version, as after a restore; when, after `since`, a device
+        the answer, on any page, when `afterVersion` is absent; when
+        `afterVersion` is older than the deletions the server keeps (90 days)
+        or newer than the server's version, as after a restore; when, after
+        `afterVersion`, a device
         moved into the household, an occasion's dates changed or one was made
         active or inactive, or the server was upgraded; and, on a first page,
-        when more rows changed since `since` than half the replica holds.
+        when more rows changed since `afterVersion` than half the replica
+        holds.
         Every other change to which rows the household's replica holds, such
         as a profile joining or leaving a household, a share made or ended, an
         account's email changing, or a station made, deleted or changing
@@ -7082,13 +7083,25 @@ paths:
           required: true
           description: The sync schema the client's replica uses.
           schema: { type: integer, minimum: 1 }
-        - name: since
+        - name: afterVersion
           in: query
           description: The `version` the replica holds; absent for none.
           schema: { type: integer, format: int64, minimum: 0 }
-        - name: cursor
+        - name: after
           in: query
           description: The `cursor` of the previous page of this pass; opaque.
+          schema: { type: string, maxLength: 128 }
+        - name: since
+          in: query
+          deprecated: true
+          x-deprecated-reason: Use afterVersion.
+          description: afterVersion; a bad_request with it.
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: cursor
+          in: query
+          deprecated: true
+          x-deprecated-reason: Use after.
+          description: after; a bad_request with it.
           schema: { type: string, maxLength: 128 }
         - name: limit
           in: query
@@ -7120,7 +7133,7 @@ paths:
         Its one-row table replica_meta holds `schema`, `version`, the
         version the snapshot was taken at, and `household_id`. The client replaces
         its replica with the file whole, then asks getSyncChanges with
-        `since` set to replica_meta's `version`. A `schema` outside
+        `afterVersion` set to replica_meta's `version`. A `schema` outside
         SyncRanges' schemaMin to schemaMax answers 400.
 
         Its table account_visible, (`profile_id`, `account_id`) both id BLOBs
@@ -7178,18 +7191,23 @@ paths:
       summary: Wait until this device's replica has changes to read.
       description: >-
         A long poll, held as listEvents is, at most 25 seconds. It answers
-        `changed` true as soon as getSyncChanges since `after` would answer
-        a row, a tombstone or mode `snapshot`, else false when the time is
-        up; it carries no data. A client asks with the version its replica
+        `changed` true as soon as getSyncChanges after `afterVersion` would
+        answer a row, a tombstone or mode `snapshot`, else false when the
+        time is up; it carries no data. A client asks with the version its replica
         holds while it is in the foreground, runs getSyncChanges on true,
         and asks again at once on false. A write elsewhere that the
         household cannot see does not ring, except a deletion from a table
         keyed by a single id, which reaches every household as a tombstone.
       parameters:
+        - name: afterVersion
+          in: query
+          description: The `version` the replica holds; required, unless an older client sends after.
+          schema: { type: integer, format: int64, minimum: 0 }
         - name: after
           in: query
-          required: true
-          description: The `version` the replica holds.
+          deprecated: true
+          x-deprecated-reason: Use afterVersion.
+          description: afterVersion; a bad_request with it.
           schema: { type: integer, format: int64, minimum: 0 }
       responses:
         "200":
@@ -7276,10 +7294,28 @@ components:
         records them with last seen, cleaned and cut to 64 and 100
         characters, and keeps the last one reported while a client sends
         none.
+    mediaCookie:
+      type: apiKey
+      in: cookie
+      name: rabbit-ears-media
+      description: >-
+        What createMediaCookie sets, for a browser page whose <img> cannot
+        send the header: the device's id, an expiry and the server's
+        signature over both. It is no token: only the operations that
+        answer an image take it, and only as the device, while it is
+        signed in. The server reads only the cookies under the name for the
+        port the request reached it at, and counts those signed for that
+        name and the operation's path; when they name two devices, it
+        answers 401. While the Authorization header is sent, the cookie is
+        ignored.
     deviceCookie:
       type: apiKey
       in: cookie
       name: rabbit-ears-device
+      x-deprecated: true
+      x-deprecated-reason: >-
+        Use mediaCookie, which the server sets with HttpOnly and which
+        carries no device token.
       description: >-
         The device token in a cookie, for a browser page whose <img> cannot
         send the header; only the operations that answer an image take it.
@@ -7299,6 +7335,7 @@ components:
     LogSource:
       name: source
       in: query
+      description: Only entries from this source, as LogEntry.source.
       schema: { type: string }
     StreamKey:
       name: streamKey
@@ -7323,7 +7360,7 @@ components:
       name: q
       in: query
       description: Case-insensitive substring of the message.
-      schema: { type: string }
+      schema: { type: string, maxLength: 200 }
     Limit:
       name: limit
       in: query
@@ -7585,11 +7622,6 @@ components:
         Retry-After:
           required: true
           schema: { type: integer }
-      content:
-        application/json:
-          schema: { $ref: "#/components/schemas/Error" }
-    NotImplemented:
-      description: Not available in this server version.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -8054,8 +8086,8 @@ components:
         revokedAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
         modifiedAt: { type: string, format: date-time }
-        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, or when that profile is gone." }
-        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone." }
+        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
+        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
 
     ProfileColor:
       type: string
@@ -8257,8 +8289,8 @@ components:
         adultId: { $ref: "#/components/schemas/Id", description: The owner. }
         createdAt: { type: string, format: date-time }
         modifiedAt: { type: string, format: date-time }
-        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, or when that profile is gone." }
-        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone." }
+        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
+        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
 
     HouseholdInput:
       type: object
@@ -8572,7 +8604,7 @@ components:
             server chooses one. An id already in use answers 409.
         name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         email: { type: string, format: email }
-        expiresInDays: { type: integer, enum: [1, 7, 30], default: 7 }
+        expiresInDays: { $ref: "#/components/schemas/JoinCodeExpiryDays" }
 
     HouseholdInvite:
       type: object
@@ -8591,7 +8623,13 @@ components:
             The new join code's id, a UUIDv7 the client chose; absent, the
             server chooses one. An id already in use answers 409.
         email: { type: string, format: email }
-        expiresInDays: { type: integer, enum: [1, 7, 30], default: 7 }
+        expiresInDays: { $ref: "#/components/schemas/JoinCodeExpiryDays" }
+
+    JoinCodeExpiryDays:
+      type: integer
+      description: Days until a join code expires.
+      enum: [1, 7, 30]
+      default: 7
 
     JoinCodeInput:
       type: object
@@ -8603,7 +8641,7 @@ components:
             On createJoinCode: the new join code's id, a UUIDv7 the client chose; absent, the
             server chooses one. An id already in use answers 409.
         accountId: { $ref: "#/components/schemas/Id" }
-        expiresInDays: { type: integer, enum: [1, 7, 30], default: 7 }
+        expiresInDays: { $ref: "#/components/schemas/JoinCodeExpiryDays" }
 
     JoinCodeResendInput:
       type: object
@@ -8701,8 +8739,8 @@ components:
         lastScannedAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
         modifiedAt: { type: string, format: date-time }
-        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, or when that profile is gone." }
-        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone." }
+        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
+        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
 
     LibraryStats:
       type: object
@@ -8755,8 +8793,8 @@ components:
         path: { type: string }
         createdAt: { type: string, format: date-time }
         modifiedAt: { type: string, format: date-time }
-        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, or when that profile is gone." }
-        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone." }
+        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
+        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
 
     FolderPage:
       type: object
@@ -8777,6 +8815,11 @@ components:
             server chooses one. An id already in use answers 409. On replaceLibraryFolder,
             an id other than the path's answers 400.
         path: { type: string, minLength: 2, pattern: "^/" }
+
+    AnyItemKind:
+      type: string
+      description: Any item's kind.
+      enum: [movie, show, season, episode, artist, album, song, channel, video]
 
     ItemKind:
       type: string
@@ -9104,8 +9147,8 @@ components:
         wash: { $ref: "#/components/schemas/OccasionWash" }
         createdAt: { type: string, format: date-time }
         modifiedAt: { type: string, format: date-time }
-        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, or when that profile is gone." }
-        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone." }
+        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
+        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
 
     OccasionInput:
       type: object
@@ -9506,7 +9549,7 @@ components:
         id: { $ref: "#/components/schemas/Id" }
         libraryId: { $ref: "#/components/schemas/Id" }
         itemId: { $ref: "#/components/schemas/Id" }
-        itemKind: { type: string, description: The item's kind. }
+        itemKind: { $ref: "#/components/schemas/AnyItemKind" }
         title: { type: string, description: The item's title as its names give it. }
         path: { type: string, description: "The file, when no item could be made for it." }
         reason: { $ref: "#/components/schemas/IdentityReviewReason" }
@@ -9551,7 +9594,7 @@ components:
 
     Track:
       type: object
-      required: [id, streamIndex, kind, codec, isDefault, isForced]
+      required: [id, streamIndex, kind, codec, isDefault, forced, isForced]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         streamIndex: { type: integer }
@@ -9562,7 +9605,12 @@ components:
         language: { type: string, description: ISO 639-2 code as probed. }
         title: { type: string }
         isDefault: { type: boolean }
-        isForced: { type: boolean }
+        forced: { type: boolean }
+        isForced:
+          type: boolean
+          deprecated: true
+          x-deprecated-reason: Use forced.
+          description: forced.
         bitrate: { type: integer, format: int64 }
         width: { type: integer }
         height: { type: integer }
@@ -9677,7 +9725,7 @@ components:
       required: [itemId, kind, title]
       properties:
         itemId: { $ref: "#/components/schemas/Id" }
-        kind: { type: string, enum: [movie, episode, video] }
+        kind: { $ref: "#/components/schemas/VideoTitleKind" }
         title:
           type: string
           description: "What the card names: a movie's or video's title, an episode's as `Show · S1 E2 · Title`, and from a playlist ` · Edition` while the title has more than one edition."
@@ -9832,7 +9880,7 @@ components:
         id: { $ref: "#/components/schemas/Id" }
         at: { type: string, format: date-time }
         level: { $ref: "#/components/schemas/LogLevel" }
-        source: { type: string, description: "Subsystem: scan, tmdb, playback, transcode, task, auth, http or server; client for an entry a client app reported." }
+        source: { type: string, description: "Subsystem: scan, tmdb, musicbrainz, youtube, playback, transcode, task, auth, discovery, gravatar, mail, http or server; client for an entry a client app reported. Not a closed set: a later server may add one." }
         message: { type: string, description: "The message as plain text, with the objects it names by name, or by id when they have none." }
         parts:
           type: array
@@ -9962,7 +10010,7 @@ components:
         telemetry fields are absent once the session has ended. The stream
         fields describe the plan entry in use and are absent when none is
         left.
-      required: [id, deviceId, deviceAccountId, deviceName, platform, accountId, itemId, mediaFileId, positionMs, paused, playing, currentEntry, plan, encoder, startedAt, modifiedAt, createdAt]
+      required: [id, deviceId, deviceAccountId, deviceName, platform, accountId, itemId, mediaFileId, positionMs, paused, playing, currentEntry, plan, videoEncoder, encoder, startedAt, modifiedAt, createdAt]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         deviceId: { $ref: "#/components/schemas/Id" }
@@ -9997,25 +10045,46 @@ components:
           type: string
           format: date-time
           description: When a position report last changed paused; absent while it never has.
-        measuredBitrateBps: { type: integer, format: int64, description: "Telemetry: the throughput the player measured, bits per second." }
+        measuredBitrate: { type: integer, format: int64, description: "Telemetry: the throughput the player measured, bits per second." }
+        measuredBitrateBps:
+          type: integer
+          format: int64
+          deprecated: true
+          x-deprecated-reason: Use measuredBitrate.
+          description: measuredBitrate.
         bufferMs: { type: integer, format: int64, description: "Telemetry: how far ahead the player holds." }
         stallCount: { type: integer, description: "Telemetry: the stalls the player counted in this session." }
         rungHeight: { type: integer, description: "Telemetry: the height of the variant the player is on." }
-        rungBitrateBps: { type: integer, format: int64, description: "Telemetry: that variant's bits per second." }
+        rungBitrate: { type: integer, format: int64, description: "Telemetry: that variant's bits per second." }
+        rungBitrateBps:
+          type: integer
+          format: int64
+          deprecated: true
+          x-deprecated-reason: Use rungBitrate.
+          description: rungBitrate.
         telemetryAt: { type: string, format: date-time, description: When the latest telemetry arrived. }
         videoWidth: { type: integer, description: The best rung of the entry in use; absent for audio. }
         videoHeight: { type: integer, description: The best rung of the entry in use; absent for audio. }
         videoCodec: { type: string, description: "ffprobe name of the video codec delivered, such as h264 or hevc; absent for audio." }
         audioCodec: { type: string, description: "ffprobe name of the audio codec delivered, such as aac or eac3; absent without audio." }
-        bitrateBps: { type: integer, format: int64, description: "The best rung's bits per second, as planned; absent when unknown." }
+        bitrate: { type: integer, format: int64, description: "The best rung's bits per second, as planned; absent when unknown." }
+        bitrateBps:
+          type: integer
+          format: int64
+          deprecated: true
+          x-deprecated-reason: Use bitrate.
+          description: bitrate.
         currentEntry: { type: integer, description: Position of the plan entry in use. }
         plan:
           type: array
           items: { $ref: "#/components/schemas/PlanEntry" }
+        videoEncoder: { $ref: "#/components/schemas/VideoEncoder" }
         encoder:
           type: string
           enum: [videotoolbox, software, none]
-          description: Video encoder of the entry in use; none for direct play and copied video.
+          deprecated: true
+          x-deprecated-reason: Use videoEncoder.
+          description: videoEncoder, with hardware named videotoolbox.
         transcodeReason:
           type: string
           description: Why the entry in use is not direct play. Known only for sessions this server process started.
@@ -10050,6 +10119,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/SessionEvent" }
 
+    VideoEncoder:
+      type: string
+      enum: [hardware, software, none]
+      description: Video encoder of the entry in use; none for direct play and copied video.
     SessionEndReason:
       type: string
       description: "Why a session ended, when the server records it: admin, an admin stopped it. Absent for every other end."
@@ -10169,7 +10242,7 @@ components:
             removes it, anything else replaces it once TMDB accepts it; a key
             TMDB rejects is a bad_request on tmdbKey. While TMDB cannot be
             reached the key is stored unchecked. It is never returned; see
-            MetadataSources.tmdbConfigured.
+            MetadataSources.hasTmdbKey.
         metadataSource:
           $ref: "#/components/schemas/MetadataSource"
           description: Absent keeps the setting. Saving or removing tmdbKey never changes it.
@@ -10185,16 +10258,21 @@ components:
         requests and profile offers through, as from serverName at `from`.
         Mail goes only while enabled and the server has a publicUrl, which
         its links need.
-      required: [enabled, port, encryption, passwordSet]
+      required: [enabled, port, encryption, hasPassword, passwordSet]
       properties:
         enabled: { type: boolean, description: Starts off. }
         host: { type: string, description: Absent until saved. }
         port: { type: integer, minimum: 1, maximum: 65535, description: Starts at 465. }
         encryption: { $ref: "#/components/schemas/EmailEncryption" }
         username: { type: string, description: Absent when none is saved; mail is then sent without signing in. }
-        passwordSet:
+        hasPassword:
           type: boolean
           description: A password is saved; the password itself is never served.
+        passwordSet:
+          type: boolean
+          deprecated: true
+          x-deprecated-reason: Use hasPassword.
+          description: hasPassword.
         from: { type: string, format: email, description: Absent until saved. }
 
     EmailSettingsInput:
@@ -10212,7 +10290,7 @@ components:
         password:
           type: string
           maxLength: 256
-          description: Write-only; empty removes it. See EmailSettings.passwordSet.
+          description: Write-only; empty removes it. See EmailSettings.hasPassword.
         from: { type: string, maxLength: 254, description: An email address alone; empty removes it. }
 
     EmailEncryption:
@@ -10244,11 +10322,16 @@ components:
 
     MetadataSources:
       type: object
-      required: [tmdbConfigured]
+      required: [hasTmdbKey, tmdbConfigured]
       properties:
-        tmdbConfigured:
+        hasTmdbKey:
           type: boolean
           description: A TMDB key is in use, saved in Settings or else from the server's environment; the key itself is never served.
+        tmdbConfigured:
+          type: boolean
+          deprecated: true
+          x-deprecated-reason: Use hasTmdbKey.
+          description: hasTmdbKey.
         source:
           $ref: "#/components/schemas/MetadataSource"
           description: Always present.
@@ -10536,15 +10619,20 @@ components:
       type: string
       enum: [direct_play, remux, audio_transcode, video_transcode]
 
+    StreamAction:
+      type: string
+      description: What a plan entry does with a stream.
+      enum: [copy, convert]
+
     PlanEntry:
       type: object
       required: [position, verdict, videoAction, audioAction, subtitleAction, bad]
       properties:
         position: { type: integer }
         verdict: { $ref: "#/components/schemas/Verdict" }
-        videoAction: { type: string, enum: [copy, convert] }
-        audioAction: { type: string, enum: [copy, convert] }
-        subtitleAction: { type: string, enum: [none, sidecar, convert, burn] }
+        videoAction: { $ref: "#/components/schemas/StreamAction" }
+        audioAction: { $ref: "#/components/schemas/StreamAction" }
+        subtitleAction: { type: string, enum: [none, sidecar, convert, burn], description: "The server never sends convert." }
         bad: { type: boolean }
         badReason: { type: string }
 
@@ -10990,14 +11078,13 @@ components:
 
     # Playlists.
     PlaylistKind:
-      type: string
       description: >-
         The library kind a playlist holds. movies takes movies and
         collections; tv takes shows, seasons and episodes; music takes
         artists, albums and songs; youtube takes YouTube videos and
         channels, a channel standing for its videos by publish date, oldest
         first.
-      enum: [movies, tv, music, youtube]
+      $ref: "#/components/schemas/LibraryKind"
 
     Playlist:
       type: object
@@ -11484,10 +11571,13 @@ components:
       description: Members have no roles. host is the earliest member and guest every other, for clients written before lobbies.
       enum: [host, guest]
 
-    WatchTogetherKind:
+    VideoTitleKind:
       type: string
-      description: What the title is, for opening its details.
+      description: What a video title is, for opening its details.
       enum: [movie, episode, video]
+
+    WatchTogetherKind:
+      $ref: "#/components/schemas/VideoTitleKind"
 
     WatchTogetherMember:
       type: object
@@ -11713,13 +11803,15 @@ components:
         ownerId:
           $ref: "#/components/schemas/Id"
           deprecated: true
-          x-deprecated-reason: Use mine to tell whether the active profile owns it. A profile that does not see the owner gets 00000000-0000-7000-8000-000000000000.
+          x-deprecated-reason: Use mine to tell whether the active profile owns it, and on the admin operations ownerAccountId and ownerHouseholdId. A profile that does not see the owner gets 00000000-0000-7000-8000-000000000000.
           description: "The adult profile that owns it; outside an admin operation, 00000000-0000-7000-8000-000000000000, which names no row, when the active profile does not see the owner."
         householdId:
           $ref: "#/components/schemas/Id"
           deprecated: true
-          x-deprecated-reason: Use mine to tell whether the active profile owns it. A profile that does not see the owner gets 00000000-0000-7000-8000-000000000000.
+          x-deprecated-reason: Use mine to tell whether the active profile owns it, and on the admin operations ownerAccountId and ownerHouseholdId. A profile that does not see the owner gets 00000000-0000-7000-8000-000000000000.
           description: "The owner's household; 00000000-0000-7000-8000-000000000000 whenever ownerId is."
+        ownerAccountId: { $ref: "#/components/schemas/Id", description: "On the admin operations only: the adult profile that owns it." }
+        ownerHouseholdId: { $ref: "#/components/schemas/Id", description: "On the admin operations only: the owner's household." }
         playlistId:
           $ref: "#/components/schemas/Id"
           description: >-
@@ -11945,13 +12037,18 @@ components:
 
     SsoProvider:
       type: object
-      required: [id, name, issuer, clientId, clientSecretSet, linksByEmail, enabled, createdAt, modifiedAt]
+      required: [id, name, issuer, clientId, hasClientSecret, clientSecretSet, linksByEmail, enabled, createdAt, modifiedAt]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         name: { type: string }
         issuer: { type: string }
         clientId: { type: string }
-        clientSecretSet: { type: boolean, description: A client secret is saved; the secret itself is never served. }
+        hasClientSecret: { type: boolean, description: A client secret is saved; the secret itself is never served. }
+        clientSecretSet:
+          type: boolean
+          deprecated: true
+          x-deprecated-reason: Use hasClientSecret.
+          description: hasClientSecret.
         requiredGroup: { type: string, description: "When set, the ID token's groups claim must hold it." }
         linksByEmail:
           type: boolean
@@ -12048,7 +12145,8 @@ components:
           type: string
           description: >-
             What happened. On a playback event: started, moved or ended. On
-            a watch_together event: opened, joined, left or ended.
+            a watch_together event: opened, joined, left or ended. Not a
+            closed set: a client ignores a change it does not know.
         itemId: { $ref: "#/components/schemas/Id" }
         sessionId:
           $ref: "#/components/schemas/Id"
@@ -12151,7 +12249,7 @@ components:
       type: object
       required: [changed, ranges]
       properties:
-        changed: { type: boolean, description: True when getSyncChanges since `after` has something to answer. }
+        changed: { type: boolean, description: True when getSyncChanges after `afterVersion` has something to answer. }
         ranges: { $ref: "#/components/schemas/SyncRanges" }
 
     SyncActionBatch:
@@ -12451,6 +12549,11 @@ components:
         isForced: { type: boolean, description: "Shown by default, as when streaming." }
         url: { type: string }
 
+    ConversionStatus:
+      type: string
+      description: Where a download's conversion stands.
+      enum: [queued, converting, ready, failed]
+
     Download:
       type: object
       description: |
@@ -12480,7 +12583,7 @@ components:
         editionId: { $ref: "#/components/schemas/Id" }
         mediaFileId: { $ref: "#/components/schemas/Id" }
         quality: { $ref: "#/components/schemas/DownloadQuality" }
-        status: { type: string, enum: [queued, converting, ready, failed] }
+        status: { $ref: "#/components/schemas/ConversionStatus" }
         verdict: { $ref: "#/components/schemas/Verdict" }
         container: { type: string }
         sizeBytes: { type: integer, format: int64 }
@@ -12517,7 +12620,7 @@ components:
       properties:
         id: { $ref: "#/components/schemas/Id" }
         mediaFileId: { $ref: "#/components/schemas/Id" }
-        status: { type: string, enum: [queued, converting, ready, failed] }
+        status: { $ref: "#/components/schemas/ConversionStatus" }
         verdict: { $ref: "#/components/schemas/Verdict" }
         container: { type: string, enum: [mp4, m4a] }
         codec: { type: string, description: The converted picture's codec. }

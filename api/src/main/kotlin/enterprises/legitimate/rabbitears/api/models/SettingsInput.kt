@@ -43,7 +43,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param readAheadSeconds Absent keeps the setting. Streams playing now follow it from their next segment.
  * @param maxTranscodes Absent keeps the setting. Transcodes running now continue.
  * @param transcodeCacheCapBytes Absent keeps the setting. A lower cap is applied at once.
- * @param tmdbKey The TMDB API key. Absent leaves the key as it is, an empty string removes it, anything else replaces it once TMDB accepts it; a key TMDB rejects is a bad_request on tmdbKey. While TMDB cannot be reached the key is stored unchecked. It is never returned; see MetadataSources.tmdbConfigured. 
+ * @param tmdbKey The TMDB API key. Absent leaves the key as it is, an empty string removes it, anything else replaces it once TMDB accepts it; a key TMDB rejects is a bad_request on tmdbKey. While TMDB cannot be reached the key is stored unchecked. It is never returned; see MetadataSources.hasTmdbKey. 
  * @param metadataSource Absent keeps the setting. Saving or removing tmdbKey never changes it.
  * @param metadataMode Absent keeps the setting.
  * @param email
@@ -75,7 +75,7 @@ data class SettingsInput (
     @SerialName(value = "transcodeCacheCapBytes")
     val transcodeCacheCapBytes: kotlin.Long? = null,
 
-    /* The TMDB API key. Absent leaves the key as it is, an empty string removes it, anything else replaces it once TMDB accepts it; a key TMDB rejects is a bad_request on tmdbKey. While TMDB cannot be reached the key is stored unchecked. It is never returned; see MetadataSources.tmdbConfigured.  */
+    /* The TMDB API key. Absent leaves the key as it is, an empty string removes it, anything else replaces it once TMDB accepts it; a key TMDB rejects is a bad_request on tmdbKey. While TMDB cannot be reached the key is stored unchecked. It is never returned; see MetadataSources.hasTmdbKey.  */
     @SerialName(value = "tmdbKey")
     val tmdbKey: kotlin.String? = null,
 

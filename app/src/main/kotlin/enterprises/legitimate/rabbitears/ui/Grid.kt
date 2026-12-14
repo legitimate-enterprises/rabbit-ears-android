@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.ItemKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.GridSort
 import enterprises.legitimate.rabbitears.kit.ListFilter
@@ -60,7 +60,7 @@ fun Grid(kind: ItemKind) {
     val selectKind =
         (if (tv) SelectKind.Show else SelectKind.Movie).takeIf { view == GridView.Titles }
     LaunchedEffect(view) { selection.end() }
-    val type = if (tv) PlaylistKind.tv else PlaylistKind.movies
+    val type = if (tv) LibraryKind.tv else LibraryKind.movies
     // A kid's Playlists view shows only once something is shared with them.
     LaunchedEffect(nav.playlists) { if (!nav.playlists.loaded) nav.playlists.load() }
     LaunchedEffect(view) {

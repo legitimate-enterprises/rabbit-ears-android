@@ -34,24 +34,21 @@ import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * The library kind a playlist holds. movies takes movies and collections; tv takes shows, seasons and episodes; music takes artists, albums and songs; youtube takes YouTube videos and channels, a channel standing for its videos by publish date, oldest first.
+ * What a video title is, for opening its details.
  *
- * Values: movies,tv,music,youtube,unknown_default_open_api
+ * Values: movie,episode,video,unknown_default_open_api
  */
-@Serializable(with = PlaylistKindSerializer::class)
-enum class PlaylistKind(val value: kotlin.String) {
+@Serializable(with = VideoTitleKindSerializer::class)
+enum class VideoTitleKind(val value: kotlin.String) {
 
-    @SerialName(value = "movies")
-    movies("movies"),
+    @SerialName(value = "movie")
+    movie("movie"),
 
-    @SerialName(value = "tv")
-    tv("tv"),
+    @SerialName(value = "episode")
+    episode("episode"),
 
-    @SerialName(value = "music")
-    music("music"),
-
-    @SerialName(value = "youtube")
-    youtube("youtube"),
+    @SerialName(value = "video")
+    video("video"),
 
     @SerialName(value = "unknown_default_open_api")
     unknown_default_open_api("unknown_default_open_api");
@@ -69,12 +66,12 @@ enum class PlaylistKind(val value: kotlin.String) {
         /**
          * Converts the provided [data] to a [String] on success, null otherwise.
          */
-        fun encode(data: kotlin.Any?): kotlin.String? = if (data is PlaylistKind) "$data" else null
+        fun encode(data: kotlin.Any?): kotlin.String? = if (data is VideoTitleKind) "$data" else null
 
         /**
-         * Returns a valid [PlaylistKind] for [data], null otherwise.
+         * Returns a valid [VideoTitleKind] for [data], null otherwise.
          */
-        fun decode(data: kotlin.Any?): PlaylistKind? = data?.let {
+        fun decode(data: kotlin.Any?): VideoTitleKind? = data?.let {
           val normalizedData = "$it".lowercase()
           entries.firstOrNull { value ->
             it == value || normalizedData == "$value".lowercase()
@@ -83,16 +80,16 @@ enum class PlaylistKind(val value: kotlin.String) {
     }
 }
 
-internal object PlaylistKindSerializer : KSerializer<PlaylistKind> {
+internal object VideoTitleKindSerializer : KSerializer<VideoTitleKind> {
     override val descriptor = kotlin.String.serializer().descriptor
 
-    override fun deserialize(decoder: Decoder): PlaylistKind {
+    override fun deserialize(decoder: Decoder): VideoTitleKind {
         val value = decoder.decodeSerializableValue(kotlin.String.serializer())
-        return PlaylistKind.entries.firstOrNull { it.value == value }
-            ?: PlaylistKind.unknown_default_open_api
+        return VideoTitleKind.entries.firstOrNull { it.value == value }
+            ?: VideoTitleKind.unknown_default_open_api
     }
 
-    override fun serialize(encoder: Encoder, value: PlaylistKind) {
+    override fun serialize(encoder: Encoder, value: VideoTitleKind) {
         encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }

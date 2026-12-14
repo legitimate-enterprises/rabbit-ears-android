@@ -3,7 +3,7 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.SyncActionBatch
 import java.io.IOException
@@ -116,7 +116,7 @@ class OfflineWritesTest {
             reconnect(app),
         )
         assertEquals("the replica keeps the entry", 1, model.entries(uid(4))!!.size)
-        assertEquals(PlaylistKind.movies, model.playlists.single().kind)
+        assertEquals(LibraryKind.movies, model.playlists.single().kind)
     }
 
     @Test

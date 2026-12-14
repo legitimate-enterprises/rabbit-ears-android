@@ -1,6 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.SyncActionBatch
 import java.io.IOException
 import java.nio.file.Files
@@ -78,7 +78,7 @@ class StationsOfflineTest {
                 model.schedule(uid(5), LocalDate.of(2026, 11, 15))?.map { it.itemId },
             )
 
-            val made = model.create("Kitchen Radio", PlaylistKind.music)!!
+            val made = model.create("Kitchen Radio", LibraryKind.music)!!
 
             assertEquals(
                 "kept at the end until the next load",
@@ -138,7 +138,7 @@ class StationsOfflineTest {
         val profile = app.activeProfile!!.id
         val made =
             StationsModel(app.api!!, session.replica, session.queue, profile)
-                .create("Movie Night", PlaylistKind.movies)!!
+                .create("Movie Night", LibraryKind.movies)!!
         val playlists = PlaylistsModel(app.api!!, session.replica, session.queue, profile)
 
         assertTrue(playlists.error, playlists.add(uid(20), made.playlistId))

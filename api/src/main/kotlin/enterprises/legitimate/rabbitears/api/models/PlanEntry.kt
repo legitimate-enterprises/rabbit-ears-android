@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.StreamAction
 import enterprises.legitimate.rabbitears.api.models.Verdict
 
 import kotlinx.serialization.Serializable
@@ -39,7 +40,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param verdict
  * @param videoAction
  * @param audioAction
- * @param subtitleAction
+ * @param subtitleAction The server never sends convert.
  * @param bad
  * @param badReason
  */
@@ -53,12 +54,13 @@ data class PlanEntry (
     @Contextual @SerialName(value = "verdict")
     val verdict: Verdict,
 
-    @SerialName(value = "videoAction")
-    val videoAction: PlanEntry.VideoAction,
+    @Contextual @SerialName(value = "videoAction")
+    val videoAction: StreamAction,
 
-    @SerialName(value = "audioAction")
-    val audioAction: PlanEntry.AudioAction,
+    @Contextual @SerialName(value = "audioAction")
+    val audioAction: StreamAction,
 
+    /* The server never sends convert. */
     @SerialName(value = "subtitleAction")
     val subtitleAction: PlanEntry.SubtitleAction,
 
@@ -71,52 +73,8 @@ data class PlanEntry (
 ) {
 
     /**
-     * Values: copy,convert,unknown_default_open_api
-     */
-    @Serializable(with = VideoActionSerializer::class)
-    enum class VideoAction(val value: kotlin.String) {
-        @SerialName(value = "copy") copy("copy"),
-        @SerialName(value = "convert") convert("convert"),
-        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
-    }
-
-    internal object VideoActionSerializer : KSerializer<VideoAction> {
-        override val descriptor = kotlin.String.serializer().descriptor
-
-        override fun deserialize(decoder: Decoder): VideoAction {
-            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
-            return VideoAction.entries.firstOrNull { it.value == value }
-                ?: VideoAction.unknown_default_open_api
-        }
-
-        override fun serialize(encoder: Encoder, value: VideoAction) {
-            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
-        }
-    }
-    /**
-     * Values: copy,convert,unknown_default_open_api
-     */
-    @Serializable(with = AudioActionSerializer::class)
-    enum class AudioAction(val value: kotlin.String) {
-        @SerialName(value = "copy") copy("copy"),
-        @SerialName(value = "convert") convert("convert"),
-        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
-    }
-
-    internal object AudioActionSerializer : KSerializer<AudioAction> {
-        override val descriptor = kotlin.String.serializer().descriptor
-
-        override fun deserialize(decoder: Decoder): AudioAction {
-            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
-            return AudioAction.entries.firstOrNull { it.value == value }
-                ?: AudioAction.unknown_default_open_api
-        }
-
-        override fun serialize(encoder: Encoder, value: AudioAction) {
-            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
-        }
-    }
-    /**
+     * The server never sends convert.
+     *
      * Values: none,sidecar,convert,burn,unknown_default_open_api
      */
     @Serializable(with = SubtitleActionSerializer::class)

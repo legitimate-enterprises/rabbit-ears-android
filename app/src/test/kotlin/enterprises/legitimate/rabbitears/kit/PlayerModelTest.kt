@@ -423,7 +423,7 @@ class PlayerModelTest {
 
     private fun subtitle(id: String, language: String, forced: Boolean = false, more: String = "") =
         """{"id":$id,"streamIndex":$id,"kind":"subtitle","codec":"subrip","isDefault":false,""" +
-            """"isForced":$forced,"language":"$language"$more}"""
+            """"forced":$forced,"isForced":$forced,"language":"$language"$more}"""
 
     @Test
     fun theSubtitleMenuListsTheTracksOfTheFileInPlay() = runBlocking {

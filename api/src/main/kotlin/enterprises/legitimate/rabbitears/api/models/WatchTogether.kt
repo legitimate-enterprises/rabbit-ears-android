@@ -24,7 +24,6 @@
 package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherHold
-import enterprises.legitimate.rabbitears.api.models.WatchTogetherKind
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherMember
 import enterprises.legitimate.rabbitears.api.models.WatchTogetherStatus
 
@@ -75,7 +74,7 @@ data class WatchTogether (
     val itemId: kotlin.String,
 
     @Contextual @SerialName(value = "kind")
-    val kind: WatchTogetherKind,
+    val kind: enterprises.legitimate.rabbitears.api.models.VideoTitleKind,
 
     /* The title's name, as Dune in Helga started a Watch Together for Dune. */
     @SerialName(value = "title")

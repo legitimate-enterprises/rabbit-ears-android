@@ -38,7 +38,6 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistHouseholdShare
 import enterprises.legitimate.rabbitears.api.models.PlaylistHouseholdShareInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistHouseholdSharePage
 import enterprises.legitimate.rabbitears.api.models.PlaylistInput
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPage
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderPage
 import enterprises.legitimate.rabbitears.api.models.PlaylistShare
@@ -1626,7 +1625,7 @@ open class PlaylistsApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class, UnsupportedOperationException::class, ClientException::class, ServerException::class)
-    fun listPlaylists(profileId: kotlin.String, kind: PlaylistKind? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : PlaylistPage {
+    fun listPlaylists(profileId: kotlin.String, kind: enterprises.legitimate.rabbitears.api.models.LibraryKind? = null, limit: kotlin.Int? = 50, offset: kotlin.Int? = 0) : PlaylistPage {
         val localVarResponse = listPlaylistsWithHttpInfo(profileId = profileId, kind = kind, limit = limit, offset = offset)
 
         return when (localVarResponse.responseType) {
@@ -1658,7 +1657,7 @@ open class PlaylistsApi(basePath: kotlin.String = defaultBasePath, client: Call.
      */
     @Suppress("UNCHECKED_CAST")
     @Throws(IllegalStateException::class, IOException::class)
-    fun listPlaylistsWithHttpInfo(profileId: kotlin.String, kind: PlaylistKind?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<PlaylistPage?> {
+    fun listPlaylistsWithHttpInfo(profileId: kotlin.String, kind: enterprises.legitimate.rabbitears.api.models.LibraryKind?, limit: kotlin.Int?, offset: kotlin.Int?) : ApiResponse<PlaylistPage?> {
         val localVariableConfig = listPlaylistsRequestConfig(profileId = profileId, kind = kind, limit = limit, offset = offset)
 
         return request<Unit, PlaylistPage>(
@@ -1675,7 +1674,7 @@ open class PlaylistsApi(basePath: kotlin.String = defaultBasePath, client: Call.
      * @param offset  (optional, default to 0)
      * @return RequestConfig
      */
-    fun listPlaylistsRequestConfig(profileId: kotlin.String, kind: PlaylistKind?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
+    fun listPlaylistsRequestConfig(profileId: kotlin.String, kind: enterprises.legitimate.rabbitears.api.models.LibraryKind?, limit: kotlin.Int?, offset: kotlin.Int?) : RequestConfig<Unit> {
         val localVariableBody = null
         val localVariableQuery: MultiValueMap = mutableMapOf<kotlin.String, kotlin.collections.List<kotlin.String>>()
             .apply {

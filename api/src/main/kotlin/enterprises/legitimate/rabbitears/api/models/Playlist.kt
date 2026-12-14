@@ -24,7 +24,6 @@
 package enterprises.legitimate.rabbitears.api.models
 
 import enterprises.legitimate.rabbitears.api.models.PlaylistAccess
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -73,8 +72,8 @@ data class Playlist (
     @Contextual @SerialName(value = "access")
     val access: PlaylistAccess,
 
-    @Contextual @SerialName(value = "kind")
-    val kind: PlaylistKind,
+    @SerialName(value = "kind")
+    val kind: enterprises.legitimate.rabbitears.api.models.LibraryKind,
 
     /* Rows of the play order now, as 48 songs; a container counts what it expands to. */
     @SerialName(value = "itemCount")

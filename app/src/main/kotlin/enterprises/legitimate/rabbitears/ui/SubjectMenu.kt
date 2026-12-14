@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.kit.HoldId
 import enterprises.legitimate.rabbitears.kit.MenuContext
 import enterprises.legitimate.rabbitears.kit.MenuEntry
@@ -42,7 +42,7 @@ class MenuSpec(
     val subject: Subject,
     val id: String,
     val name: String,
-    val playlistKind: PlaylistKind,
+    val playlistKind: LibraryKind,
     val download: DownloadTarget?,
     val context: MenuContext,
     val mark: Audience? = null,
@@ -143,7 +143,7 @@ private fun ActionEntry(
                     DownloadAsk(
                         it,
                         spec.name,
-                        spec.playlistKind == PlaylistKind.music,
+                        spec.playlistKind == LibraryKind.music,
                     ),
                     close,
                     download,

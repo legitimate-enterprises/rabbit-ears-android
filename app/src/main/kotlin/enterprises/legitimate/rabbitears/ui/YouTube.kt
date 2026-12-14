@@ -47,8 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import enterprises.legitimate.rabbitears.kit.CatalogModel
@@ -115,10 +115,10 @@ fun YouTubeTab() {
     LaunchedEffect(nav.playlists) { if (!nav.playlists.loaded) nav.playlists.load() }
     LaunchedEffect(view) {
         if (view == YouTubeView.Playlists) nav.playlists.load()
-        if (view == YouTubeView.Stations) nav.stations.load(PlaylistKind.youtube)
+        if (view == YouTubeView.Stations) nav.stations.load(LibraryKind.youtube)
     }
     var creating by remember { mutableStateOf(false) }
-    if (creating) NewPlaylist(PlaylistKind.youtube) { creating = false }
+    if (creating) NewPlaylist(LibraryKind.youtube) { creating = false }
     val watched = nav.app.live.watched
     LaunchedEffect(model, revision, watched, channelSort, reversed.value) {
         model.loadChannels(channelSort, reversed.value)
@@ -157,7 +157,7 @@ fun YouTubeTab() {
             launch { model.loadChannels(channelSort, reversed.value) }
             launch { loaded.reload() }
             if (view == YouTubeView.Playlists) launch { nav.playlists.load() }
-            if (view == YouTubeView.Stations) launch { nav.stations.load(PlaylistKind.youtube) }
+            if (view == YouTubeView.Stations) launch { nav.stations.load(LibraryKind.youtube) }
         }
     }
     val controls =
@@ -197,7 +197,7 @@ fun YouTubeTab() {
                     ViewTabs(
                         YouTubeView.entries.filter {
                             it != YouTubeView.Playlists ||
-                                nav.playlists.offersView(PlaylistKind.youtube)
+                                nav.playlists.offersView(LibraryKind.youtube)
                         },
                         view,
                         { it.label },
@@ -223,9 +223,8 @@ fun YouTubeTab() {
                         VideoTile(it, channel = true, selection = selection) { revision++ }
                     }
                 }
-                YouTubeView.Playlists ->
-                    playlistCells(PlaylistKind.youtube, nav) { creating = true }
-                YouTubeView.Stations -> stationCells(PlaylistKind.youtube, nav, wide)
+                YouTubeView.Playlists -> playlistCells(LibraryKind.youtube, nav) { creating = true }
+                YouTubeView.Stations -> stationCells(LibraryKind.youtube, nav, wide)
                 YouTubeView.Channels -> {
                     if (channels?.isEmpty() == true && filtered)
                         row { Text("You’re all caught up.", color = Palette.dim) }

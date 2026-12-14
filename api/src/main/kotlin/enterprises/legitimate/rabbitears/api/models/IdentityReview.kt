@@ -23,6 +23,7 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
+import enterprises.legitimate.rabbitears.api.models.AnyItemKind
 import enterprises.legitimate.rabbitears.api.models.IdentityEvidence
 import enterprises.legitimate.rabbitears.api.models.IdentityReviewReason
 
@@ -44,7 +45,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param raisedAt
  * @param evidence
  * @param itemId
- * @param itemKind The item's kind.
+ * @param itemKind
  * @param title The item's title as its names give it.
  * @param path The file, when no item could be made for it.
  * @param dismissedAt
@@ -71,9 +72,8 @@ data class IdentityReview (
     @SerialName(value = "itemId")
     val itemId: kotlin.String? = null,
 
-    /* The item's kind. */
-    @SerialName(value = "itemKind")
-    val itemKind: kotlin.String? = null,
+    @Contextual @SerialName(value = "itemKind")
+    val itemKind: AnyItemKind? = null,
 
     /* The item's title as its names give it. */
     @SerialName(value = "title")

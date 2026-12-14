@@ -51,8 +51,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param day
  * @param dates Its date in each year it has one, oldest first; absent with month and day.
  * @param colors Three colors, as #RRGGBB, for the wash behind the occasion's screen; absent or empty keeps the plain background.
- * @param createdBy The profile that created it; absent when none did, as for what the server made, or when that profile is gone.
- * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone.
+ * @param createdBy The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
+ * @param modifiedBy The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it.
  */
 @Serializable
 
@@ -106,11 +106,11 @@ data class Occasion (
     @SerialName(value = "colors")
     val colors: kotlin.collections.List<kotlin.String>? = null,
 
-    /* The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+    /* The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
     @SerialName(value = "createdBy")
     val createdBy: kotlin.String? = null,
 
-    /* The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+    /* The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
     @SerialName(value = "modifiedBy")
     val modifiedBy: kotlin.String? = null
 

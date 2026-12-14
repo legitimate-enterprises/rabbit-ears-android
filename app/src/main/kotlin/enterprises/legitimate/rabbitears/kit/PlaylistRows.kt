@@ -2,13 +2,13 @@ package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.Item
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicArtist
 import enterprises.legitimate.rabbitears.api.models.Playlist
 import enterprises.legitimate.rabbitears.api.models.PlaylistAccess
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 
 /**
@@ -93,7 +93,7 @@ internal object PlaylistRows {
             }
             .mapNotNull { row ->
                 val kind =
-                    PlaylistKind.entries.firstOrNull { it.value == row["kind"] }
+                    LibraryKind.entries.firstOrNull { it.value == row["kind"] }
                         ?: return@mapNotNull null
                 val access =
                     PlaylistAccess.entries.firstOrNull { it.value == row["access"] }
@@ -114,7 +114,7 @@ internal object PlaylistRows {
                     smart = row["smart"] == 1L,
                     unwatchedCount =
                         (row["unwatched_count"] as Long).toInt().takeIf {
-                            kind != PlaylistKind.music
+                            kind != LibraryKind.music
                         },
                     ownerName = if (owned) null else row["owner_name"] as String?,
                     artItemId = (row["art_item_id"] as ByteArray?)?.let(Uid::text),

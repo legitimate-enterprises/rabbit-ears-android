@@ -23,7 +23,6 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.StationOrder
 import enterprises.legitimate.rabbitears.api.models.StationTimeRange
 import enterprises.legitimate.rabbitears.api.models.StationTiming
@@ -89,8 +88,8 @@ data class StationInput (
     val times: kotlin.collections.List<StationTimeRange>? = null,
 
     /* Required on create without playlistId. With a playlistId it must be that playlist's kind. On replace, a station that owns its playlist changes kind only while that playlist is empty (409 otherwise); one playing another playlist takes a new playlistId instead. */
-    @Contextual @SerialName(value = "kind")
-    val kind: PlaylistKind? = null
+    @SerialName(value = "kind")
+    val kind: enterprises.legitimate.rabbitears.api.models.LibraryKind? = null
 
 ) {
 

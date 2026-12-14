@@ -1,6 +1,6 @@
 package enterprises.legitimate.rabbitears.kit
 
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.StationStatus
 import java.time.ZoneId
 
@@ -39,7 +39,7 @@ class AutoLibrary(
             PLAYLISTS ->
                 replica.read { db ->
                     PlaylistRows.playlists(db, ReplicaRows.id(profileId))
-                        .filter { it.kind == PlaylistKind.music }
+                        .filter { it.kind == LibraryKind.music }
                         .map {
                             Node("$PLAYLIST:${it.id}", it.name, Format.plural(it.itemCount, "song"))
                         }
@@ -51,9 +51,9 @@ class AutoLibrary(
                         .map { album(it.id, it.title, it.artistName) }
                 }
             STATIONS -> {
-                stations.load(PlaylistKind.music)
+                stations.load(LibraryKind.music)
                 stations
-                    .of(PlaylistKind.music)
+                    .of(LibraryKind.music)
                     .filter { it.onAir.status == StationStatus.on_air }
                     .map {
                         // On the air, a music station's caption names no time, so no zone shows.

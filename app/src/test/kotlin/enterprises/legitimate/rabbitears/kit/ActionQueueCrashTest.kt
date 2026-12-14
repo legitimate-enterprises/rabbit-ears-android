@@ -1,9 +1,9 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntriesInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryInput
 import enterprises.legitimate.rabbitears.api.models.PlaylistInput
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import java.io.File
 import java.nio.file.Files
@@ -148,7 +148,7 @@ class ActionQueueCrashTest : ActionQueueCase() {
                 playlists.replacePlaylist(
                     profileId = uid(1),
                     playlistId = uid(9),
-                    playlistInput = PlaylistInput("Late", PlaylistKind.movies),
+                    playlistInput = PlaylistInput("Late", LibraryKind.movies),
                 )
             },
             apply = { _, _ -> },
@@ -171,7 +171,7 @@ class ActionQueueCrashTest : ActionQueueCase() {
                 {
                     playlists.createPlaylist(
                         profileId = uid(1),
-                        playlistInput = PlaylistInput("Late", PlaylistKind.movies, uid(9)),
+                        playlistInput = PlaylistInput("Late", LibraryKind.movies, uid(9)),
                     )
                 },
             "addPlaylistEntry" to
@@ -196,7 +196,7 @@ class ActionQueueCrashTest : ActionQueueCase() {
             "createStation" to
                 {
                     stations.createStation(
-                        StationInput("Late", uid(13), kind = PlaylistKind.movies),
+                        StationInput("Late", uid(13), kind = LibraryKind.movies),
                     )
                 },
         )

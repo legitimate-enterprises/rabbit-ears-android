@@ -3,7 +3,7 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.ItemKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.kit.Control.Favorite
 import enterprises.legitimate.rabbitears.kit.Control.More
 import enterprises.legitimate.rabbitears.kit.Control.Play
@@ -312,9 +312,9 @@ class ControlsTest {
 
     @Test
     fun aPlaylistOfEachKindIsWatchedOnlyWhenItHoldsVideo() {
-        assertEquals(Subject.VideoPlaylist, Subject.ofPlaylist(PlaylistKind.youtube))
-        assertEquals(Subject.VideoPlaylist, Subject.ofPlaylist(PlaylistKind.movies))
-        assertEquals(Subject.MusicPlaylist, Subject.ofPlaylist(PlaylistKind.music))
+        assertEquals(Subject.VideoPlaylist, Subject.ofPlaylist(LibraryKind.youtube))
+        assertEquals(Subject.VideoPlaylist, Subject.ofPlaylist(LibraryKind.movies))
+        assertEquals(Subject.MusicPlaylist, Subject.ofPlaylist(LibraryKind.music))
     }
 
     @Test

@@ -53,10 +53,10 @@ import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.Playlist
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistShareAccess
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.kit.Container
@@ -153,7 +153,7 @@ private fun PlaylistHoldMenu(p: Playlist, shown: Boolean, close: () -> Unit) {
 
 /** Plays a playlist from its place: music in the music player, the rest as a run that keeps it. */
 private suspend fun playPlaylist(nav: Navigator, playlist: Playlist, container: Container) {
-    if (playlist.kind == PlaylistKind.music) playFrom(nav, playlist, null, false)
+    if (playlist.kind == LibraryKind.music) playFrom(nav, playlist, null, false)
     else playContainer(nav, container, playlist.name)
 }
 
@@ -258,7 +258,7 @@ private class AddOption(val name: String, val caption: String, val playlistId: S
 @Composable
 fun AddTo(
     target: AddTarget,
-    kind: PlaylistKind,
+    kind: LibraryKind,
     itemId: String,
     collection: Boolean = false,
     editionId: String? = null,
@@ -367,7 +367,7 @@ fun AddTo(
 
 /** Names a playlist; Smart continues into its rules, where the adult may change its [kind]. */
 @Composable
-fun NewPlaylist(kind: PlaylistKind, onDone: () -> Unit) {
+fun NewPlaylist(kind: LibraryKind, onDone: () -> Unit) {
     val nav = LocalNav.current
     val model = nav.playlists
     var smart by remember { mutableStateOf(false) }
@@ -396,17 +396,17 @@ fun NewPlaylist(kind: PlaylistKind, onDone: () -> Unit) {
     )
 }
 
-private fun addHint(kind: PlaylistKind) =
+private fun addHint(kind: LibraryKind) =
     when (kind) {
-        PlaylistKind.movies -> "Add movies from their details."
-        PlaylistKind.tv -> "Add shows, seasons and episodes from their details."
-        PlaylistKind.music -> "Add artists, albums and songs from their pages."
-        PlaylistKind.youtube -> "Add videos and channels from their pages."
-        PlaylistKind.unknown_default_open_api -> ""
+        LibraryKind.movies -> "Add movies from their details."
+        LibraryKind.tv -> "Add shows, seasons and episodes from their details."
+        LibraryKind.music -> "Add artists, albums and songs from their pages."
+        LibraryKind.youtube -> "Add videos and channels from their pages."
+        LibraryKind.unknown_default_open_api -> ""
     }
 
 fun LazyGridScope.playlistCells(
-    kind: PlaylistKind,
+    kind: LibraryKind,
     nav: Navigator,
     onNew: () -> Unit,
 ) {
@@ -669,7 +669,7 @@ private suspend fun playFrom(
     shuffled: Boolean,
 ) {
     val rows = nav.playlists.playOrder(playlist.id)?.takeIf { it.isNotEmpty() } ?: return
-    if (playlist.kind == PlaylistKind.music) {
+    if (playlist.kind == LibraryKind.music) {
         val songs = rows.filter { it.song != null }
         val start = songs.indexOfFirst { it.entryId == entryId }.coerceAtLeast(0)
         // On the music player's scope: a start outlives this screen.

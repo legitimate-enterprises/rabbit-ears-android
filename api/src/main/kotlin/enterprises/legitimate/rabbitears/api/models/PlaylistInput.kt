@@ -23,7 +23,6 @@
 
 package enterprises.legitimate.rabbitears.api.models
 
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -46,8 +45,8 @@ data class PlaylistInput (
     @SerialName(value = "name")
     val name: kotlin.String,
 
-    @Contextual @SerialName(value = "kind")
-    val kind: PlaylistKind,
+    @SerialName(value = "kind")
+    val kind: enterprises.legitimate.rabbitears.api.models.LibraryKind,
 
     /* On createPlaylist: the new playlist's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. On replacePlaylist, an id other than the path's answers 400. */
     @SerialName(value = "id")

@@ -101,8 +101,8 @@ import enterprises.legitimate.rabbitears.CastButton
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.AudioDetails
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.MusicSong
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.kit.AudioQueue
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
@@ -1179,7 +1179,7 @@ private fun StationMini(player: MusicPlayer, tuner: StationTuner) {
                     song?.let { "${it.artistName} · ${tuner.station.name}" }
                         ?: Stations.caption(
                                 tuner.onAir,
-                                PlaylistKind.music,
+                                LibraryKind.music,
                                 LocalNav.current.app.serverZone,
                             )
                             .first(),
@@ -1256,7 +1256,7 @@ private fun StationNowPlaying(player: MusicPlayer, tuner: StationTuner) {
                     Text(
                         Stations.caption(
                                 tuner.onAir,
-                                PlaylistKind.music,
+                                LibraryKind.music,
                                 LocalNav.current.app.serverZone,
                             )
                             .first(),

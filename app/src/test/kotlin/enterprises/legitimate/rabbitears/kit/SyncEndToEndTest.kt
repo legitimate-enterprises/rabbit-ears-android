@@ -14,7 +14,6 @@ import enterprises.legitimate.rabbitears.api.models.LibraryInput
 import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryInput
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SetupRequest
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationProgram
@@ -316,7 +315,7 @@ class SyncEndToEndTest {
 
             val model = PlaylistsModel(api, session.replica, session.queue, profile)
             model.load()
-            val made = model.create("e2e ${System.nanoTime()}", PlaylistKind.movies)!!
+            val made = model.create("e2e ${System.nanoTime()}", LibraryKind.movies)!!
             if (!model.add(movie, made.id)) model.add(movie, made.id, model.editions.first().id)
             assertNull(model.error)
             assertEquals(ActionQueue.Flush.Done, session.queue.flush())
@@ -515,7 +514,7 @@ class SyncEndToEndTest {
             val api = app.api!!
             val movie = DownloadsEndToEndTest().scannedMovie(api)
             val model = StationsModel(api, session.replica, session.queue, profile)
-            val made = model.create("E2E Station", PlaylistKind.movies)!!
+            val made = model.create("E2E Station", LibraryKind.movies)!!
             assertEquals(ActionQueue.Flush.Done, session.queue.flush())
             api.call {
                 playlists.addPlaylistEntry(

@@ -107,12 +107,12 @@ class FormatTest {
         val json =
             """{"id":"1","itemId":"7","path":"/media/Dune.Part.Two.2024.2160p.mkv","sizeBytes":24100000000,
             "fileModifiedAt":"${Json.T}","createdAt":"${Json.T}","modifiedAt":"${Json.T}","bitrate":38000000,"chapters":[],"tracks":[
-            {"id":"1","streamIndex":0,"kind":"video","codec":"hevc","isDefault":true,"isForced":false,"width":3840,"height":2160,"hdrFormat":"hdr10"},
-            {"id":"2","streamIndex":1,"kind":"audio","codec":"truehd","isDefault":false,"isForced":false,"language":"en","channels":8},
-            {"id":"3","streamIndex":2,"kind":"audio","codec":"ac3","isDefault":true,"isForced":false,"language":"en","channels":6},
-            {"id":"4","streamIndex":3,"kind":"subtitle","codec":"subrip","isDefault":false,"isForced":false,"language":"en"},
-            {"id":"5","streamIndex":4,"kind":"subtitle","codec":"subrip","isDefault":false,"isForced":false,"language":"en","title":"SDH"},
-            {"id":"6","streamIndex":5,"kind":"subtitle","codec":"subrip","isDefault":false,"isForced":true,"language":"es"}]}"""
+            {"id":"1","streamIndex":0,"kind":"video","codec":"hevc","isDefault":true,"forced":false,"isForced":false,"width":3840,"height":2160,"hdrFormat":"hdr10"},
+            {"id":"2","streamIndex":1,"kind":"audio","codec":"truehd","isDefault":false,"forced":false,"isForced":false,"language":"en","channels":8},
+            {"id":"3","streamIndex":2,"kind":"audio","codec":"ac3","isDefault":true,"forced":false,"isForced":false,"language":"en","channels":6},
+            {"id":"4","streamIndex":3,"kind":"subtitle","codec":"subrip","isDefault":false,"forced":false,"isForced":false,"language":"en"},
+            {"id":"5","streamIndex":4,"kind":"subtitle","codec":"subrip","isDefault":false,"forced":false,"isForced":false,"language":"en","title":"SDH"},
+            {"id":"6","streamIndex":5,"kind":"subtitle","codec":"subrip","isDefault":false,"forced":true,"isForced":true,"language":"es"}]}"""
         val media =
             MediaSummary(
                 Serializer.kotlinxSerializationJson.decodeFromString(MediaFile.serializer(), json),
@@ -130,7 +130,7 @@ class FormatTest {
             val parts = spec.split("/")
             val title = parts.drop(1).firstOrNull { it != "forced" }
             """{"id":$i,"streamIndex":$i,"kind":"subtitle","codec":"subrip","isDefault":false,""" +
-                """"isForced":${"forced" in parts},"language":"${parts[0]}"""" +
+                """"forced":${"forced" in parts},"isForced":${"forced" in parts},"language":"${parts[0]}"""" +
                 (title?.let { ""","title":"$it"""" } ?: "") +
                 "}"
         }

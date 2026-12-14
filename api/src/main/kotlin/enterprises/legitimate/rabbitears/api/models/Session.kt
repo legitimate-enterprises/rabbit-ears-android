@@ -27,6 +27,7 @@ import enterprises.legitimate.rabbitears.api.models.PlanEntry
 import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.SessionEndReason
 import enterprises.legitimate.rabbitears.api.models.SessionPlaying
+import enterprises.legitimate.rabbitears.api.models.VideoEncoder
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -53,7 +54,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param paused As the device's last position report said; false until one says paused.
  * @param currentEntry Position of the plan entry in use.
  * @param plan
- * @param encoderKind Video encoder of the entry in use; none for direct play and copied video.
+ * @param videoEncoder
+ * @param encoderKind videoEncoder, with hardware named videotoolbox.
  * @param startedAt
  * @param createdAt
  * @param modifiedAt
@@ -63,17 +65,20 @@ import kotlinx.serialization.encoding.Encoder
  * @param clientIp The address the device last reached the server from, as the same-network rule reads it: behind a reverse proxy on the server's host, the address the proxy forwarded for. Absent for a session started before the server recorded it.
  * @param local The server treats the device as on its own network, as decided when the session started or its network path last changed. Absent for a session started before the server recorded it.
  * @param pauseChangedAt When a position report last changed paused; absent while it never has.
- * @param measuredBitrateBps Telemetry: the throughput the player measured, bits per second.
+ * @param measuredBitrate Telemetry: the throughput the player measured, bits per second.
+ * @param measuredBitrateBps measuredBitrate.
  * @param bufferMs Telemetry: how far ahead the player holds.
  * @param stallCount Telemetry: the stalls the player counted in this session.
  * @param rungHeight Telemetry: the height of the variant the player is on.
- * @param rungBitrateBps Telemetry: that variant's bits per second.
+ * @param rungBitrate Telemetry: that variant's bits per second.
+ * @param rungBitrateBps rungBitrate.
  * @param telemetryAt When the latest telemetry arrived.
  * @param videoWidth The best rung of the entry in use; absent for audio.
  * @param videoHeight The best rung of the entry in use; absent for audio.
  * @param videoCodec ffprobe name of the video codec delivered, such as h264 or hevc; absent for audio.
  * @param audioCodec ffprobe name of the audio codec delivered, such as aac or eac3; absent without audio.
- * @param bitrateBps The best rung's bits per second, as planned; absent when unknown.
+ * @param bitrate The best rung's bits per second, as planned; absent when unknown.
+ * @param bitrateBps bitrate.
  * @param transcodeReason Why the entry in use is not direct play. Known only for sessions this server process started.
  * @param endedAt
  * @param endReason
@@ -127,8 +132,12 @@ data class Session (
     @SerialName(value = "plan")
     val plan: kotlin.collections.List<PlanEntry>,
 
-    /* Video encoder of the entry in use; none for direct play and copied video. */
+    @Contextual @SerialName(value = "videoEncoder")
+    val videoEncoder: VideoEncoder,
+
+    /* videoEncoder, with hardware named videotoolbox. */
     @SerialName(value = "encoder")
+    @Deprecated(message = "This property is deprecated.")
     val encoderKind: Session.EncoderKind,
 
     @Contextual @SerialName(value = "startedAt")
@@ -165,7 +174,12 @@ data class Session (
     val pauseChangedAt: java.time.OffsetDateTime? = null,
 
     /* Telemetry: the throughput the player measured, bits per second. */
+    @SerialName(value = "measuredBitrate")
+    val measuredBitrate: kotlin.Long? = null,
+
+    /* measuredBitrate. */
     @SerialName(value = "measuredBitrateBps")
+    @Deprecated(message = "This property is deprecated.")
     val measuredBitrateBps: kotlin.Long? = null,
 
     /* Telemetry: how far ahead the player holds. */
@@ -181,7 +195,12 @@ data class Session (
     val rungHeight: kotlin.Int? = null,
 
     /* Telemetry: that variant's bits per second. */
+    @SerialName(value = "rungBitrate")
+    val rungBitrate: kotlin.Long? = null,
+
+    /* rungBitrate. */
     @SerialName(value = "rungBitrateBps")
+    @Deprecated(message = "This property is deprecated.")
     val rungBitrateBps: kotlin.Long? = null,
 
     /* When the latest telemetry arrived. */
@@ -205,7 +224,12 @@ data class Session (
     val audioCodec: kotlin.String? = null,
 
     /* The best rung's bits per second, as planned; absent when unknown. */
+    @SerialName(value = "bitrate")
+    val bitrate: kotlin.Long? = null,
+
+    /* bitrate. */
     @SerialName(value = "bitrateBps")
+    @Deprecated(message = "This property is deprecated.")
     val bitrateBps: kotlin.Long? = null,
 
     /* Why the entry in use is not direct play. Known only for sessions this server process started. */
@@ -225,7 +249,7 @@ data class Session (
 ) {
 
     /**
-     * Video encoder of the entry in use; none for direct play and copied video.
+     * videoEncoder, with hardware named videotoolbox.
      *
      * Values: videotoolbox,software,none,unknown_default_open_api
      */

@@ -2,8 +2,8 @@ package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationOnAir
 import enterprises.legitimate.rabbitears.api.models.StationOrder
@@ -32,7 +32,7 @@ object StationRows {
     fun stations(
         db: SQLiteConnection,
         profile: String,
-        kind: PlaylistKind? = null,
+        kind: LibraryKind? = null,
         id: String? = null,
         now: Instant,
         zone: ZoneId,
@@ -110,7 +110,7 @@ object StationRows {
         zone: ZoneId,
     ): Station? {
         val id = Uid.text(row["id"] as ByteArray)
-        val kind = PlaylistKind.entries.firstOrNull { it.value == row["kind"] } ?: return null
+        val kind = LibraryKind.entries.firstOrNull { it.value == row["kind"] } ?: return null
         val visibility =
             StationVisibility.entries.firstOrNull { it.value == row["visibility"] } ?: return null
         val timing = StationTiming.entries.firstOrNull { it.value == row["timing"] } ?: return null

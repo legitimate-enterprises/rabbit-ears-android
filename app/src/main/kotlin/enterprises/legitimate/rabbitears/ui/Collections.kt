@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.api.models.Collection
 import enterprises.legitimate.rabbitears.api.models.DownloadTarget
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.Container
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
@@ -71,7 +71,7 @@ fun CollectionTile(c: Collection, modifier: Modifier = Modifier) {
             Subject.Collection,
             container,
             c.name,
-            PlaylistKind.movies,
+            LibraryKind.movies,
             held,
             { held = false },
             play = { playContainer(nav, container, c.name) },
@@ -142,7 +142,7 @@ fun CollectionScreen(id: String) {
                         Subject.Collection,
                         container,
                         collection.name,
-                        PlaylistKind.movies,
+                        LibraryKind.movies,
                         rows,
                         place,
                         changed,

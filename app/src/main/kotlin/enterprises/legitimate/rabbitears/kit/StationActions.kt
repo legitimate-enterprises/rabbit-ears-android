@@ -1,7 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
 import enterprises.legitimate.rabbitears.api.models.StationOrder
@@ -27,7 +27,7 @@ suspend fun ActionQueue.createStation(
 ) {
     val sent = input.copy(id = id, ownPlaylistId = ownPlaylist, playlistId = null)
     val kind =
-        sent.kind?.takeIf { it != PlaylistKind.unknown_default_open_api }
+        sent.kind?.takeIf { it != LibraryKind.unknown_default_open_api }
             ?: throw AppError("A station needs a kind.")
     val timing =
         sent.timing?.takeIf { it != StationTiming.unknown_default_open_api }

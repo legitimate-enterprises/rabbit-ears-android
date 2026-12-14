@@ -1,11 +1,11 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.Playlist
 import enterprises.legitimate.rabbitears.api.models.PlaylistAccess
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
@@ -65,9 +65,9 @@ class PlaylistsTest {
         val p = model.playlists
         assertTrue(model.loaded)
         assertEquals(listOf("Movie night", "Ours", "Sunday drive", "Theirs"), p.map { it.name })
-        assertEquals(listOf(uid(3)), model.of(PlaylistKind.music).map { it.id })
-        assertEquals(listOf(uid(4), uid(5)), model.of(PlaylistKind.movies).map { it.id })
-        assertEquals(listOf(uid(6)), model.of(PlaylistKind.tv).map { it.id })
+        assertEquals(listOf(uid(3)), model.of(LibraryKind.music).map { it.id })
+        assertEquals(listOf(uid(4), uid(5)), model.of(LibraryKind.movies).map { it.id })
+        assertEquals(listOf(uid(6)), model.of(LibraryKind.tv).map { it.id })
         assertEquals(
             listOf(
                 PlaylistAccess.owner,
@@ -130,7 +130,7 @@ class PlaylistsTest {
         assertFalse(theirs.isEditable)
         assertTrue(ours.isEditable)
         assertFalse(ours.isOwned)
-        assertEquals(listOf(uid(6)), model.editable(PlaylistKind.tv).map { it.id })
+        assertEquals(listOf(uid(6)), model.editable(LibraryKind.tv).map { it.id })
     }
 
     @Test
@@ -172,10 +172,10 @@ class PlaylistsTest {
             kid.playlists.map { it.access },
         )
         assertEquals(listOf("Avery", "Ann"), kid.playlists.map { it.ownerName })
-        assertTrue(kid.offersView(PlaylistKind.movies))
-        assertFalse(kid.offersView(PlaylistKind.music))
-        assertEquals(emptyList<String>(), kid.editable(PlaylistKind.movies).map { it.id })
-        assertTrue(model.offersView(PlaylistKind.music))
+        assertTrue(kid.offersView(LibraryKind.movies))
+        assertFalse(kid.offersView(LibraryKind.music))
+        assertEquals(emptyList<String>(), kid.editable(LibraryKind.movies).map { it.id })
+        assertTrue(model.offersView(LibraryKind.music))
     }
 
     @Test
@@ -257,17 +257,17 @@ class PlaylistsTest {
 
     @Test
     fun aCreateIsQueuedAndShowsAtOnceUnderItsClientId() = runBlocking {
-        assertNull(model.create("   ", PlaylistKind.tv))
-        val made = model.create(" Road trip ", PlaylistKind.tv)!!
+        assertNull(model.create("   ", LibraryKind.tv))
+        val made = model.create(" Road trip ", LibraryKind.tv)!!
         assertNull(model.error)
         assertEquals("Road trip", made.name)
-        assertEquals(PlaylistKind.tv, made.kind)
+        assertEquals(LibraryKind.tv, made.kind)
         assertEquals(PlaylistAccess.owner, made.access)
         assertEquals(uid(1), made.profileId)
         assertEquals(made.createdAt, made.modifiedAt)
         assertEquals(uid(1), made.createdBy)
         assertEquals(uid(1), made.modifiedBy)
-        assertEquals("by name", listOf(uid(6), made.id), model.of(PlaylistKind.tv).map { it.id })
+        assertEquals("by name", listOf(uid(6), made.id), model.of(LibraryKind.tv).map { it.id })
         assertEquals(
             listOf("blob"),
             synced.read("SELECT typeof(id) FROM playlist WHERE name = 'Road trip'") {
@@ -603,6 +603,6 @@ class PlaylistsTest {
         assertTrue("its owner still renames, shares and deletes it", smart.isOwned)
         assertFalse(smart.isEditable)
         assertTrue(smart.editsRules)
-        assertEquals(emptyList<String>(), model.editable(PlaylistKind.movies).map { it.id })
+        assertEquals(emptyList<String>(), model.editable(LibraryKind.movies).map { it.id })
     }
 }

@@ -55,9 +55,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.RabbitEarsApp
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationOnAir
 import enterprises.legitimate.rabbitears.api.models.StationOrder
@@ -127,7 +127,7 @@ fun StationArt(station: Station, modifier: Modifier, onAir: StationOnAir = stati
 }
 
 private fun shape(station: Station) =
-    if (station.kind == PlaylistKind.music) Aspect.SQUARE else Aspect.WIDE
+    if (station.kind == LibraryKind.music) Aspect.SQUARE else Aspect.WIDE
 
 @Composable
 private fun CaptionLines(lines: List<String>) {
@@ -205,7 +205,7 @@ private fun StationRow(station: Station) {
     ) {
         StationArt(
             station,
-            Modifier.width(if (station.kind == PlaylistKind.music) 76.dp else 136.dp)
+            Modifier.width(if (station.kind == LibraryKind.music) 76.dp else 136.dp)
                 .aspectRatio(shape(station))
                 .clip(MaterialTheme.shapes.small),
         )
@@ -230,7 +230,7 @@ private fun StationRow(station: Station) {
     }
 }
 
-fun LazyGridScope.stationCells(kind: PlaylistKind, nav: Navigator, wide: Boolean) {
+fun LazyGridScope.stationCells(kind: LibraryKind, nav: Navigator, wide: Boolean) {
     val all = nav.stations.of(kind)
     if (!nav.app.isKid && !nav.tv)
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -255,7 +255,7 @@ fun LazyGridScope.stationCells(kind: PlaylistKind, nav: Navigator, wide: Boolean
 
 /** Plays a station: a music one in the music player, which outlives this screen. */
 fun tuneIn(nav: Navigator, app: RabbitEarsApp, station: Station) {
-    if (station.kind != PlaylistKind.music) return nav.open(Route.Tune(station))
+    if (station.kind != LibraryKind.music) return nav.open(Route.Tune(station))
     val music = nav.music ?: return
     val tuner =
         StationTuner(music.api, station, music.scope, { nav.stations.get(station.id)?.onAir })
@@ -263,22 +263,22 @@ fun tuneIn(nav: Navigator, app: RabbitEarsApp, station: Station) {
     nav.open(Route.NowPlaying())
 }
 
-private fun kindName(kind: PlaylistKind) =
+private fun kindName(kind: LibraryKind) =
     when (kind) {
-        PlaylistKind.movies -> "Movies station"
-        PlaylistKind.tv -> "TV station"
-        PlaylistKind.music -> "Music station"
-        PlaylistKind.youtube -> "YouTube station"
-        PlaylistKind.unknown_default_open_api -> "Station"
+        LibraryKind.movies -> "Movies station"
+        LibraryKind.tv -> "TV station"
+        LibraryKind.music -> "Music station"
+        LibraryKind.youtube -> "YouTube station"
+        LibraryKind.unknown_default_open_api -> "Station"
     }
 
-fun kindLabel(kind: PlaylistKind) =
+fun kindLabel(kind: LibraryKind) =
     when (kind) {
-        PlaylistKind.movies -> "Movies"
-        PlaylistKind.tv -> "TV"
-        PlaylistKind.music -> "Music"
-        PlaylistKind.youtube -> "YouTube"
-        PlaylistKind.unknown_default_open_api -> ""
+        LibraryKind.movies -> "Movies"
+        LibraryKind.tv -> "TV"
+        LibraryKind.music -> "Music"
+        LibraryKind.youtube -> "YouTube"
+        LibraryKind.unknown_default_open_api -> ""
     }
 
 private fun visibilityName(v: StationVisibility) =
@@ -682,7 +682,7 @@ fun StationEditor(stationId: String?) {
                 MenuField(
                     "Type",
                     kindLabel(form.kind),
-                    PlaylistKind.entries.filter { it != PlaylistKind.unknown_default_open_api },
+                    LibraryKind.entries.filter { it != LibraryKind.unknown_default_open_api },
                     ::kindLabel,
                     error = errors["kind"],
                     enabled = station == null,

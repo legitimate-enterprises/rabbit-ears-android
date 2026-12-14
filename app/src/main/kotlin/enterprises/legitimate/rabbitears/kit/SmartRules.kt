@@ -3,8 +3,8 @@ package enterprises.legitimate.rabbitears.kit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.MovieRating
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SmartCondition
 import enterprises.legitimate.rabbitears.api.models.SmartField
 import enterprises.legitimate.rabbitears.api.models.SmartField.added
@@ -101,13 +101,13 @@ object SmartCatalog {
         )
 
     /** The fields of a playlist of [kind]. */
-    fun fields(kind: PlaylistKind): List<SmartField> =
+    fun fields(kind: LibraryKind): List<SmartField> =
         when (kind) {
-            PlaylistKind.movies -> MOVIES
-            PlaylistKind.tv -> TV
-            PlaylistKind.music -> MUSIC
-            PlaylistKind.youtube -> YOUTUBE
-            PlaylistKind.unknown_default_open_api -> emptyList()
+            LibraryKind.movies -> MOVIES
+            LibraryKind.tv -> TV
+            LibraryKind.music -> MUSIC
+            LibraryKind.youtube -> YOUTUBE
+            LibraryKind.unknown_default_open_api -> emptyList()
         }
 
     fun type(field: SmartField): SmartType =
@@ -224,10 +224,10 @@ object SmartCatalog {
         }
 
     /** Values to offer for [field] on a list of [kind]: the rating scale of its titles. */
-    fun suggestions(field: SmartField, kind: PlaylistKind): List<String> =
+    fun suggestions(field: SmartField, kind: LibraryKind): List<String> =
         when {
             field != contentRating -> emptyList()
-            kind == PlaylistKind.tv ->
+            kind == LibraryKind.tv ->
                 TvRating.entries.filter { it != TvRating.unknown_default_open_api }.map { it.value }
             else ->
                 MovieRating.entries
@@ -252,7 +252,7 @@ data class GroupDraft(
  * A smart playlist of [kind] being written. Rows are addressed by group and condition index, which
  * is also how the server's 400 names them.
  */
-class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = null) {
+class SmartDraft(kind: LibraryKind, name: String = "", rules: SmartRules? = null) {
     var kind by mutableStateOf(kind)
         private set
 
@@ -313,7 +313,7 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
     val unsupported: String?
         get() =
             if (
-                kind == PlaylistKind.unknown_default_open_api ||
+                kind == LibraryKind.unknown_default_open_api ||
                     match == SmartMatch.unknown_default_open_api ||
                     orderField == SmartField.unknown_default_open_api ||
                     groups.any { g ->
@@ -334,7 +334,7 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
     /** The number fields the matches may be sorted by. */
     val orderFields: List<SmartField>
         get() =
-            (fields + if (kind == PlaylistKind.music) DAYS_AGO else emptyList()).filter {
+            (fields + if (kind == LibraryKind.music) DAYS_AGO else emptyList()).filter {
                 SmartCatalog.type(it) == SmartType.Number
             }
 
@@ -360,7 +360,7 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
     }
 
     /** A new playlist's kind; a row whose field the kind lacks starts over at Title. */
-    fun choose(kind: PlaylistKind) {
+    fun choose(kind: LibraryKind) {
         this.kind = kind
         if (orderField !in orderFields && orderField != SmartField.unknown_default_open_api)
             orderField = null
@@ -517,7 +517,7 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
          * Create in a New playlist dialog: a draft named [name] to continue into the rule editor
          * while [smart] and online, which rules need; null makes the plain list.
          */
-        fun next(name: String, kind: PlaylistKind, smart: Boolean, offline: Boolean) =
+        fun next(name: String, kind: LibraryKind, smart: Boolean, offline: Boolean) =
             if (smart && !offline) SmartDraft(kind, name) else null
     }
 }

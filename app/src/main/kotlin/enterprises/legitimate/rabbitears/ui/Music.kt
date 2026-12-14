@@ -42,9 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Genre
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicSong
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.kit.AlbumSort
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.GoTo
@@ -105,13 +105,13 @@ fun MusicTab() {
             MusicView.Artists -> library.loadArtists(genre, watched)
             MusicView.Songs -> library.loadSongs(songSort, genre, watched)
             MusicView.Playlists -> nav.playlists.load()
-            MusicView.Stations -> nav.stations.load(PlaylistKind.music)
+            MusicView.Stations -> nav.stations.load(LibraryKind.music)
         }
     }
     LaunchedEffect(view, genre, songSort, watched) { load() }
     LaunchedEffect(nav.playlists) { if (!nav.playlists.loaded) nav.playlists.load() }
     var creating by remember { mutableStateOf(false) }
-    if (creating) NewPlaylist(PlaylistKind.music) { creating = false }
+    if (creating) NewPlaylist(LibraryKind.music) { creating = false }
     val wide = LocalWidth.current.wide
     // A television's top bar shows the song playing in place of the pane.
     val pane =
@@ -184,7 +184,7 @@ fun MusicTab() {
                         ViewTabs(
                             MusicView.entries.filter {
                                 it != MusicView.Playlists ||
-                                    nav.playlists.offersView(PlaylistKind.music)
+                                    nav.playlists.offersView(LibraryKind.music)
                             },
                             view,
                             { it.label },
@@ -236,9 +236,8 @@ fun MusicTab() {
                             }
                         }
                     }
-                    MusicView.Playlists ->
-                        playlistCells(PlaylistKind.music, nav) { creating = true }
-                    MusicView.Stations -> stationCells(PlaylistKind.music, nav, wide)
+                    MusicView.Playlists -> playlistCells(LibraryKind.music, nav) { creating = true }
+                    MusicView.Stations -> stationCells(LibraryKind.music, nav, wide)
                     MusicView.Songs -> {
                         if (songs?.isEmpty() == true) empty(none)
                         itemsIndexed(

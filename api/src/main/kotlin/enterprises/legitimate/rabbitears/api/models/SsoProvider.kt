@@ -38,7 +38,8 @@ import kotlinx.serialization.encoding.Encoder
  * @param name
  * @param issuer
  * @param clientId
- * @param clientSecretSet A client secret is saved; the secret itself is never served.
+ * @param hasClientSecret A client secret is saved; the secret itself is never served.
+ * @param clientSecretSet hasClientSecret.
  * @param linksByEmail The operator controls this provider's accounts, so a first sign-in links the one account with the ID token's email when the token's email_verified claim is true.
  * @param enabled
  * @param createdAt
@@ -64,7 +65,12 @@ data class SsoProvider (
     val clientId: kotlin.String,
 
     /* A client secret is saved; the secret itself is never served. */
+    @SerialName(value = "hasClientSecret")
+    val hasClientSecret: kotlin.Boolean,
+
+    /* hasClientSecret. */
     @SerialName(value = "clientSecretSet")
+    @Deprecated(message = "This property is deprecated.")
     val clientSecretSet: kotlin.Boolean,
 
     /* The operator controls this provider's accounts, so a first sign-in links the one account with the ID token's email when the token's email_verified claim is true. */

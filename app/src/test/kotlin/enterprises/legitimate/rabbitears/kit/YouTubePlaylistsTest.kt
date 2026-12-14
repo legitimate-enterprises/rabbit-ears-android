@@ -1,7 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.LibraryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.SmartField
 import enterprises.legitimate.rabbitears.api.models.StationTiming
 import kotlinx.coroutines.runBlocking
@@ -55,7 +55,7 @@ class YouTubePlaylistsTest {
 
     @Test
     fun aYouTubePlaylistTakesVideosAndChannelsWithNoEdition() = runBlocking {
-        assertEquals(listOf(uid(3)), model.editable(PlaylistKind.youtube).map { it.id })
+        assertEquals(listOf(uid(3)), model.editable(LibraryKind.youtube).map { it.id })
         assertTrue(model.error, model.add(uid(70), uid(3)))
         assertNull(
             "a video plays no named edition",
@@ -128,14 +128,14 @@ class YouTubePlaylistsTest {
                 SmartField.lastPlayed,
                 SmartField.favorited,
             ),
-            SmartCatalog.fields(PlaylistKind.youtube),
+            SmartCatalog.fields(LibraryKind.youtube),
         )
         assertEquals("Channel", SmartCatalog.label(SmartField.channel))
         assertEquals(SmartType.Text, SmartCatalog.type(SmartField.channel))
         assertEquals("Published", SmartCatalog.label(SmartField.published))
         assertEquals(SmartType.Number, SmartCatalog.type(SmartField.published))
         assertEquals("days", SmartCatalog.unit(SmartField.published))
-        val draft = SmartDraft(PlaylistKind.youtube)
+        val draft = SmartDraft(LibraryKind.youtube)
         assertTrue(SmartField.published in draft.orderFields)
         draft.sortBy(SmartField.published)
         assertEquals("most recent first" to "least recent first", draft.directions)
@@ -169,7 +169,7 @@ class YouTubeStationsTest {
         }
         val model = stationsModel(replica)
         val shop = model.get(uid(12))!!
-        assertEquals(PlaylistKind.youtube, shop.kind)
+        assertEquals(LibraryKind.youtube, shop.kind)
         assertEquals("YouTube: Shop", Stations.onNowName(shop))
         assertEquals("Watch YouTube: Shop", Stations.onNowLabel(shop))
         val now = shop.onAir.now!!
@@ -177,10 +177,10 @@ class YouTubeStationsTest {
         assertEquals("Dishwasher", now.video?.title)
         assertNull(now.item)
         assertEquals("Dishwasher", now.title)
-        assertEquals(StationTiming.continuous, Stations.timing(PlaylistKind.youtube))
+        assertEquals(StationTiming.continuous, Stations.timing(LibraryKind.youtube))
 
-        val made = model.create("Clips", PlaylistKind.youtube)!!
+        val made = model.create("Clips", LibraryKind.youtube)!!
         assertEquals(StationTiming.continuous, made.timing)
-        assertEquals(listOf(uid(12), made.id), model.mine(PlaylistKind.youtube).map { it.id })
+        assertEquals(listOf(uid(12), made.id), model.mine(LibraryKind.youtube).map { it.id })
     }
 }

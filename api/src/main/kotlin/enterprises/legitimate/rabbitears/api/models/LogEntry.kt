@@ -40,7 +40,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param id
  * @param at
  * @param level
- * @param source Subsystem: scan, tmdb, playback, transcode, task, auth, http or server; client for an entry a client app reported.
+ * @param source Subsystem: scan, tmdb, musicbrainz, youtube, playback, transcode, task, auth, discovery, gravatar, mail, http or server; client for an entry a client app reported. Not a closed set: a later server may add one.
  * @param message The message as plain text, with the objects it names by name, or by id when they have none.
  * @param parts The message as text and references to the objects it names, in order, when the server logged it so. References come only from the server; names and text are never parsed for them.
  * @param sessionId
@@ -62,7 +62,7 @@ data class LogEntry (
     @Contextual @SerialName(value = "level")
     val level: LogLevel,
 
-    /* Subsystem: scan, tmdb, playback, transcode, task, auth, http or server; client for an entry a client app reported. */
+    /* Subsystem: scan, tmdb, musicbrainz, youtube, playback, transcode, task, auth, discovery, gravatar, mail, http or server; client for an entry a client app reported. Not a closed set: a later server may add one. */
     @SerialName(value = "source")
     val source: kotlin.String,
 
