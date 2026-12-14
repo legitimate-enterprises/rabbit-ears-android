@@ -564,15 +564,15 @@ def demo_mode(dev, on):
 
 def launch(dev, env):
     dev.shell(f"am start -W -n {dev.package}/{PACKAGE}.MainActivity")
-    hits = dev.wait(r"Sign in to .*|Who's watching\?|Profile: .*|Which household is this .*", 40)
+    hits = dev.wait(r"Sign in to .*|Who’s watching\?|Profile: .*|Which household is this .*", 40)
     state = hits[0].label()
     if state.startswith("Sign in to"):
         sign_in(dev, env)
-        hits = dev.wait(r"Who's watching\?|Profile: .*|Which household is this .*", 40)
+        hits = dev.wait(r"Who’s watching\?|Profile: .*|Which household is this .*", 40)
         state = hits[0].label()
     if state.startswith("Which household"):
         raise Failed("the demo account is in several households; choose The Riveras on the device")
-    if state == "Who's watching?":
+    if state == "Who’s watching?":
         dev.tap("Maya")
         state = dev.wait(r"Profile: .*", 40)[0].label()
     if state != "Profile: Maya":
@@ -638,7 +638,7 @@ def shots(dev, out, kind, api, ids, env):
     upright(dev, kind)
     dev.tap("Profile: Maya")
     dev.tap("Switch profile")
-    dev.wait("Who's watching\\?", 30)
+    dev.wait("Who’s watching\\?", 30)
     nodes = dev.ui()
     for name in ("Maya", "Theo", "Ivy", "Leo"):
         if not find(nodes, name):
@@ -812,7 +812,7 @@ TV_TEXT = {
     "password_field": r"Password",
     "sign_in_button": r"Sign in",
     "household_choice": r"Which household is this .*",
-    "whos_watching": r"Who's watching\?",
+    "whos_watching": r"Who’s watching\?",
     "whos_watching_hint": r"This TV is in .*",
     "profile": r"Maya",
     "home": r"Continue watching",
