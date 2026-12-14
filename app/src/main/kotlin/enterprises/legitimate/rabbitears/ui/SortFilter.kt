@@ -111,7 +111,8 @@ fun Navigator.controls(
 ): Controls {
     val filters = filtersOf(list)
     val update = { change: (Filters) -> Filters -> listFilters[list] = change(filtersOf(list)) }
-    val keeps = downloaded && catalog.offline != null
+    // A television keeps no downloads.
+    val keeps = downloaded && catalog.offline != null && !tv
     val pick =
         options
             .takeIf { it.isNotEmpty() }

@@ -5,10 +5,12 @@ import enterprises.legitimate.rabbitears.api.models.Audience
 import enterprises.legitimate.rabbitears.kit.ActionQueue
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.CatalogModel
+import enterprises.legitimate.rabbitears.kit.DownloadStore
 import enterprises.legitimate.rabbitears.kit.FakeServer
 import enterprises.legitimate.rabbitears.kit.Filters
 import enterprises.legitimate.rabbitears.kit.Json
 import enterprises.legitimate.rabbitears.kit.MemoryCredentialStore
+import enterprises.legitimate.rabbitears.kit.OfflineLibrary
 import enterprises.legitimate.rabbitears.kit.Replica
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
@@ -124,6 +126,28 @@ class NavigatorTest {
         assertNotNull(together)
         assertSame(together, nav.together("101"))
         assertEquals("101", together?.itemId)
+    }
+
+    @Test
+    fun aTelevisionOffersNoDownloadedFilterWhereAPhoneWithDownloadsDoes() {
+        fun catalogKeepingDownloads(): CatalogModel {
+            val replica = Replica(Files.createTempDirectory("navigator").toFile())
+            val store = DownloadStore(Files.createTempDirectory("downloads").toFile())
+            return CatalogModel(
+                server.api(),
+                replica,
+                ActionQueue(replica, server.api()),
+                "1",
+                OfflineLibrary(store, replica, "1"),
+            )
+        }
+        fun Navigator.toggles() =
+            controls("movies", emptyList(), emptyList(), "Show").toggles.map { it.label }
+        assertEquals(listOf("Downloaded"), Navigator(app, catalogKeepingDownloads()).toggles())
+        assertEquals(
+            emptyList<String>(),
+            Navigator(app, catalogKeepingDownloads(), tv = true).toggles(),
+        )
     }
 
     private fun Navigator.forPick() =
