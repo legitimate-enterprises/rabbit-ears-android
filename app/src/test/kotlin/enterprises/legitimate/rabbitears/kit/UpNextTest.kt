@@ -73,6 +73,15 @@ class UpNextTest {
     }
 
     @Test
+    fun anUntitledEpisodeIsNamedByItsCodeOnce() = runBlocking {
+        val replica = library {
+            it.item(24, "episode", "S01E04", parent = 11, season = 1, episode = 4)
+            it.playable(24)
+        }
+        assertEquals("Alpha · S1 E4", next(replica, 23)?.title)
+    }
+
+    @Test
     fun aFilmIsFollowedByTheNextInItsCollectionAndAVideoByTheNextPublished() = runBlocking {
         val replica = library()
         assertEquals(UpNextPlay("Dune Part Two", uid(30), null, null), next(replica, 31))

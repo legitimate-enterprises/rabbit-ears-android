@@ -185,8 +185,7 @@ internal object UpNext {
         if (show == null) return Next(id, Catalog.title(item))
         return Next(
             id,
-            "${Catalog.title(show)} · S${season.seasonNumber ?: 0} E${item.episodeNumber ?: 0} · " +
-                Catalog.title(item),
+            "${Catalog.title(show)} · ${Format.episodeLine(item)}",
         )
     }
 }
