@@ -27,7 +27,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
@@ -38,6 +43,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
@@ -76,53 +83,69 @@ internal fun TvWho(app: AppModel) {
         TvPinPad(profile, { app.choose(profile, it) }) { asking = null }
         return
     }
-    Column(
-        Modifier.fillMaxSize().padding(Tv.safeArea),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
-    ) {
-        Text("Who's watching?", style = MaterialTheme.typography.displayLarge)
-        Row(
-            Modifier.padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(44.dp),
+    Box(Modifier.fillMaxSize()) {
+        TvBrand(app.serverName ?: "Rabbit Ears", Modifier.padding(Tv.safeArea))
+        Column(
+            Modifier.fillMaxSize().padding(Tv.safeArea),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
         ) {
-            app.profiles.forEachIndexed { i, profile ->
-                FocusLift(
-                    { pick(profile) },
-                    Modifier.then(if (i == 0) Modifier.focusRequester(first) else Modifier)
-                        .semantics {
-                            contentDescription =
-                                if (profile.hasPin) "${profile.name}, PIN required"
-                                else profile.name
-                        },
-                    scale = 1.14f,
-                    shape = CircleShape,
-                    fills = false,
-                ) {
-                    Column(
-                        Modifier.padding(4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
+            Text("Who's watching?", style = MaterialTheme.typography.displayLarge)
+            Row(
+                Modifier.padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(44.dp),
+            ) {
+                app.profiles.forEachIndexed { i, profile ->
+                    FocusLift(
+                        { pick(profile) },
+                        Modifier.then(if (i == 0) Modifier.focusRequester(first) else Modifier)
+                            .semantics {
+                                contentDescription =
+                                    if (profile.hasPin) "${profile.name}, PIN required"
+                                    else profile.name
+                            },
+                        scale = 1.14f,
+                        shape = AvatarAtop,
+                        fills = false,
                     ) {
-                        Avatar(profile, 100.dp, profile.hasPin)
-                        Text(profile.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Column(
+                            Modifier.padding(4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            Avatar(profile, 100.dp, profile.hasPin)
+                            Text(profile.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
                     }
                 }
             }
-        }
-        error?.let { Text(it, color = Palette.accent) }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(
-                "This ${deviceWord(true, true)} is in ${app.householdName ?: "your"}'s household.",
-                color = Palette.secondary,
-            )
-            TvButton("Sign in as someone else", { scope.launch { app.signOut() } })
+            error?.let { Text(it, color = Palette.accent) }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    "This ${deviceWord(true, true)} is in ${app.householdName ?: "your"}'s household.",
+                    color = Palette.secondary,
+                )
+                TvButton("Sign in as someone else", { scope.launch { app.signOut() } })
+            }
         }
     }
 }
+
+/**
+ * A profile tile's avatar circle, under its padding, so only the avatar casts the lift's shadow.
+ */
+private val AvatarAtop =
+    object : Shape {
+        override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
+            with(density) {
+                val d = 108.dp.toPx()
+                val left = (size.width - d) / 2
+                Outline.Rounded(RoundRect(left, 0f, left + d, d, CornerRadius(d / 2)))
+            }
+    }
 
 /** After a sign-in of an adult in several households: which one this TV shows. */
 @Composable

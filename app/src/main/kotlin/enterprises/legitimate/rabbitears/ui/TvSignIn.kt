@@ -135,20 +135,22 @@ internal fun TvPage(
         Modifier.fillMaxSize().padding(Tv.safeArea).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_logo),
-                null,
-                Modifier.size(24.dp),
-                tint = Palette.accent,
-            )
-            Text(name, fontWeight = FontWeight.Bold, maxLines = 1)
-            if (plain) NotEncryptedTag()
-        }
+        TvBrand(name, plain = plain)
         content()
+    }
+}
+
+/** The logo and the server's [name], atop a signed-out screen. */
+@Composable
+internal fun TvBrand(name: String, modifier: Modifier = Modifier, plain: Boolean = false) {
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_logo), null, Modifier.size(24.dp), tint = Palette.accent)
+        Text(name, fontWeight = FontWeight.Bold, maxLines = 1)
+        if (plain) NotEncryptedTag()
     }
 }
 
