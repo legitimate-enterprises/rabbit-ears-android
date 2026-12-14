@@ -47,6 +47,7 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +64,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.RabbitEarsApp
+import enterprises.legitimate.rabbitears.SystemCapabilities
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.AppModel.Phase
@@ -108,10 +110,15 @@ enum class Tab(
     }
 }
 
+/** The window's capabilities, whose display is the one the player and Details report. */
+val LocalCapabilities = staticCompositionLocalOf<SystemCapabilities> { error("no capabilities") }
+
 @Composable
 fun Root(app: AppModel) {
     val scope = rememberCoroutineScope()
-    val process = LocalContext.current.applicationContext as RabbitEarsApp
+    val context = LocalContext.current
+    val process = context.applicationContext as RabbitEarsApp
+    val capabilities = remember { SystemCapabilities(context) }
     val tv = process.tv
     // The session outlives the activity; only a cold start restores it.
     LaunchedEffect(app) { if (app.phase == Phase.Starting) app.restore() }
@@ -148,6 +155,7 @@ fun Root(app: AppModel) {
                     if (tv) WidthClass.Expanded else WidthClass.of(maxWidth.value.toInt()),
                 LocalTv provides tv,
                 LocalArtwork provides artwork,
+                LocalCapabilities provides capabilities,
             ) {
                 Box(if (revealed) Modifier else Modifier.clearAndSetSemantics {}) {
                     when (app.phase) {

@@ -24,24 +24,40 @@ import enterprises.legitimate.rabbitears.kit.DeviceFacts
 import enterprises.legitimate.rabbitears.kit.OutputDevice
 import enterprises.legitimate.rabbitears.kit.PathFacts
 import enterprises.legitimate.rabbitears.kit.ScreenFacts
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 
 /**
- * Reads capability facts from MediaCodecList, the activity's display, AudioManager and
- * ConnectivityManager, and reports display, output and path changes on the main thread until
- * [close]. Metered is the default network's missing NOT_METERED, low data is Data Saver.
+ * Reads capability facts from MediaCodecList, the context's display, AudioManager and
+ * ConnectivityManager. While anything collects [changes], on the main thread, it listens to the
+ * system once however many collect, and reports display, output and path changes. Metered is the
+ * default network's missing NOT_METERED, low data is Data Saver.
  */
 class SystemCapabilities(private val context: Context) : CapabilitySource {
-    override var onChange: ((CapabilityGroup) -> Unit)? = null
-
     private val main = Handler(Looper.getMainLooper())
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val audio = context.getSystemService(AudioManager::class.java)
     private val displays = context.getSystemService(DisplayManager::class.java)
-    private var network: NetworkCapabilities? =
-        connectivity.getNetworkCapabilities(connectivity.activeNetwork)
-    private var path = pathFacts()
-    private var screen = screen()
-    private var devices = devices()
+    private val heard = MutableSharedFlow<CapabilityGroup>(extraBufferCapacity = 16)
+    private var watchers = 0
+
+    // While listening: the default network as its callback last gave it, and the facts last
+    // reported, which each event is measured against.
+    private var network: NetworkCapabilities? = null
+    private lateinit var path: PathFacts
+    private lateinit var screen: ScreenFacts
+    private lateinit var devices: List<OutputDevice>
+
+    override val changes: Flow<CapabilityGroup> = flow {
+        if (watchers++ == 0) listen()
+        try {
+            emitAll(heard)
+        } finally {
+            if (--watchers == 0) stopListening()
+        }
+    }
 
     private val networkCallback =
         object : ConnectivityManager.NetworkCallback() {
@@ -79,7 +95,11 @@ class SystemCapabilities(private val context: Context) : CapabilitySource {
             override fun onDisplayRemoved(id: Int) = Unit
         }
 
-    init {
+    private fun listen() {
+        network = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+        path = pathFacts(network)
+        screen = screen()
+        devices = devices()
         connectivity.registerDefaultNetworkCallback(networkCallback, main)
         ContextCompat.registerReceiver(
             context,
@@ -91,22 +111,27 @@ class SystemCapabilities(private val context: Context) : CapabilitySource {
         displays.registerDisplayListener(display, main)
     }
 
-    fun close() {
-        onChange = null
+    private fun stopListening() {
         runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
         runCatching { context.unregisterReceiver(dataSaver) }
         audio.unregisterAudioDeviceCallback(outputs)
         displays.unregisterDisplayListener(display)
     }
 
-    override fun facts(): DeviceFacts = DeviceFacts(codecs, screen(), devices(), path)
+    override fun facts(): DeviceFacts =
+        DeviceFacts(
+            codecs,
+            screen(),
+            devices(),
+            pathFacts(connectivity.getNetworkCapabilities(connectivity.activeNetwork)),
+        )
 
     private fun changed(group: CapabilityGroup) {
-        onChange?.invoke(group)
+        heard.tryEmit(group)
     }
 
     private fun repath() {
-        val now = pathFacts()
+        val now = pathFacts(network)
         if (now == path) return
         path = now
         changed(CapabilityGroup.Network)
@@ -138,7 +163,7 @@ class SystemCapabilities(private val context: Context) : CapabilitySource {
             )
         }
 
-    private fun pathFacts(): PathFacts {
+    private fun pathFacts(network: NetworkCapabilities?): PathFacts {
         val caps = network ?: return PathFacts()
         val unmetered =
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ||

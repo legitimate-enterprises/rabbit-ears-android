@@ -26,7 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -50,7 +49,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
-import enterprises.legitimate.rabbitears.SystemCapabilities
 import enterprises.legitimate.rabbitears.api.models.Edition
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Item
@@ -183,12 +181,10 @@ fun verdictLine(line: String, verdict: Verdict?, after: String = "") = buildAnno
 @Composable
 internal fun verdict(id: String): Verdict? {
     val nav = LocalNav.current
-    val context = LocalContext.current
-    val capabilities = remember { SystemCapabilities(context) }
+    val capabilities = LocalCapabilities.current
     var path by remember { mutableIntStateOf(0) }
-    DisposableEffect(capabilities) {
-        capabilities.onChange = { if (it == CapabilityGroup.Network) path++ }
-        onDispose { capabilities.close() }
+    LaunchedEffect(capabilities) {
+        capabilities.changes.collect { if (it == CapabilityGroup.Network) path++ }
     }
     return produceState<Verdict?>(null, id, path) {
             value = nav.catalog.verdict(id, capabilities.facts())

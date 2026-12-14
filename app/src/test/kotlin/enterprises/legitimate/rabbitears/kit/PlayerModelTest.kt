@@ -6,6 +6,7 @@ import enterprises.legitimate.rabbitears.api.models.ThroughputTelemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -62,7 +63,7 @@ class PlayerModelTest {
     class Capabilities(var facts: DeviceFacts) : CapabilitySource {
         override fun facts() = facts
 
-        override var onChange: ((CapabilityGroup) -> Unit)? = null
+        override val changes = emptyFlow<CapabilityGroup>()
     }
 
     private val server = FakeServer()

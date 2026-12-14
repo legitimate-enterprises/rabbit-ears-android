@@ -246,7 +246,7 @@ private fun PlayerScreen(route: Route.Player) {
     val tv = LocalTv.current
     val scope = rememberCoroutineScope()
     val output = remember { CastableOutput(context) }
-    val capabilities = remember { SystemCapabilities(context) }
+    val capabilities = LocalCapabilities.current
     val model = remember {
         val edition = route.run?.editionId ?: route.editionId
         val store = nav.downloads?.store
@@ -350,7 +350,6 @@ private fun PlayerScreen(route: Route.Player) {
             if (found == null) begin(route.startMs) else there = found
         }
         onDispose {
-            capabilities.close()
             sessions.launch {
                 model.stop()
                 nav.catalog.refreshWatchState(route.itemId)
@@ -1430,7 +1429,7 @@ private fun StationPlayerScreen(station: Station) {
     val tv = LocalTv.current
     val scope = rememberCoroutineScope()
     val output = remember { CastableOutput(context) }
-    val capabilities = remember { SystemCapabilities(context) }
+    val capabilities = LocalCapabilities.current
     val tuner = remember {
         StationTuner(nav.catalog.api, station, scope, { nav.stations.get(station.id)?.onAir })
     }
@@ -1451,10 +1450,7 @@ private fun StationPlayerScreen(station: Station) {
             nav.music?.yieldToVideo()
             model.start(0)
         }
-        onDispose {
-            capabilities.close()
-            sessions.launch { model.stop() }
-        }
+        onDispose { sessions.launch { model.stop() } }
     }
     output.onEnded = { scope.launch { model.programEnded() } }
     // Away from the screen the station is left; coming back joins it where it is then.

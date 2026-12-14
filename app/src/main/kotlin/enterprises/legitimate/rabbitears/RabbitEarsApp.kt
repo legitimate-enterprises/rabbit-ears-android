@@ -50,6 +50,7 @@ class RabbitEarsApp : Application() {
     /** The music's output, which moves to a Cast receiver while one is connected. */
     val musicOutput by lazy { CastableAudio(audio, ::startPlaybackService) }
 
+    /** What music and downloads play by, the default display's; screens read their window's. */
     private val capabilities by lazy { SystemCapabilities(this) }
 
     private val credentials by lazy { KeystoreCredentialStore(this) }

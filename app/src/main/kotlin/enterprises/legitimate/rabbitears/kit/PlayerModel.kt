@@ -200,7 +200,9 @@ class PlayerModel(
     init {
         output.onFailure = { reason -> scope.launch { playerFailed(reason) } }
         output.onStall = { scope.launch { stalled() } }
-        capabilities.onChange = { group -> scope.launch { capabilitiesChanged(group) } }
+        scope.launch {
+            capabilities.changes.collect { group -> scope.launch { capabilitiesChanged(group) } }
+        }
         output.onStream = { stream -> scope.launch { streamChanged(stream) } }
         output.onAudioLanguage = { language ->
             val before = localPick()

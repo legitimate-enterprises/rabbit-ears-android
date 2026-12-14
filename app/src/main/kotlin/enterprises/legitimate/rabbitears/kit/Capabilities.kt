@@ -15,6 +15,7 @@ import enterprises.legitimate.rabbitears.api.models.HdrFormat
 import enterprises.legitimate.rabbitears.api.models.NetworkPathCapabilities
 import enterprises.legitimate.rabbitears.api.models.StreamProtocol
 import enterprises.legitimate.rabbitears.api.models.VideoDecoder
+import kotlinx.coroutines.flow.Flow
 
 /** One decoder from MediaCodecList for one MIME type, as the platform reports it. */
 data class CodecFacts(
@@ -81,7 +82,7 @@ enum class CapabilityGroup {
 interface CapabilitySource {
     fun facts(): DeviceFacts
 
-    var onChange: ((CapabilityGroup) -> Unit)?
+    val changes: Flow<CapabilityGroup>
 }
 
 /** Maps OS facts to the server's capability groups. */
