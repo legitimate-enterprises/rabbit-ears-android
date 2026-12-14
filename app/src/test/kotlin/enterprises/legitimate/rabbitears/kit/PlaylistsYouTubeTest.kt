@@ -178,6 +178,15 @@ class YouTubeTest {
     }
 
     @Test
+    fun aSearchFindsEveryMatchPastTheFirstPage() = runBlocking {
+        val model =
+            model(
+                library { db -> for (n in 1000 until 1250) db.video(n, "Extra $n", channel = 60) },
+            )
+        assertEquals(250, model.search("extra").size)
+    }
+
+    @Test
     fun aSearchCutsItsQueryAndABlankOneFindsNothing() = runBlocking {
         val model = model(library { it.video(75, "x".repeat(200) + "tail", channel = 60) })
         assertEquals(emptyList<String>(), model.search("   ").map { it.id })

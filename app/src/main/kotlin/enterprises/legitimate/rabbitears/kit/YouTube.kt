@@ -83,8 +83,7 @@ class YouTubeModel(
                 return emptyList()
             }
         return read { db, me ->
-            YouTubeRows.videos(db, me, YouTubeRows.VideoFilter(query = q, limit = Paging.PAGE))
-                .first
+            YouTubeRows.videos(db, me, YouTubeRows.VideoFilter(query = q, limit = ALL)).first
         }
             .orEmpty()
     }
