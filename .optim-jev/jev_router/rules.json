@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "paths": {
+    ".github/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "CI workflows and actions; errors break builds and releases"
+    },
+    "Makefile": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "top-level build and dev task entry points"
+    },
+    "api/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "OpenAPI-generated Kotlin client; regenerated, rarely hand-edited"
+    },
+    "api/src/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "generated client models and API classes; mechanical edits only"
+    },
+    "api/templates/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "enum_class template for generated client enums; changes affect every enum"
+    },
+    "app/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "Android app: playback, casting, sync, UI; moderately demanding"
+    },
+    "app/build.gradle.kts": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "app build config, dependencies, signing; affects releases"
+    },
+    "app/src/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "app sources: playback, casting, watch-together sync, Compose UI, tests"
+    },
+    "assets/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "Google Play store assets; binary images"
+    },
+    "changelog-android.json": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "release changelog data consumed by release scripts"
+    },
+    "docs/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "manual check documentation"
+    },
+    "gradle/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "Gradle wrapper files; leave alone"
+    },
+    "openapi.yaml": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "API spec, source of generated client; changes ripple widely"
+    },
+    "screenshots/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "generated store screenshots; binary, regenerate not edit"
+    },
+    "scripts/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "release, store listing, screenshot automation; fragile shell and python"
+    },
+    "scripts/cut-release.sh": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "release cutting; mistakes affect published versions"
+    },
+    "scripts/release.sh": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "release pipeline; mistakes publish bad builds"
+    }
+  }
+}
