@@ -147,7 +147,7 @@ call -H @<(auth) -X PUT \
 if ! call -H @<(auth) --data '' "$edits/$edit:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW" >/dev/null; then
     jq -e '[.error.details[]?.reason] | index("CHANGES_ALREADY_IN_REVIEW")' <<< "$call_error" >/dev/null || exit 1
     call -H @<(auth) -X DELETE "$edits/$edit" >/dev/null || true
-    echo "::warning::$track_name was not updated because Play has changes in review; the next $([ "$mode" = promote ] && echo tag || echo push to main) promotes."
+    echo "::warning::$track_name was not updated because Play has changes in review; $([ "$mode" = promote ] && echo "the next tag promotes" || echo "the next push to main uploads")."
     exit 0
 fi
 echo "versionCode $code is on Google Play's $track_name track"

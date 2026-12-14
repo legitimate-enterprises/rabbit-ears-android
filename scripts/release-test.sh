@@ -314,7 +314,7 @@ out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES="$held7" FAKE_REVIEW=SOMETHI
 
 out="$(MODE=upload release CI=true "${secrets[@]}" GITHUB_REF_NAME= FAKE_REVIEW=CHANGES_ALREADY_IN_REVIEW)" ||
     fail "upload in review: $out"
-[[ "$out" == *"::warning::Internal testing was not updated because Play has changes in review; the next push to main promotes."* ]] ||
+[[ "$out" == *"::warning::Internal testing was not updated because Play has changes in review; the next push to main uploads."* ]] ||
     fail "upload in review said: $out"
 expect "$head
 $upload
