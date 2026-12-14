@@ -400,3 +400,30 @@ class CastMusicTest {
         assertFalse(player.playing)
     }
 }
+
+class CastOwnerTest {
+    private val music = Any()
+    private val video = Any()
+
+    @Test
+    fun theLastLoadHoldsTheReceiverAndOnlyItsHolderLetsGo() {
+        val owner = CastOwner<Any>()
+        owner.take(music)
+        owner.take(video)
+        assertEquals("a newer LOAD replaces the older", video, owner.current)
+        assertFalse("music no longer holds it", owner.release(music))
+        assertEquals(video, owner.current)
+        assertTrue(owner.release(video))
+        assertNull(owner.current)
+    }
+
+    @Test
+    fun theEndOfTheReceiversSessionLetsTheHolderGo() {
+        val owner = CastOwner<Any>()
+        assertNull(owner.end())
+        owner.take(music)
+        assertEquals(music, owner.end())
+        assertNull(owner.current)
+        assertFalse(owner.release(music))
+    }
+}

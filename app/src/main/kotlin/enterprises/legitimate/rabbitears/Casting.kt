@@ -1,6 +1,8 @@
 package enterprises.legitimate.rabbitears
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -10,18 +12,22 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.media3.cast.MediaRouteButton
 import androidx.media3.cast.RemoteCastPlayer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaSession
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaLoadRequestData
 import com.google.android.gms.cast.MediaMetadata
@@ -43,6 +49,7 @@ import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.kit.AudioOutput
 import enterprises.legitimate.rabbitears.kit.Cast
 import enterprises.legitimate.rabbitears.kit.CastLoad
+import enterprises.legitimate.rabbitears.kit.CastOwner
 import enterprises.legitimate.rabbitears.kit.Receiver
 import enterprises.legitimate.rabbitears.kit.ReceiverMessage
 import enterprises.legitimate.rabbitears.kit.VideoOutput
@@ -94,6 +101,12 @@ object Casting {
 
     var receiver by mutableStateOf<CastReceiver?>(null)
         private set
+
+    /**
+     * The video's media session while it plays on a receiver, which the playback service shows in
+     * the notification and on the lock screen as the app goes out of sight.
+     */
+    var videoSession by mutableStateOf<MediaSession?>(null)
 
     /** The Cast session's player for every receiver, made once the SDK is up. */
     private var player: Player? = null
@@ -198,7 +211,12 @@ class CastReceiver(
     var durationMs by mutableLongStateOf(0L)
         private set
 
-    private var owner: CastListener? = null
+    private val owners = CastOwner<CastListener>()
+
+    /** The output whose LOAD the receiver plays, which alone shows its controls. */
+    val owner: CastListener?
+        get() = owners.current
+
     /** Where the receiver last stood, which outlives the session for a resume here. */
     private var lastMs = 0L
     private var loadedId: String? = null
@@ -226,13 +244,17 @@ class CastReceiver(
 
     /** Loads [request]; [listener] is told of the receiver's own changes to it. */
     fun load(request: CastLoad, play: Boolean, listener: CastListener) {
-        owner = listener
+        owners.take(listener)
         loadedId = request.contentId
         textShown = false
         val metadata =
             MediaMetadata(MediaMetadata.MEDIA_TYPE_GENERIC).apply {
                 putString(MediaMetadata.KEY_TITLE, request.title)
-                request.subtitle?.let { putString(MediaMetadata.KEY_SUBTITLE, it) }
+                // The notification's second line is the artist.
+                request.subtitle?.let {
+                    putString(MediaMetadata.KEY_SUBTITLE, it)
+                    putString(MediaMetadata.KEY_ARTIST, it)
+                }
                 request.imageUrl?.let { addImage(WebImage(it.toUri())) }
             }
         val info =
@@ -255,10 +277,7 @@ class CastReceiver(
         lastMs = request.positionMs ?: 0
         val client = client ?: return listener.onEnded("error")
         client.load(data).setResultCallback {
-            if (!it.status.isSuccess && owner === listener) {
-                owner = null
-                listener.onEnded("error")
-            }
+            if (!it.status.isSuccess && owners.release(listener)) listener.onEnded("error")
         }
     }
 
@@ -299,9 +318,7 @@ class CastReceiver(
             is ReceiverMessage.Stream -> owner?.onStream(message.stream)
             is ReceiverMessage.Ended -> {
                 lastMs = message.positionMs
-                val listener = owner ?: return
-                owner = null
-                listener.onEnded(message.reason)
+                owners.end()?.onEnded(message.reason)
             }
             is ReceiverMessage.Capabilities -> Unit
         }
@@ -344,8 +361,7 @@ class CastReceiver(
 
     /** Stops the receiver's media when [listener] loaded it; it is told nothing more. */
     fun release(listener: CastListener) {
-        if (owner !== listener) return
-        owner = null
+        if (!owners.release(listener)) return
         handler.removeCallbacksAndMessages(null)
         client?.stop()
     }
@@ -362,13 +378,18 @@ class CastReceiver(
 }
 
 /** The [Receiver] that [listener]'s output hands its model, while [cast] gives one. */
-private class CastLink(private val cast: () -> CastReceiver?, private val listener: CastListener) :
-    Receiver {
+private class CastLink(
+    private val cast: () -> CastReceiver?,
+    private val listener: CastListener,
+    private val onLoad: () -> Unit = {},
+) : Receiver {
     override val snapshot
         get() = checkNotNull(cast()).snapshot
 
     override fun load(request: CastLoad, play: Boolean) {
-        cast()?.load(request, play, listener)
+        val cast = cast() ?: return
+        onLoad()
+        cast.load(request, play, listener)
     }
 
     override fun showText(index: Int?) {
@@ -469,11 +490,19 @@ class CastableOutput(context: Context) : VideoOutput, CastListener {
     override fun telemetry() = local.telemetry()
 }
 
-/** The music's output: the process's ExoPlayer, or the receiver while [cast] is set. */
-class CastableAudio(private val local: ExoAudioOutput) : AudioOutput, CastListener {
+/**
+ * The music's output: the process's ExoPlayer, or the receiver while [cast] is set. [onPlay] runs
+ * before each play here or there, so the service is up to show the controls in the background.
+ */
+class CastableAudio(private val local: ExoAudioOutput, private val onPlay: () -> Unit) :
+    AudioOutput, CastListener {
     var cast by mutableStateOf<CastReceiver?>(null)
 
-    private val link = CastLink({ cast }, this)
+    /** The receiver while it plays the music, whose session then publishes it. */
+    val casting: CastReceiver?
+        get() = cast?.takeIf { it.owner === this }
+
+    private val link = CastLink({ cast }, this, onPlay)
 
     override val receiver: Receiver?
         get() = link.takeIf { cast != null }
@@ -502,7 +531,11 @@ class CastableAudio(private val local: ExoAudioOutput) : AudioOutput, CastListen
     override fun load(url: String, hls: Boolean, song: MusicSong, artUrl: String?) =
         local.load(url, hls, song, artUrl)
 
-    override fun play() = cast?.play() ?: local.play()
+    override fun play() {
+        val cast = cast ?: return local.play()
+        onPlay()
+        cast.play()
+    }
 
     override fun pause() = cast?.pause() ?: local.pause()
 
@@ -540,4 +573,34 @@ fun CastButton() {
 fun CastingNotice(output: CastableOutput, modifier: Modifier) {
     val cast = output.cast ?: return
     Text("Playing on ${cast.name}", modifier, color = Palette.secondary, fontSize = 15.sp)
+}
+
+/**
+ * The video's media session while it plays on a receiver: held while the screen is composed, out of
+ * sight too, and published by the playback service so its notification and the lock screen carry
+ * the controls. A tap on the notification opens the app.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+fun CastVideoSessionEffect(player: Player, controls: VideoControls) {
+    val context = LocalContext.current
+    val current by rememberUpdatedState(controls)
+    DisposableEffect(player) {
+        val session = videoSession(context, player) { current }
+        session.setSessionActivity(
+            PendingIntent.getActivity(
+                context,
+                0,
+                Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
+        (context.applicationContext as RabbitEarsApp).startPlaybackService()
+        Casting.videoSession = session
+        onDispose {
+            if (Casting.videoSession === session) Casting.videoSession = null
+            PlaybackService.withdraw?.invoke(session)
+            session.release()
+        }
+    }
 }

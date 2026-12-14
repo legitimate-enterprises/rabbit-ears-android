@@ -47,7 +47,7 @@ class RabbitEarsApp : Application() {
     val audio by lazy { ExoAudioOutput(this, ::startPlaybackService) }
 
     /** The music's output, which moves to a Cast receiver while one is connected. */
-    private val musicOutput by lazy { CastableAudio(audio) }
+    val musicOutput by lazy { CastableAudio(audio, ::startPlaybackService) }
 
     private val capabilities by lazy { SystemCapabilities(this) }
 
@@ -174,7 +174,7 @@ class RabbitEarsApp : Application() {
                 runCatching { DownloadStore.json.decodeFromString(Me.serializer(), it) }.getOrNull()
             }
 
-    private fun startPlaybackService() {
+    fun startPlaybackService() {
         // Started while the app is in front; once up, the media session keeps it in the
         // foreground.
         if (!PlaybackService.running)

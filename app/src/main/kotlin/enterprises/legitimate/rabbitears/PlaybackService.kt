@@ -53,6 +53,8 @@ import kotlinx.coroutines.launch
 class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
     private var watch: Job? = null
+    private var castWatch: Job? = null
+    private lateinit var musicBase: Player
 
     /** A car's pick being started, which Play waits for so it does not resume the old queue. */
     private var starting: Job? = null
@@ -71,67 +73,8 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
         running = true
         val app = app
-        val music = { block: suspend MusicPlayer.() -> Unit ->
-            app.music?.let { app.scope.launch { it.block() } }
-            Unit
-        }
-        val player =
-            object : ForwardingPlayer(app.audio.player) {
-                override fun getAvailableCommands(): Player.Commands =
-                    super.getAvailableCommands()
-                        .buildUpon()
-                        .addAll(
-                            COMMAND_SEEK_TO_NEXT,
-                            COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-                            COMMAND_SEEK_TO_PREVIOUS,
-                            COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
-                        )
-                        .build()
-
-                override fun isCommandAvailable(command: Int) = availableCommands.contains(command)
-
-                override fun play() = music {
-                    starting?.join()
-                    resume()
-                }
-
-                override fun pause() = music { pause() }
-
-                override fun seekToNext() = music { next() }
-
-                override fun seekToNextMediaItem() = music { next() }
-
-                override fun seekToPrevious() = music { previous() }
-
-                override fun seekToPreviousMediaItem() = music { previous() }
-
-                // Stop ends the song or station, empties the queue and takes the notification away.
-                override fun stop() = music { stop() }
-
-                // A controller's items are the browse tree's, which play through the music player;
-                // none ever becomes ExoPlayer's own item.
-                override fun setMediaItem(mediaItem: MediaItem) = start(mediaItem)
-
-                override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) =
-                    start(mediaItem)
-
-                override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) =
-                    start(mediaItem)
-
-                override fun setMediaItems(mediaItems: MutableList<MediaItem>) =
-                    start(mediaItems.firstOrNull())
-
-                override fun setMediaItems(
-                    mediaItems: MutableList<MediaItem>,
-                    resetPosition: Boolean,
-                ) = start(mediaItems.firstOrNull())
-
-                override fun setMediaItems(
-                    mediaItems: MutableList<MediaItem>,
-                    startIndex: Int,
-                    startPositionMs: Long,
-                ) = start(mediaItems.getOrNull(startIndex))
-            }
+        musicBase = app.audio.player
+        val player = musicPlayer(musicBase)
         val art =
             DataSourceBitmapLoader.Builder(this)
                 .setDataSourceFactory(
@@ -155,9 +98,92 @@ class PlaybackService : MediaLibraryService() {
                 snapshotFlow { (app.music?.station != null) to starred() }
                     .collect { (station, starred) -> offer(station, starred) }
             }
+        // On a receiver the music's controls follow the Cast session; a video cast there has its
+        // own session, shown here so the notification and the lock screen carry it.
+        castWatch =
+            app.scope.launch {
+                snapshotFlow { app.musicOutput.casting?.player to Casting.videoSession }
+                    .collect { (cast, video) ->
+                        val base = cast ?: app.audio.player
+                        if (base !== musicBase) {
+                            musicBase = base
+                            session?.player = musicPlayer(base)
+                        }
+                        if (video != null && !isSessionAdded(video)) addSession(video)
+                    }
+            }
+        withdraw = { if (isSessionAdded(it)) removeSession(it) }
         // The stars load again on each change to the replica's favorites, as the screens' do.
         starWatch =
             app.scope.launch { snapshotFlow { app.app.live.favorites }.collect { stars()?.load() } }
+    }
+
+    /**
+     * The music player as the session shows it, over [base]: ExoPlayer, or the Cast session's
+     * player while the music plays on a receiver.
+     */
+    private fun musicPlayer(base: Player): Player {
+        val app = app
+        val music = { block: suspend MusicPlayer.() -> Unit ->
+            app.music?.let { app.scope.launch { it.block() } }
+            Unit
+        }
+        return object : ForwardingPlayer(base) {
+            override fun getAvailableCommands(): Player.Commands =
+                super.getAvailableCommands()
+                    .buildUpon()
+                    .addAll(
+                        COMMAND_SEEK_TO_NEXT,
+                        COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                        COMMAND_SEEK_TO_PREVIOUS,
+                        COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                    )
+                    .build()
+
+            override fun isCommandAvailable(command: Int) = availableCommands.contains(command)
+
+            override fun play() = music {
+                starting?.join()
+                resume()
+            }
+
+            override fun pause() = music { pause() }
+
+            override fun seekToNext() = music { next() }
+
+            override fun seekToNextMediaItem() = music { next() }
+
+            override fun seekToPrevious() = music { previous() }
+
+            override fun seekToPreviousMediaItem() = music { previous() }
+
+            // Stop ends the song or station, empties the queue and takes the notification away.
+            override fun stop() = music { stop() }
+
+            // A controller's items are the browse tree's, which play through the music player;
+            // none ever becomes ExoPlayer's own item.
+            override fun setMediaItem(mediaItem: MediaItem) = start(mediaItem)
+
+            override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) =
+                start(mediaItem)
+
+            override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) =
+                start(mediaItem)
+
+            override fun setMediaItems(mediaItems: MutableList<MediaItem>) =
+                start(mediaItems.firstOrNull())
+
+            override fun setMediaItems(
+                mediaItems: MutableList<MediaItem>,
+                resetPosition: Boolean,
+            ) = start(mediaItems.firstOrNull())
+
+            override fun setMediaItems(
+                mediaItems: MutableList<MediaItem>,
+                startIndex: Int,
+                startPositionMs: Long,
+            ) = start(mediaItems.getOrNull(startIndex))
+        }
     }
 
     private inner class Callback : MediaLibrarySession.Callback {
@@ -353,6 +379,8 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         running = false
         watch?.cancel()
+        castWatch?.cancel()
+        withdraw = null
         starWatch?.cancel()
         session?.release()
         session = null
@@ -391,6 +419,10 @@ class PlaybackService : MediaLibraryService() {
                 .setCustomIconResId(if (on) R.drawable.ic_star_filled else R.drawable.ic_star)
                 .setDisplayName(if (on) "Remove from Favorites" else "Add to Favorites")
                 .build()
+
+        /** Takes a video session out of the notification, before it is released. */
+        var withdraw: ((MediaSession) -> Unit)? = null
+            private set
 
         /** Whether the service is up; it is started once, from the foreground. */
         var running = false

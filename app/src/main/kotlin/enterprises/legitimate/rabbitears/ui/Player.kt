@@ -118,6 +118,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import enterprises.legitimate.rabbitears.CastButton
+import enterprises.legitimate.rabbitears.CastVideoSessionEffect
 import enterprises.legitimate.rabbitears.CastableOutput
 import enterprises.legitimate.rabbitears.CastingNotice
 import enterprises.legitimate.rabbitears.FollowCast
@@ -425,8 +426,7 @@ private fun PlayerScreen(route: Route.Player) {
     model.subtitle = subtitle
     val skipForward = nav.app.activeProfile?.skipForwardSeconds?.value ?: 10
     val skipBack = nav.app.activeProfile?.skipBackSeconds?.value ?: 10
-    VideoSessionEffect(
-        output.sessionPlayer,
+    val controls =
         VideoControls(
             title,
             subtitle,
@@ -437,8 +437,10 @@ private fun PlayerScreen(route: Route.Player) {
             skipForward * 1000L,
             skipBack * 1000L,
             nextId?.let { { playNext() } },
-        ),
-    )
+        )
+    // On a receiver the controls stay in the notification with the app out of sight.
+    if (output.cast != null) CastVideoSessionEffect(output.sessionPlayer, controls)
+    else VideoSessionEffect(output.sessionPlayer, controls)
     LaunchedEffect(Unit) {
         while (true) {
             now = output.positionMs
@@ -1310,7 +1312,9 @@ private fun StationPlayerScreen(station: Station) {
     }
     output.onStopped = { nav.back() }
     FollowCast(output) { model.moved(it) }
-    VideoSessionEffect(output.sessionPlayer, VideoControls.station(station.name) { nav.back() })
+    val controls = VideoControls.station(station.name) { nav.back() }
+    if (output.cast != null) CastVideoSessionEffect(output.sessionPlayer, controls)
+    else VideoSessionEffect(output.sessionPlayer, controls)
     val view = LocalView.current
     SideEffect { view.keepScreenOn = output.playing }
     activity?.let { FullScreen(it) }

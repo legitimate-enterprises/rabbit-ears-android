@@ -1,5 +1,8 @@
 package enterprises.legitimate.rabbitears.kit
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
@@ -176,4 +179,27 @@ object Cast {
         val own = api.endpoint.resolveStream("/").trimEnd('/')
         return load(base(publicUrl, own), stream, container, title, subtitle, live, imageUrl)
     }
+}
+
+/**
+ * Which output's LOAD a receiver plays: that output alone is told of the receiver's own changes,
+ * and alone shows its controls, so a receiver has one set.
+ */
+class CastOwner<T : Any> {
+    var current by mutableStateOf<T?>(null)
+        private set
+
+    fun take(owner: T) {
+        current = owner
+    }
+
+    /** Whether [owner] held the receiver, which it no longer does. */
+    fun release(owner: T): Boolean {
+        if (current !== owner) return false
+        current = null
+        return true
+    }
+
+    /** The receiver's session ended: who held it, which no one does now. */
+    fun end(): T? = current.also { current = null }
 }
