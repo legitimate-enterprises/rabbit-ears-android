@@ -303,20 +303,13 @@ class StationsModel(
         } catch (e: Replica.Failure.Empty) {
             null
         } catch (e: Exception) {
-            error = AppError.from(e).message
+            error = AppError.from(e, AppError.SignedOut).message
             null
         }
     }
 
     private suspend fun write(block: suspend () -> Unit): Boolean =
-        try {
-            block()
-            error = null
-            true
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-            false
-        }
+        attempt({ error = it }, block = block) != null
 
     /**
      * Each range takes the id of an equal one in [stored], each such id once, and the rest new ids,
