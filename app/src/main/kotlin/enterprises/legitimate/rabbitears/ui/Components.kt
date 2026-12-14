@@ -216,6 +216,46 @@ fun TvButton(
     }
 }
 
+/** A television's text button of its dialogs and cards; [wide] fills the width it is given. */
+@Composable
+fun TvButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    rest: Color = Palette.text,
+    wide: Boolean = false,
+    leading: @Composable () -> Unit = {},
+) {
+    TvButton(onClick, if (wide) modifier.fillMaxWidth() else modifier, enabled, rest = rest) {
+        leading()
+        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
+/** A television's tab: tinted when [current], and a tab to a screen reader. */
+@Composable
+fun TvTab(
+    onClick: () -> Unit,
+    current: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    TvButton(
+        onClick,
+        modifier.semantics {
+            role = Role.Tab
+            selected = current
+        },
+        container = Color.White.copy(alpha = if (current) 0.26f else 0f),
+        rest = if (current) Color.White else Tv.tabText,
+        shape = CircleShape,
+        padding = 13.dp,
+        height = 28.dp,
+        content = content,
+    )
+}
+
 /** A clickable's ripple; none on a television, where its lift alone shows focus. */
 @Composable fun tvIndication(tv: Boolean): Indication? = if (tv) null else LocalIndication.current
 
@@ -927,19 +967,7 @@ private fun <T> TvViewTabs(
         ) {
             if (views.size > 1)
                 views.forEach { view ->
-                    val current = view == selected
-                    TvButton(
-                        { onSelect(view) },
-                        Modifier.semantics {
-                            role = Role.Tab
-                            this.selected = current
-                        },
-                        container = Color.White.copy(alpha = if (current) 0.26f else 0f),
-                        rest = if (current) Color.White else Tv.tabText,
-                        shape = CircleShape,
-                        padding = 13.dp,
-                        height = 28.dp,
-                    ) {
+                    TvTab({ onSelect(view) }, view == selected) {
                         Text(label(view), style = MaterialTheme.typography.labelMedium)
                     }
                 }

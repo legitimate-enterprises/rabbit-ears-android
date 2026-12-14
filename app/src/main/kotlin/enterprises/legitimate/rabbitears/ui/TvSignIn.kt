@@ -1,13 +1,7 @@
 package enterprises.legitimate.rabbitears.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,12 +15,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -39,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -74,53 +65,6 @@ internal fun TvSignIn(app: AppModel) {
             }
         Step.Link -> TvLink(app, server, { step = Step.Password }) { step = Step.Choose }
         Step.Password -> TvPassword(app, server, { step = Step.Link }) { step = Step.Choose }
-    }
-}
-
-/** A focusable control: it lifts and fills light when focused, and is [Palette.tonal] at rest. */
-@Composable
-internal fun TvControl(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(50),
-    enabled: Boolean = true,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    Box(
-        modifier
-            .focusLift(Tv.LIFT, shape, fills = true)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            )
-            .background(if (focused) Color.Transparent else Palette.tonal, shape),
-    ) {
-        CompositionLocalProvider(
-            LocalContentColor provides if (focused) Palette.ground else Palette.text,
-        ) {
-            content()
-        }
-    }
-}
-
-@Composable
-internal fun TvButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    TvControl(onClick, modifier, enabled = enabled) {
-        Text(
-            text,
-            Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-        )
     }
 }
 
@@ -208,16 +152,17 @@ private fun TvChooseServer(app: AppModel, chosen: (String) -> Unit) {
             listed.forEachIndexed { i, s ->
                 // Discovery reorders the list as servers come and go; focus stays on its server.
                 key(s.endpoint) {
-                    TvControl(
+                    TvButton(
                         {
                             text = s.endpoint.typed
                             check(s.endpoint.typed)
                         },
                         Modifier.fillMaxWidth()
                             .then(if (i == 0) Modifier.focusRequester(first) else Modifier),
-                        RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        height = 0.dp,
                     ) {
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
                             Text(s.name.ifBlank { "Rabbit Ears" }, fontWeight = FontWeight.Bold)
                             Text(
                                 "${s.endpoint.typed} · on this network",

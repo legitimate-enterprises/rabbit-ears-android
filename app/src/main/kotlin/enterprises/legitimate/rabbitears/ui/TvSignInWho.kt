@@ -170,7 +170,7 @@ internal fun TvWhichHousehold(app: AppModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             app.households.forEachIndexed { i, household ->
-                TvControl(
+                TvButton(
                     {
                         busy = true
                         scope.launch {
@@ -182,8 +182,10 @@ internal fun TvWhichHousehold(app: AppModel) {
                         }
                     },
                     Modifier.then(if (i == 0) Modifier.focusRequester(first) else Modifier),
-                    RoundedCornerShape(10.dp),
                     enabled = !busy,
+                    shape = RoundedCornerShape(10.dp),
+                    padding = 0.dp,
+                    height = 0.dp,
                 ) {
                     Row(
                         Modifier.padding(horizontal = 17.dp, vertical = 12.dp),
@@ -280,13 +282,16 @@ private fun TvPinPad(profile: Account, submit: suspend (String) -> Unit, close: 
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 "1234567890"
                     .forEach { digit ->
-                        TvControl(
+                        TvButton(
                             { type(digit) },
                             Modifier.size(42.dp)
                                 .then(
                                     if (digit == '1') Modifier.focusRequester(first) else Modifier,
                                 ),
                             enabled = error != AppError.PinLocked,
+                            shape = CircleShape,
+                            padding = 0.dp,
+                            height = 0.dp,
                         ) {
                             Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                                 Text(
@@ -297,7 +302,13 @@ private fun TvPinPad(profile: Account, submit: suspend (String) -> Unit, close: 
                             }
                         }
                     }
-                TvControl({ entry.deleteBackward() }, Modifier.size(42.dp)) {
+                TvButton(
+                    { entry.deleteBackward() },
+                    Modifier.size(42.dp),
+                    shape = CircleShape,
+                    padding = 0.dp,
+                    height = 0.dp,
+                ) {
                     Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                         Icon(
                             painterResource(R.drawable.ic_backspace),

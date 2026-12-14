@@ -34,11 +34,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -132,29 +129,16 @@ private const val SCREEN_FOCUS_TRIES = 40
 
 @Composable
 private fun TabButton(tab: Tab, current: Boolean, focus: FocusRequester, select: (Tab) -> Unit) {
-    FocusLift(
+    TvTab(
         { select(tab) },
-        Modifier.focusRequester(focus)
-            .onFocusChanged { if (it.isFocused && tab != Tab.Search) select(tab) }
-            .semantics { selected = current },
-        rest = if (current) Color.White else Tv.tabText,
+        current,
+        Modifier.focusRequester(focus).onFocusChanged {
+            if (it.isFocused && tab != Tab.Search) select(tab)
+        },
     ) {
-        Row(
-            Modifier.background(Color.White.copy(alpha = if (current) 0.26f else 0f), CircleShape)
-                .height(28.dp)
-                .padding(horizontal = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            if (tab == Tab.Search)
-                Icon(
-                    painterResource(tab.icon),
-                    null,
-                    Modifier.size(14.dp),
-                    LocalContentColor.current,
-                )
-            Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium)
-        }
+        if (tab == Tab.Search)
+            Icon(painterResource(tab.icon), null, Modifier.size(14.dp), LocalContentColor.current)
+        Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium)
     }
 }
 

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -731,42 +730,15 @@ private fun TvPlayerButton(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
-    FocusLift(onClick, modifier, scale = Tv.LIFT_SMALL) {
-        Row(
-            Modifier.height(32.dp)
-                .background(Palette.tonal, CircleShape)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
-        }
-    }
-}
-
-/** A plain button of the TV's dialogs and cards; [wide] fills the width it is given. */
-@Composable
-private fun TvButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    rest: Color = Palette.text,
-    wide: Boolean = false,
-    leading: @Composable () -> Unit = {},
-) {
-    val shape = TvCorner
-    FocusLift(onClick, modifier, scale = Tv.LIFT_BUTTON, shape = shape, rest = rest) {
-        Row(
-            (if (wide) Modifier.fillMaxWidth() else Modifier)
-                .heightIn(min = 38.dp)
-                .background(Palette.tonal, shape)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        ) {
-            leading()
-            Text(text, style = MaterialTheme.typography.labelLarge)
-        }
+    TvButton(
+        onClick,
+        modifier,
+        shape = CircleShape,
+        scale = Tv.LIFT_SMALL,
+        padding = 12.dp,
+        height = 32.dp,
+    ) {
+        ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
     }
 }
 
