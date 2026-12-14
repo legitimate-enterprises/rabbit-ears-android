@@ -38,7 +38,12 @@ class PreferencesTest {
             listOf(Playback),
             PreferenceSection.shown(downloads = true, kid = true, tv = true),
         )
-        assertEquals("This TV", ThisTv.title)
+    }
+
+    @Test
+    fun theDeviceInUseIsThisDeviceOnAPhoneATabletAndATelevision() {
+        assertEquals("This device", ThisPhone.title)
+        assertEquals("This device", ThisTv.title)
     }
 
     @Test

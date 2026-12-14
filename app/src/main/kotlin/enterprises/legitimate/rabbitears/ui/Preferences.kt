@@ -73,8 +73,8 @@ enum class PreferenceSection(val title: String) {
     Browsing("Browsing"),
     Playback("Playback"),
     Downloads("Downloads"),
-    ThisPhone("This phone"),
-    ThisTv("This TV"),
+    ThisPhone("This device"),
+    ThisTv("This device"),
     Household("Household"),
     Friends("Friends"),
     Account("Account");
@@ -86,8 +86,7 @@ enum class PreferenceSection(val title: String) {
     companion object {
         /**
          * A kid sets only their own playback; Downloads shows where the device keeps them. A
-         * television has This TV in place of This phone, and neither Downloads, Friends nor
-         * Account.
+         * television has its own This device page, and neither Downloads, Friends nor Account.
          */
         fun shown(downloads: Boolean, kid: Boolean, tv: Boolean = false) =
             when {
