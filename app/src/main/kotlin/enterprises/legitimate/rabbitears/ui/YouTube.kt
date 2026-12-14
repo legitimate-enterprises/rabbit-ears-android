@@ -535,20 +535,17 @@ fun VideoScreen(id: String) {
                     ?.let { Text(it, color = Palette.secondary, lineHeight = 22.sp) }
                 Column {
                     SectionTitle("Details", Modifier.padding(bottom = 6.dp))
-                    val key = if (Wide) 74.dp else 92.dp
                     media
                         ?.chapterCount
                         ?.takeIf { it > 0 }
-                        ?.let { KeyValue("Chapters", key) { Text("$it") } }
+                        ?.let { KeyValue("Chapters") { Text("$it") } }
                     media
                         ?.takeIf { it.subtitles.isNotEmpty() }
-                        ?.let { KeyValue("Subtitles", key) { Text(it.subtitleLine) } }
-                    media?.videoLine?.let {
-                        KeyValue("Video", key) { Text(verdictLine(it, verdict)) }
-                    }
-                    KeyValue("Added", key) { Text(added(v)) }
+                        ?.let { KeyValue("Subtitles") { Text(it.subtitleLine) } }
+                    media?.videoLine?.let { KeyValue("Video") { Text(verdictLine(it, verdict)) } }
+                    KeyValue("Added") { Text(added(v)) }
                     v.sourceUrl?.let { url ->
-                        KeyValue("Source", key) {
+                        KeyValue("Source") {
                             Text(
                                 "Open on YouTube",
                                 Modifier.tvLink(LocalTv.current).clickable {

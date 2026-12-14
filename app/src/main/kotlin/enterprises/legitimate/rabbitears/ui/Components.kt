@@ -54,6 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -86,6 +87,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -96,6 +98,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -1047,14 +1050,26 @@ private fun <T> TvViewTabs(
     }
 }
 
-/** A key and value row in a details list, such as Director. */
+/** Every details screen's keys, whose longest sets the one width of their column. */
+private val DETAIL_KEYS =
+    listOf("Audio", "Subtitles", "Video", "File", "Chapters", "Added", "Source")
+
+/** A key and value row in a details list, such as Video. */
 @Composable
-fun KeyValue(key: String, keyWidth: Dp, value: @Composable () -> Unit) {
+fun KeyValue(key: String, value: @Composable () -> Unit) {
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current
+    val density = LocalDensity.current
+    val keyWidth =
+        remember(style, density) {
+            with(density) { DETAIL_KEYS.maxOf { measurer.measure(it, style).size.width }.toDp() } +
+                16.dp
+        }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(key, Modifier.width(keyWidth), color = Palette.dim)
+        Text(key, Modifier.width(keyWidth), color = Palette.dim, maxLines = 1)
         Box(Modifier.weight(1f)) { value() }
     }
 }

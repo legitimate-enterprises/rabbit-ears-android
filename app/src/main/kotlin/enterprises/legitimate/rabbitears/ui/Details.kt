@@ -469,17 +469,16 @@ private fun DetailLines(
     verdict: Verdict? = null,
 ) {
     if (lines.isEmpty() && media == null) return
-    val key = if (Wide) 74.dp else 92.dp
     Column {
         if (title) SectionTitle("Details", Modifier.padding(bottom = 6.dp))
-        lines.forEach { (k, v) -> KeyValue(k, key) { Text(v) } }
+        lines.forEach { (k, v) -> KeyValue(k) { Text(v) } }
         media ?: return
-        media.defaultAudio?.let { KeyValue("Audio", key) { Text(media.label(it)) } }
-        if (media.subtitles.isNotEmpty()) KeyValue("Subtitles", key) { Text(media.subtitleLine) }
+        media.defaultAudio?.let { KeyValue("Audio") { Text(media.label(it)) } }
+        if (media.subtitles.isNotEmpty()) KeyValue("Subtitles") { Text(media.subtitleLine) }
         media.videoLine?.let { video ->
-            KeyValue("Video", key) { Text(verdictLine(video, verdict, " on this device")) }
+            KeyValue("Video") { Text(verdictLine(video, verdict, " on this device")) }
         }
-        if (!episode) KeyValue("File", key) { Text(media.fileLine, color = Palette.secondary) }
+        if (!episode) KeyValue("File") { Text(media.fileLine, color = Palette.secondary) }
     }
 }
 
