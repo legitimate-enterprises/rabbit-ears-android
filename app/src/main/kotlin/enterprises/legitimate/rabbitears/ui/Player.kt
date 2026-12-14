@@ -77,6 +77,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -1157,6 +1160,13 @@ private fun ChapterSheet(
 
 @Composable
 private fun ErrorCard(message: String, onBack: () -> Unit) {
+    val tv = LocalTv.current
+    val back = remember { FocusRequester() }
+    if (tv) {
+        // Over the TV controls, whose Back would only refocus their surface.
+        BackHandler(onBack = onBack)
+        LaunchedEffect(Unit) { runCatching { back.requestFocus() } }
+    }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), Alignment.Center) {
         Column(
             Modifier.padding(24.dp)
@@ -1166,9 +1176,23 @@ private fun ErrorCard(message: String, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(message, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-            Pill("Back", onBack)
+            Pill(
+                "Back",
+                onBack,
+                Modifier.focusRequester(back).focusProperties {
+                    onExit = { if (tv) cancelFocusChange() }
+                },
+            )
         }
     }
+}
+
+/** A TV's only control while a station is off the air, so focus has somewhere to be. */
+@Composable
+private fun OffAirBack(modifier: Modifier, onBack: () -> Unit) {
+    val back = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { back.requestFocus() } }
+    Pill("Back", onBack, modifier.focusRequester(back))
 }
 
 /** A phone's player is one landscape layout; a tablet plays either way up. */
@@ -1366,7 +1390,11 @@ private fun StationPlayerScreen(station: Station) {
                     Modifier.align(Alignment.Center).padding(top = 150.dp),
                     color = Palette.secondary,
                 )
-                topBar(null)
+                if (tv)
+                    OffAirBack(Modifier.align(Alignment.Center).padding(top = 260.dp)) {
+                        nav.back()
+                    }
+                else topBar(null)
             }
             model.error?.let { ErrorCard(it) { nav.back() } }
             return@Box
