@@ -128,6 +128,19 @@ class RemoteScrubTest {
     }
 
     @Test
+    fun aScrubRemembersWhetherPlaybackWasRunningWhenItBegan() {
+        val s = scrub()
+        s.press(Forward, 0, 100_000, duration, playing = false)
+        // Later presses of the same scrub do not overwrite it: the player is paused by then.
+        s.press(Forward, 100, 100_000, duration, playing = true)
+        s.cancel()
+        assertEquals(false, s.playingBefore)
+        s.press(Forward, 10_000, 100_000, duration, playing = true)
+        s.cancel()
+        assertEquals(true, s.playingBefore)
+    }
+
+    @Test
     fun aNewScrubStartsFromTheNewPositionWithOneStep() {
         val s = scrub()
         s.press(Back, 0, 100_000, duration)

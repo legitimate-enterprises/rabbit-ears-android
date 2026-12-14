@@ -34,6 +34,10 @@ class RemoteScrub(private val backSeconds: Int = 10, private val forwardSeconds:
 
     private var origin = 0L
 
+    /** Whether playback was running when the scrub began, which cancelling leaves as it was. */
+    var playingBefore = true
+        private set
+
     /**
      * A press at [at]. The first one while idle starts a scrub from [position]; returns the new
      * target. Call [scan] on each tick while held, and [release] when the key goes up.
@@ -44,10 +48,12 @@ class RemoteScrub(private val backSeconds: Int = 10, private val forwardSeconds:
         position: Long,
         duration: Long,
         media: Boolean = false,
+        playing: Boolean = true,
     ): Long {
         if (target == null) {
             origin = position
             this.duration = duration
+            playingBefore = playing
         }
         val least = if (media) MEDIA_STEPS else 1
         val prior = last

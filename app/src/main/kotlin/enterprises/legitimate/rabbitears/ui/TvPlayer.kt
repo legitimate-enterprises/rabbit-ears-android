@@ -334,7 +334,7 @@ internal fun TvVideoControls(
     fun press(direction: RemoteScrub.Direction, media: Boolean) {
         if (duration <= 0) return
         if (remote.target == null) setPlaying(false)
-        onScrub(remote.press(direction, uptime(), now, duration, media))
+        onScrub(remote.press(direction, uptime(), now, duration, media, playing))
         focus.surface.requestFocus()
         ticker?.cancel()
         ticker = scope.launch {
@@ -418,7 +418,7 @@ internal fun TvVideoControls(
                 stopScan()
                 remote.cancel()
                 onScrub(null)
-                setPlaying(true)
+                setPlaying(remote.playingBefore)
             }
             TvPlayerBack.Surface -> focus.surface.requestFocus()
             TvPlayerBack.Exit -> exit()
