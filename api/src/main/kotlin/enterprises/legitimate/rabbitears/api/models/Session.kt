@@ -32,6 +32,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -52,7 +53,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param paused As the device's last position report said; false until one says paused.
  * @param currentEntry Position of the plan entry in use.
  * @param plan
- * @param encoder Video encoder of the entry in use; none for direct play and copied video.
+ * @param encoderKind Video encoder of the entry in use; none for direct play and copied video.
  * @param startedAt
  * @param createdAt
  * @param modifiedAt
@@ -128,7 +129,7 @@ data class Session (
 
     /* Video encoder of the entry in use; none for direct play and copied video. */
     @SerialName(value = "encoder")
-    val encoder: Session.Encoder,
+    val encoderKind: Session.EncoderKind,
 
     @Contextual @SerialName(value = "startedAt")
     val startedAt: java.time.OffsetDateTime,
@@ -226,13 +227,28 @@ data class Session (
     /**
      * Video encoder of the entry in use; none for direct play and copied video.
      *
-     * Values: videotoolbox,software,none
+     * Values: videotoolbox,software,none,unknown_default_open_api
      */
-    @Serializable
-    enum class Encoder(val value: kotlin.String) {
+    @Serializable(with = EncoderKindSerializer::class)
+    enum class EncoderKind(val value: kotlin.String) {
         @SerialName(value = "videotoolbox") videotoolbox("videotoolbox"),
         @SerialName(value = "software") software("software"),
-        @SerialName(value = "none") none("none");
+        @SerialName(value = "none") none("none"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object EncoderKindSerializer : KSerializer<EncoderKind> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): EncoderKind {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return EncoderKind.entries.firstOrNull { it.value == value }
+                ?: EncoderKind.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: EncoderKind) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

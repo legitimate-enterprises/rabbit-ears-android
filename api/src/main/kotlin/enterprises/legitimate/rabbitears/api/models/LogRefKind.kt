@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: profile,household,device,device_link,library,session,task,conversion,sso_provider,api_key
+ * Values: profile,household,device,device_link,library,session,task,conversion,sso_provider,api_key,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = LogRefKindSerializer::class)
 enum class LogRefKind(val value: kotlin.String) {
 
     @SerialName(value = "profile")
@@ -62,7 +67,10 @@ enum class LogRefKind(val value: kotlin.String) {
     sso_provider("sso_provider"),
 
     @SerialName(value = "api_key")
-    api_key("api_key");
+    api_key("api_key"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -88,6 +96,20 @@ enum class LogRefKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object LogRefKindSerializer : KSerializer<LogRefKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): LogRefKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return LogRefKind.entries.firstOrNull { it.value == value }
+            ?: LogRefKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: LogRefKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * read: GET operations without the admin scope. write: every operation without it. admin: every operation. None reaches one marked x-no-api-key.
  *
- * Values: ReadKey,WriteKey,AdminKey
+ * Values: ReadKey,WriteKey,AdminKey,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = ApiKeyAccessSerializer::class)
 enum class ApiKeyAccess(val value: kotlin.String) {
 
     @SerialName(value = "read")
@@ -43,7 +48,10 @@ enum class ApiKeyAccess(val value: kotlin.String) {
     WriteKey("write"),
 
     @SerialName(value = "admin")
-    AdminKey("admin");
+    AdminKey("admin"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -69,6 +77,20 @@ enum class ApiKeyAccess(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object ApiKeyAccessSerializer : KSerializer<ApiKeyAccess> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): ApiKeyAccess {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return ApiKeyAccess.entries.firstOrNull { it.value == value }
+            ?: ApiKeyAccess.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: ApiKeyAccess) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

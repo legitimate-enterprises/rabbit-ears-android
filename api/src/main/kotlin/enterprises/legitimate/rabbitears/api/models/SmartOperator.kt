@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: `is`,isNot,contains,notContains,startsWith,endsWith,lt,le,gt,ge,isTrue,isFalse
+ * Values: `is`,isNot,contains,notContains,startsWith,endsWith,lt,le,gt,ge,isTrue,isFalse,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = SmartOperatorSerializer::class)
 enum class SmartOperator(val value: kotlin.String) {
 
     @SerialName(value = "is")
@@ -68,7 +73,10 @@ enum class SmartOperator(val value: kotlin.String) {
     isTrue("isTrue"),
 
     @SerialName(value = "isFalse")
-    isFalse("isFalse");
+    isFalse("isFalse"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -94,6 +102,20 @@ enum class SmartOperator(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object SmartOperatorSerializer : KSerializer<SmartOperator> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): SmartOperator {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return SmartOperator.entries.firstOrNull { it.value == value }
+            ?: SmartOperator.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: SmartOperator) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

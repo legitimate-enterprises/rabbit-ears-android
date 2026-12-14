@@ -26,21 +26,29 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * tls starts TLS with the first byte, as on port 465; starttls upgrades a plain connection, as on 587, and a mail server that does not offer it gets nothing. Mail is never sent unencrypted. Starts tls.
  *
- * Values: tls,starttls
+ * Values: tls,starttls,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = EmailEncryptionSerializer::class)
 enum class EmailEncryption(val value: kotlin.String) {
 
     @SerialName(value = "tls")
     tls("tls"),
 
     @SerialName(value = "starttls")
-    starttls("starttls");
+    starttls("starttls"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -66,6 +74,20 @@ enum class EmailEncryption(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object EmailEncryptionSerializer : KSerializer<EmailEncryption> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): EmailEncryption {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return EmailEncryption.entries.firstOrNull { it.value == value }
+            ?: EmailEncryption.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: EmailEncryption) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

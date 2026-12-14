@@ -26,21 +26,29 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * Fragmented MP4 or MPEG-TS.
  *
- * Values: fmp4,ts
+ * Values: fmp4,ts,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = SegmentFormatSerializer::class)
 enum class SegmentFormat(val value: kotlin.String) {
 
     @SerialName(value = "fmp4")
     fmp4("fmp4"),
 
     @SerialName(value = "ts")
-    ts("ts");
+    ts("ts"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -66,6 +74,20 @@ enum class SegmentFormat(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object SegmentFormatSerializer : KSerializer<SegmentFormat> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): SegmentFormat {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return SegmentFormat.entries.firstOrNull { it.value == value }
+            ?: SegmentFormat.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: SegmentFormat) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

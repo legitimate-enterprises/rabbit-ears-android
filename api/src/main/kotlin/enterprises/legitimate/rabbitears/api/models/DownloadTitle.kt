@@ -30,6 +30,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -99,14 +100,29 @@ data class DownloadTitle (
 ) {
 
     /**
-     * Values: movie,episode,song,video
+     * Values: movie,episode,song,video,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = KindSerializer::class)
     enum class Kind(val value: kotlin.String) {
         @SerialName(value = "movie") movie("movie"),
         @SerialName(value = "episode") episode("episode"),
         @SerialName(value = "song") song("song"),
-        @SerialName(value = "video") video("video");
+        @SerialName(value = "video") video("video"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object KindSerializer : KSerializer<Kind> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Kind {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Kind.entries.firstOrNull { it.value == value }
+                ?: Kind.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Kind) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

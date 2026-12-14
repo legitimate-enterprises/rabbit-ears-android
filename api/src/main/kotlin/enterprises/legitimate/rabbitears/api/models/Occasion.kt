@@ -28,6 +28,11 @@ import enterprises.legitimate.rabbitears.api.models.OccasionWash
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * A seasonal label, anchored to a month and day each year or to its own date in each year of dates, in season from daysBefore days before its anchor through daysAfter days after it, and in no year dates lacks. Viewers see only an active one.

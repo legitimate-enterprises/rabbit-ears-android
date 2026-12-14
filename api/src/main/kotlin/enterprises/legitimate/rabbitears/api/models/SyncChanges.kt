@@ -31,6 +31,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -74,13 +75,28 @@ data class SyncChanges (
 ) {
 
     /**
-     * Values: diff,snapshot,unsupported
+     * Values: diff,snapshot,unsupported,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = ModeSerializer::class)
     enum class Mode(val value: kotlin.String) {
         @SerialName(value = "diff") diff("diff"),
         @SerialName(value = "snapshot") snapshot("snapshot"),
-        @SerialName(value = "unsupported") unsupported("unsupported");
+        @SerialName(value = "unsupported") unsupported("unsupported"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object ModeSerializer : KSerializer<Mode> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Mode {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Mode.entries.firstOrNull { it.value == value }
+                ?: Mode.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Mode) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

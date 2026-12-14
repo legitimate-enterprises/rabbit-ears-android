@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * title (the default) is by title, movies and shows by Item.sortTitle, episodes and seasons by number; added is newest first, as Recently added; daily, for an occasion's Home row and only with occasionId, is a shuffle seeded by the server's UTC day and the occasion, the same all that day and applied before paging, so a first page's members change from day to day. 
  *
- * Values: title,added,daily
+ * Values: title,added,daily,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = ItemSortSerializer::class)
 enum class ItemSort(val value: kotlin.String) {
 
     @SerialName(value = "title")
@@ -43,7 +48,10 @@ enum class ItemSort(val value: kotlin.String) {
     added("added"),
 
     @SerialName(value = "daily")
-    daily("daily");
+    daily("daily"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -69,6 +77,20 @@ enum class ItemSort(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object ItemSortSerializer : KSerializer<ItemSort> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): ItemSort {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return ItemSort.entries.firstOrNull { it.value == value }
+            ?: ItemSort.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: ItemSort) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

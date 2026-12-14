@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: running,succeeded,failed
+ * Values: running,succeeded,failed,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = TaskRunStatusSerializer::class)
 enum class TaskRunStatus(val value: kotlin.String) {
 
     @SerialName(value = "running")
@@ -41,7 +46,10 @@ enum class TaskRunStatus(val value: kotlin.String) {
     succeeded("succeeded"),
 
     @SerialName(value = "failed")
-    failed("failed");
+    failed("failed"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -67,6 +75,20 @@ enum class TaskRunStatus(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object TaskRunStatusSerializer : KSerializer<TaskRunStatus> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): TaskRunStatus {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return TaskRunStatus.entries.firstOrNull { it.value == value }
+            ?: TaskRunStatus.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: TaskRunStatus) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

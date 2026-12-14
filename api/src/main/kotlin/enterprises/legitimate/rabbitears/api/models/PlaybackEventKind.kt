@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * `sync_jump`: the player seeked on its own to the shared position of the Watch together it is in, to correct its drift; `positionMs` is where it went.
  *
- * Values: stall,client_failure,sync_jump
+ * Values: stall,client_failure,sync_jump,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = PlaybackEventKindSerializer::class)
 enum class PlaybackEventKind(val value: kotlin.String) {
 
     @SerialName(value = "stall")
@@ -43,7 +48,10 @@ enum class PlaybackEventKind(val value: kotlin.String) {
     client_failure("client_failure"),
 
     @SerialName(value = "sync_jump")
-    sync_jump("sync_jump");
+    sync_jump("sync_jump"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -69,6 +77,20 @@ enum class PlaybackEventKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object PlaybackEventKindSerializer : KSerializer<PlaybackEventKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): PlaybackEventKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return PlaybackEventKind.entries.firstOrNull { it.value == value }
+            ?: PlaybackEventKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: PlaybackEventKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

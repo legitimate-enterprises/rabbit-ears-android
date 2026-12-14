@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -54,13 +55,14 @@ data class JoinCodeInput (
 ) {
 
     /**
-     * Values: _1,_7,_30
+     * Values: _1,_7,_30,unknown_default_open_api
      */
     @Serializable(with = ExpiresInDaysSerializer::class)
     enum class ExpiresInDays(val value: kotlin.Int) {
         @SerialName(value = "1") _1(1),
         @SerialName(value = "7") _7(7),
-        @SerialName(value = "30") _30(30);
+        @SerialName(value = "30") _30(30),
+        @SerialName(value = "11184809") unknown_default_open_api(11184809);
     }
 
     internal object ExpiresInDaysSerializer : KSerializer<ExpiresInDays> {
@@ -69,7 +71,7 @@ data class JoinCodeInput (
         override fun deserialize(decoder: Decoder): ExpiresInDays {
             val value = decoder.decodeSerializableValue(kotlin.Int.serializer())
             return ExpiresInDays.entries.firstOrNull { it.value == value }
-                ?: throw IllegalArgumentException("Unknown enum value: $value")
+                ?: ExpiresInDays.unknown_default_open_api
         }
 
         override fun serialize(encoder: Encoder, value: ExpiresInDays) {

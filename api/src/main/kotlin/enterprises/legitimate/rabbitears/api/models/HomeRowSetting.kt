@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -54,15 +55,30 @@ data class HomeRowSetting (
     /**
      * A HomeRowKind other than continue_watching, which is always first and always shown. occasion stands for every occasion row, which move and show together.
      *
-     * Values: next_up,on_now,occasion,recently_added,new_videos
+     * Values: next_up,on_now,occasion,recently_added,new_videos,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = KindSerializer::class)
     enum class Kind(val value: kotlin.String) {
         @SerialName(value = "next_up") next_up("next_up"),
         @SerialName(value = "on_now") on_now("on_now"),
         @SerialName(value = "occasion") occasion("occasion"),
         @SerialName(value = "recently_added") recently_added("recently_added"),
-        @SerialName(value = "new_videos") new_videos("new_videos");
+        @SerialName(value = "new_videos") new_videos("new_videos"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object KindSerializer : KSerializer<Kind> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Kind {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Kind.entries.firstOrNull { it.value == value }
+                ?: Kind.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Kind) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

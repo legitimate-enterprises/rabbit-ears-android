@@ -28,6 +28,11 @@ import enterprises.legitimate.rabbitears.api.models.OccasionWash
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * Exactly one of dates, or month with day. February 29 anchors only leap years. dates holds at most one date a year. phrases are trimmed, and a phrase equal to an earlier one ignoring case is dropped; a phrase blank once trimmed is refused. colors are none or exactly three. On createOccasion, phrases or colors absent give none, and active absent gives true. On replaceOccasion, phrases, colors or active absent are left as stored, and an empty array clears phrases or colors. wash absent gives the server's defaults on createOccasion and is left as stored on replaceOccasion.

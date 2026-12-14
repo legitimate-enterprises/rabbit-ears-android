@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: movies,tv,music,youtube
+ * Values: movies,tv,music,youtube,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = LibraryKindSerializer::class)
 enum class LibraryKind(val value: kotlin.String) {
 
     @SerialName(value = "movies")
@@ -44,7 +49,10 @@ enum class LibraryKind(val value: kotlin.String) {
     music("music"),
 
     @SerialName(value = "youtube")
-    youtube("youtube");
+    youtube("youtube"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -70,6 +78,20 @@ enum class LibraryKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object LibraryKindSerializer : KSerializer<LibraryKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): LibraryKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return LibraryKind.entries.firstOrNull { it.value == value }
+            ?: LibraryKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: LibraryKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

@@ -34,6 +34,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -121,12 +122,27 @@ data class PlaybackStream (
 ) {
 
     /**
-     * Values: file,hls
+     * Values: file,hls,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = StreamKindSerializer::class)
     enum class StreamKind(val value: kotlin.String) {
         @SerialName(value = "file") file("file"),
-        @SerialName(value = "hls") hls("hls");
+        @SerialName(value = "hls") hls("hls"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object StreamKindSerializer : KSerializer<StreamKind> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): StreamKind {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return StreamKind.entries.firstOrNull { it.value == value }
+                ?: StreamKind.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: StreamKind) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

@@ -26,21 +26,29 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * playlist plays the play order as it stands; random plays each loop in a shuffled order the server keeps.
  *
- * Values: playlist,random
+ * Values: playlist,random,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = StationOrderSerializer::class)
 enum class StationOrder(val value: kotlin.String) {
 
     @SerialName(value = "playlist")
     playlist("playlist"),
 
     @SerialName(value = "random")
-    random("random");
+    random("random"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -66,6 +74,20 @@ enum class StationOrder(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object StationOrderSerializer : KSerializer<StationOrder> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): StationOrder {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return StationOrder.entries.firstOrNull { it.value == value }
+            ?: StationOrder.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: StationOrder) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

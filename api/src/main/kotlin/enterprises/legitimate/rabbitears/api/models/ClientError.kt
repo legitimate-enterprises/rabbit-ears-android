@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -73,12 +74,27 @@ data class ClientError (
     /**
      * troubleshooting for a report a person chose to send from the client's Troubleshooting page, whose message is its title and whose detail is its text; error, as sent before this field, for an error. Absent, error.
      *
-     * Values: error,troubleshooting
+     * Values: error,troubleshooting,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = LevelSerializer::class)
     enum class Level(val value: kotlin.String) {
         @SerialName(value = "error") error("error"),
-        @SerialName(value = "troubleshooting") troubleshooting("troubleshooting");
+        @SerialName(value = "troubleshooting") troubleshooting("troubleshooting"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object LevelSerializer : KSerializer<Level> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Level {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Level.entries.firstOrNull { it.value == value }
+                ?: Level.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Level) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

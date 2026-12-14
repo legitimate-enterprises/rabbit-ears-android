@@ -27,6 +27,11 @@ package enterprises.legitimate.rabbitears.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * A range of the day in the server's local time (Health.timeZone), as 18:00 to 22:00. A to at or before from runs past midnight, and belongs to the day it starts on.

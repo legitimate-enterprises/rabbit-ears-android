@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * conflicting_identity: the ids an item's names and tags state name different titles, or another title than its match. invalid_identity: a stated id is malformed or unknown to its provider. tied_candidates: several provider titles fit the name equally well. conflicting_years: a show's episode files name different premiere years. ambiguous_move: a file gone from disk looks like several new ones, or several gone files like one new one. no_match: the provider has no title of this name. unrecognized: a file whose name places it under no title. 
  *
- * Values: conflicting_identity,invalid_identity,tied_candidates,conflicting_years,ambiguous_move,no_match,unrecognized
+ * Values: conflicting_identity,invalid_identity,tied_candidates,conflicting_years,ambiguous_move,no_match,unrecognized,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = IdentityReviewReasonSerializer::class)
 enum class IdentityReviewReason(val value: kotlin.String) {
 
     @SerialName(value = "conflicting_identity")
@@ -55,7 +60,10 @@ enum class IdentityReviewReason(val value: kotlin.String) {
     no_match("no_match"),
 
     @SerialName(value = "unrecognized")
-    unrecognized("unrecognized");
+    unrecognized("unrecognized"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -81,6 +89,20 @@ enum class IdentityReviewReason(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object IdentityReviewReasonSerializer : KSerializer<IdentityReviewReason> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): IdentityReviewReason {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return IdentityReviewReason.entries.firstOrNull { it.value == value }
+            ?: IdentityReviewReason.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: IdentityReviewReason) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

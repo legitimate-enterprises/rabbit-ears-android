@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -78,23 +79,53 @@ data class IdentityEvidence (
     /**
      * current is the match the item has, stated what a name or tag says, candidate a title or file it could be.
      *
-     * Values: current,stated,candidate
+     * Values: current,stated,candidate,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = RoleSerializer::class)
     enum class Role(val value: kotlin.String) {
         @SerialName(value = "current") current("current"),
         @SerialName(value = "stated") stated("stated"),
-        @SerialName(value = "candidate") candidate("candidate");
+        @SerialName(value = "candidate") candidate("candidate"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object RoleSerializer : KSerializer<Role> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Role {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Role.entries.firstOrNull { it.value == value }
+                ?: Role.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Role) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
     /**
-     * Values: tmdb,tvdb,imdb,musicbrainz
+     * Values: tmdb,tvdb,imdb,musicbrainz,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = ProviderSerializer::class)
     enum class Provider(val value: kotlin.String) {
         @SerialName(value = "tmdb") tmdb("tmdb"),
         @SerialName(value = "tvdb") tvdb("tvdb"),
         @SerialName(value = "imdb") imdb("imdb"),
-        @SerialName(value = "musicbrainz") musicbrainz("musicbrainz");
+        @SerialName(value = "musicbrainz") musicbrainz("musicbrainz"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object ProviderSerializer : KSerializer<Provider> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Provider {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Provider.entries.firstOrNull { it.value == value }
+                ?: Provider.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Provider) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

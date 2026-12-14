@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: missing,no_duration,unreadable
+ * Values: missing,no_duration,unreadable,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = MediaFileProblemSerializer::class)
 enum class MediaFileProblem(val value: kotlin.String) {
 
     @SerialName(value = "missing")
@@ -41,7 +46,10 @@ enum class MediaFileProblem(val value: kotlin.String) {
     no_duration("no_duration"),
 
     @SerialName(value = "unreadable")
-    unreadable("unreadable");
+    unreadable("unreadable"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -67,6 +75,20 @@ enum class MediaFileProblem(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object MediaFileProblemSerializer : KSerializer<MediaFileProblem> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): MediaFileProblem {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return MediaFileProblem.entries.firstOrNull { it.value == value }
+            ?: MediaFileProblem.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: MediaFileProblem) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

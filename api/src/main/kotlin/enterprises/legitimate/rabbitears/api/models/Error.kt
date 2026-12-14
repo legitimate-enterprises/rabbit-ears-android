@@ -29,6 +29,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -60,9 +61,9 @@ data class Error (
 ) {
 
     /**
-     * Values: bad_request,unauthorized,forbidden,not_found,conflict,pin_required,pin_locked,device_locked,too_many_requests,payload_too_large,not_implemented,`internal`,off_air
+     * Values: bad_request,unauthorized,forbidden,not_found,conflict,pin_required,pin_locked,device_locked,too_many_requests,payload_too_large,not_implemented,`internal`,off_air,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = CodeSerializer::class)
     enum class Code(val value: kotlin.String) {
         @SerialName(value = "bad_request") bad_request("bad_request"),
         @SerialName(value = "unauthorized") unauthorized("unauthorized"),
@@ -76,7 +77,22 @@ data class Error (
         @SerialName(value = "payload_too_large") payload_too_large("payload_too_large"),
         @SerialName(value = "not_implemented") not_implemented("not_implemented"),
         @SerialName(value = "internal") `internal`("internal"),
-        @SerialName(value = "off_air") off_air("off_air");
+        @SerialName(value = "off_air") off_air("off_air"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object CodeSerializer : KSerializer<Code> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Code {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Code.entries.firstOrNull { it.value == value }
+                ?: Code.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Code) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

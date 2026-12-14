@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * What the title is, for opening its details.
  *
- * Values: movie,episode,video
+ * Values: movie,episode,video,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = WatchTogetherKindSerializer::class)
 enum class WatchTogetherKind(val value: kotlin.String) {
 
     @SerialName(value = "movie")
@@ -43,7 +48,10 @@ enum class WatchTogetherKind(val value: kotlin.String) {
     episode("episode"),
 
     @SerialName(value = "video")
-    video("video");
+    video("video"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -69,6 +77,20 @@ enum class WatchTogetherKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object WatchTogetherKindSerializer : KSerializer<WatchTogetherKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): WatchTogetherKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return WatchTogetherKind.entries.firstOrNull { it.value == value }
+            ?: WatchTogetherKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: WatchTogetherKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

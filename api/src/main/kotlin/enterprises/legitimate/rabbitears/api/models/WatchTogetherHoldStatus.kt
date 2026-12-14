@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * A device's status in a hold, shown as its details: - `opening` (opening the player): a member, its player not yet open for this hold. - `starting` (starting the stream): its player is open and the server prepares a transcode; nothing to load yet. - `buffering` (buffering): loading at the hold's position. - `ready` (ready): paused on the hold's position, able to start at once. A device that does not wait for everyone is always ready. - `not_responding` (not responding): a device that waits has not checked in for 5 seconds; the row is dimmed. Only the server sets it. 
  *
- * Values: opening,starting,buffering,ready,not_responding
+ * Values: opening,starting,buffering,ready,not_responding,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = WatchTogetherHoldStatusSerializer::class)
 enum class WatchTogetherHoldStatus(val value: kotlin.String) {
 
     @SerialName(value = "opening")
@@ -49,7 +54,10 @@ enum class WatchTogetherHoldStatus(val value: kotlin.String) {
     ready("ready"),
 
     @SerialName(value = "not_responding")
-    not_responding("not_responding");
+    not_responding("not_responding"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -75,6 +83,20 @@ enum class WatchTogetherHoldStatus(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object WatchTogetherHoldStatusSerializer : KSerializer<WatchTogetherHoldStatus> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): WatchTogetherHoldStatus {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return WatchTogetherHoldStatus.entries.firstOrNull { it.value == value }
+            ?: WatchTogetherHoldStatus.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: WatchTogetherHoldStatus) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

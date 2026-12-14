@@ -26,7 +26,6 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializer
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -39,7 +38,7 @@ import kotlinx.serialization.encoding.Encoder
 /**
  * The seconds one press of a skip control jumps. Any other value is a bad_request.
  *
- * Values: _10,_20,_30,_60
+ * Values: _10,_20,_30,_60,unknown_default_open_api
  */
 @Serializable(with = SkipSecondsSerializer::class)
 enum class SkipSeconds(val value: kotlin.Int) {
@@ -50,7 +49,9 @@ enum class SkipSeconds(val value: kotlin.Int) {
 
     _30(30),
 
-    _60(60);
+    _60(60),
+
+    unknown_default_open_api(11184809);
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -85,7 +86,7 @@ internal object SkipSecondsSerializer : KSerializer<SkipSeconds> {
     override fun deserialize(decoder: Decoder): SkipSeconds {
         val value = decoder.decodeSerializableValue(kotlin.Int.serializer())
         return SkipSeconds.entries.firstOrNull { it.value == value }
-            ?: throw IllegalArgumentException("Unknown enum value: $value")
+            ?: SkipSeconds.unknown_default_open_api
     }
 
     override fun serialize(encoder: Encoder, value: SkipSeconds) {

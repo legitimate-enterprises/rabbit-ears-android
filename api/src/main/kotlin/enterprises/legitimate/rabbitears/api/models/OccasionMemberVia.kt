@@ -26,21 +26,29 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * keyword when it carries one of the occasion's keywords, else added by hand.
  *
- * Values: keyword,added
+ * Values: keyword,added,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = OccasionMemberViaSerializer::class)
 enum class OccasionMemberVia(val value: kotlin.String) {
 
     @SerialName(value = "keyword")
     keyword("keyword"),
 
     @SerialName(value = "added")
-    added("added");
+    added("added"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -66,6 +74,20 @@ enum class OccasionMemberVia(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object OccasionMemberViaSerializer : KSerializer<OccasionMemberVia> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): OccasionMemberVia {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return OccasionMemberVia.entries.firstOrNull { it.value == value }
+            ?: OccasionMemberVia.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: OccasionMemberVia) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

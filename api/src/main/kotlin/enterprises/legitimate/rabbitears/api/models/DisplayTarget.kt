@@ -26,18 +26,26 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * `airplay`: the player's video routes to an AirPlay receiver, which fetches the stream itself and draws no client overlay. The HLS master playlist then lists the file's text subtitle tracks as WebVTT renditions (group `subs`), the selected one DEFAULT=YES, in the order the file holds them; the player selects the rendition itself. A file that would play directly while a text subtitle is selected plays as HLS instead. Turning it on or off restarts an HLS stream, whose master playlist changes.
  *
- * Values: airplay
+ * Values: airplay,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = DisplayTargetSerializer::class)
 enum class DisplayTarget(val value: kotlin.String) {
 
     @SerialName(value = "airplay")
-    airplay("airplay");
+    airplay("airplay"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -63,6 +71,20 @@ enum class DisplayTarget(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object DisplayTargetSerializer : KSerializer<DisplayTarget> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): DisplayTarget {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return DisplayTarget.entries.firstOrNull { it.value == value }
+            ?: DisplayTarget.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: DisplayTarget) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

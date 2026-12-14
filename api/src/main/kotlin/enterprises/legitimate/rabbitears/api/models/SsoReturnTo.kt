@@ -26,21 +26,29 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * The sign-in page the callback returns to, `/` or `/admin/`.
  *
- * Values: viewer,admin
+ * Values: viewer,admin,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = SsoReturnToSerializer::class)
 enum class SsoReturnTo(val value: kotlin.String) {
 
     @SerialName(value = "viewer")
     viewer("viewer"),
 
     @SerialName(value = "admin")
-    admin("admin");
+    admin("admin"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -66,6 +74,20 @@ enum class SsoReturnTo(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object SsoReturnToSerializer : KSerializer<SsoReturnTo> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): SsoReturnTo {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return SsoReturnTo.entries.firstOrNull { it.value == value }
+            ?: SsoReturnTo.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: SsoReturnTo) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

@@ -28,6 +28,11 @@ import enterprises.legitimate.rabbitears.api.models.WatchTogetherHoldDevice
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * Playback held for everyone until every device that waits is ready, as getWatchTogether has it. Present only while one is in progress.

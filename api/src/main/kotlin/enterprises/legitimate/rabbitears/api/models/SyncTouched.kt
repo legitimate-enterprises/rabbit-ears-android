@@ -27,6 +27,11 @@ package enterprises.legitimate.rabbitears.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * A row of the sync schema an action may change, by its primary key, its columns in the table's key order: a JSON integer for an INTEGER key column, a canonical lowercase UUID string for an id (BLOB) one, a string for a TEXT one.

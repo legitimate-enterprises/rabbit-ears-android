@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -88,19 +89,49 @@ data class ItemMetadata (
 ) {
 
     /**
-     * Values: unmatched,matched
+     * Values: unmatched,matched,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = StatusSerializer::class)
     enum class Status(val value: kotlin.String) {
         @SerialName(value = "unmatched") unmatched("unmatched"),
-        @SerialName(value = "matched") matched("matched");
+        @SerialName(value = "matched") matched("matched"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object StatusSerializer : KSerializer<Status> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Status {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Status.entries.firstOrNull { it.value == value }
+                ?: Status.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Status) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
     /**
-     * Values: tmdb
+     * Values: tmdb,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = ProviderSerializer::class)
     enum class Provider(val value: kotlin.String) {
-        @SerialName(value = "tmdb") tmdb("tmdb");
+        @SerialName(value = "tmdb") tmdb("tmdb"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object ProviderSerializer : KSerializer<Provider> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Provider {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Provider.entries.firstOrNull { it.value == value }
+                ?: Provider.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Provider) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

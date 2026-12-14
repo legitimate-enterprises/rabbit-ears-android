@@ -14,13 +14,23 @@ openApiGenerate {
     cleanupOutput = true
     packageName = "enterprises.legitimate.rabbitears.api"
     library = "jvm-okhttp4"
-    configOptions = mapOf("serializationLibrary" to "kotlinx_serialization", "dateLibrary" to "java8")
+    // The stock enum template throws on an unknown integer enum value despite enumUnknownDefaultCase.
+    templateDir = layout.projectDirectory.dir("templates")
+    configOptions =
+        mapOf(
+            "serializationLibrary" to "kotlinx_serialization",
+            "dateLibrary" to "java8",
+            // A value a newer server adds decodes to unknown_default_open_api instead of failing.
+            "enumUnknownDefaultCase" to "true",
+        )
     // Ids are opaque to the app, kept as the server's canonical text. An untyped schema, such as a
     // queued write's request body, is any JSON the server takes.
     typeMappings = mapOf("UUID" to "kotlin.String", "AnyType" to "JsonElement")
     importMappings = mapOf("JsonElement" to "kotlinx.serialization.json.JsonElement")
     // Untyped in the spec: an SQLite value, which only a JSON element carries as it is.
     schemaMappings = mapOf("SyncScalar" to "kotlinx.serialization.json.JsonElement")
+    // An inline enum named Encoder would shadow kotlinx Encoder in its generated serializer.
+    nameMappings = mapOf("encoder" to "encoderKind")
     generateApiDocumentation = false
     generateModelDocumentation = false
     generateApiTests = false

@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: video,audio,subtitle
+ * Values: video,audio,subtitle,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = TrackKindSerializer::class)
 enum class TrackKind(val value: kotlin.String) {
 
     @SerialName(value = "video")
@@ -41,7 +46,10 @@ enum class TrackKind(val value: kotlin.String) {
     audio("audio"),
 
     @SerialName(value = "subtitle")
-    subtitle("subtitle");
+    subtitle("subtitle"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -67,6 +75,20 @@ enum class TrackKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object TrackKindSerializer : KSerializer<TrackKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): TrackKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return TrackKind.entries.firstOrNull { it.value == value }
+            ?: TrackKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: TrackKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

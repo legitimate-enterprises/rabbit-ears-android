@@ -29,6 +29,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -119,22 +120,52 @@ data class Conversion (
 ) {
 
     /**
-     * Values: queued,converting,ready,failed
+     * Values: queued,converting,ready,failed,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = StatusSerializer::class)
     enum class Status(val value: kotlin.String) {
         @SerialName(value = "queued") queued("queued"),
         @SerialName(value = "converting") converting("converting"),
         @SerialName(value = "ready") ready("ready"),
-        @SerialName(value = "failed") failed("failed");
+        @SerialName(value = "failed") failed("failed"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object StatusSerializer : KSerializer<Status> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Status {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Status.entries.firstOrNull { it.value == value }
+                ?: Status.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Status) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
     /**
-     * Values: mp4,m4a
+     * Values: mp4,m4a,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = ContainerSerializer::class)
     enum class Container(val value: kotlin.String) {
         @SerialName(value = "mp4") mp4("mp4"),
-        @SerialName(value = "m4a") m4a("m4a");
+        @SerialName(value = "m4a") m4a("m4a"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object ContainerSerializer : KSerializer<Container> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Container {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Container.entries.firstOrNull { it.value == value }
+                ?: Container.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Container) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

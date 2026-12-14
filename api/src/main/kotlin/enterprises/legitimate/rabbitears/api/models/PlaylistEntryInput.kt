@@ -27,6 +27,11 @@ package enterprises.legitimate.rabbitears.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * Exactly one of itemId and collectionId; both or neither answers 400. On replacePlaylistEntry an editionId other than the entry's answers 400 and an absent one keeps it.

@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -52,16 +53,31 @@ data class SessionEvent (
     /**
      * paused and resumed follow the device's position reports; stalled, a stall it reported; moved, Move here took the title to another device; ended, every other end, an admin's stop included.
      *
-     * Values: started,paused,resumed,stalled,moved,ended
+     * Values: started,paused,resumed,stalled,moved,ended,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = ChangeSerializer::class)
     enum class Change(val value: kotlin.String) {
         @SerialName(value = "started") started("started"),
         @SerialName(value = "paused") paused("paused"),
         @SerialName(value = "resumed") resumed("resumed"),
         @SerialName(value = "stalled") stalled("stalled"),
         @SerialName(value = "moved") moved("moved"),
-        @SerialName(value = "ended") ended("ended");
+        @SerialName(value = "ended") ended("ended"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object ChangeSerializer : KSerializer<Change> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Change {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Change.entries.firstOrNull { it.value == value }
+                ?: Change.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Change) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

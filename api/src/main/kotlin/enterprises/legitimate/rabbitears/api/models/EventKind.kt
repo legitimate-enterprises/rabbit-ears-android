@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * watch_state: the profile's position or watched mark on `itemId` changed, by hand, by a video's first position report, seek or end. playback: a video session of the profile `started`, `ended` or was `moved` to another device; any session of it an admin stopped `ended`. station: `stationId`'s settings, schedule or program on air changed; without `stationId`, the stations the profile sees. watch_together: one it finds was `opened`, `joined` or `ended`. playlist: `playlistId` or its entries or shares changed; without `playlistId`, the profile's playlists. library: a scan of `libraryId` finished having added, updated or removed something in it, once per scan. household: the device household's profiles, a profile's preferences or profile offers changed, or the offers made to the profile. progress: the profile's progress through `playlistId` or `collectionId` moved or was cleared. 
  *
- * Values: watch_state,playback,station,watch_together,playlist,library,household,progress
+ * Values: watch_state,playback,station,watch_together,playlist,library,household,progress,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = EventKindSerializer::class)
 enum class EventKind(val value: kotlin.String) {
 
     @SerialName(value = "watch_state")
@@ -58,7 +63,10 @@ enum class EventKind(val value: kotlin.String) {
     household("household"),
 
     @SerialName(value = "progress")
-    progress("progress");
+    progress("progress"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -84,6 +92,20 @@ enum class EventKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object EventKindSerializer : KSerializer<EventKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): EventKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return EventKind.entries.firstOrNull { it.value == value }
+            ?: EventKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: EventKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

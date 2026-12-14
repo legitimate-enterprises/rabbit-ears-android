@@ -26,21 +26,29 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * Where titles' metadata and artwork come from, for every library kind. local is what the files say: movies' and episodes' tags and attached pictures, else a frame of the video; music's tags and covers; YouTube's sidecars and folder posters. remote is TMDB for movies and TV, MusicBrainz and the Cover Art Archive for music, and YouTube channel avatars. Every server starts local. 
  *
- * Values: local,remote
+ * Values: local,remote,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = MetadataSourceSerializer::class)
 enum class MetadataSource(val value: kotlin.String) {
 
     @SerialName(value = "local")
     local("local"),
 
     @SerialName(value = "remote")
-    remote("remote");
+    remote("remote"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -66,6 +74,20 @@ enum class MetadataSource(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object MetadataSourceSerializer : KSerializer<MetadataSource> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): MetadataSource {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return MetadataSource.entries.firstOrNull { it.value == value }
+            ?: MetadataSource.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: MetadataSource) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

@@ -28,6 +28,11 @@ import enterprises.legitimate.rabbitears.api.models.EditionCopy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * One cut of a title, read by the scanner from the file names: the {edition-Name} tag names it, and untagged files of a movie whose runtimes differ by more than 3 minutes are different cuts. Its files are interchangeable copies; playback picks one.

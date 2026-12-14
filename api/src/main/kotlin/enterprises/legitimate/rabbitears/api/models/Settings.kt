@@ -31,6 +31,11 @@ import enterprises.legitimate.rabbitears.api.models.StorageFacts
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * Server settings. Only serverName, tasksPaused, gravatar, the read-ahead, the transcode limit and cache cap, the metadata source and mode, the write-only TMDB key and email are editable. 

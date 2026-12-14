@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: monday,tuesday,wednesday,thursday,friday,saturday,sunday
+ * Values: monday,tuesday,wednesday,thursday,friday,saturday,sunday,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = WeekdaySerializer::class)
 enum class Weekday(val value: kotlin.String) {
 
     @SerialName(value = "monday")
@@ -53,7 +58,10 @@ enum class Weekday(val value: kotlin.String) {
     saturday("saturday"),
 
     @SerialName(value = "sunday")
-    sunday("sunday");
+    sunday("sunday"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -79,6 +87,20 @@ enum class Weekday(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object WeekdaySerializer : KSerializer<Weekday> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): Weekday {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return Weekday.entries.firstOrNull { it.value == value }
+            ?: Weekday.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: Weekday) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

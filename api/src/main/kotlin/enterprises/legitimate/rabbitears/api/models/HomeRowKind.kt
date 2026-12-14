@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: continue_watching,next_up,on_now,occasion,recently_added,new_videos
+ * Values: continue_watching,next_up,on_now,occasion,recently_added,new_videos,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = HomeRowKindSerializer::class)
 enum class HomeRowKind(val value: kotlin.String) {
 
     @SerialName(value = "continue_watching")
@@ -50,7 +55,10 @@ enum class HomeRowKind(val value: kotlin.String) {
     recently_added("recently_added"),
 
     @SerialName(value = "new_videos")
-    new_videos("new_videos");
+    new_videos("new_videos"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -76,6 +84,20 @@ enum class HomeRowKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object HomeRowKindSerializer : KSerializer<HomeRowKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): HomeRowKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return HomeRowKind.entries.firstOrNull { it.value == value }
+            ?: HomeRowKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: HomeRowKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

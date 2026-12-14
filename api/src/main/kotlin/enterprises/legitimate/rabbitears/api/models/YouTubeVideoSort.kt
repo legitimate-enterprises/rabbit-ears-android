@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * newest (the default) and oldest go by publish date; length is longest first; played is the latest played first.
  *
- * Values: newest,oldest,title,channel,length,played
+ * Values: newest,oldest,title,channel,length,played,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = YouTubeVideoSortSerializer::class)
 enum class YouTubeVideoSort(val value: kotlin.String) {
 
     @SerialName(value = "newest")
@@ -52,7 +57,10 @@ enum class YouTubeVideoSort(val value: kotlin.String) {
     length("length"),
 
     @SerialName(value = "played")
-    played("played");
+    played("played"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -78,6 +86,20 @@ enum class YouTubeVideoSort(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object YouTubeVideoSortSerializer : KSerializer<YouTubeVideoSort> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): YouTubeVideoSort {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return YouTubeVideoSort.entries.firstOrNull { it.value == value }
+            ?: YouTubeVideoSort.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: YouTubeVideoSort) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

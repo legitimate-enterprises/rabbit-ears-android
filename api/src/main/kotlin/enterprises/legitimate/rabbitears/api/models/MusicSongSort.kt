@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * title is A to Z; artist and album group by artist or album and keep disc and track order within an album; added is newest first; popular is most played across the server's profiles first. Without albumId the default is title. 
  *
- * Values: title,artist,album,added,popular
+ * Values: title,artist,album,added,popular,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = MusicSongSortSerializer::class)
 enum class MusicSongSort(val value: kotlin.String) {
 
     @SerialName(value = "title")
@@ -49,7 +54,10 @@ enum class MusicSongSort(val value: kotlin.String) {
     added("added"),
 
     @SerialName(value = "popular")
-    popular("popular");
+    popular("popular"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -75,6 +83,20 @@ enum class MusicSongSort(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object MusicSongSortSerializer : KSerializer<MusicSongSort> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): MusicSongSort {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return MusicSongSort.entries.firstOrNull { it.value == value }
+            ?: MusicSongSort.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: MusicSongSort) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * The library kind a playlist holds. movies takes movies and collections; tv takes shows, seasons and episodes; music takes artists, albums and songs; youtube takes YouTube videos and channels, a channel standing for its videos by publish date, oldest first.
  *
- * Values: movies,tv,music,youtube
+ * Values: movies,tv,music,youtube,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = PlaylistKindSerializer::class)
 enum class PlaylistKind(val value: kotlin.String) {
 
     @SerialName(value = "movies")
@@ -46,7 +51,10 @@ enum class PlaylistKind(val value: kotlin.String) {
     music("music"),
 
     @SerialName(value = "youtube")
-    youtube("youtube");
+    youtube("youtube"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -72,6 +80,20 @@ enum class PlaylistKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object PlaylistKindSerializer : KSerializer<PlaylistKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): PlaylistKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return PlaylistKind.entries.firstOrNull { it.value == value }
+            ?: PlaylistKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: PlaylistKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

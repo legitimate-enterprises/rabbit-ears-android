@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * When a program starts after the one before ends. continuous: at once, with no gap. half_hour: at the next hour or half hour. hour: at the top of the next hour. A program ending exactly on a boundary is followed at that boundary.
  *
- * Values: continuous,half_hour,hour
+ * Values: continuous,half_hour,hour,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = StationTimingSerializer::class)
 enum class StationTiming(val value: kotlin.String) {
 
     @SerialName(value = "continuous")
@@ -43,7 +48,10 @@ enum class StationTiming(val value: kotlin.String) {
     half_hour("half_hour"),
 
     @SerialName(value = "hour")
-    hour("hour");
+    hour("hour"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -69,6 +77,20 @@ enum class StationTiming(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object StationTimingSerializer : KSerializer<StationTiming> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): StationTiming {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return StationTiming.entries.firstOrNull { it.value == value }
+            ?: StationTiming.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: StationTiming) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

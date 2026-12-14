@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: http,hls,dash
+ * Values: http,hls,dash,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = StreamProtocolSerializer::class)
 enum class StreamProtocol(val value: kotlin.String) {
 
     @SerialName(value = "http")
@@ -41,7 +46,10 @@ enum class StreamProtocol(val value: kotlin.String) {
     hls("hls"),
 
     @SerialName(value = "dash")
-    dash("dash");
+    dash("dash"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -67,6 +75,20 @@ enum class StreamProtocol(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object StreamProtocolSerializer : KSerializer<StreamProtocol> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): StreamProtocol {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return StreamProtocol.entries.firstOrNull { it.value == value }
+            ?: StreamProtocol.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: StreamProtocol) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

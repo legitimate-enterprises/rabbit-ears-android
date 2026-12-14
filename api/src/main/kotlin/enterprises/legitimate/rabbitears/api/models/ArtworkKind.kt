@@ -26,21 +26,29 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * A poster is portrait, or an episode's still; a backdrop is landscape.
  *
- * Values: poster,backdrop
+ * Values: poster,backdrop,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = ArtworkKindSerializer::class)
 enum class ArtworkKind(val value: kotlin.String) {
 
     @SerialName(value = "poster")
     poster("poster"),
 
     @SerialName(value = "backdrop")
-    backdrop("backdrop");
+    backdrop("backdrop"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -66,6 +74,20 @@ enum class ArtworkKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object ArtworkKindSerializer : KSerializer<ArtworkKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): ArtworkKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return ArtworkKind.entries.firstOrNull { it.value == value }
+            ?: ArtworkKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: ArtworkKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

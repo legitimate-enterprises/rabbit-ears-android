@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: title,year,runtime,contentRating,genre,cast,director,hdr,uhd,watched,playCount,favorite,show,season,episode,artist,album,duration,explicit,lossless,added,released,lastPlayed,favorited,channel,published
+ * Values: title,year,runtime,contentRating,genre,cast,director,hdr,uhd,watched,playCount,favorite,show,season,episode,artist,album,duration,explicit,lossless,added,released,lastPlayed,favorited,channel,published,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = SmartFieldSerializer::class)
 enum class SmartField(val value: kotlin.String) {
 
     @SerialName(value = "title")
@@ -110,7 +115,10 @@ enum class SmartField(val value: kotlin.String) {
     channel("channel"),
 
     @SerialName(value = "published")
-    published("published");
+    published("published"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -136,6 +144,20 @@ enum class SmartField(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object SmartFieldSerializer : KSerializer<SmartField> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): SmartField {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return SmartField.entries.firstOrNull { it.value == value }
+            ?: SmartField.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: SmartField) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

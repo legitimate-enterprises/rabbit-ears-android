@@ -29,6 +29,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -86,13 +87,28 @@ data class SyncAction (
 ) {
 
     /**
-     * Values: PUT,POST,DELETE
+     * Values: PUT,POST,DELETE,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = MethodSerializer::class)
     enum class Method(val value: kotlin.String) {
         @SerialName(value = "PUT") PUT("PUT"),
         @SerialName(value = "POST") POST("POST"),
-        @SerialName(value = "DELETE") DELETE("DELETE");
+        @SerialName(value = "DELETE") DELETE("DELETE"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object MethodSerializer : KSerializer<Method> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Method {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Method.entries.firstOrNull { it.value == value }
+                ?: Method.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Method) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

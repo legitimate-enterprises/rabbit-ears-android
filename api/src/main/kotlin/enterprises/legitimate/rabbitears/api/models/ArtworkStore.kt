@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * Part of an address getArtwork serves; clients take addresses whole from the data.
  *
- * Values: w185,w500,w1280,caa,local,music,youtube
+ * Values: w185,w500,w1280,caa,local,music,youtube,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = ArtworkStoreSerializer::class)
 enum class ArtworkStore(val value: kotlin.String) {
 
     @SerialName(value = "w185")
@@ -55,7 +60,10 @@ enum class ArtworkStore(val value: kotlin.String) {
     music("music"),
 
     @SerialName(value = "youtube")
-    youtube("youtube");
+    youtube("youtube"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -81,6 +89,20 @@ enum class ArtworkStore(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object ArtworkStoreSerializer : KSerializer<ArtworkStore> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): ArtworkStore {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return ArtworkStore.entries.firstOrNull { it.value == value }
+            ?: ArtworkStore.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: ArtworkStore) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

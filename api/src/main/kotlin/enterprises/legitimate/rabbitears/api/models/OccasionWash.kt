@@ -27,6 +27,11 @@ package enterprises.legitimate.rabbitears.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * How every client draws an occasion's three colors behind its screen, each value in percent. Nothing is drawn unless colors holds exactly three. The wash covers the whole viewport behind the content and does not scroll with it. With b = brightness / 100, each sRGB channel c of a color is first brightened to c × (1 − b) + 255 × b. Each color is then a radial glow, a circle of radius R = max(0.8 × viewport width, 0.5 × viewport height) × reach / 100: color 1 centered on the top-left corner, color 2 on the bottom center, color 3 on the top-right corner. A glow's peak opacity is a = min(1, base × strength / 100), base 0.24 for colors 1 and 3 and 0.30 for color 2. With s = sharpness / 100, its opacity along the radius is a from 0 to s, 0.4 × a at s + (1 − s) / 2, and 0 at 1. 

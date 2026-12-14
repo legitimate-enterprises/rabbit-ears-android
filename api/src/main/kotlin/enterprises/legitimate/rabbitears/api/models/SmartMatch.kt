@@ -26,21 +26,29 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * all: every one of the parts must match; any: one is enough.
  *
- * Values: all,any
+ * Values: all,any,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = SmartMatchSerializer::class)
 enum class SmartMatch(val value: kotlin.String) {
 
     @SerialName(value = "all")
     all("all"),
 
     @SerialName(value = "any")
-    any("any");
+    any("any"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -66,6 +74,20 @@ enum class SmartMatch(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object SmartMatchSerializer : KSerializer<SmartMatch> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): SmartMatch {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return SmartMatch.entries.firstOrNull { it.value == value }
+            ?: SmartMatch.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: SmartMatch) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

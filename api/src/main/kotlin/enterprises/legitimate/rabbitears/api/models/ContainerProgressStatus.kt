@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * A profile's progress through a playlist (movies or tv) or a TMDB collection is the row of the play order it last started from or moved to, the anchor, and when its run began. What plays now is derived from it whenever it is read, over the play order the profile browses (listPlaylistPlayOrder, listCollectionMovies). Only two things move it on: an item played to the end (as marks it watched) in a session startPlayback began in the container, and skip. Marking watched or unwatched never moves it, and it never changes a watch state.  The anchor row is the anchor's entry with its item, else the item's first row. It is current until it is played to the end in the container after it was moved there, or has no file on disk; then the first row after it that was not played to the end in the container during the run and has a file on disk is. With no anchor row left (its entry and item removed, or not seen), the rows from its former index are those candidates.  - resuming: the current item has a resume position. - next: it has none. - complete: no row is current; the next move begins a new run. 
  *
- * Values: resuming,next,complete
+ * Values: resuming,next,complete,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = ContainerProgressStatusSerializer::class)
 enum class ContainerProgressStatus(val value: kotlin.String) {
 
     @SerialName(value = "resuming")
@@ -43,7 +48,10 @@ enum class ContainerProgressStatus(val value: kotlin.String) {
     next("next"),
 
     @SerialName(value = "complete")
-    complete("complete");
+    complete("complete"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -69,6 +77,20 @@ enum class ContainerProgressStatus(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object ContainerProgressStatusSerializer : KSerializer<ContainerProgressStatus> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): ContainerProgressStatus {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return ContainerProgressStatus.entries.firstOrNull { it.value == value }
+            ?: ContainerProgressStatus.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: ContainerProgressStatus) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * private is the owner's; household every profile of the owner's household; server every household, set by an admin only.
  *
- * Values: `private`,household,server
+ * Values: `private`,household,server,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = StationVisibilitySerializer::class)
 enum class StationVisibility(val value: kotlin.String) {
 
     @SerialName(value = "private")
@@ -43,7 +48,10 @@ enum class StationVisibility(val value: kotlin.String) {
     household("household"),
 
     @SerialName(value = "server")
-    server("server");
+    server("server"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -69,6 +77,20 @@ enum class StationVisibility(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object StationVisibilitySerializer : KSerializer<StationVisibility> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): StationVisibility {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return StationVisibility.entries.firstOrNull { it.value == value }
+            ?: StationVisibility.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: StationVisibility) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

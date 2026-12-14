@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * What an entry is, or what a play order row plays (movie, episode, song or video only).
  *
- * Values: movie,show,season,episode,artist,album,song,video,channel,collection
+ * Values: movie,show,season,episode,artist,album,song,video,channel,collection,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = PlaylistEntryKindSerializer::class)
 enum class PlaylistEntryKind(val value: kotlin.String) {
 
     @SerialName(value = "movie")
@@ -64,7 +69,10 @@ enum class PlaylistEntryKind(val value: kotlin.String) {
     channel("channel"),
 
     @SerialName(value = "collection")
-    collection("collection");
+    collection("collection"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -90,6 +98,20 @@ enum class PlaylistEntryKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object PlaylistEntryKindSerializer : KSerializer<PlaylistEntryKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): PlaylistEntryKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return PlaylistEntryKind.entries.firstOrNull { it.value == value }
+            ?: PlaylistEntryKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: PlaylistEntryKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

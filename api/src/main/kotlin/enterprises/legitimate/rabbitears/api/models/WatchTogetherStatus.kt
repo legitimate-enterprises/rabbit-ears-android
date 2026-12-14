@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * waiting with one member; joined with two or more; ended when a member ends it for all, its last member leaves, or no member has polled for 60 seconds. Whether it plays yet is `started`. 
  *
- * Values: waiting,joined,ended
+ * Values: waiting,joined,ended,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = WatchTogetherStatusSerializer::class)
 enum class WatchTogetherStatus(val value: kotlin.String) {
 
     @SerialName(value = "waiting")
@@ -43,7 +48,10 @@ enum class WatchTogetherStatus(val value: kotlin.String) {
     joined("joined"),
 
     @SerialName(value = "ended")
-    ended("ended");
+    ended("ended"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -69,6 +77,20 @@ enum class WatchTogetherStatus(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object WatchTogetherStatusSerializer : KSerializer<WatchTogetherStatus> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): WatchTogetherStatus {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return WatchTogetherStatus.entries.firstOrNull { it.value == value }
+            ?: WatchTogetherStatus.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: WatchTogetherStatus) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

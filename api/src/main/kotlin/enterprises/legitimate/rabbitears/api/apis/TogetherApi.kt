@@ -245,7 +245,8 @@ open class TogetherApi(basePath: kotlin.String = defaultBasePath, client: Call.F
      */
      enum class ScopeLeaveWatchTogether(val value: kotlin.String) {
          @SerialName(value = "self") self("self"),
-         @SerialName(value = "everyone") everyone("everyone");
+         @SerialName(value = "everyone") everyone("everyone"),
+         @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
 
         /**
          * Override [toString()] to avoid using the enum variable name as the value, and instead use

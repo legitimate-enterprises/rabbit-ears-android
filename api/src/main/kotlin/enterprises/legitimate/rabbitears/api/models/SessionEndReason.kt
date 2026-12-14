@@ -26,18 +26,26 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * Why a session ended, when the server records it: admin, an admin stopped it. Absent for every other end.
  *
- * Values: admin
+ * Values: admin,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = SessionEndReasonSerializer::class)
 enum class SessionEndReason(val value: kotlin.String) {
 
     @SerialName(value = "admin")
-    admin("admin");
+    admin("admin"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -63,6 +71,20 @@ enum class SessionEndReason(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object SessionEndReasonSerializer : KSerializer<SessionEndReason> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): SessionEndReason {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return SessionEndReason.entries.firstOrNull { it.value == value }
+            ?: SessionEndReason.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: SessionEndReason) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

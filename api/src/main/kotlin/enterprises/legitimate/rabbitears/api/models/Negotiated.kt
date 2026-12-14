@@ -30,6 +30,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -42,7 +43,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param height
  * @param bitrate Bits per second.
  * @param hdrFormat
- * @param encoder Absent unless video converts.
+ * @param encoderKind Absent unless video converts.
  * @param audioCodec Audio-only sessions: the ffprobe name of the codec delivered, such as flac or aac, for the status line Lossless · FLAC · Direct play.
  * @param lossless Audio-only sessions: what is delivered is lossless. Absent means false.
  */
@@ -68,7 +69,7 @@ data class Negotiated (
 
     /* Absent unless video converts. */
     @SerialName(value = "encoder")
-    val encoder: Negotiated.Encoder? = null,
+    val encoderKind: Negotiated.EncoderKind? = null,
 
     /* Audio-only sessions: the ffprobe name of the codec delivered, such as flac or aac, for the status line Lossless · FLAC · Direct play. */
     @SerialName(value = "audioCodec")
@@ -83,12 +84,27 @@ data class Negotiated (
     /**
      * Absent unless video converts.
      *
-     * Values: hardware,software
+     * Values: hardware,software,unknown_default_open_api
      */
-    @Serializable
-    enum class Encoder(val value: kotlin.String) {
+    @Serializable(with = EncoderKindSerializer::class)
+    enum class EncoderKind(val value: kotlin.String) {
         @SerialName(value = "hardware") hardware("hardware"),
-        @SerialName(value = "software") software("software");
+        @SerialName(value = "software") software("software"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object EncoderKindSerializer : KSerializer<EncoderKind> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): EncoderKind {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return EncoderKind.entries.firstOrNull { it.value == value }
+                ?: EncoderKind.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: EncoderKind) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

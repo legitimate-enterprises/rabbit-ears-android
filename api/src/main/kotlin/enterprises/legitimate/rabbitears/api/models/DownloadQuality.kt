@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * original, a size of the picture by its height, or aac256 for music. See resolveDownloads.
  *
- * Values: original,_1080p,_720p,_480p,_360p,aac256
+ * Values: original,_1080p,_720p,_480p,_360p,aac256,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = DownloadQualitySerializer::class)
 enum class DownloadQuality(val value: kotlin.String) {
 
     @SerialName(value = "original")
@@ -52,7 +57,10 @@ enum class DownloadQuality(val value: kotlin.String) {
     _360p("360p"),
 
     @SerialName(value = "aac256")
-    aac256("aac256");
+    aac256("aac256"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -78,6 +86,20 @@ enum class DownloadQuality(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object DownloadQualitySerializer : KSerializer<DownloadQuality> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): DownloadQuality {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return DownloadQuality.entries.firstOrNull { it.value == value }
+            ?: DownloadQuality.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: DownloadQuality) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

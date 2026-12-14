@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -60,14 +61,29 @@ data class AccountDeletion (
     /**
      * account: the household stays as it is. transfer: the account owns the household, which passes to `newOwnerName`, its adult who joined it earliest; its kids stay. household: the account is the household's only adult, so the household goes too, with its kids, the adults invited to it and everything of theirs, those another household holds too among them. refused: the account is the server's only admin and stays until another account is made an admin. 
      *
-     * Values: account,transfer,household,refused
+     * Values: account,transfer,household,refused,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = OutcomeSerializer::class)
     enum class Outcome(val value: kotlin.String) {
         @SerialName(value = "account") account("account"),
         @SerialName(value = "transfer") transfer("transfer"),
         @SerialName(value = "household") household("household"),
-        @SerialName(value = "refused") refused("refused");
+        @SerialName(value = "refused") refused("refused"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object OutcomeSerializer : KSerializer<Outcome> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Outcome {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Outcome.entries.firstOrNull { it.value == value }
+                ?: Outcome.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Outcome) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

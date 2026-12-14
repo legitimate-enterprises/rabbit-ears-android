@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: direct_play,remux,audio_transcode,video_transcode
+ * Values: direct_play,remux,audio_transcode,video_transcode,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = VerdictSerializer::class)
 enum class Verdict(val value: kotlin.String) {
 
     @SerialName(value = "direct_play")
@@ -44,7 +49,10 @@ enum class Verdict(val value: kotlin.String) {
     audio_transcode("audio_transcode"),
 
     @SerialName(value = "video_transcode")
-    video_transcode("video_transcode");
+    video_transcode("video_transcode"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -70,6 +78,20 @@ enum class Verdict(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object VerdictSerializer : KSerializer<Verdict> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): Verdict {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return Verdict.entries.firstOrNull { it.value == value }
+            ?: Verdict.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: Verdict) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

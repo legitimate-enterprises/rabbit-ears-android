@@ -26,19 +26,27 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: adult,kid
+ * Values: adult,kid,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = AccountKindSerializer::class)
 enum class AccountKind(val value: kotlin.String) {
 
     @SerialName(value = "adult")
     adult("adult"),
 
     @SerialName(value = "kid")
-    kid("kid");
+    kid("kid"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -64,6 +72,20 @@ enum class AccountKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object AccountKindSerializer : KSerializer<AccountKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): AccountKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return AccountKind.entries.firstOrNull { it.value == value }
+            ?: AccountKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: AccountKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

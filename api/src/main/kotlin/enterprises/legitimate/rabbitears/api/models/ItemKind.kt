@@ -26,12 +26,17 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
- * Values: movie,show,season,episode
+ * Values: movie,show,season,episode,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = ItemKindSerializer::class)
 enum class ItemKind(val value: kotlin.String) {
 
     @SerialName(value = "movie")
@@ -44,7 +49,10 @@ enum class ItemKind(val value: kotlin.String) {
     season("season"),
 
     @SerialName(value = "episode")
-    episode("episode");
+    episode("episode"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -70,6 +78,20 @@ enum class ItemKind(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object ItemKindSerializer : KSerializer<ItemKind> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): ItemKind {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return ItemKind.entries.firstOrNull { it.value == value }
+            ?: ItemKind.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: ItemKind) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

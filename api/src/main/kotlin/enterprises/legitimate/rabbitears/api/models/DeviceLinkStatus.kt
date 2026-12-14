@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * Pending until an adult approves or denies the code. Expired once its 10 minutes pass undecided, or approved but never collected by the device within them. 
  *
- * Values: pending,approved,denied,expired
+ * Values: pending,approved,denied,expired,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = DeviceLinkStatusSerializer::class)
 enum class DeviceLinkStatus(val value: kotlin.String) {
 
     @SerialName(value = "pending")
@@ -46,7 +51,10 @@ enum class DeviceLinkStatus(val value: kotlin.String) {
     denied("denied"),
 
     @SerialName(value = "expired")
-    expired("expired");
+    expired("expired"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -72,6 +80,20 @@ enum class DeviceLinkStatus(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object DeviceLinkStatusSerializer : KSerializer<DeviceLinkStatus> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): DeviceLinkStatus {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return DeviceLinkStatus.entries.firstOrNull { it.value == value }
+            ?: DeviceLinkStatus.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: DeviceLinkStatus) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

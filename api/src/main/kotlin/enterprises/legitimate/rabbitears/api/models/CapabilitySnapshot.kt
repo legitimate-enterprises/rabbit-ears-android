@@ -32,6 +32,11 @@ import enterprises.legitimate.rabbitears.api.models.ThroughputTelemetry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * Groups A to D on every play request, with the latest throughput when known.

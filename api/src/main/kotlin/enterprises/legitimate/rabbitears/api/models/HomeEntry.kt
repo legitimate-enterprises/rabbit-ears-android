@@ -36,6 +36,11 @@ import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * One tile: exactly one of item, video and station. Its ids are the ones every other operation and the sync replica use.

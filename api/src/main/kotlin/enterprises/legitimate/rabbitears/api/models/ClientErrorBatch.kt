@@ -28,6 +28,11 @@ import enterprises.legitimate.rabbitears.api.models.ClientError
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param appVersion The reporting app's version, as M.m.N; the web viewer sends the server's. Stored cut to 64 characters.

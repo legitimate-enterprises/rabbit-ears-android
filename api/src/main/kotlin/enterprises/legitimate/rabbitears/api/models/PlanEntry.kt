@@ -29,6 +29,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -70,30 +71,75 @@ data class PlanEntry (
 ) {
 
     /**
-     * Values: copy,convert
+     * Values: copy,convert,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = VideoActionSerializer::class)
     enum class VideoAction(val value: kotlin.String) {
         @SerialName(value = "copy") copy("copy"),
-        @SerialName(value = "convert") convert("convert");
+        @SerialName(value = "convert") convert("convert"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object VideoActionSerializer : KSerializer<VideoAction> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): VideoAction {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return VideoAction.entries.firstOrNull { it.value == value }
+                ?: VideoAction.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: VideoAction) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
     /**
-     * Values: copy,convert
+     * Values: copy,convert,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = AudioActionSerializer::class)
     enum class AudioAction(val value: kotlin.String) {
         @SerialName(value = "copy") copy("copy"),
-        @SerialName(value = "convert") convert("convert");
+        @SerialName(value = "convert") convert("convert"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object AudioActionSerializer : KSerializer<AudioAction> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): AudioAction {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return AudioAction.entries.firstOrNull { it.value == value }
+                ?: AudioAction.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: AudioAction) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
     /**
-     * Values: none,sidecar,convert,burn
+     * Values: none,sidecar,convert,burn,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = SubtitleActionSerializer::class)
     enum class SubtitleAction(val value: kotlin.String) {
         @SerialName(value = "none") none("none"),
         @SerialName(value = "sidecar") sidecar("sidecar"),
         @SerialName(value = "convert") convert("convert"),
-        @SerialName(value = "burn") burn("burn");
+        @SerialName(value = "burn") burn("burn"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object SubtitleActionSerializer : KSerializer<SubtitleAction> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): SubtitleAction {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return SubtitleAction.entries.firstOrNull { it.value == value }
+                ?: SubtitleAction.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: SubtitleAction) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

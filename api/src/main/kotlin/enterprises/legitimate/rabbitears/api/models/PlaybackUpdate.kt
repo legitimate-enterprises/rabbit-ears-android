@@ -29,6 +29,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -53,12 +54,27 @@ data class PlaybackUpdate (
     /**
      * On restart the client switches to the new stream at its positionMs.
      *
-     * Values: `continue`,restart
+     * Values: `continue`,restart,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = ActionSerializer::class)
     enum class Action(val value: kotlin.String) {
         @SerialName(value = "continue") `continue`("continue"),
-        @SerialName(value = "restart") restart("restart");
+        @SerialName(value = "restart") restart("restart"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object ActionSerializer : KSerializer<Action> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Action {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Action.entries.firstOrNull { it.value == value }
+                ?: Action.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Action) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

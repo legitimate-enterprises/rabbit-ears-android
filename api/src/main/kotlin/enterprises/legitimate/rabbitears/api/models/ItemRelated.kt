@@ -29,6 +29,11 @@ import enterprises.legitimate.rabbitears.api.models.RelatedCollection
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * @param collections A movie's TMDB collection, with its own other movies in collection order, never the movie itself. A collection with more than 10 lists the 10 nearest the movie, 5 before and 5 after it, a side with fewer giving the rest to the other. A collection with none is left out.

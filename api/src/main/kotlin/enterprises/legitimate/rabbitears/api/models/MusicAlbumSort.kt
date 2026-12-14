@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * title (the default) is A to Z by title without a leading \"The \"; artist is by the album artist's sort name, then year; year is newest first; added is newest first, as Recently added. 
  *
- * Values: title,artist,year,added
+ * Values: title,artist,year,added,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = MusicAlbumSortSerializer::class)
 enum class MusicAlbumSort(val value: kotlin.String) {
 
     @SerialName(value = "title")
@@ -46,7 +51,10 @@ enum class MusicAlbumSort(val value: kotlin.String) {
     year("year"),
 
     @SerialName(value = "added")
-    added("added");
+    added("added"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -72,6 +80,20 @@ enum class MusicAlbumSort(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object MusicAlbumSortSerializer : KSerializer<MusicAlbumSort> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): MusicAlbumSort {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return MusicAlbumSort.entries.firstOrNull { it.value == value }
+            ?: MusicAlbumSort.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: MusicAlbumSort) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

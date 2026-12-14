@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -67,12 +68,27 @@ data class Sidecar (
 ) {
 
     /**
-     * Values: webvtt,srt
+     * Values: webvtt,srt,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = FormatSerializer::class)
     enum class Format(val value: kotlin.String) {
         @SerialName(value = "webvtt") webvtt("webvtt"),
-        @SerialName(value = "srt") srt("srt");
+        @SerialName(value = "srt") srt("srt"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object FormatSerializer : KSerializer<Format> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Format {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Format.entries.firstOrNull { it.value == value }
+                ?: Format.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Format) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

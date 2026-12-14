@@ -26,14 +26,19 @@ package enterprises.legitimate.rabbitears.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * A Platform, or `chromecast`, which a stream plays on but no device signs in as.
  *
- * Values: web,macos,ios,tvos,roku,android,chromecast
+ * Values: web,macos,ios,tvos,roku,android,chromecast,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = PlaybackPlatformSerializer::class)
 enum class PlaybackPlatform(val value: kotlin.String) {
 
     @SerialName(value = "web")
@@ -55,7 +60,10 @@ enum class PlaybackPlatform(val value: kotlin.String) {
     android("android"),
 
     @SerialName(value = "chromecast")
-    chromecast("chromecast");
+    chromecast("chromecast"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -81,6 +89,20 @@ enum class PlaybackPlatform(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object PlaybackPlatformSerializer : KSerializer<PlaybackPlatform> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): PlaybackPlatform {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return PlaybackPlatform.entries.firstOrNull { it.value == value }
+            ?: PlaybackPlatform.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: PlaybackPlatform) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 
