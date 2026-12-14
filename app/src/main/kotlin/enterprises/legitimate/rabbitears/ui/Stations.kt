@@ -79,8 +79,6 @@ import enterprises.legitimate.rabbitears.ui.theme.Palette
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -520,8 +518,6 @@ fun <T> MenuField(
     }
 }
 
-private val timeFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-
 /** A From or To field holding `HH:mm` in the server's time, shown in the device's format. */
 @Composable
 private fun TimeField(label: String, value: String, modifier: Modifier, onPick: (String) -> Unit) {
@@ -529,7 +525,7 @@ private fun TimeField(label: String, value: String, modifier: Modifier, onPick: 
     val time = StationRows.timeOfDay(value)
     Box(modifier) {
         OutlinedTextField(
-            time.format(timeFormat),
+            Format.time(time),
             {},
             Modifier.fillMaxWidth(),
             readOnly = true,

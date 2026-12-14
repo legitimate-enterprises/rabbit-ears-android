@@ -182,5 +182,6 @@ class FormatTest {
         assertEquals("14.11.2026, 18:12", Format.dateTime(at, Locale.GERMANY))
         assertEquals("14 Nov 2026, 18:12", Format.dateTime(at, Locale.UK))
         assertEquals("14.11.2026", Format.date(at.toLocalDate(), Locale.GERMANY))
+        assertEquals("18:12", Format.time(at, Locale.GERMANY))
     }
 }

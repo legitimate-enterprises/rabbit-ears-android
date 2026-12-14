@@ -24,8 +24,6 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -51,8 +49,7 @@ val StationProgram.title: String
 object Stations {
     /** `4:00 PM` in [zone], the server's, and the device's locale. */
     fun time(at: OffsetDateTime, zone: ZoneId, locale: Locale): String =
-        at.atZoneSameInstant(zone)
-            .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+        Format.time(at.atZoneSameInstant(zone), locale)
 
     /**
      * `On now: X` and `Next: Y at 4:00 PM`, `Up next at 4:00 PM: Y` between programs, or `Back

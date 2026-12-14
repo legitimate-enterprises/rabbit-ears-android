@@ -7,6 +7,7 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.TemporalAccessor
 import java.util.Locale
 
 /** The short strings shown for times, counts and dates. */
@@ -69,6 +70,10 @@ object Format {
     /** `Jan 17, 2025` in [locale]'s own form. */
     fun date(day: LocalDate, locale: Locale = Locale.getDefault()): String =
         day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+
+    /** `6:12 AM` in [locale]'s own form. */
+    fun time(at: TemporalAccessor, locale: Locale = Locale.getDefault()): String =
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
 
     /** `Jan 17, 2025, 6:12 AM` in [locale]'s own form. */
     fun dateTime(at: ZonedDateTime, locale: Locale = Locale.getDefault()): String =
