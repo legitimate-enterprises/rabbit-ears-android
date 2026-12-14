@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -200,21 +201,24 @@ private fun TvChooseServer(app: AppModel, chosen: (String) -> Unit) {
                 color = Palette.secondary,
             )
             listed.forEachIndexed { i, s ->
-                TvControl(
-                    {
-                        text = s.endpoint.typed
-                        check(s.endpoint.typed)
-                    },
-                    Modifier.fillMaxWidth()
-                        .then(if (i == 0) Modifier.focusRequester(first) else Modifier),
-                    RoundedCornerShape(10.dp),
-                ) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        Text(s.name.ifBlank { "Rabbit Ears" }, fontWeight = FontWeight.Bold)
-                        Text(
-                            "${s.endpoint.typed} · on this network",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                // Discovery reorders the list as servers come and go; focus stays on its server.
+                key(s.endpoint) {
+                    TvControl(
+                        {
+                            text = s.endpoint.typed
+                            check(s.endpoint.typed)
+                        },
+                        Modifier.fillMaxWidth()
+                            .then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                        RoundedCornerShape(10.dp),
+                    ) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            Text(s.name.ifBlank { "Rabbit Ears" }, fontWeight = FontWeight.Bold)
+                            Text(
+                                "${s.endpoint.typed} · on this network",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
                 }
             }
@@ -229,7 +233,8 @@ private fun TvChooseServer(app: AppModel, chosen: (String) -> Unit) {
                     null,
                     checking != null,
                     error?.takeIf { it.aboutServer },
-                    Modifier.focusRequester(field),
+                    Modifier.focusRequester(field).tvFieldExits(),
+                    onLeave = { check(text) },
                 )
             }
             error?.takeIf { !it.aboutServer }?.let { Text(it.message, color = Palette.bad) }
@@ -306,7 +311,7 @@ private fun TvPassword(app: AppModel, server: String, useCode: () -> Unit, back:
             OutlinedTextField(
                 email,
                 { email = it },
-                Modifier.fillMaxWidth().focusRequester(emailFocus),
+                Modifier.fillMaxWidth().focusRequester(emailFocus).tvFieldExits(),
                 label = { Text("Email") },
                 singleLine = true,
                 keyboardOptions =
@@ -315,7 +320,7 @@ private fun TvPassword(app: AppModel, server: String, useCode: () -> Unit, back:
             OutlinedTextField(
                 password,
                 { password = it },
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().tvFieldExits(),
                 label = { Text("Password") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
