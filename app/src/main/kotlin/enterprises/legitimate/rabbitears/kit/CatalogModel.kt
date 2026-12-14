@@ -381,9 +381,8 @@ class CatalogModel(
     }
 
     companion object {
-        const val PAGE = 200
         const val SEARCH_LIMIT = 30
-        private const val SEARCH_PAUSE_MS = 300L
+        const val SEARCH_PAUSE_MS = 300L
 
         /**
          * People the profile browses, over `person p`; it binds the profile. As the server's

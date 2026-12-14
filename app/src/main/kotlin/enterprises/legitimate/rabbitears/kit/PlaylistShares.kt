@@ -109,7 +109,9 @@ class PlaylistSharesModel(
         }
         households = api.call { playlists.listShareHouseholds(profileId) }.items
         candidates = pages { o ->
-            api.call { playlists.listShareCandidates(profileId, limit = PAGE, offset = o ?: 0) }
+            api.call {
+                    playlists.listShareCandidates(profileId, limit = Paging.PAGE, offset = o ?: 0)
+                }
                 .let { it.items to it.nextOffset }
         }
     }
@@ -238,8 +240,4 @@ class PlaylistSharesModel(
             error = AppError.from(e, AppError.SignedOut).message
             false
         }
-
-    private companion object {
-        const val PAGE = 200
-    }
 }

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,6 +61,7 @@ import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.HomeRows
 import enterprises.legitimate.rabbitears.kit.Languages
 import enterprises.legitimate.rabbitears.kit.ProfileColors
+import enterprises.legitimate.rabbitears.kit.UP_NEXT_SECONDS
 import enterprises.legitimate.rabbitears.kit.adminUrl
 import enterprises.legitimate.rabbitears.kit.downloadExpansion
 import enterprises.legitimate.rabbitears.kit.languageChoices
@@ -424,7 +424,7 @@ private fun PlaybackPage() {
     Page(PreferenceSection.Playback.title, error) {
         Toggle(
             "Autoplay",
-            "Plays what’s up next 10 seconds after a title ends.",
+            "Plays what’s up next $UP_NEXT_SECONDS seconds after a title ends.",
             profile.autoplay != false,
         ) {
             scope.launch { error = failure { app.setPreferences(profile, autoplay = it) } }
@@ -605,7 +605,7 @@ private fun HomeRowsPreferences() {
                         FocusLift(
                             { scope.launch { model.toggle(row.kind) } },
                             Modifier.semantics { contentDescription = "Show $name" },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.small,
                         ) {
                             Text(
                                 if (row.enabled) "On" else "Off",

@@ -440,6 +440,7 @@ class PlaylistsModel(
     companion object {
         /** The kinds of item whose entry plays one edition. */
         private val TITLES = setOf("movie", "episode", "song")
+        private const val NAME_MAX = 100
         private const val WRONG_KIND = "The item does not belong in this kind of playlist."
 
         private val HOLDS =
@@ -451,7 +452,7 @@ class PlaylistsModel(
             )
 
         private fun name(name: String): String? =
-            name.trim().ifEmpty { null }?.let { ClientErrors.bounded(it, 100) }
+            name.trim().ifEmpty { null }?.let { ClientErrors.bounded(it, NAME_MAX) }
 
         private fun newId() = ClientErrors.uuid7(System.currentTimeMillis())
 

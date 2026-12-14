@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import enterprises.legitimate.rabbitears.kit.AppError
+import enterprises.legitimate.rabbitears.kit.PinEntry
 import enterprises.legitimate.rabbitears.kit.setOwnPin
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -32,7 +33,7 @@ fun ChangePin() {
     var pin by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    val valid = pin.length == 4 && pin.all { it in '0'..'9' } && pin == confirmation
+    val valid = pin.length == PinEntry.LENGTH && pin.all { it in '0'..'9' } && pin == confirmation
     val mismatch = confirmation.isNotEmpty() && confirmation != pin
 
     fun save(pin: String?) {
@@ -54,7 +55,7 @@ fun ChangePin() {
         val digits = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
         OutlinedTextField(
             pin,
-            { pin = it.take(4) },
+            { pin = it.take(PinEntry.LENGTH) },
             Modifier.fillMaxWidth(),
             label = { Text("PIN") },
             singleLine = true,
@@ -63,7 +64,7 @@ fun ChangePin() {
         )
         OutlinedTextField(
             confirmation,
-            { confirmation = it.take(4) },
+            { confirmation = it.take(PinEntry.LENGTH) },
             Modifier.fillMaxWidth(),
             label = { Text("Confirm PIN") },
             singleLine = true,

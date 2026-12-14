@@ -141,7 +141,7 @@ class MusicModel(
                                 music.listMusicSongs(
                                     genreId = genreId,
                                     sort = sort.api,
-                                    limit = PAGE,
+                                    limit = Paging.PAGE,
                                     offset = o ?: 0,
                                 )
                             }
@@ -222,7 +222,11 @@ class MusicModel(
         val album = found(MusicRows.albums(db, me, Filter(id = id)).first)
         val songs = MusicRows.songs(db, me, Filter(albumId = id, limit = Filter.ALL)).first
         val more =
-            MusicRows.albums(db, me, Filter(artistId = album.artistId, sort = "year", limit = 21))
+            MusicRows.albums(
+                    db,
+                    me,
+                    Filter(artistId = album.artistId, sort = "year", limit = MORE_ALBUMS + 1),
+                )
                 .first
         AlbumDetail(album, songs, more.filter { it.id != id })
     }
@@ -258,7 +262,8 @@ class MusicModel(
         }
 
     companion object {
-        const val PAGE = 200
+        /** The other albums an album page lists beside the one shown. */
+        private const val MORE_ALBUMS = 20
         const val POPULAR_WAIT_MS = 2_000L
         const val POPULAR = 5
 

@@ -271,7 +271,7 @@ class SyncEndToEndTest {
                     api.call {
                             items.listItems(
                                 kind = kind,
-                                limit = CatalogModel.PAGE,
+                                limit = Paging.PAGE,
                                 offset = offset ?: 0,
                             )
                         }

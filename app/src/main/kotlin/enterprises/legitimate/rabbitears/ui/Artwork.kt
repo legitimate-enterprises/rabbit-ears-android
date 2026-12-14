@@ -157,7 +157,7 @@ fun Art(
     val image by produceState(held, path, store) { value = path?.let { store?.load(it) } ?: value }
     // The system's animation scale applies, so a phone set to remove animations shows it at once.
     val shown = remember(path, store) { Animatable(if (held != null) 1f else 0f) }
-    LaunchedEffect(image) { if (image != null) shown.animateTo(1f, tween(FADE_MS)) }
+    LaunchedEffect(image) { if (image != null) shown.animateTo(1f, tween(IMAGE_FADE_MS)) }
     Box(modifier.background(color)) {
         if (kind != null && shown.value < 1f)
             Image(
@@ -177,7 +177,7 @@ fun Art(
     }
 }
 
-private const val FADE_MS = 200
+internal const val IMAGE_FADE_MS = 200
 
 private val PlaceholderKind.icon: Int
     get() =

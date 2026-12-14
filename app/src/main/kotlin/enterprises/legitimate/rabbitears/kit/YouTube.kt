@@ -59,7 +59,7 @@ class YouTubeModel(
         unwatched: Boolean = false,
         inProgress: Boolean = false,
         channelId: String? = null,
-        limit: Int = PAGE,
+        limit: Int = Paging.PAGE,
     ): List<YouTubeVideo> = read { db, me ->
         YouTubeRows.videos(
                 db,
@@ -84,7 +84,8 @@ class YouTubeModel(
                 return emptyList()
             }
         return read { db, me ->
-            YouTubeRows.videos(db, me, YouTubeRows.VideoFilter(query = q, limit = PAGE)).first
+            YouTubeRows.videos(db, me, YouTubeRows.VideoFilter(query = q, limit = Paging.PAGE))
+                .first
         }
             .orEmpty()
     }
@@ -196,7 +197,6 @@ class YouTubeModel(
         }
 
     companion object {
-        const val PAGE = 200
         /** The longest search sent; the rest is cut. */
         const val QUERY = 200
     }

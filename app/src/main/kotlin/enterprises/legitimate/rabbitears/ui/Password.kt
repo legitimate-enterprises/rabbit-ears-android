@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.kit.AppError
+import enterprises.legitimate.rabbitears.kit.PasswordRule
 import enterprises.legitimate.rabbitears.kit.changePassword
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -37,10 +38,15 @@ fun ChangePassword() {
     var confirmation by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val newError = "Use at least 12 characters.".takeIf { new.isNotEmpty() && new.length < 12 }
+    val newError =
+        PasswordRule.TOO_SHORT.takeIf { new.isNotEmpty() && new.length < PasswordRule.MIN_LENGTH }
     val confirmError =
         "Passwords don’t match.".takeIf { confirmation.isNotEmpty() && confirmation != new }
-    val canSave = !busy && current.isNotEmpty() && new.length >= 12 && new == confirmation
+    val canSave =
+        !busy &&
+            current.isNotEmpty() &&
+            new.length >= PasswordRule.MIN_LENGTH &&
+            new == confirmation
     FormPage("Change password") {
         SecretField("Current password", current, null) { current = it }
         SecretField("New password", new, newError) { new = it }

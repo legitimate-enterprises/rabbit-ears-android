@@ -839,7 +839,7 @@ class AppModel(
         val kinds =
             runCatching {
                 pages { o ->
-                    api.call { libraries.listLibraries(CatalogModel.PAGE, o ?: 0) }
+                    api.call { libraries.listLibraries(Paging.PAGE, o ?: 0) }
                         .let { it.items to it.nextOffset }
                 }
             }

@@ -26,6 +26,7 @@ import enterprises.legitimate.rabbitears.api.models.JoinPreview
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.JoinCode
+import enterprises.legitimate.rabbitears.kit.PasswordRule
 import enterprises.legitimate.rabbitears.kit.ServerCheck
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
 import enterprises.legitimate.rabbitears.ui.theme.Palette
@@ -50,7 +51,9 @@ fun Join(app: AppModel, back: () -> Unit) {
     val scope = rememberCoroutineScope()
     BackHandler(onBack = back)
     val passwordError =
-        "Use at least 12 characters.".takeIf { password.isNotEmpty() && password.length < 12 }
+        PasswordRule.TOO_SHORT.takeIf {
+            password.isNotEmpty() && password.length < PasswordRule.MIN_LENGTH
+        }
     val confirmError =
         "Passwords don’t match.".takeIf { confirmation.isNotEmpty() && confirmation != password }
     val canCreate =
