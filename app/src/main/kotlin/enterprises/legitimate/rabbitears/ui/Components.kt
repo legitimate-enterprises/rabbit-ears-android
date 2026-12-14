@@ -214,8 +214,10 @@ fun TvButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
+        val lit = focused && fills
         CompositionLocalProvider(
-            LocalContentColor provides if (focused && fills) Palette.ground else rest,
+            LocalContentColor provides if (lit) Palette.ground else rest,
+            LocalRowLit provides lit,
         ) {
             content()
         }

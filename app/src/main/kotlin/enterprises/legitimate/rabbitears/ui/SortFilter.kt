@@ -573,7 +573,7 @@ private fun SortMenu(
         if (LocalTv.current)
             TvButton({ open = true }, padding = 12.dp) {
                 Icon(painterResource(R.drawable.ic_swap_vert), null, Modifier.size(18.dp))
-                Text("Sort:", color = Palette.dim)
+                Text("Sort:", color = rowDetail(Palette.dim))
                 Text(sort.label)
                 Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(18.dp))
             }

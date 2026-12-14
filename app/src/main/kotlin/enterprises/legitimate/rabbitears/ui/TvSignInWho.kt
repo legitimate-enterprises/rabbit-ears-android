@@ -195,7 +195,7 @@ internal fun TvWhichHousehold(app: AppModel) {
                             Text(
                                 app.householdSubtitle(household),
                                 fontSize = 14.sp,
-                                color = Palette.dim,
+                                color = rowDetail(Palette.dim),
                             )
                         }
                     }
