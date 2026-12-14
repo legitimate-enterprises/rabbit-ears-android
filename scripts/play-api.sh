@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by release.sh and store-listing.sh. Sets $token from
 # GOOGLE_PLAY_SERVICE_ACCOUNT_KEY and defines call and auth for the Play
 # Developer API; the sourcing script defines die.

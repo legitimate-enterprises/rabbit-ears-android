@@ -57,14 +57,14 @@ run() {
     env PATH="$tmp/bin:$PATH" FAKE_DIR="$tmp" GOOGLE_PLAY_SERVICE_ACCOUNT_KEY="$(printf '%s' "$account" | base64)" \
         "$@" "$tmp/stack/scripts/store-listing.sh" 2>&1
 }
-phone="$(sha "$tmp/stack/screenshots/phone/01-x.png") $(sha "$tmp/stack/screenshots/phone/02-x.png")"
+phone=("$(sha "$tmp/stack/screenshots/phone/01-x.png")" "$(sha "$tmp/stack/screenshots/phone/02-x.png")")
 tablet="$(sha "$tmp/stack/screenshots/tablet/01-x.png")"
 tv="$(sha "$tmp/stack/screenshots/tv/01-x.png")"
 banner="$(sha "$tmp/stack/assets/google-play/tv-banner.png")"
 e=/e1/listings/en-US
 
 # Every set matches, in order: nothing is replaced and the edit is discarded.
-images $phone > "$tmp/phone"; images $tablet > "$tmp/tablet"; images $tv > "$tmp/tv"; images $banner > "$tmp/banner"
+images "${phone[@]}" > "$tmp/phone"; images "$tablet" > "$tmp/tablet"; images "$tv" > "$tmp/tv"; images "$banner" > "$tmp/banner"
 out="$(run)" || fail "unchanged: $out"
 [[ "$out" == *"phoneScreenshots: unchanged"* && "$out" == *"tenInchScreenshots: unchanged"* &&
     "$out" == *"tvScreenshots: unchanged"* && "$out" == *"tvBanner: unchanged"* ]] || fail "unchanged said: $out"
@@ -75,12 +75,12 @@ GET $e/tvBanner
 DELETE /e1" ] || fail "unchanged requests: $(cat "$tmp/log")"
 
 # The same images in another order differ.
-images ${phone#* } ${phone%% *} > "$tmp/phone"
+images "${phone[1]}" "${phone[0]}" > "$tmp/phone"
 out="$(run)" || fail "reordered: $out"
 [ "$(grep -c 'phoneScreenshots?uploadType=media' "$tmp/log")" = 2 ] || fail "reordered: $(cat "$tmp/log")"
 
 # Only the changed set is deleted, uploaded in file order, and committed.
-images $phone > "$tmp/phone"; images deadbeef > "$tmp/tablet"
+images "${phone[@]}" > "$tmp/phone"; images deadbeef > "$tmp/tablet"
 out="$(run)" || fail "changed: $out"
 [ "$(sed -n '3,$p' "$tmp/log" | sed 's#^\(POST\) .*/applications/[^/]*/edits#\1#; s#.*/edits/e1#/e1#')" = "GET /e1/listings/en-US/phoneScreenshots
 GET /e1/listings/en-US/tenInchScreenshots
@@ -92,7 +92,7 @@ POST /e1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW" ] || fail "changed r
 [[ "$out" == *"tenInchScreenshots: 1 live images become 1"* ]] || fail "changed said: $out"
 
 # A changed banner alone is replaced by the one image.
-images $tablet > "$tmp/tablet"; images deadbeef > "$tmp/banner"
+images "$tablet" > "$tmp/tablet"; images deadbeef > "$tmp/banner"
 out="$(run)" || fail "banner: $out"
 [[ "$out" == *"tvBanner: 1 live images become 1"* ]] || fail "banner said: $out"
 grep -q "^POST $e/tvBanner?uploadType=media" "$tmp/log" || fail "banner not uploaded: $(cat "$tmp/log")"

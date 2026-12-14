@@ -63,9 +63,10 @@ trap 'rm -f "$keystore"' EXIT
 (umask 077 && printf '%s' "$ANDROID_UPLOAD_KEYSTORE" | base64 --decode > "$keystore") ||
     die "ANDROID_UPLOAD_KEYSTORE is not base64"
 # No daemon or configuration cache entry outlives the build that read the password.
+tasks=(:app:bundleRelease)
+[ "$mode" = promote ] && tasks+=(:app:assembleRelease)
 ANDROID_UPLOAD_KEYSTORE_FILE="$keystore" \
-    ./gradlew --quiet --no-daemon --no-configuration-cache :app:bundleRelease \
-    $([ "$mode" = promote ] && echo :app:assembleRelease)
+    ./gradlew --quiet --no-daemon --no-configuration-cache "${tasks[@]}"
 rm -f "$keystore"
 
 code=""
@@ -79,6 +80,7 @@ if [ "$mode" = promote ]; then
     mv "$apk" "$release_apk"
 fi
 
+# shellcheck source-path=SCRIPTDIR source=play-api.sh
 source "$(dirname "$0")/play-api.sh"
 
 # whats_new <the Closed testing track's JSON>: the changelog days at the tag

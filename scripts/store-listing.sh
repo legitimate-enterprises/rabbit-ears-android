@@ -18,6 +18,7 @@ package=enterprises.legitimate.rabbitears
 edits="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$package/edits"
 uploads="https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/$package/edits"
 
+# shellcheck source-path=SCRIPTDIR source=play-api.sh
 source "$(dirname "$0")/play-api.sh"
 
 edit="$(call -H @<(auth) --json '{}' "$edits" | jq -er .id)"
@@ -25,6 +26,8 @@ changed=""
 for set in phoneScreenshots:screenshots/phone/*.png tenInchScreenshots:screenshots/tablet/*.png \
     tvScreenshots:screenshots/tv/*.png tvBanner:assets/google-play/tv-banner.png; do
     type="${set%%:*}" glob="${set#*:}"
+    # The glob in $glob is meant to expand here.
+    # shellcheck disable=SC2206
     files=($glob)
     [ -e "${files[0]}" ] || die "no PNG matches $glob"
     want="$(for f in "${files[@]}"; do openssl dgst -sha256 -r "$f" | cut -d' ' -f1; done)"

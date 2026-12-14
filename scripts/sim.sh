@@ -46,6 +46,8 @@ for avd in $avds; do
         serial="$(serial_of "$avd")"
         [ -n "$serial" ] || { echo "error: $avd started but adb does not see it" >&2; exit 1; }
     fi
+    # The loop runs on the device, so $(getprop ...) must stay unexpanded here.
+    # shellcheck disable=SC2016
     "$adb" -s "$serial" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done'
     echo "installing on $avd ($serial)"
     "$adb" -s "$serial" install -r "$apk" >/dev/null
