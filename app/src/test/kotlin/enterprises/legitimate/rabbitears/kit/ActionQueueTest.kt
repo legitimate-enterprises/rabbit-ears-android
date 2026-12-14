@@ -77,7 +77,13 @@ class ActionQueueTest : ActionQueueCase() {
                 "recordPlay",
                 uid(1),
                 listOf(touchedRow("watch_state", uid(1), uid(40))),
-                call = { at -> profiles.recordPlay(uid(1), uid(40), PlayInput(at)) },
+                call = { at ->
+                    profiles.recordPlay(
+                        profileId = uid(1),
+                        itemId = uid(40),
+                        playInput = PlayInput(at),
+                    )
+                },
                 apply = { db, _ ->
                     db.execute("INSERT INTO watch_state VALUES (${sqlId(1)}, ${sqlId(40)}, 0)")
                     throw Refused()
@@ -228,7 +234,11 @@ class ActionQueueTest : ActionQueueCase() {
             uid(1),
             listOf(touchedRow("playlist_entry", uid(9))),
             call = {
-                playlists.addPlaylistEntry(uid(2), uid(3), PlaylistEntryInput(itemId = uid(40)))
+                playlists.addPlaylistEntry(
+                    profileId = uid(2),
+                    playlistId = uid(3),
+                    playlistEntryInput = PlaylistEntryInput(itemId = uid(40)),
+                )
             },
             apply = { _, _ -> },
         )

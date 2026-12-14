@@ -48,9 +48,9 @@ suspend fun ActionQueue.putWatchState(
         listOf(ActionQueue.watchKey(profileId, item)),
         call = { at ->
             profiles.putWatchState(
-                profileId,
-                item,
-                WatchStateInput(watched, positionMs, edition, at),
+                profileId = profileId,
+                itemId = item,
+                watchStateInput = WatchStateInput(watched, positionMs, edition, at),
             )
         },
         apply = { db, at ->
@@ -94,7 +94,10 @@ suspend fun ActionQueue.putWatchStates(
             profileId,
             chunk.map { ActionQueue.watchKey(profileId, it) },
             call = { at ->
-                profiles.putWatchStates(profileId, WatchStateBatchInput(chunk, watched, at))
+                profiles.putWatchStates(
+                    profileId = profileId,
+                    watchStateBatchInput = WatchStateBatchInput(chunk, watched, at),
+                )
             },
             apply = { db, at -> ActionQueue.mark(db, profileId, chunk, watched, at) },
         )
@@ -110,7 +113,7 @@ suspend fun ActionQueue.dismissWatchState(item: String, profileId: String) =
         "dismissWatchState",
         profileId,
         listOf(ActionQueue.watchKey(profileId, item)),
-        call = { at -> profiles.dismissWatchState(profileId, item, at) },
+        call = { at -> profiles.dismissWatchState(profileId = profileId, itemId = item, at = at) },
         apply = { db, at ->
             db.execute(
                 "UPDATE watch_state SET position_ms = 0, changed_at = ?3 " +
@@ -134,9 +137,9 @@ suspend fun ActionQueue.recordPlay(item: String, edition: String?, profileId: St
         listOf(ActionQueue.watchKey(profileId, item)),
         call = {
             profiles.recordPlay(
-                profileId,
-                item,
-                PlayInput(OffsetDateTime.ofInstant(at, ZoneOffset.UTC), edition),
+                profileId = profileId,
+                itemId = item,
+                playInput = PlayInput(OffsetDateTime.ofInstant(at, ZoneOffset.UTC), edition),
             )
         },
         apply = { db, now ->

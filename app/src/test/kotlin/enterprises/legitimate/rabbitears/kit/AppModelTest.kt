@@ -718,11 +718,11 @@ class AppModelTest {
         assertFalse(app.offline)
 
         server.error("GET /libraries", 500, "internal")
-        runCatching { app.api!!.call { libraries.listLibraries(1, 0) } }
+        runCatching { app.api!!.call { libraries.listLibraries(limit = 1, offset = 0) } }
         assertFalse("an answer with an error status is not out of reach", app.offline)
 
         server.before = { throw IOException("no route to host") }
-        runCatching { app.api!!.call { libraries.listLibraries(1, 0) } }
+        runCatching { app.api!!.call { libraries.listLibraries(limit = 1, offset = 0) } }
         assertTrue(app.offline)
 
         server.before = {}
@@ -735,7 +735,7 @@ class AppModelTest {
         stored(Json.me())
         app.restore()
         server.before = { throw IOException("no route to host") }
-        runCatching { app.api!!.call { libraries.listLibraries(1, 0) } }
+        runCatching { app.api!!.call { libraries.listLibraries(limit = 1, offset = 0) } }
         assertFalse(app.offline)
     }
 

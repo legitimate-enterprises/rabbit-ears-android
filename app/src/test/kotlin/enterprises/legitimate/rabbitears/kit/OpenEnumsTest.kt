@@ -68,8 +68,11 @@ class OpenEnumsTest : ActionQueueCase() {
         try {
             api.call {
                 profiles.setProfilePreferences(
-                    "1",
-                    ProfilePreferences(skipForwardSeconds = SkipSeconds.unknown_default_open_api),
+                    profileId = "1",
+                    profilePreferences =
+                        ProfilePreferences(
+                            skipForwardSeconds = SkipSeconds.unknown_default_open_api,
+                        ),
                 )
             }
             fail("sent")
@@ -84,8 +87,8 @@ class OpenEnumsTest : ActionQueueCase() {
         runCatching {
             server.api().call {
                 profiles.setProfilePreferences(
-                    "1",
-                    ProfilePreferences(skipForwardSeconds = SkipSeconds._30),
+                    profileId = "1",
+                    profilePreferences = ProfilePreferences(skipForwardSeconds = SkipSeconds._30),
                 )
             }
         }

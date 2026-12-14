@@ -97,7 +97,13 @@ abstract class ActionQueueCase {
             "putWatchState",
             uid(1),
             listOf(touchedRow("watch_state", uid(1), item)),
-            call = { at -> profiles.putWatchState(uid(1), item, WatchStateInput(true, at = at)) },
+            call = { at ->
+                profiles.putWatchState(
+                    profileId = uid(1),
+                    itemId = item,
+                    watchStateInput = WatchStateInput(true, at = at),
+                )
+            },
             apply = { db, _ ->
                 db.execute("INSERT INTO watch_state VALUES (?, ?, 0)", idBytes(1), Uid.bytes(item))
             },

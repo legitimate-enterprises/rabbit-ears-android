@@ -23,9 +23,9 @@ internal suspend fun YouTubeModel.markChannel(channel: String, watched: Boolean)
         videos.map { ActionQueue.watchKey(profile, it) },
         call = { at ->
             youtube.putYouTubeChannelWatchState(
-                profile,
-                channel,
-                YouTubeChannelWatchInput(watched, at),
+                profileId = profile,
+                channelId = channel,
+                youTubeChannelWatchInput = YouTubeChannelWatchInput(watched, at),
             )
         },
         apply = { db, at -> ActionQueue.mark(db, profile, videos, watched, at) },

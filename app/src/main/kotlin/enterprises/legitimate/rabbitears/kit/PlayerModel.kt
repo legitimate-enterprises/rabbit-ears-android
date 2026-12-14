@@ -363,7 +363,11 @@ class PlayerModel(
             }
         // Closed, or asked again, while the server was starting it: end it, never play it.
         if (stopped || mine != attempt) {
-            runCatching { api.call { playback.endPlayback(started.sessionId, startMs) } }
+            runCatching {
+                api.call {
+                    playback.endPlayback(sessionId = started.sessionId, positionMs = startMs)
+                }
+            }
             return
         }
         if (unplayable(started)) return
@@ -392,13 +396,20 @@ class PlayerModel(
         update {
             when (group) {
                 CapabilityGroup.Display ->
-                    playback.updatePlaybackDisplay(session, Snapshot.display(facts.screen))
+                    playback.updatePlaybackDisplay(
+                        sessionId = session,
+                        displayCapabilities = Snapshot.display(facts.screen),
+                    )
                 CapabilityGroup.AudioRoute ->
-                    playback.updatePlaybackAudioRoute(session, Snapshot.audioRoute(facts.outputs))
+                    playback.updatePlaybackAudioRoute(
+                        sessionId = session,
+                        audioRouteCapabilities = Snapshot.audioRoute(facts.outputs),
+                    )
                 CapabilityGroup.Network ->
                     playback.updatePlaybackNetwork(
-                        session,
-                        Snapshot.network(facts.path, api.endpoint, quality),
+                        sessionId = session,
+                        networkPathCapabilities =
+                            Snapshot.network(facts.path, api.endpoint, quality),
                     )
             }
         }
@@ -416,7 +427,7 @@ class PlayerModel(
         if (isLocal) return loadCues()
         val session = stream?.sessionId ?: return
         val selection = TrackSelection(audioTrackId, (choice as? SubtitleChoice.Track)?.id)
-        update { playback.selectPlaybackTracks(session, selection) }
+        update { playback.selectPlaybackTracks(sessionId = session, trackSelection = selection) }
         loadCues()
     }
 
@@ -439,14 +450,16 @@ class PlayerModel(
         api.endpoint.confirmHome(api, capabilities.facts().path, force = api.endpoint.atHome)
         val event =
             PlaybackEvent(PlaybackEventKind.client_failure, output.positionMs, reason.take(500))
-        update { playback.reportPlaybackEvent(session, event) }
+        update { playback.reportPlaybackEvent(sessionId = session, playbackEvent = event) }
     }
 
     suspend fun stalled() {
         if (isLocal) return
         val session = stream?.sessionId ?: return
         val event = PlaybackEvent(PlaybackEventKind.stall, output.positionMs)
-        update(telemetry = true) { playback.reportPlaybackEvent(session, event) }
+        update(telemetry = true) {
+            playback.reportPlaybackEvent(sessionId = session, playbackEvent = event)
+        }
     }
 
     /** The player seeked to the Watch together's shared position to correct its drift. */
@@ -454,7 +467,9 @@ class PlayerModel(
         if (isLocal) return
         val session = stream?.sessionId ?: return
         val event = PlaybackEvent(PlaybackEventKind.sync_jump, positionMs, driftMs = driftMs)
-        update(telemetry = true) { playback.reportPlaybackEvent(session, event) }
+        update(telemetry = true) {
+            playback.reportPlaybackEvent(sessionId = session, playbackEvent = event)
+        }
     }
 
     /** The ten-second report: throughput telemetry, which carries the position. */
@@ -468,7 +483,7 @@ class PlayerModel(
                 telemetry.rungBitrate?.let { RungInUse(height, it) }
             }
         update(telemetry = true, positioned = true) {
-            playback.reportPlaybackThroughput(session, telemetry)
+            playback.reportPlaybackThroughput(sessionId = session, throughputTelemetry = telemetry)
         }
     }
 
@@ -476,7 +491,11 @@ class PlayerModel(
         if (isLocal) return recordLocal(output.positionMs)
         val session = stream?.sessionId ?: return
         val report = PositionReport(output.positionMs, output.isPaused)
-        runCatching { api.call { playback.reportPlaybackPosition(session, report) } }
+        runCatching {
+            api.call {
+                playback.reportPlaybackPosition(sessionId = session, positionReport = report)
+            }
+        }
     }
 
     /**
@@ -499,7 +518,9 @@ class PlayerModel(
         stream = null
         // Read here: the player answers only on the main thread, and the call runs off it.
         val position = output.positionMs
-        session?.let { runCatching { api.call { playback.endPlayback(it, position) } } }
+        session?.let {
+            runCatching { api.call { playback.endPlayback(sessionId = it, positionMs = position) } }
+        }
         // A picked track is the ended file's; sent on, it would name nothing and turn the next
         // program's forced track off.
         if (subtitleChoice is SubtitleChoice.Track) subtitleChoice = SubtitleChoice.ForcedOnly
@@ -519,7 +540,9 @@ class PlayerModel(
         val position = output.positionMs
         val session = stream?.sessionId ?: return
         stream = null
-        runCatching { api.call { playback.endPlayback(session, position) } }
+        runCatching {
+            api.call { playback.endPlayback(sessionId = session, positionMs = position) }
+        }
     }
 
     /** Another device took the session: the server ended it, so nothing is left to end. */
@@ -548,7 +571,9 @@ class PlayerModel(
         }
         val session = stream?.sessionId ?: return false
         stream = null
-        runCatching { api.call { playback.endPlayback(session, position) } }
+        runCatching {
+            api.call { playback.endPlayback(sessionId = session, positionMs = position) }
+        }
         return false
     }
 
@@ -632,7 +657,9 @@ class PlayerModel(
         if (isLocal) recordLocal(position)
         else
             stream?.sessionId?.let { session ->
-                runCatching { api.call { playback.endPlayback(session, position) } }
+                runCatching {
+                    api.call { playback.endPlayback(sessionId = session, positionMs = position) }
+                }
             }
         stream = null
         switch()
@@ -764,7 +791,11 @@ class PlayerModel(
     /** Ends a session whose stream this app cannot play, and says so; true when it did. */
     private suspend fun unplayable(started: PlaybackStream): Boolean {
         if (started.playable) return false
-        runCatching { api.call { playback.endPlayback(started.sessionId, started.positionMs) } }
+        runCatching {
+            api.call {
+                playback.endPlayback(sessionId = started.sessionId, positionMs = started.positionMs)
+            }
+        }
         error = "This title can't play on this device."
         return true
     }

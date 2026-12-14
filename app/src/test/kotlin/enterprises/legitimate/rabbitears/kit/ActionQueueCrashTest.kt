@@ -146,9 +146,9 @@ class ActionQueueCrashTest : ActionQueueCase() {
             emptyList(),
             {
                 playlists.replacePlaylist(
-                    uid(1),
-                    uid(9),
-                    PlaylistInput("Late", PlaylistKind.movies),
+                    profileId = uid(1),
+                    playlistId = uid(9),
+                    playlistInput = PlaylistInput("Late", PlaylistKind.movies),
                 )
             },
             apply = { _, _ -> },
@@ -170,26 +170,27 @@ class ActionQueueCrashTest : ActionQueueCase() {
             "createPlaylist" to
                 {
                     playlists.createPlaylist(
-                        uid(1),
-                        PlaylistInput("Late", PlaylistKind.movies, uid(9)),
+                        profileId = uid(1),
+                        playlistInput = PlaylistInput("Late", PlaylistKind.movies, uid(9)),
                     )
                 },
             "addPlaylistEntry" to
                 {
                     playlists.addPlaylistEntry(
-                        uid(1),
-                        uid(9),
-                        PlaylistEntryInput(id = uid(10), itemId = uid(40)),
+                        profileId = uid(1),
+                        playlistId = uid(9),
+                        playlistEntryInput = PlaylistEntryInput(id = uid(10), itemId = uid(40)),
                     )
                 },
             "addPlaylistEntries" to
                 {
                     playlists.addPlaylistEntries(
-                        uid(1),
-                        uid(9),
-                        PlaylistEntriesInput(
-                            listOf(PlaylistEntryInput(id = uid(11), itemId = uid(40))),
-                        ),
+                        profileId = uid(1),
+                        playlistId = uid(9),
+                        playlistEntriesInput =
+                            PlaylistEntriesInput(
+                                listOf(PlaylistEntryInput(id = uid(11), itemId = uid(40))),
+                            ),
                     )
                 },
             "createStation" to

@@ -99,7 +99,10 @@ class HomeLink {
         val nonce = (UUID.randomUUID().toString() + UUID.randomUUID()).replace("-", "")
         val reply =
             PlaybackApi(at.api, http)
-                .confirmLocalCheck(id, LocalCheckProof(nonce, proof(key, "client:$nonce")))
+                .confirmLocalCheck(
+                    checkId = id,
+                    localCheckProof = LocalCheckProof(nonce, proof(key, "client:$nonce")),
+                )
         val proven =
             MessageDigest.isEqual(
                 proof(key, "server:$nonce").toByteArray(),

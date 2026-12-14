@@ -279,7 +279,9 @@ class MusicPlayer(
         val event =
             PlaybackEvent(PlaybackEventKind.client_failure, output.positionMs, reason.take(500))
         try {
-            val update = api.call { playback.reportPlaybackEvent(session, event) }
+            val update = api.call {
+                playback.reportPlaybackEvent(sessionId = session, playbackEvent = event)
+            }
             if (stream?.sessionId != session) return
             if (update.action == PlaybackUpdate.Action.restart || api.endpoint.streamMoved) {
                 if (unplayable(update.stream)) {
@@ -488,7 +490,9 @@ class MusicPlayer(
 
     private suspend fun end(session: String, position: Long) {
         if (session == LocalPlayback.SESSION) return
-        runCatching { api.call { playback.endPlayback(session, position) } }
+        runCatching {
+            api.call { playback.endPlayback(sessionId = session, positionMs = position) }
+        }
     }
 
     /** Whether the server answered that it no longer has the session. */
@@ -497,7 +501,9 @@ class MusicPlayer(
         if (session == LocalPlayback.SESSION) return false
         val report = PositionReport(output.positionMs, output.isPaused)
         val error = runCatching {
-            api.call { playback.reportPlaybackPosition(session, report) }
+            api.call {
+                playback.reportPlaybackPosition(sessionId = session, positionReport = report)
+            }
         }
             .exceptionOrNull()
         return error?.let(ApiError::from)?.status == 404

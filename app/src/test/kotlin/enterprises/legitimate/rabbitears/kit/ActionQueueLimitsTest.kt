@@ -105,7 +105,12 @@ class ActionQueueLimitsTest : ActionQueueCase() {
             "putWatchStates",
             uid(1),
             items.map { touchedRow("watch_state", uid(1), it) },
-            call = { at -> profiles.putWatchStates(uid(1), WatchStateBatchInput(items, true, at)) },
+            call = { at ->
+                profiles.putWatchStates(
+                    profileId = uid(1),
+                    watchStateBatchInput = WatchStateBatchInput(items, true, at),
+                )
+            },
             apply = { db, _ ->
                 db.execute(
                     "INSERT OR IGNORE INTO watch_state VALUES (?, ?, 0)",

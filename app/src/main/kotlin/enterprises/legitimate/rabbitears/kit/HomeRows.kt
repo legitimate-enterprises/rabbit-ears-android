@@ -65,7 +65,12 @@ suspend fun ActionQueue.setHomeRows(rows: List<HomeRowSetting>, profileId: Strin
         "setProfilePreferences",
         profileId,
         rows.map { touchedRow("home_row", profileId, it.kind.value) },
-        call = { profiles.setProfilePreferences(profileId, ProfilePreferences(homeRows = rows)) },
+        call = {
+            profiles.setProfilePreferences(
+                profileId = profileId,
+                profilePreferences = ProfilePreferences(homeRows = rows),
+            )
+        },
         apply = { db, _ ->
             val id = ReplicaRows.id(profileId)
             db.execute("DELETE FROM home_row WHERE account_id = ?", id)

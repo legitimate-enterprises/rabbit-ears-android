@@ -557,7 +557,7 @@ class AppModel(
         val poll =
             try {
                 Api(found.endpoint, null, client(found)).call {
-                    auth.pollDeviceLink(link.id, link.pollToken)
+                    auth.pollDeviceLink(linkId = link.id, token = link.pollToken)
                 }
             } catch (e: Exception) {
                 val status = ApiError.from(e)?.status
@@ -599,7 +599,7 @@ class AppModel(
         try {
             result =
                 Api(found.endpoint, null, client(found)).call {
-                    auth.acceptJoin(canonical, request)
+                    auth.acceptJoin(code = canonical, acceptRequest = request)
                 }
         } catch (e: Exception) {
             throw if (ApiError.from(e)?.status == 404) AppError.InviteInvalid else AppError.from(e)
@@ -736,7 +736,9 @@ class AppModel(
      */
     private suspend fun unlockOnServer(api: Api, profile: Account, pin: String?) {
         if (flushQueue() == ActionQueue.Flush.Offline) throw AppError.Unreachable
-        api.call { profiles.unlockProfile(profile.id, UnlockRequest(pin)) }
+        api.call {
+            profiles.unlockProfile(profileId = profile.id, unlockRequest = UnlockRequest(pin))
+        }
     }
 
     /** Sends what waits in the queue; null without a replica to send it against. */
@@ -839,7 +841,7 @@ class AppModel(
         val kinds =
             runCatching {
                 pages { o ->
-                    api.call { libraries.listLibraries(Paging.PAGE, o ?: 0) }
+                    api.call { libraries.listLibraries(limit = Paging.PAGE, offset = o ?: 0) }
                         .let { it.items to it.nextOffset }
                 }
             }

@@ -115,7 +115,11 @@ class PlaylistSharesModel(
         households = api.call { playlists.listShareHouseholds(profileId) }.items
         candidates = pages { o ->
             api.call {
-                    playlists.listShareCandidates(profileId, limit = Paging.PAGE, offset = o ?: 0)
+                    playlists.listShareCandidates(
+                        profileId = profileId,
+                        limit = Paging.PAGE,
+                        offset = o ?: 0,
+                    )
                 }
                 .let { it.items to it.nextOffset }
         }

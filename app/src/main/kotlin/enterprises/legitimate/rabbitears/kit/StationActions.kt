@@ -92,7 +92,7 @@ suspend fun ActionQueue.replaceStation(
         profileId,
         listOf(touchedRow("station", id)) +
             touching(id, (days + oldDays).toSortedSet().toList(), newTimes + oldTimes),
-        call = { stations.replaceStation(id, sent) },
+        call = { stations.replaceStation(stationId = id, stationInput = sent) },
         apply = { db, ms ->
             db.execute(
                 "UPDATE station SET name = ?, shuffled = ?, visibility = COALESCE(?, visibility), " +

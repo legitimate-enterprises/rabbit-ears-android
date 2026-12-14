@@ -236,7 +236,7 @@ class TroubleshootingClearTest {
     fun cachedDataIsNotClearedOffline() = runBlocking {
         val app = browsing()
         server.before = { throw IOException("no route to host") }
-        runCatching { app.api!!.call { libraries.listLibraries(1, 0) } }
+        runCatching { app.api!!.call { libraries.listLibraries(limit = 1, offset = 0) } }
         assertTrue(app.offline)
         val replica = app.sync!!.replica
         val refused = runCatching { app.clear(Clearing.Cache) }.exceptionOrNull()
@@ -273,7 +273,7 @@ class TroubleshootingClearTest {
     fun aResetWorksOffline() = runBlocking {
         val app = browsing()
         server.before = { throw IOException("no route to host") }
-        runCatching { app.api!!.call { libraries.listLibraries(1, 0) } }
+        runCatching { app.api!!.call { libraries.listLibraries(limit = 1, offset = 0) } }
         assertTrue(app.offline)
         app.clear(Clearing.Reset)
         assertEquals(Phase.SignedOut, app.phase)

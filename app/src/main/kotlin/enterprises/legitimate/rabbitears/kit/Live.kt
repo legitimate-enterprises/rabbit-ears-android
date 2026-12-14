@@ -97,7 +97,7 @@ class LiveFeed {
         var wait = Backoff.FIRST
         while (true) {
             try {
-                val page = api.call { events.listEvents(cursor, FOLLOWED) }
+                val page = api.call { events.listEvents(after = cursor, kinds = FOLLOWED) }
                 if (page.resync) tell(emptyList())
                 else if (page.events.isNotEmpty()) tell(page.events)
                 cursor = page.cursor
@@ -136,7 +136,7 @@ object Handoff {
     suspend fun elsewhere(api: Api, itemId: String, limitMs: Long = 3_000): PlaybackSession? {
         val quick = api.http.newBuilder().callTimeout(limitMs, TimeUnit.MILLISECONDS).build()
         return runCatching {
-            api.call { PlaybackApi(endpoint.api, quick).listPlaybackSessions(itemId) }
+            api.call { PlaybackApi(endpoint.api, quick).listPlaybackSessions(itemId = itemId) }
         }
             .getOrNull()
             ?.items

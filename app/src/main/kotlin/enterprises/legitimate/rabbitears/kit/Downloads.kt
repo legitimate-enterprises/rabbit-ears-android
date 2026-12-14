@@ -163,7 +163,9 @@ class Downloads(
     ) {
         for (claim in store.state.releases) {
             try {
-                api.call { downloads.deleteDownload(claim.profileId, claim.id) }
+                api.call {
+                    downloads.deleteDownload(profileId = claim.profileId, downloadId = claim.id)
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 // Unreached, it is let go of on a later run; any answer of the server's ends it.
@@ -193,7 +195,13 @@ class Downloads(
                     )
                 val results =
                     try {
-                        api.call { downloads.createDownloads(profileId, input) }.results
+                        api.call {
+                                downloads.createDownloads(
+                                    profileId = profileId,
+                                    downloadBatchInput = input,
+                                )
+                            }
+                            .results
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         return
@@ -258,7 +266,10 @@ class Downloads(
                 var download: Download
                 try {
                     download =
-                        if (held != null) api.call { downloads.getDownload(profileId, held.id) }
+                        if (held != null)
+                            api.call {
+                                downloads.getDownload(profileId = profileId, downloadId = held.id)
+                            }
                         else
                             claim(api, profileId, title).also {
                                 val made = Claim(it.id, profileId)
@@ -271,7 +282,9 @@ class Downloads(
                             download.status != Download.Status.failed
                     ) {
                         delay(pollMs)
-                        download = api.call { downloads.getDownload(profileId, download.id) }
+                        download = api.call {
+                            downloads.getDownload(profileId = profileId, downloadId = download.id)
+                        }
                     }
                 } catch (e: Exception) {
                     if (lost(e)) continue
@@ -377,7 +390,11 @@ class Downloads(
         } finally {
             val done = claimed
             if (release && done != null) {
-                runCatching { api.call { downloads.deleteDownload(profileId, done.id) } }
+                runCatching {
+                    api.call {
+                        downloads.deleteDownload(profileId = profileId, downloadId = done.id)
+                    }
+                }
                 store.released(done)
             }
         }
@@ -393,7 +410,7 @@ class Downloads(
 
     private suspend fun claim(api: Api, profileId: String, title: StoredTitle): Download {
         val input = DownloadInput(title.itemId, title.quality, snapshot(api), title.editionId)
-        return api.call { downloads.createDownload(profileId, input) }
+        return api.call { downloads.createDownload(profileId = profileId, downloadInput = input) }
     }
 
     /** What the server would keep of [seeds], each at its library's quality, in one request. */
@@ -412,7 +429,10 @@ class Downloads(
                         }
                     },
                 )
-            api.call { downloads.resolveDownloads(profileId, input) }.titles
+            api.call {
+                    downloads.resolveDownloads(profileId = profileId, downloadResolveInput = input)
+                }
+                .titles
         }
 
     /**
@@ -429,7 +449,10 @@ class Downloads(
                     val answer =
                         ids.chunked(SYNC_LIMIT).flatMap { chunk ->
                             api.call {
-                                    downloads.syncDownloads(profileId, DownloadSyncInput(chunk))
+                                    downloads.syncDownloads(
+                                        profileId = profileId,
+                                        downloadSyncInput = DownloadSyncInput(chunk),
+                                    )
                                 }
                                 .remove
                         }

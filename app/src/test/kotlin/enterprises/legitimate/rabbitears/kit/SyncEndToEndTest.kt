@@ -127,7 +127,9 @@ class SyncEndToEndTest {
             app.choose(app.profiles.first { it.id == profile })
             val movie = DownloadsEndToEndTest().scannedMovie(app.api!!)
             // A play by another test may have left a state; none is found otherwise.
-            runCatching { app.api!!.call { profiles.deleteWatchState(profile, movie) } }
+            runCatching {
+                app.api!!.call { profiles.deleteWatchState(profileId = profile, itemId = movie) }
+            }
             waitOutTheLockedPass(session)
             session.engine.catchUp()
 
@@ -147,7 +149,8 @@ class SyncEndToEndTest {
             session.engine.catchUp()
 
             assertEquals("it went", listOf(0L), count(session, "queue.action"))
-            val served = app.api!!.call { profiles.getWatchState(profile, movie) }
+            val served =
+                app.api!!.call { profiles.getWatchState(profileId = profile, itemId = movie) }
             val held =
                 session.replica.read { db ->
                     db.rows(
@@ -321,12 +324,18 @@ class SyncEndToEndTest {
             model.load()
 
             val listed = pages { offset ->
-                api.call { playlists.listPlaylists(profile, offset = offset ?: 0) }
+                api.call { playlists.listPlaylists(profileId = profile, offset = offset ?: 0) }
                     .let { it.items to it.nextOffset }
             }
             assertEquals(listed.sortedBy { it.id }, model.playlists.sortedBy { it.id })
             val entries = pages { offset ->
-                api.call { playlists.listPlaylistEntries(profile, made.id, offset = offset ?: 0) }
+                api.call {
+                        playlists.listPlaylistEntries(
+                            profileId = profile,
+                            playlistId = made.id,
+                            offset = offset ?: 0,
+                        )
+                    }
                     .let { it.items to it.nextOffset }
             }
             assertEquals(
@@ -334,7 +343,13 @@ class SyncEndToEndTest {
                 model.entries(made.id),
             )
             val order = pages { offset ->
-                api.call { playlists.listPlaylistPlayOrder(profile, made.id, offset = offset ?: 0) }
+                api.call {
+                        playlists.listPlaylistPlayOrder(
+                            profileId = profile,
+                            playlistId = made.id,
+                            offset = offset ?: 0,
+                        )
+                    }
                     .let { it.items to it.nextOffset }
             }
             assertEquals(
@@ -377,7 +392,7 @@ class SyncEndToEndTest {
             model.load()
 
             val listed = pages { offset ->
-                api.call { profiles.listFavorites(profile, offset = offset ?: 0) }
+                api.call { profiles.listFavorites(profileId = profile, offset = offset ?: 0) }
                     .let { it.items to it.nextOffset }
             }
             assertTrue(listed.any { it.itemId == movie })
@@ -504,9 +519,9 @@ class SyncEndToEndTest {
             assertEquals(ActionQueue.Flush.Done, session.queue.flush())
             api.call {
                 playlists.addPlaylistEntry(
-                    profile,
-                    made.playlistId,
-                    PlaylistEntryInput(itemId = movie),
+                    profileId = profile,
+                    playlistId = made.playlistId,
+                    playlistEntryInput = PlaylistEntryInput(itemId = movie),
                 )
             }
             api.call { stations.rescheduleStation(made.id) }
@@ -524,7 +539,14 @@ class SyncEndToEndTest {
             // A movie station starts on the hour, so late in the evening its first is tomorrow's.
             val day = next!!.startsAt.atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
             val schedule = pages { offset ->
-                api.call { stations.listStationSchedule(made.id, day, 200, offset ?: 0) }
+                api.call {
+                        stations.listStationSchedule(
+                            stationId = made.id,
+                            date = day,
+                            limit = 200,
+                            offset = offset ?: 0,
+                        )
+                    }
                     .let { it.items to it.nextOffset }
             }
             assertTrue(schedule.isNotEmpty())
@@ -560,12 +582,14 @@ class SyncEndToEndTest {
 
             val today = LocalDate.now()
             val model = OccasionsModel(session.replica, profile) { today }
-            val active = api.call { profiles.listActiveOccasions(profile, today) }.items
+            val active =
+                api.call { profiles.listActiveOccasions(profileId = profile, date = today) }.items
             val held = session.replica.read { OccasionsModel.active(today, profile, it) }
             assertEquals(active.map(::occasion), held.map(::occasion))
 
             val occasions = pages { offset ->
-                api.call { items.listOccasions(200, offset ?: 0) }.let { it.items to it.nextOffset }
+                api.call { items.listOccasions(limit = 200, offset = offset ?: 0) }
+                    .let { it.items to it.nextOffset }
             }
             assertTrue("the server seeds its occasions", occasions.isNotEmpty())
             for (occasion in occasions) {
@@ -714,7 +738,7 @@ class SyncEndToEndTest {
 
             val model = CatalogModel(api, session.replica, session.queue, profile)
             for (query in listOf("the", "light", "gear", "bench", "toy")) {
-                val served = api.call { items.search(query, CatalogModel.SEARCH_LIMIT) }
+                val served = api.call { items.search(q = query, limit = CatalogModel.SEARCH_LIMIT) }
                 assertFalse("$query finds something", served.isEmpty)
                 assertEquals(
                     query,
@@ -767,7 +791,10 @@ class SyncEndToEndTest {
             for (collection in listed) {
                 val movies = pages { offset ->
                     api.call {
-                            collections.listCollectionMovies(collection.id, offset = offset ?: 0)
+                            collections.listCollectionMovies(
+                                collectionId = collection.id,
+                                offset = offset ?: 0,
+                            )
                         }
                         .let { it.items to it.nextOffset }
                 }
@@ -832,7 +859,13 @@ class SyncEndToEndTest {
             var followed = 0
             for (id in titles) {
                 val answer = api.call {
-                    profiles.getUpNextWithHttpInfo(profile, id, null, null, null)
+                    profiles.getUpNextWithHttpInfo(
+                        profileId = profile,
+                        itemId = id,
+                        playlistId = null,
+                        collectionId = null,
+                        index = null,
+                    )
                 }
                 val served =
                     ((answer as? Success<*>)?.data as? UpNext)?.let {
@@ -879,9 +912,9 @@ class SyncEndToEndTest {
             scannedChannels(api)
             api.call {
                 profiles.putWatchState(
-                    profile,
-                    movie,
-                    WatchStateInput(watched = false, positionMs = 10_000),
+                    profileId = profile,
+                    itemId = movie,
+                    watchStateInput = WatchStateInput(watched = false, positionMs = 10_000),
                 )
             }
             session.engine.catchUp()
@@ -889,7 +922,7 @@ class SyncEndToEndTest {
             val today = LocalDate.now()
             val model = HomeModel(api, session.replica, profile) { today }
             model.load()
-            val served = api.call { profiles.getHome(profile, today) }.rows
+            val served = api.call { profiles.getHome(profileId = profile, date = today) }.rows
             fun HomeRow.ids() = propertyEntries.map {
                 it.item?.id ?: it.video?.id ?: it.station?.id
             }
@@ -917,7 +950,7 @@ class SyncEndToEndTest {
             session.queue.setHomeRows(set, profile)
             assertEquals(ActionQueue.Flush.Done, session.queue.flush())
             assertEquals(set, api.call { auth.getMe() }.account.homeRows)
-            val arranged = api.call { profiles.getHome(profile, today) }.rows
+            val arranged = api.call { profiles.getHome(profileId = profile, date = today) }.rows
             assertEquals(
                 listOf(HomeRowKind.continue_watching, HomeRowKind.new_videos),
                 arranged.map { it.kind }.distinct().take(2),
@@ -947,8 +980,8 @@ class SyncEndToEndTest {
             }
             api.call {
                 libraries.addLibraryFolder(
-                    library.id,
-                    FolderInput("${System.getenv("RABBIT_EARS_FIXTURES")}/youtube"),
+                    libraryId = library.id,
+                    folderInput = FolderInput("${System.getenv("RABBIT_EARS_FIXTURES")}/youtube"),
                 )
             }
         }

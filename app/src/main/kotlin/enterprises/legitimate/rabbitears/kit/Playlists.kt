@@ -230,7 +230,13 @@ class PlaylistsModel(
             queue.createPlaylist(profileId, id, name(draft.name)!!, kind)
             try {
                 if (queue.flush() != ActionQueue.Flush.Done) throw AppError.Unreachable
-                api.call { playlists.replacePlaylistRules(profileId, id, draft.rules()) }
+                api.call {
+                    playlists.replacePlaylistRules(
+                        profileId = profileId,
+                        playlistId = id,
+                        smartRules = draft.rules(),
+                    )
+                }
             } catch (e: Exception) {
                 runCatching { queue.deletePlaylist(profileId, id) }
                 queue.flush()
@@ -248,7 +254,9 @@ class PlaylistsModel(
     suspend fun draft(playlistId: String, kind: PlaylistKind, name: String): SmartDraft? {
         var draft: SmartDraft? = null
         write {
-            val rules = api.call { playlists.getPlaylistRules(profileId, playlistId) }
+            val rules = api.call {
+                playlists.getPlaylistRules(profileId = profileId, playlistId = playlistId)
+            }
             draft = SmartDraft(kind, name, rules)
         }
         return draft
@@ -261,7 +269,13 @@ class PlaylistsModel(
     suspend fun saveRules(playlistId: String, draft: SmartDraft): Boolean {
         if (!draft.validate()) return false
         return draft.submit {
-            api.call { playlists.replacePlaylistRules(profileId, playlistId, draft.rules()) }
+            api.call {
+                playlists.replacePlaylistRules(
+                    profileId = profileId,
+                    playlistId = playlistId,
+                    smartRules = draft.rules(),
+                )
+            }
             val listed = playlists.firstOrNull { it.id == playlistId } ?: return@submit
             val trimmed = name(draft.name)
             if (trimmed != null && trimmed != listed.name)

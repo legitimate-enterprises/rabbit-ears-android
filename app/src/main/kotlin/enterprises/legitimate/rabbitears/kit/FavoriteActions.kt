@@ -27,7 +27,7 @@ suspend fun ActionQueue.putFavorite(item: String, profileId: String, kind: Favor
             "putFavorite",
             profileId,
             listOf(touchedRow(table, profileId, item)),
-            call = { at -> profiles.putFavorite(profileId, item, at) },
+            call = { at -> profiles.putFavorite(profileId = profileId, itemId = item, at = at) },
             apply = { db, at ->
                 db.execute(
                     "INSERT INTO $table (account_id, $column, created_at) VALUES (?, ?, ?) " +
@@ -51,7 +51,7 @@ suspend fun ActionQueue.deleteFavorite(
             "deleteFavorite",
             profileId,
             listOf(touchedRow(table, profileId, item)),
-            call = { at -> profiles.deleteFavorite(profileId, item, at) },
+            call = { at -> profiles.deleteFavorite(profileId = profileId, itemId = item, at = at) },
             apply = { db, at ->
                 db.execute(
                     "DELETE FROM $table WHERE account_id = ? AND $column = ? AND created_at <= ?",

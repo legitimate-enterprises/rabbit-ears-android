@@ -28,7 +28,12 @@ suspend fun ActionQueue.createPlaylist(
         "createPlaylist",
         profileId,
         listOf(touchedRow("playlist", id)),
-        call = { playlists.createPlaylist(profileId, PlaylistInput(name, kind, id)) },
+        call = {
+            playlists.createPlaylist(
+                profileId = profileId,
+                playlistInput = PlaylistInput(name, kind, id),
+            )
+        },
         apply = { db, at ->
             db.execute(
                 "INSERT INTO playlist(id, account_id, owner_id, name, kind, station_owned, " +
@@ -51,7 +56,13 @@ suspend fun ActionQueue.addEntry(profileId: String, playlist: String, entry: Pla
         "addPlaylistEntry",
         profileId,
         touchedEntries(listOf(entry)),
-        call = { playlists.addPlaylistEntry(profileId, playlist, entry) },
+        call = {
+            playlists.addPlaylistEntry(
+                profileId = profileId,
+                playlistId = playlist,
+                playlistEntryInput = entry,
+            )
+        },
         apply = { db, at -> insertEntries(db, listOf(entry), playlist, profileId, at) },
     )
 
@@ -71,7 +82,11 @@ suspend fun ActionQueue.addEntries(
             profileId,
             touchedEntries(chunk),
             call = {
-                playlists.addPlaylistEntries(profileId, playlist, PlaylistEntriesInput(sent))
+                playlists.addPlaylistEntries(
+                    profileId = profileId,
+                    playlistId = playlist,
+                    playlistEntriesInput = PlaylistEntriesInput(sent),
+                )
             },
             apply = { db, at -> insertEntries(db, chunk, playlist, profileId, at) },
         )
@@ -88,7 +103,13 @@ suspend fun ActionQueue.renamePlaylist(
         "replacePlaylist",
         profileId,
         listOf(touchedRow("playlist", id)),
-        call = { playlists.replacePlaylist(profileId, id, PlaylistInput(name, kind)) },
+        call = {
+            playlists.replacePlaylist(
+                profileId = profileId,
+                playlistId = id,
+                playlistInput = PlaylistInput(name, kind),
+            )
+        },
         apply = { db, at ->
             db.execute(
                 "UPDATE playlist SET name = ?, kind = ?, modified_at = ?, modified_by = ? WHERE id = ?",
@@ -111,7 +132,7 @@ suspend fun ActionQueue.deletePlaylist(profileId: String, id: String) =
         "deletePlaylist",
         profileId,
         listOf(touchedRow("playlist", id)),
-        call = { playlists.deletePlaylist(profileId, id) },
+        call = { playlists.deletePlaylist(profileId = profileId, playlistId = id) },
         apply = { db, _ ->
             val played =
                 db.rows(
@@ -137,14 +158,15 @@ suspend fun ActionQueue.rankEntry(profileId: String, entry: PlaylistEntry, rank:
         listOf(touchedRow("playlist_entry", entry.id)),
         call = {
             playlists.replacePlaylistEntry(
-                profileId,
-                entry.playlistId,
-                entry.id,
-                PlaylistEntryInput(
-                    itemId = entry.itemId,
-                    collectionId = entry.collectionId,
-                    rank = rank,
-                ),
+                profileId = profileId,
+                playlistId = entry.playlistId,
+                entryId = entry.id,
+                playlistEntryInput =
+                    PlaylistEntryInput(
+                        itemId = entry.itemId,
+                        collectionId = entry.collectionId,
+                        rank = rank,
+                    ),
             )
         },
         apply = { db, at ->
@@ -163,7 +185,13 @@ suspend fun ActionQueue.removeEntry(profileId: String, entry: PlaylistEntry) =
         "removePlaylistEntry",
         profileId,
         listOf(touchedRow("playlist_entry", entry.id)),
-        call = { playlists.removePlaylistEntry(profileId, entry.playlistId, entry.id) },
+        call = {
+            playlists.removePlaylistEntry(
+                profileId = profileId,
+                playlistId = entry.playlistId,
+                entryId = entry.id,
+            )
+        },
         apply = { db, _ ->
             db.execute("DELETE FROM playlist_entry WHERE id = ?", ReplicaRows.id(entry.id))
         },
@@ -191,7 +219,13 @@ suspend fun ActionQueue.share(
                 "deletePlaylistShare",
                 profileId,
                 touched,
-                { playlists.deletePlaylistShare(profileId, playlist, account) },
+                {
+                    playlists.deletePlaylistShare(
+                        profileId = profileId,
+                        playlistId = playlist,
+                        shareProfileId = account,
+                    )
+                },
                 apply,
             )
         from == null ->
@@ -201,9 +235,9 @@ suspend fun ActionQueue.share(
                 touched,
                 {
                     playlists.createPlaylistShare(
-                        profileId,
-                        playlist,
-                        PlaylistShareInput(account, to),
+                        profileId = profileId,
+                        playlistId = playlist,
+                        playlistShareInput = PlaylistShareInput(account, to),
                     )
                 },
                 apply,
@@ -215,10 +249,10 @@ suspend fun ActionQueue.share(
                 touched,
                 {
                     playlists.replacePlaylistShare(
-                        profileId,
-                        playlist,
-                        account,
-                        PlaylistShareChange(to),
+                        profileId = profileId,
+                        playlistId = playlist,
+                        shareProfileId = account,
+                        playlistShareChange = PlaylistShareChange(to),
                     )
                 },
                 apply,
@@ -245,7 +279,13 @@ suspend fun ActionQueue.shareWithHousehold(
                 "deletePlaylistHouseholdShare",
                 profileId,
                 touched,
-                { playlists.deletePlaylistHouseholdShare(profileId, playlist, household) },
+                {
+                    playlists.deletePlaylistHouseholdShare(
+                        profileId = profileId,
+                        playlistId = playlist,
+                        householdId = household,
+                    )
+                },
                 apply,
             )
         from == null ->
@@ -255,9 +295,9 @@ suspend fun ActionQueue.shareWithHousehold(
                 touched,
                 {
                     playlists.createPlaylistHouseholdShare(
-                        profileId,
-                        playlist,
-                        PlaylistHouseholdShareInput(household, to),
+                        profileId = profileId,
+                        playlistId = playlist,
+                        playlistHouseholdShareInput = PlaylistHouseholdShareInput(household, to),
                     )
                 },
                 apply,
@@ -269,10 +309,10 @@ suspend fun ActionQueue.shareWithHousehold(
                 touched,
                 {
                     playlists.replacePlaylistHouseholdShare(
-                        profileId,
-                        playlist,
-                        household,
-                        PlaylistShareChange(to),
+                        profileId = profileId,
+                        playlistId = playlist,
+                        householdId = household,
+                        playlistShareChange = PlaylistShareChange(to),
                     )
                 },
                 apply,

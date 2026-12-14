@@ -447,7 +447,12 @@ class StationTuner(
             )
         val tuned =
             try {
-                api.call { stations.startStationPlayback(station.id, request) }
+                api.call {
+                    stations.startStationPlayback(
+                        stationId = station.id,
+                        stationPlaybackRequest = request,
+                    )
+                }
             } catch (e: Exception) {
                 val error = ApiError.from(e)
                 if (error?.code != "off_air") {

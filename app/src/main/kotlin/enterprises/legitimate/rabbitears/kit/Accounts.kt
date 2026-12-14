@@ -29,7 +29,7 @@ suspend fun AppModel.setOwnPin(pin: String?) {
     val id = activeProfile?.id ?: throw AppError.SignedOut
     try {
         signedIn().call {
-            if (pin != null) profiles.setProfilePin(id, PinRequest(pin))
+            if (pin != null) profiles.setProfilePin(profileId = id, pinRequest = PinRequest(pin))
             else profiles.clearProfilePin(id)
         }
     } catch (e: Exception) {

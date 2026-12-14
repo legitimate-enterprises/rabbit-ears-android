@@ -61,7 +61,7 @@ class HomeModel(
         if (kept != null) show(mine, kept)
         val fresh =
             try {
-                api.call { profiles.getHome(profileId, today()) }
+                api.call { profiles.getHome(profileId = profileId, date = today()) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -82,7 +82,9 @@ class HomeModel(
         val mine = ++loads
         val fresh =
             try {
-                api.call { profiles.getHome(profileId, today(), WATCH_ROWS) }
+                api.call {
+                    profiles.getHome(profileId = profileId, date = today(), rows = WATCH_ROWS)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

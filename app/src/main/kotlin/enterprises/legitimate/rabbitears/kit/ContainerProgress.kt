@@ -158,9 +158,16 @@ class ProgressModel(
             api.call {
                 when (container) {
                     is Container.OfPlaylist ->
-                        profiles.getPlaylistProgress(profileId, container.id).place()
+                        profiles
+                            .getPlaylistProgress(profileId = profileId, playlistId = container.id)
+                            .place()
                     is Container.OfCollection ->
-                        profiles.getCollectionProgress(profileId, container.id).place()
+                        profiles
+                            .getCollectionProgress(
+                                profileId = profileId,
+                                collectionId = container.id,
+                            )
+                            .place()
                 }
             }
         } catch (e: CancellationException) {
@@ -273,9 +280,17 @@ suspend fun ActionQueue.putContainerProgress(
                 )
             when (container) {
                 is Container.OfPlaylist ->
-                    profiles.putPlaylistProgress(profileId, container.id, input)
+                    profiles.putPlaylistProgress(
+                        profileId = profileId,
+                        playlistId = container.id,
+                        containerProgressInput = input,
+                    )
                 is Container.OfCollection ->
-                    profiles.putCollectionProgress(profileId, container.id, input)
+                    profiles.putCollectionProgress(
+                        profileId = profileId,
+                        collectionId = container.id,
+                        containerProgressInput = input,
+                    )
             }
         },
         apply = { db, at ->
@@ -326,9 +341,17 @@ suspend fun ActionQueue.deleteContainerProgress(profileId: String, container: Co
         call = { at: OffsetDateTime ->
             when (container) {
                 is Container.OfPlaylist ->
-                    profiles.deletePlaylistProgress(profileId, container.id, at)
+                    profiles.deletePlaylistProgress(
+                        profileId = profileId,
+                        playlistId = container.id,
+                        at = at,
+                    )
                 is Container.OfCollection ->
-                    profiles.deleteCollectionProgress(profileId, container.id, at)
+                    profiles.deleteCollectionProgress(
+                        profileId = profileId,
+                        collectionId = container.id,
+                        at = at,
+                    )
             }
         },
         apply = { db, at ->

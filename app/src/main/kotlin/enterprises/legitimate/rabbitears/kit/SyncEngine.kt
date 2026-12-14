@@ -164,7 +164,12 @@ class SyncEngine(
         while (true) {
             val held = held()
             val page = api.call {
-                sync.getSyncChanges(held.schema.toInt(), held.version, held.cursor, limit = null)
+                sync.getSyncChanges(
+                    schema = held.schema.toInt(),
+                    since = held.version,
+                    cursor = held.cursor,
+                    limit = null,
+                )
             }
             ranges = page.ranges
             if (
@@ -210,7 +215,7 @@ class SyncEngine(
 
     private suspend fun rang(): Boolean {
         val version = held().version ?: return true
-        return api.call { sync.waitSyncVersion(version) }.changed
+        return api.call { sync.waitSyncVersion(after = version) }.changed
     }
 
     private suspend fun pause(wait: Long, sleep: suspend (Long) -> Unit) {

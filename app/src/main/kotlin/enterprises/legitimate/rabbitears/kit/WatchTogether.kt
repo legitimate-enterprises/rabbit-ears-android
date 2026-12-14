@@ -282,8 +282,8 @@ class WatchTogetherModel(
             receive(
                 api.call {
                     together.reportWatchTogetherReadiness(
-                        id,
-                        WatchTogetherReadinessInput(hold.id, status),
+                        watchTogetherId = id,
+                        watchTogetherReadinessInput = WatchTogetherReadinessInput(hold.id, status),
                     )
                 },
             )
@@ -347,7 +347,7 @@ class WatchTogetherModel(
      */
     suspend fun join(id: String, positionMs: Long): Boolean {
         onStart = null
-        act { together.joinWatchTogether(id, waits = true) }
+        act { together.joinWatchTogether(watchTogetherId = id, waits = true) }
         if (!inSync) return false
         send(true, positionMs)
         return inSync
@@ -355,7 +355,7 @@ class WatchTogetherModel(
 
     suspend fun join() {
         val id = invite?.id ?: return
-        act { together.joinWatchTogether(id, waits = true) }
+        act { together.joinWatchTogether(watchTogetherId = id, waits = true) }
     }
 
     /**
@@ -365,7 +365,9 @@ class WatchTogetherModel(
     suspend fun leave(scope: ScopeLeaveWatchTogether) {
         val id = current?.id ?: return
         end()
-        runCatching { api.call { together.leaveWatchTogether(id, scope) } }
+        runCatching {
+            api.call { together.leaveWatchTogether(watchTogetherId = id, scope = scope) }
+        }
     }
 
     /**
@@ -378,9 +380,9 @@ class WatchTogetherModel(
             val sent = now()
             val next = api.call {
                 together.getWatchTogether(
-                    c.id,
-                    if (held) c.version else null,
-                    latestTrip,
+                    watchTogetherId = c.id,
+                    after = if (held) c.version else null,
+                    rttMs = latestTrip,
                     waits = true,
                 )
             }
@@ -439,9 +441,10 @@ class WatchTogetherModel(
         act {
             together
                 .setWatchTogetherState(
-                    id,
-                    WatchTogetherStateInput(playing, maxOf(0, positionMs)),
-                    latestTrip,
+                    watchTogetherId = id,
+                    watchTogetherStateInput =
+                        WatchTogetherStateInput(playing, maxOf(0, positionMs)),
+                    rttMs = latestTrip,
                     waits = true,
                 )
                 .also { clock(it, sent) }
@@ -647,7 +650,7 @@ class WatchTogetherInvites(private val api: Api) {
     /** Null once joined, else why not. */
     suspend fun join(t: WatchTogether): String? =
         try {
-            api.call { together.joinWatchTogether(t.id, waits = true) }
+            api.call { together.joinWatchTogether(watchTogetherId = t.id, waits = true) }
             refresh()
             null
         } catch (e: Exception) {

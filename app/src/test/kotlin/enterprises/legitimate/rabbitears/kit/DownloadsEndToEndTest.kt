@@ -54,7 +54,9 @@ class DownloadsEndToEndTest {
         val api = signIn(endpoint)
         val me = api.call { auth.getMe() }
         val profile = me.account.id
-        api.call { profiles.unlockProfile(profile, UnlockRequest(null)) }
+        api.call {
+            profiles.unlockProfile(profileId = profile, unlockRequest = UnlockRequest(null))
+        }
         val movie = scannedMovie(api)
 
         val store = DownloadStore(Files.createTempDirectory("e2e-downloads").toFile())
@@ -91,18 +93,19 @@ class DownloadsEndToEndTest {
         assertEquals(source.length(), file.length())
         assertTrue(
             "released on the server",
-            api.call { downloads.listDownloads(profile) }.items.isEmpty(),
+            api.call { downloads.listDownloads(profileId = profile) }.items.isEmpty(),
         )
 
         // Resumes from half with Range and If-Range against a fresh claim of the same file.
         val claim = api.call {
             downloads.createDownload(
-                profile,
-                enterprises.legitimate.rabbitears.api.models.DownloadInput(
-                    movie,
-                    DownloadQuality.original,
-                    Snapshot.snapshot(facts, endpoint, QualityChoice.Original),
-                ),
+                profileId = profile,
+                downloadInput =
+                    enterprises.legitimate.rabbitears.api.models.DownloadInput(
+                        movie,
+                        DownloadQuality.original,
+                        Snapshot.snapshot(facts, endpoint, QualityChoice.Original),
+                    ),
             )
         }
         val resumed = File(file.parentFile, "resumed.mp4")
@@ -117,7 +120,7 @@ class DownloadsEndToEndTest {
             }
         assertEquals("picked up where it stopped", file.length() / 2, started)
         assertArrayEquals(source.readBytes(), resumed.readBytes())
-        api.call { downloads.deleteDownload(profile, claim.id) }
+        api.call { downloads.deleteDownload(profileId = profile, downloadId = claim.id) }
 
         // Played headlessly: every frame of the kept file decodes.
         val ffmpeg =
@@ -146,7 +149,9 @@ class DownloadsEndToEndTest {
         assumeTrue("needs scripts/downloads-e2e.sh", base != null && fixtures != null)
         val api = signIn(ServerEndpoint.parse(base!!)!!)
         val profile = api.call { auth.getMe() }.account.id
-        api.call { profiles.unlockProfile(profile, UnlockRequest(null)) }
+        api.call {
+            profiles.unlockProfile(profileId = profile, unlockRequest = UnlockRequest(null))
+        }
         val album = scannedAlbum(api)
         val store = DownloadStore(Files.createTempDirectory("e2e-album").toFile())
         var transfers = 0
@@ -183,7 +188,7 @@ class DownloadsEndToEndTest {
         downloader.run(api, { profile }, emptySet(), unmetered = false)
         val songs = store.state.titles.values
         assertTrue(songs.all { it.state == TitleState.WaitingForWifi && it.claim != null })
-        suspend fun claims() = api.call { downloads.listDownloads(profile) }.items
+        suspend fun claims() = api.call { downloads.listDownloads(profileId = profile) }.items
         suspend fun converting() = claims().any { it.status != Download.Status.ready }
         assertTrue("some songs need converting", converting())
         var tries = 0
@@ -231,7 +236,12 @@ class DownloadsEndToEndTest {
             val library = api.call {
                 libraries.createLibrary(LibraryInput("Music", LibraryKind.music))
             }
-            api.call { libraries.addLibraryFolder(library.id, FolderInput("$fixtures/music")) }
+            api.call {
+                libraries.addLibraryFolder(
+                    libraryId = library.id,
+                    folderInput = FolderInput("$fixtures/music"),
+                )
+            }
         }
         repeat(SCAN_TRIES) {
             val album =
@@ -264,7 +274,10 @@ class DownloadsEndToEndTest {
                 libraries.createLibrary(LibraryInput("Movies", LibraryKind.movies))
             }
             api.call {
-                libraries.addLibraryFolder(library.id, FolderInput("$fixtures/library/Movies"))
+                libraries.addLibraryFolder(
+                    libraryId = library.id,
+                    folderInput = FolderInput("$fixtures/library/Movies"),
+                )
             }
         }
         repeat(SCAN_TRIES) {
@@ -274,7 +287,9 @@ class DownloadsEndToEndTest {
                     .firstOrNull { it.parsedTitle == "Toy Story" }
             if (
                 movie != null &&
-                    api.call { media.listMediaFiles(movie.id, limit = 1) }.items.isNotEmpty()
+                    api.call { media.listMediaFiles(itemId = movie.id, limit = 1) }
+                        .items
+                        .isNotEmpty()
             )
                 return movie.id
             delay(1_000)

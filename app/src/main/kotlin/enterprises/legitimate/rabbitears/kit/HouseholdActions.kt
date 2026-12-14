@@ -22,7 +22,8 @@ suspend fun ActionQueue.setAudience(audience: Audience?, item: String, profileId
         profileId,
         listOf(touchedRow("item", item)),
         call = {
-            if (audience != null) items.setAudience(item, AudienceInput(audience))
+            if (audience != null)
+                items.setAudience(itemId = item, audienceInput = AudienceInput(audience))
             else items.clearAudience(item)
         },
         apply = { db, _ -> setAudience(db, audience, listOf(item)) },
@@ -51,7 +52,9 @@ suspend fun ActionQueue.setProfilePreferences(preferences: ProfilePreferences, p
             touchedRow("account", profileId),
             preferences.color?.let { touchedRow("account_card", profileId) },
         ),
-        call = { profiles.setProfilePreferences(profileId, preferences) },
+        call = {
+            profiles.setProfilePreferences(profileId = profileId, profilePreferences = preferences)
+        },
         apply = { db, _ ->
             val id = ReplicaRows.id(profileId)
             db.execute(

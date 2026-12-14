@@ -32,28 +32,40 @@ class ActionRecorderTest : ActionQueueCase() {
             "putWatchState" to
                 { at ->
                     profiles.putWatchState(
-                        uid(2),
-                        uid(40),
-                        WatchStateInput(false, 61_500, uid(7), at),
+                        profileId = uid(2),
+                        itemId = uid(40),
+                        watchStateInput = WatchStateInput(false, 61_500, uid(7), at),
                     )
                 },
-            "recordPlay" to { at -> profiles.recordPlay(uid(2), uid(40), PlayInput(at, uid(7))) },
+            "recordPlay" to
+                { at ->
+                    profiles.recordPlay(
+                        profileId = uid(2),
+                        itemId = uid(40),
+                        playInput = PlayInput(at, uid(7)),
+                    )
+                },
             "addPlaylistEntry" to
                 {
                     playlists.addPlaylistEntry(
-                        uid(2),
-                        uid(3),
-                        PlaylistEntryInput(itemId = uid(40), rank = "a0", editionId = uid(7)),
+                        profileId = uid(2),
+                        playlistId = uid(3),
+                        playlistEntryInput =
+                            PlaylistEntryInput(itemId = uid(40), rank = "a0", editionId = uid(7)),
                     )
                 },
             "setProfilePreferences" to
                 {
                     profiles.setProfilePreferences(
-                        uid(2),
-                        ProfilePreferences(color = "#2E6B5B", autoplay = false),
+                        profileId = uid(2),
+                        profilePreferences =
+                            ProfilePreferences(color = "#2E6B5B", autoplay = false),
                     )
                 },
-            "deleteWatchState" to { at -> profiles.deleteWatchState(uid(2), uid(40), at) },
+            "deleteWatchState" to
+                { at ->
+                    profiles.deleteWatchState(profileId = uid(2), itemId = uid(40), at = at)
+                },
         )
 
     @Test
