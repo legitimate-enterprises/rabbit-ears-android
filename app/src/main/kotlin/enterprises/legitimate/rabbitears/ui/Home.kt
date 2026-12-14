@@ -88,13 +88,7 @@ fun Home() {
         }
     }
     val poster: @Composable (Item) -> Unit = {
-        PosterTile(
-            it,
-            c.caption(it),
-            { open(it) },
-            Modifier.width(if (tv) 110.dp else if (wide) 160.dp else 112.dp),
-            kind = placeholderKind(it.kind.value),
-        )
+        TitleTile(it, Modifier.width(if (tv) 110.dp else if (wide) 160.dp else 112.dp))
     }
 
     Refreshable(reload) {

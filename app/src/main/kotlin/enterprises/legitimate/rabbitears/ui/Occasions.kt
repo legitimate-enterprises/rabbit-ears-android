@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.api.models.ActiveOccasion
 import enterprises.legitimate.rabbitears.kit.Wash
-import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
@@ -40,16 +39,7 @@ fun OccasionScreen(occasion: ActiveOccasion) {
             }
             if (loaded.value?.isEmpty() == true)
                 item(span = full) { Text("Nothing in this occasion yet.", color = Palette.dim) }
-            val c = nav.catalog.catalog
-            items(loaded.value.orEmpty(), key = { it.id }) { title ->
-                val shown = c.item(title.id) ?: title
-                PosterTile(
-                    shown,
-                    c.caption(shown),
-                    { nav.open(Route.Details(shown.id)) },
-                    kind = placeholderKind(shown.kind.value),
-                )
-            }
+            items(loaded.value.orEmpty(), key = { it.id }) { TitleTile(it) }
             nav.occasions.error
                 ?.takeIf { loaded.value == null }
                 ?.let { item(span = full) { ErrorNote(it) { scope.launch { loaded.reload() } } } }

@@ -131,16 +131,7 @@ private fun occasionRows(id: String): List<OccasionShelf> {
 private fun LazyListScope.occasionStrips(rows: List<OccasionShelf>, width: @Composable () -> Dp) {
     rows.forEach { row ->
         item(key = "occasion-${row.occasion.id}") {
-            val open = LocalNav.current
-            Strip(row.occasion.name, row.items) {
-                PosterTile(
-                    it,
-                    open.catalog.catalog.caption(it),
-                    { open.open(Route.Details(it.id)) },
-                    Modifier.width(width()),
-                    kind = placeholderKind(it.kind.value),
-                )
-            }
+            Strip(row.occasion.name, row.items) { TitleTile(it, Modifier.width(width())) }
         }
     }
 }
@@ -495,6 +486,50 @@ private fun DetailLines(
     }
 }
 
+private class EditionPick(
+    val editionId: String?,
+    val fileId: String?,
+    val resuming: Boolean,
+    val startMs: Long,
+    val menu: MenuSpec,
+)
+
+@Composable
+private fun rememberEditionPick(
+    item: Item,
+    editions: List<Edition>,
+    together: WatchTogetherModel?,
+): EditionPick {
+    val watch = LocalNav.current.catalog.catalog.watchState(item.id)
+    var picked by remember(item.id) { mutableStateOf<String?>(null) }
+    // Watch together always plays the default edition, so neither member picks one.
+    val choosing = editions.size > 1 && together?.current == null
+    val edition =
+        if (choosing)
+            editions.firstOrNull { it.id == picked } ?: Editions.preselected(editions, watch)
+        else Editions.default(editions)
+    val editionId = Editions.requested(editions, edition).takeIf { choosing }
+    val resuming = Editions.resumes(editions, edition, watch)
+    val menu =
+        itemMenu(
+            item,
+            editionId,
+            inProgress = resuming,
+            together = together,
+            extras =
+                if (choosing)
+                    { close -> EditionEntries(editions, edition, close) { picked = it.id } }
+                else null,
+        )
+    return EditionPick(
+        editionId,
+        Editions.described(editions, edition),
+        resuming,
+        if (resuming) watch?.positionMs ?: 0 else 0,
+        menu,
+    )
+}
+
 /**
  * With more than one edition, the edition picked starts as the one the saved position belongs to,
  * and Resume is offered only for it.
@@ -509,21 +544,10 @@ private fun Movie(item: Item, editions: List<Edition>) {
     val related = related(item.id)
     val occasions = occasionRows(item.id)
     val together = rememberTogether(item.id)
-    val watch = c.watchState(item.id)
-    var picked by remember(item.id) { mutableStateOf<String?>(null) }
-    // Watch Together always plays the default edition, so neither member picks one.
-    val choosing = editions.size > 1 && together?.current == null
-    val edition =
-        if (choosing)
-            editions.firstOrNull { it.id == picked } ?: Editions.preselected(editions, watch)
-        else Editions.default(editions)
-    val editionId = Editions.requested(editions, edition).takeIf { choosing }
-    val fileId = Editions.described(editions, edition)
-    val media = media(item.id, fileId)
+    val pick = rememberEditionPick(item, editions, together)
+    val media = media(item.id, pick.fileId)
     val verdict = verdict(item.id)
-    val resuming = Editions.resumes(editions, edition, watch)
-    val position = watch?.positionMs ?: 0
-    val progress = c.progress(item.id).takeIf { resuming }
+    val progress = c.progress(item.id).takeIf { pick.resuming }
     val scope = rememberCoroutineScope()
     val inCollections by
         produceState(emptyList(), item.id) { value = nav.collections.ofMovie(item.id) }
@@ -535,17 +559,6 @@ private fun Movie(item: Item, editions: List<Edition>) {
                 c.remainingMs(item.id)?.let(Format::remaining),
             )
         }
-    val menu =
-        itemMenu(
-            item,
-            editionId,
-            inProgress = resuming,
-            together = together,
-            extras =
-                if (choosing)
-                    { close -> EditionEntries(editions, edition, close) { picked = it.id } }
-                else null,
-        )
     val actions =
         @Composable {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -553,13 +566,13 @@ private fun Movie(item: Item, editions: List<Edition>) {
                 ControlRow(
                     Subject.Movie,
                     play = {
-                        PlayButton(resuming, together, nav.canPlay(item.id)) {
-                            nav.play(item.id, if (resuming) position else 0, editionId = editionId)
+                        PlayButton(pick.resuming, together, nav.canPlay(item.id)) {
+                            nav.play(item.id, pick.startMs, editionId = pick.editionId)
                         }
                     },
                     watched = { WatchedAction(item) },
                     favorite = { FavoriteStar(item.id, FavoriteKind.movie) },
-                    more = { SubjectMore(menu) },
+                    more = { SubjectMore(pick.menu) },
                 )
             }
         }
@@ -602,13 +615,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
         Catalog.related(related).forEach { row ->
             item {
                 Strip(row.collection.name, row.items) {
-                    PosterTile(
-                        it,
-                        c.caption(it),
-                        { nav.open(Route.Details(it.id)) },
-                        Modifier.width(TileSizes.detailsSmall(Wide)),
-                        kind = PlaceholderKind.Movie,
-                    )
+                    TitleTile(it, Modifier.width(TileSizes.detailsSmall(Wide)))
                 }
             }
         }
@@ -618,13 +625,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
         item { MovieCollections(inCollections, TileSizes.detailsSmall(Wide)) }
         if (!wide) item { DetailLines(lines, media, false, verdict = verdict) }
         neighborItems("film", related?.previous, related?.next) {
-            PosterTile(
-                it,
-                c.caption(it),
-                { nav.replace(Route.Details(it.id)) },
-                Modifier.width(TileSizes.detailsSmall(Wide)),
-                kind = PlaceholderKind.Movie,
-            )
+            TitleTile(it, Modifier.width(TileSizes.detailsSmall(Wide)), replace = true)
         }
     }
 }
@@ -651,13 +652,7 @@ private fun Show(item: Item) {
     val seasonStrip =
         @Composable {
             Strip("Seasons", seasons) { season ->
-                PosterTile(
-                    season,
-                    c.caption(season),
-                    { nav.open(Route.Details(season.id)) },
-                    Modifier.width(if (tv) 110.dp else TileSizes.detailsStrip(wide)),
-                    kind = PlaceholderKind.Show,
-                )
+                TitleTile(season, Modifier.width(if (tv) 110.dp else TileSizes.detailsStrip(wide)))
             }
         }
     Page("Back") {
@@ -907,29 +902,8 @@ private fun Episode(item: Item, editions: List<Edition>) {
     val season = c.parent(item)
     val show = c.show(item)
     val together = rememberTogether(item.id)
-    val watch = c.watchState(item.id)
-    var picked by remember(item.id) { mutableStateOf<String?>(null) }
-    // Watch Together always plays the default edition, so neither member picks one.
-    val choosing = editions.size > 1 && together?.current == null
-    val edition =
-        if (choosing)
-            editions.firstOrNull { it.id == picked } ?: Editions.preselected(editions, watch)
-        else Editions.default(editions)
-    val editionId = Editions.requested(editions, edition).takeIf { choosing }
-    val media = media(item.id, Editions.described(editions, edition))
-    val resuming = Editions.resumes(editions, edition, watch)
-    val position = watch?.positionMs ?: 0
-    val menu =
-        itemMenu(
-            item,
-            editionId,
-            inProgress = resuming,
-            together = together,
-            extras =
-                if (choosing)
-                    { close -> EditionEntries(editions, edition, close) { picked = it.id } }
-                else null,
-        )
+    val pick = rememberEditionPick(item, editions, together)
+    val media = media(item.id, pick.fileId)
     val lines = emptyList<Pair<String, String>>()
     val tv = LocalTv.current
     val still =
@@ -973,13 +947,13 @@ private fun Episode(item: Item, editions: List<Edition>) {
                 ControlRow(
                     Subject.Episode,
                     play = {
-                        PlayButton(resuming, together, nav.canPlay(item.id)) {
-                            nav.play(item.id, if (resuming) position else 0, editionId = editionId)
+                        PlayButton(pick.resuming, together, nav.canPlay(item.id)) {
+                            nav.play(item.id, pick.startMs, editionId = pick.editionId)
                         }
                     },
                     watched = { WatchedAction(item) },
                     favorite = { FavoriteStar(item.id, FavoriteKind.episode) },
-                    more = { SubjectMore(menu) },
+                    more = { SubjectMore(pick.menu) },
                 )
                 Overview(item)
                 DetailLines(lines, media, true, verdict = verdict)

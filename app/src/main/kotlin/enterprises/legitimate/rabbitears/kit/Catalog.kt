@@ -94,6 +94,9 @@ class Catalog(
 
     fun item(id: String): Item? = items[id] ?: kids[id]
 
+    /** [item] as the catalog now holds it, else as given. */
+    fun current(item: Item): Item = item(item.id) ?: item
+
     fun watchState(id: String): WatchState? = watch[id]
 
     fun children(id: String): List<Item> = childIds[id].orEmpty().mapNotNull { item(it) }

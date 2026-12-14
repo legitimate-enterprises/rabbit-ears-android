@@ -25,14 +25,12 @@ import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.Person
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
-import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 
 /** A person and every movie and show crediting them that the profile may see. */
 @Composable
 fun PersonScreen(id: String) {
     val nav = LocalNav.current
-    val c = nav.catalog.catalog
     var loaded by remember(id) { mutableStateOf(false) }
     val found by
         produceState<Pair<Person, List<Item>>?>(null, id) {
@@ -66,15 +64,7 @@ fun PersonScreen(id: String) {
                 Text(Format.plural(titles.size, "title"), color = Palette.dim)
             }
         }
-        items(titles, key = { it.id }) {
-            val item = c.item(it.id) ?: it
-            PosterTile(
-                item,
-                c.caption(item),
-                { nav.open(Route.Details(item.id)) },
-                kind = placeholderKind(item.kind.value),
-            )
-        }
+        items(titles, key = { it.id }) { TitleTile(it) }
         item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.height(16.dp)) }
     }
 }

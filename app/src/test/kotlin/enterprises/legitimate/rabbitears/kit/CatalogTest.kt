@@ -123,6 +123,15 @@ class CatalogTest {
     private fun catalog(vararg watch: String) = Catalog(items, watch.map(::watch))
 
     @Test
+    fun currentReplacesAStaleCopyFromTheCatalogAndKeepsOneItDoesNotHold() {
+        val c = catalog()
+        val stale = item(Json.item("1", "movie", "Dune", rating = "R"))
+        assertEquals("PG-13", c.current(stale).metadata?.contentRating)
+        val unknown = item(Json.item("999", "movie", "Not Synced"))
+        assertEquals(unknown, c.current(unknown))
+    }
+
+    @Test
     fun forSetsAMoviesOrShowsOwnAudienceAndASeasonsOrEpisodesShows() {
         val c = catalog()
         listOf("1", "10", "20").forEach { assertEquals(it, c.audienceOwner(c.item(it)!!)?.id) }

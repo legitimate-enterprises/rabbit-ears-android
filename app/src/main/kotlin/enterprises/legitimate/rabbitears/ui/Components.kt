@@ -109,6 +109,7 @@ import enterprises.legitimate.rabbitears.kit.Catalog
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.Selection
+import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import enterprises.legitimate.rabbitears.ui.theme.PillShape
 import kotlin.math.roundToInt
@@ -628,6 +629,31 @@ fun PosterTile(
             TileText(Catalog.title(item), caption)
         }
     }
+}
+
+/**
+ * [PosterTile] of [item] as the catalog now holds it, opening its details; [replace] swaps the
+ * page.
+ */
+@Composable
+fun TitleTile(
+    item: Item,
+    modifier: Modifier = Modifier,
+    selection: Selection? = null,
+    replace: Boolean = false,
+) {
+    val nav = LocalNav.current
+    val c = nav.catalog.catalog
+    val shown = c.current(item)
+    val route = Route.Details(shown.id)
+    PosterTile(
+        shown,
+        c.caption(shown),
+        { if (replace) nav.replace(route) else nav.open(route) },
+        modifier,
+        selection,
+        placeholderKind(shown.kind.value),
+    )
 }
 
 /**

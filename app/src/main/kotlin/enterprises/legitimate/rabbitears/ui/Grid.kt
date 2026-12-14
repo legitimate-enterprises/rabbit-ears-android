@@ -29,7 +29,6 @@ import enterprises.legitimate.rabbitears.kit.ListFilter
 import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.kit.enumNamed
-import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 
 private enum class GridView {
@@ -157,15 +156,7 @@ fun Grid(kind: ItemKind) {
                         color = Palette.dim,
                     )
                 }
-            items(titles, key = { it.id }) { item ->
-                PosterTile(
-                    item,
-                    c.caption(item),
-                    { nav.open(Route.Details(item.id)) },
-                    selection = selection,
-                    kind = placeholderKind(item.kind.value),
-                )
-            }
+            items(titles, key = { it.id }) { item -> TitleTile(item, selection = selection) }
             item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.height(80.dp)) }
         }
         SelectionBar(

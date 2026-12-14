@@ -49,7 +49,6 @@ import enterprises.legitimate.rabbitears.api.models.SearchResult
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.caption
 import enterprises.legitimate.rabbitears.kit.isEmpty
-import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.kit.tv
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import enterprises.legitimate.rabbitears.ui.theme.PillShape
@@ -117,30 +116,9 @@ fun Search() {
             return@LazyColumn item {
                 Text("Nothing matches “${query.trim()}”.", color = Palette.dim)
             }
-        val c = nav.catalog.catalog
         // Movies, TV, music, YouTube, then people; within each, the most specific kind first.
-        item {
-            Strip("Movies", found.movies) {
-                PosterTile(
-                    it,
-                    c.caption(it),
-                    { nav.open(Route.Details(it.id)) },
-                    Modifier.width(poster),
-                    kind = PlaceholderKind.Movie,
-                )
-            }
-        }
-        item {
-            Strip("TV", found.tv) {
-                PosterTile(
-                    it,
-                    c.caption(it),
-                    { nav.open(Route.Details(it.id)) },
-                    Modifier.width(poster),
-                    kind = placeholderKind(it.kind.value),
-                )
-            }
-        }
+        item { Strip("Movies", found.movies) { TitleTile(it, Modifier.width(poster)) } }
+        item { Strip("TV", found.tv) { TitleTile(it, Modifier.width(poster)) } }
         if (found.songs.isNotEmpty()) {
             item { SectionTitle("Songs") }
             items(found.songs) { song ->
