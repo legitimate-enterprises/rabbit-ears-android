@@ -321,9 +321,15 @@ private fun SongRow(
     onClick: () -> Unit,
 ) {
     Hold(Held.Song(song), selection, onClick, row = true) { gesture ->
-        val color = if (current) Palette.accent else LocalContentColor.current
+        val tv = LocalTv.current
+        // A television's focused row fills light under dark text, where the accent is too faint.
+        val lit = tv && LocalContentColor.current == Palette.ground
+        val color = if (current && !lit) Palette.accent else LocalContentColor.current
         Row(
-            Modifier.fillMaxWidth().then(gesture).dimmedOffline(song.id).padding(vertical = 12.dp),
+            Modifier.fillMaxWidth()
+                .then(gesture)
+                .dimmedOffline(song.id)
+                .padding(vertical = 12.dp, horizontal = if (tv) 12.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -331,7 +337,7 @@ private fun SongRow(
                 Text(
                     "$it",
                     Modifier.width(20.dp),
-                    color = if (current) Palette.accent else Palette.dim,
+                    color = if (current && !lit) Palette.accent else Palette.dim,
                     textAlign = TextAlign.End,
                 )
             }
@@ -356,7 +362,8 @@ private fun SongRow(
             }
             if (isDownloaded(song.id)) DownloadedMark()
             Text(Format.length(song.durationMs), color = Palette.dim, fontSize = 13.sp)
-            FavoriteStar(song.id, FavoriteKind.song, compact = true)
+            // A television stars a song from its long-press menu, the row being one focus.
+            if (!tv) FavoriteStar(song.id, FavoriteKind.song, compact = true)
         }
     }
 }
