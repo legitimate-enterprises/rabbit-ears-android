@@ -30,7 +30,7 @@ interface CredentialStore {
     var dataSchema: Int?
 
     /** [key] names one signed-in adult on one server. */
-    fun profileMemory(key: String): ProfileMemory
+    fun profileMemory(key: String, default: ProfileMemory = ProfileMemory()): ProfileMemory
 
     fun setProfileMemory(key: String, memory: ProfileMemory)
 

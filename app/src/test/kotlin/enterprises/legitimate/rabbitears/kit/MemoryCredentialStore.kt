@@ -14,7 +14,7 @@ class MemoryCredentialStore : CredentialStore {
     override var dataSchema: Int? = null
     private val memories = mutableMapOf<String, ProfileMemory>()
 
-    override fun profileMemory(key: String) = memories[key] ?: ProfileMemory()
+    override fun profileMemory(key: String, default: ProfileMemory) = memories[key] ?: default
 
     override fun setProfileMemory(key: String, memory: ProfileMemory) {
         memories[key] = memory

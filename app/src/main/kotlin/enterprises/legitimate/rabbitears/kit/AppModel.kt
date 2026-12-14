@@ -7,6 +7,9 @@ import enterprises.legitimate.rabbitears.api.models.AcceptRequest
 import enterprises.legitimate.rabbitears.api.models.Account
 import enterprises.legitimate.rabbitears.api.models.AccountKind
 import enterprises.legitimate.rabbitears.api.models.DeviceHouseholdInput
+import enterprises.legitimate.rabbitears.api.models.DeviceLinkCreated
+import enterprises.legitimate.rabbitears.api.models.DeviceLinkInput
+import enterprises.legitimate.rabbitears.api.models.DeviceLinkStatus
 import enterprises.legitimate.rabbitears.api.models.Event
 import enterprises.legitimate.rabbitears.api.models.EventKind
 import enterprises.legitimate.rabbitears.api.models.HouseholdChoice
@@ -19,6 +22,7 @@ import enterprises.legitimate.rabbitears.api.models.SignInResult
 import enterprises.legitimate.rabbitears.api.models.SkipSeconds
 import enterprises.legitimate.rabbitears.api.models.UnlockRequest
 import java.io.File
+import java.net.URLEncoder
 import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -44,7 +48,11 @@ class AppModel(
     private val browser: Browser? = null,
     /** Forgets the device-local choices this model does not keep, on [Clearing.Reset]. */
     private val forgetChoices: () -> Unit = {},
+    /** Remember profile and Skip PIN for an adult who has set neither on this device. */
+    rememberProfileByDefault: Boolean = true,
 ) {
+    private val blankMemory = ProfileMemory(rememberProfileByDefault, rememberProfileByDefault)
+
     init {
         route()
     }
@@ -160,7 +168,7 @@ class AppModel(
         private set
 
     /** The signed-in adult's Remember profile and Skip PIN on this device. */
-    var profileMemory by mutableStateOf(ProfileMemory())
+    var profileMemory by mutableStateOf(blankMemory)
         private set
 
     /** The remembered profile whose PIN Who's watching asks for at once. */
@@ -431,7 +439,7 @@ class AppModel(
         recallSections()
         activeProfile = null
         pinFor = null
-        profileMemory = store.profileMemory(memoryKey(me))
+        profileMemory = store.profileMemory(memoryKey(me), blankMemory)
         val last = profiles.firstOrNull { it.id == me.activeProfileId }
         if (profileMemory.remember && last != null && !asksPin(last)) {
             activeProfile = last
@@ -504,6 +512,44 @@ class AppModel(
         adopt(found, result)
     }
 
+    /** Asks the server for a code this TV shows, for an adult to approve elsewhere. */
+    suspend fun requestLink(server: String): DeviceLinkOffer {
+        val found = secure(server)
+        val link =
+            try {
+                Api(found.endpoint, null, client(found)).call {
+                    auth.createDeviceLink(DeviceLinkInput(deviceName, Platform.android))
+                }
+            } catch (e: Exception) {
+                throw AppError.from(e)
+            }
+        val token = URLEncoder.encode(link.pollToken, "UTF-8")
+        return DeviceLinkOffer(
+            link,
+            found.endpoint.resolve("/api/v2/device-links/${link.id}/qr?token=$token"),
+        )
+    }
+
+    /**
+     * One poll of a link; the answer carrying the sign-in signs this device in without asking which
+     * household. A link the server no longer knows, such as one handed over already, reads as
+     * expired.
+     */
+    suspend fun pollLink(link: DeviceLinkCreated, server: String): DeviceLinkStatus {
+        val found = secure(server)
+        val poll =
+            try {
+                Api(found.endpoint, null, client(found)).call {
+                    auth.pollDeviceLink(link.id, link.pollToken)
+                }
+            } catch (e: Exception) {
+                if (ApiError.from(e)?.status == 404) return DeviceLinkStatus.expired
+                throw AppError.from(e)
+            }
+        poll.signIn?.let { adopt(found, it, askHousehold = false) }
+        return poll.status
+    }
+
     /** Who an invite is for and who sent it, asked before any account exists. */
     suspend fun joinPreview(server: String, code: String): JoinPreview {
         val found = secure(server)
@@ -549,7 +595,11 @@ class AppModel(
      * presented, or nothing is kept; its session is keyed by its plain-http address, where streams
      * go.
      */
-    private suspend fun adopt(found: ServerCheck, result: SignInResult) {
+    private suspend fun adopt(
+        found: ServerCheck,
+        result: SignInResult,
+        askHousehold: Boolean = true,
+    ) {
         val key = result.me.serverKey
         if (found.pin != null && key?.spkiSha256 != found.pin) throw AppError.KeyMismatch
         val endpoint = if (found.pin != null) found.endpoint.plain else found.endpoint
@@ -569,7 +619,7 @@ class AppModel(
         connect(endpoint, result.token, fresh = true)
         val api = Api(endpoint, result.token, http, ::lockedOut, ::unreachable)
         val choices = result.households.orEmpty()
-        if (choices.size > 1) {
+        if (askHousehold && choices.size > 1) {
             this.api = api
             arrived = result.me
             households = choices
@@ -888,7 +938,7 @@ class AppModel(
             route()
             forgetChoices()
             checked = null
-            profileMemory = ProfileMemory()
+            profileMemory = blankMemory
             pinFor = null
             link = null
             http.cache?.let { runCatching { it.evictAll() } }
@@ -1025,7 +1075,7 @@ class AppModel(
         recallSections()
         activeProfile = null
         pinFor = null
-        profileMemory = store.profileMemory(memoryKey(me))
+        profileMemory = store.profileMemory(memoryKey(me), blankMemory)
         if (launching && profileMemory.remember && resume()) return
         phase = Phase.ChoosingProfile
         if (me.locked != true) lock()

@@ -64,10 +64,10 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
             if (value == null) remove("dataSchema") else putInt("dataSchema", value)
         }
 
-    override fun profileMemory(key: String) =
+    override fun profileMemory(key: String, default: ProfileMemory) =
         ProfileMemory(
-            prefs.getBoolean("remember:$key", true),
-            prefs.getBoolean("skipPin:$key", true),
+            prefs.getBoolean("remember:$key", default.remember),
+            prefs.getBoolean("skipPin:$key", default.skipPin),
         )
 
     override fun setProfileMemory(key: String, memory: ProfileMemory) = prefs.edit {
