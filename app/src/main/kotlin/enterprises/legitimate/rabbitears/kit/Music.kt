@@ -34,11 +34,11 @@ data class AlbumDetail(
     val moreByArtist: List<MusicAlbum> = emptyList(),
 )
 
-enum class AlbumSort(val label: String) {
-    Added("Recently added"),
-    Title("Title"),
-    Artist("Artist"),
-    Year("Year"),
+enum class AlbumSort(val label: String, val api: MusicAlbumSort) {
+    Added("Recently added", MusicAlbumSort.added),
+    Title("Title", MusicAlbumSort.title),
+    Artist("Artist", MusicAlbumSort.artist),
+    Year("Year", MusicAlbumSort.year),
 }
 
 enum class SongSort(val label: String, val api: MusicSongSort) {
