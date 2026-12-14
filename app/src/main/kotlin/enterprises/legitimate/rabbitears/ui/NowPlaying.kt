@@ -1,10 +1,13 @@
 package enterprises.legitimate.rabbitears.ui
 
+import android.view.KeyEvent
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -41,6 +44,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,8 +68,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -75,6 +88,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -87,6 +101,7 @@ import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.AudioDetails
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
+import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.kit.AudioQueue
 import enterprises.legitimate.rabbitears.kit.Format
@@ -711,6 +726,7 @@ fun NowPlaying(route: Route.NowPlaying) {
         return StationNowPlaying(player, it)
     }
     val song = player.current ?: return
+    if (LocalTv.current) return TvNowPlaying(player, song)
     val (now, length) = rememberClock(player)
     var queue by remember(route) { mutableStateOf(route.queue) }
     ClosesOnDragDown({ nav.back() }) {
@@ -823,6 +839,301 @@ fun NowPlaying(route: Route.NowPlaying) {
                 QueueList(player, Modifier.weight(1f))
             }
         }
+}
+
+/** What a remote's arrow does on the television's Now playing while its surface has focus. */
+internal enum class NowPlayingKey {
+    Previous,
+    Next,
+    Art,
+    Controls,
+}
+
+internal fun nowPlayingKey(keyCode: Int): NowPlayingKey? =
+    when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> NowPlayingKey.Previous
+        KeyEvent.KEYCODE_DPAD_RIGHT -> NowPlayingKey.Next
+        KeyEvent.KEYCODE_DPAD_UP -> NowPlayingKey.Art
+        KeyEvent.KEYCODE_DPAD_DOWN -> NowPlayingKey.Controls
+        else -> null
+    }
+
+/**
+ * The television's Now playing, after the Apple TV app's. Its surface holds focus: a click plays or
+ * pauses, left and right change track, up reaches the art while the stream has file details, and
+ * down the controls, whose up comes back. Up next beside plays an entry on a click, removes one
+ * from its long-press menu, and clears; it does not reorder, which a remote does poorly. Back
+ * closes it.
+ */
+@Composable
+private fun TvNowPlaying(player: MusicPlayer, song: MusicSong) {
+    val (now, length) = rememberClock(player)
+    val audio = player.stream?.audio
+    val surface = remember { FocusRequester() }
+    val art = remember { FocusRequester() }
+    val controls = remember { FocusRequester() }
+    var onArt by remember { mutableStateOf(false) }
+    TvFocusOnShow(surface)
+    // The art takes no focus once the stream drops its details.
+    LaunchedEffect(audio == null) { if (audio == null && onArt) surface.requestFocus() }
+    Box(
+        Modifier.fillMaxSize()
+            .background(Brush.linearGradient(listOf(Color(0xFF2D2326), Palette.ground))),
+    ) {
+        Box(
+            Modifier.fillMaxSize()
+                .focusRequester(surface)
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (nowPlayingKey(event.nativeKeyEvent.keyCode)) {
+                        NowPlayingKey.Previous -> player.scope.launch { player.previous() }
+                        NowPlayingKey.Next -> player.scope.launch { player.next() }
+                        NowPlayingKey.Art -> if (audio != null) art.requestFocus()
+                        NowPlayingKey.Controls -> controls.requestFocus()
+                        null -> return@onPreviewKeyEvent false
+                    }
+                    true
+                }
+                .clickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClickLabel = if (player.playing) "Pause" else "Play",
+                ) {
+                    player.scope.launch { player.toggle() }
+                },
+        )
+        Row(
+            Modifier.fillMaxSize().padding(Tv.safeArea),
+            horizontalArrangement = Arrangement.spacedBy(48.dp),
+        ) {
+            Column(Modifier.width(380.dp)) {
+                TvArt(
+                    song,
+                    audio,
+                    Modifier.focusRequester(art).onFocusChanged { onArt = it.isFocused },
+                    surface,
+                )
+                Text(
+                    song.title,
+                    Modifier.padding(top = 16.dp),
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 36.sp,
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    song.artistName,
+                    color = Palette.secondary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+                Text(song.albumTitle, color = Palette.secondary, fontSize = 15.sp, maxLines = 1)
+                TvProgress(now, length)
+                TvTransport(
+                    player,
+                    song,
+                    Modifier.padding(top = 12.dp)
+                        .focusRequester(controls)
+                        .focusProperties {
+                            onExit = {
+                                if (requestedFocusDirection == FocusDirection.Up)
+                                    surface.requestFocus()
+                            }
+                        }
+                        .focusGroup(),
+                )
+            }
+            TvUpNext(player, Modifier.weight(1f))
+        }
+    }
+}
+
+/** The album art, which a click turns to the file details and back while the stream has them. */
+@Composable
+private fun TvArt(
+    song: MusicSong,
+    audio: AudioDetails?,
+    modifier: Modifier,
+    surface: FocusRequester,
+) {
+    var details by remember(audio == null) { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier.size(250.dp)
+            .then(
+                if (audio == null) Modifier
+                else
+                    modifier
+                        .focusProperties { down = surface }
+                        .focusLift(1.05f, shape, fills = false)
+                        .clickable(
+                            onClickLabel = if (details) "Show album art" else "Show file details",
+                        ) {
+                            details = !details
+                        },
+            ),
+    ) {
+        if (details && audio != null)
+            AudioPanel(audio, Modifier.fillMaxSize().clip(shape).background(Palette.raised))
+        else
+            Art(
+                song.posterUrl,
+                artColor(song.albumId),
+                Modifier.fillMaxSize().clip(shape),
+                PlaceholderKind.Album,
+            )
+    }
+}
+
+@Composable
+private fun TvProgress(now: Long, length: Long) {
+    val fraction = if (length > 0) (now.toFloat() / length).coerceIn(0f, 1f) else 0f
+    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Palette.tag)) {
+            Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(Palette.accent))
+        }
+        Row {
+            Text(Format.length(now), fontSize = 15.sp, color = Palette.secondary)
+            Spacer(Modifier.weight(1f))
+            Text("-" + Format.length(length - now), fontSize = 15.sp, color = Palette.secondary)
+        }
+    }
+}
+
+/** Shuffle, Repeat, the star and Stop, each goldenrod while on, then how to change track. */
+@Composable
+private fun TvTransport(player: MusicPlayer, song: MusicSong, modifier: Modifier) {
+    val nav = LocalNav.current
+    val q = player.queue
+    val starred = song.id in nav.favorites
+    val toggle =
+        @Composable { icon: Int, label: String, on: Boolean, onClick: () -> Unit ->
+            TvButton(
+                onClick,
+                Modifier.semantics { selected = on },
+                rest = if (on) Palette.accent else Palette.text,
+                scale = 1.05f,
+                shape = CircleShape,
+                padding = 12.dp,
+                height = 32.dp,
+            ) {
+                Icon(painterResource(icon), label, Modifier.size(18.dp))
+            }
+        }
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        toggle(R.drawable.ic_shuffle, "Shuffle", q.shuffled) { player.setShuffle(!q.shuffled) }
+        toggle(
+            if (q.repeatMode == RepeatMode.One) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
+            "Repeat: ${q.repeatMode.name.lowercase()}",
+            q.repeatMode != RepeatMode.Off,
+        ) {
+            player.setRepeat(RepeatMode.entries[(q.repeatMode.ordinal + 1) % 3])
+        }
+        toggle(
+            if (starred) R.drawable.ic_star_filled else R.drawable.ic_star,
+            "Favorite",
+            starred,
+        ) {
+            player.scope.launch { nav.favorites.set(song.id, !starred) }
+        }
+        toggle(R.drawable.ic_stop, "Stop", false) { player.scope.launch { player.stop() } }
+        Text(
+            "Click left or right to change track",
+            Modifier.padding(start = 4.dp),
+            color = Palette.secondary,
+            fontSize = 14.sp,
+        )
+    }
+}
+
+/** The next eight songs, each playing on a click with Remove in its long-press menu, and Clear. */
+@Composable
+private fun TvUpNext(player: MusicPlayer, modifier: Modifier) {
+    val upNext = player.queue.upNext
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Up next", Modifier.weight(1f), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            if (upNext.isNotEmpty())
+                TvButton({ player.clearUpNext() }, shape = CircleShape, height = 32.dp) {
+                    Text("Clear", style = MaterialTheme.typography.labelLarge)
+                }
+        }
+        if (player.queue.source.isNotEmpty())
+            Text(
+                "Playing from ${player.queue.source}",
+                Modifier.padding(top = 2.dp),
+                color = Palette.secondary,
+                fontSize = 15.sp,
+            )
+        Column(Modifier.padding(top = 14.dp)) {
+            upNext.take(8).forEachIndexed { index, entry -> TvUpNextRow(player, index, entry) }
+        }
+        if (upNext.isEmpty())
+            Text(
+                "Nothing after this",
+                Modifier.padding(top = 14.dp),
+                color = Palette.secondary,
+                fontSize = 15.sp,
+            )
+    }
+}
+
+@Composable
+private fun TvUpNextRow(player: MusicPlayer, index: Int, entry: AudioQueue.Entry) {
+    var focused by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val content = if (focused) Palette.ground else Palette.text
+    Box {
+        Row(
+            Modifier.fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused }
+                .tvLift(true, row = true)
+                .combinedClickable(
+                    onLongClickLabel = "More actions",
+                    onLongClick = { menu = true },
+                ) {
+                    player.scope.launch { player.jump(entry.id) }
+                }
+                .padding(horizontal = 8.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                "${index + 1}",
+                Modifier.width(28.dp),
+                color = if (focused) content else Palette.secondary,
+                fontSize = 15.sp,
+                textAlign = TextAlign.End,
+            )
+            Text(
+                entry.song.title,
+                Modifier.weight(1f),
+                color = content,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                Format.length(entry.song.durationMs),
+                color = if (focused) content else Palette.secondary,
+                fontSize = 15.sp,
+            )
+        }
+        DropdownMenu(menu, { menu = false }) {
+            MenuAction("Remove from Up next") {
+                menu = false
+                player.remove(entry.id)
+            }
+        }
+    }
 }
 
 @Composable

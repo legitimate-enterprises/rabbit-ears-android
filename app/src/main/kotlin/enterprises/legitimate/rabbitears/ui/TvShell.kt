@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +50,7 @@ import enterprises.legitimate.rabbitears.kit.MusicPlayer
  * Up from the content reaches the tab in view.
  */
 @Composable
-fun TvShell(nav: Navigator, tabs: List<Tab>, route: Route?) {
+fun TvShell(nav: Navigator, tabs: List<Tab>, route: Route?, tabStates: SaveableStateHolder) {
     val tab = nav.tab
     val focus = remember { Tab.entries.associateWith { FocusRequester() } }
     var onBar by remember { mutableStateOf(false) }
@@ -99,7 +100,7 @@ fun TvShell(nav: Navigator, tabs: List<Tab>, route: Route?) {
             }
             Spacer(Modifier.height(20.dp))
         }
-        Destination(tab, route, Modifier.weight(1f), 0.dp, true)
+        Destination(tab, route, Modifier.weight(1f), 0.dp, true, tabStates)
     }
 }
 

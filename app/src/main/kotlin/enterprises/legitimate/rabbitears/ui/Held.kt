@@ -1,13 +1,20 @@
 package enterprises.legitimate.rabbitears.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
 import enterprises.legitimate.rabbitears.api.models.MusicSong
@@ -19,6 +26,7 @@ import enterprises.legitimate.rabbitears.kit.Subject
 import enterprises.legitimate.rabbitears.kit.WatchStatus
 import enterprises.legitimate.rabbitears.kit.resumeProgress
 import enterprises.legitimate.rabbitears.kit.status
+import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
 /** A movie, show, season, episode, video, album, artist or song that a tile or row stands for. */
@@ -83,7 +91,9 @@ fun Held.progress(): Double? =
  * A tile or row's long press opens the menu of what [held] offers, anchored to it: Select where the
  * screen has a [selection], Play or Resume, Mark watched and Favorite, then the More of its page.
  * [content] takes the gesture to put on its root; [open] is its tap. [details], for a tile whose
- * tap plays, adds Go to details.
+ * tap plays, adds Go to details. On a television the gesture lifts it when focused, as a list [row]
+ * or a tile, a long press of the remote's center opens the menu, and the one that opened a screen
+ * takes focus again as Back shows its tab.
  */
 @Composable
 fun Hold(
@@ -93,12 +103,37 @@ fun Hold(
     modifier: Modifier = Modifier,
     details: (() -> Unit)? = null,
     openLabel: String? = null,
+    row: Boolean = false,
     content: @Composable (gesture: Modifier) -> Unit,
 ) {
     var shown by remember { mutableStateOf(false) }
     val close = { shown = false }
+    val tv = LocalTv.current
+    val back = LocalTvReturn.current
+    val place = currentCompositeKeyHash
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    if (back != null) LaunchedEffect(Unit) { if (back.claims(place)) focus.requestFocus() }
+    val opens =
+        if (back == null) open
+        else
+            ({
+                back.opened(place)
+                open()
+            })
+    val gesture =
+        if (!tv) Modifier
+        else
+            Modifier.focusRequester(focus)
+                .onFocusChanged { focused = it.isFocused }
+                .tvLift(true, row)
     Box(modifier) {
-        content(Modifier.pick(selection, held.id, { shown = true }, openLabel, open))
+        CompositionLocalProvider(
+            LocalContentColor provides
+                if (row && focused) Palette.ground else LocalContentColor.current,
+        ) {
+            content(gesture.pick(selection, held.id, { shown = true }, openLabel, opens))
+        }
         when (held) {
             is Held.Title -> TitleHold(held, selection, shown, close, details)
             is Held.Video -> VideoHold(held, selection, shown, close, details)

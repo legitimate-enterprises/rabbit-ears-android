@@ -43,7 +43,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -369,6 +371,8 @@ fun Shell(nav: Navigator) {
     val shown = nav.app.librarySections
     val tv = LocalTv.current
     val tabs = Tab.shown(shown, tv)
+    // Above the player's early return, so a tab's places outlast playing from it.
+    val tabStates = rememberSaveableStateHolder()
     // A tab whose library the server lacks goes away, and its screens with it.
     val staying = LibrarySection.stay(tab.section, shown)
     LaunchedEffect(shown) { if (tab.section != staying) nav.home() }
@@ -389,7 +393,7 @@ fun Shell(nav: Navigator) {
     if (route is Route.Player) return Player(route)
     if (route is Route.NowPlaying) return NowPlaying(route)
     if (route is Route.Tune) return StationPlayer(route)
-    if (tv) return TvShell(nav, tabs, route)
+    if (tv) return TvShell(nav, tabs, route, tabStates)
     // The expanded Music tab shows the now-playing pane in place of the bar, but not for a station.
     val pane =
         tab == Tab.Music &&
@@ -495,7 +499,14 @@ private fun TabLabel(tab: Tab, selected: Boolean) {
 }
 
 @Composable
-internal fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp, bottom: Boolean) {
+internal fun Destination(
+    tab: Tab,
+    route: Route?,
+    modifier: Modifier,
+    gutter: Dp,
+    bottom: Boolean,
+    tabStates: SaveableStateHolder? = null,
+) {
     // The bottom bar, the rail or the now-playing bar already pads for the system bars on its
     // side.
     val sides =
@@ -533,15 +544,19 @@ internal fun Destination(tab: Tab, route: Route?, modifier: Modifier, gutter: Dp
             Route.Troubleshooting -> TroubleshootingPage()
             else ->
                 if (LocalNav.current.catalog.unavailable) LibraryUnavailable()
-                else
-                    when (tab) {
-                        Tab.Home -> Home()
-                        Tab.TV -> Grid(ItemKind.show)
-                        Tab.Movies -> Grid(ItemKind.movie)
-                        Tab.Music -> MusicTab()
-                        Tab.YouTube -> YouTubeTab()
-                        Tab.Search -> Search()
-                    }
+                else if (tabStates != null) TvTab(tabStates, tab) { TabContent(tab) }
+                else TabContent(tab)
         }
     }
 }
+
+@Composable
+private fun TabContent(tab: Tab) =
+    when (tab) {
+        Tab.Home -> Home()
+        Tab.TV -> Grid(ItemKind.show)
+        Tab.Movies -> Grid(ItemKind.movie)
+        Tab.Music -> MusicTab()
+        Tab.YouTube -> YouTubeTab()
+        Tab.Search -> Search()
+    }

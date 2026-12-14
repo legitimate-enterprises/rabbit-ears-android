@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -45,29 +46,42 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -97,6 +111,19 @@ fun Pill(
     @DrawableRes icon: Int? = null,
     enabled: Boolean = true,
 ) {
+    if (LocalTv.current)
+        return TvButton(
+            onClick,
+            modifier,
+            enabled,
+            if (primary) Palette.accent else Palette.tonal,
+            if (primary) Palette.onAccent else Palette.text,
+            fills = !primary,
+            scale = 1.06f,
+        ) {
+            icon?.let { Icon(painterResource(it), null, Modifier.size(18.dp)) }
+            Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
     Button(
         onClick,
         modifier.height(40.dp),
@@ -123,6 +150,10 @@ fun IconAction(
     tonal: Boolean = false,
     enabled: Boolean = true,
 ) {
+    if (LocalTv.current)
+        return TvButton(onClick, enabled = enabled, shape = CircleShape, padding = 10.dp) {
+            Icon(painterResource(icon), label, Modifier.size(18.dp))
+        }
     IconButton(
         onClick,
         enabled = enabled,
@@ -135,6 +166,132 @@ fun IconAction(
             else IconButtonDefaults.iconButtonColors(contentColor = Palette.text),
     ) {
         Icon(painterResource(icon), label)
+    }
+}
+
+/**
+ * A television's button, after the Apple TV app's: on [container] at rest; focused, it lifts and,
+ * when it [fills], turns light under dark content. Disabled, it dims and takes no focus.
+ */
+@Composable
+fun TvButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    container: Color = Palette.tonal,
+    rest: Color = Palette.text,
+    fills: Boolean = true,
+    scale: Float = Tv.LIFT,
+    shape: Shape = TvCorner,
+    padding: Dp = 16.dp,
+    height: Dp = 38.dp,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    Row(
+        modifier
+            .alpha(if (enabled) 1f else 0.38f)
+            .focusLift(scale, shape, fills)
+            .clickable(interaction, null, enabled, role = Role.Button, onClick = onClick)
+            .background(container, shape)
+            .heightIn(min = height)
+            .padding(horizontal = padding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides if (focused && fills) Palette.ground else rest,
+        ) {
+            content()
+        }
+    }
+}
+
+/** The corners of a television's buttons and focused rows. */
+val TvCorner = RoundedCornerShape(6.dp)
+
+/**
+ * On a television, the lift a tile takes when focused, or a list [row]'s, which fills; place it
+ * before the clickable. A row's content follows [LocalContentColor] to stay legible on the fill.
+ */
+fun Modifier.tvLift(tv: Boolean, row: Boolean = false): Modifier =
+    when {
+        !tv -> this
+        row -> focusLift(1.03f, RoundedCornerShape(10.dp), fills = true)
+        else -> focusLift(1.1f, TvCorner, fills = false)
+    }
+
+/** The room a lazy row or grid leaves around its tiles on a television, so their lift shows. */
+private val LIFT_ROOM_X = 16.dp
+private val LIFT_ROOM_Y = 14.dp
+
+fun tvLiftRoom(tv: Boolean) =
+    if (tv) PaddingValues(horizontal = LIFT_ROOM_X, vertical = LIFT_ROOM_Y) else PaddingValues()
+
+/** On a television, widens a lazy row or grid by [tvLiftRoom] each side, so its tiles stay put. */
+fun Modifier.tvBleed(tv: Boolean): Modifier =
+    if (!tv) this
+    else
+        layout { measurable, constraints ->
+            val extra = LIFT_ROOM_X.roundToPx()
+            val wide = constraints.maxWidth + 2 * extra
+            val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+            layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+        }
+
+/** A grid of tiles at least [min] wide; six to a line on a television, as the Apple TV app's. */
+fun tileCells(tv: Boolean, min: Dp): GridCells =
+    if (tv) GridCells.Fixed(6) else GridCells.Adaptive(min)
+
+/**
+ * Which tile of a television's tab opened the screen over it, by its place in the composition, so
+ * the tile takes focus again once Back shows the tab.
+ */
+class TvReturn(private var opener: Int? = null) {
+    fun opened(key: Int) {
+        opener = key
+    }
+
+    /** Whether the tile at [key] takes focus back; only one does, once. */
+    fun claims(key: Int): Boolean = (key == opener).also { if (it) opener = null }
+
+    fun forget() {
+        opener = null
+    }
+
+    companion object {
+        val Saver: Saver<TvReturn, Int> = Saver({ it.opener }, { TvReturn(it) })
+    }
+}
+
+val LocalTvReturn = staticCompositionLocalOf<TvReturn?> { null }
+
+/**
+ * A television's [tab], its scroll places and the tile that opened a screen kept in [states] while
+ * a screen or another tab shows.
+ */
+@Composable
+fun TvTab(states: SaveableStateHolder, tab: Tab, content: @Composable () -> Unit) {
+    states.SaveableStateProvider(tab.name) {
+        val back = rememberSaveable(saver = TvReturn.Saver) { TvReturn() }
+        // The opener lays out in the first frame back, or it is gone; a tile scrolled to later
+        // must not take focus.
+        LaunchedEffect(Unit) {
+            repeat(2) { withFrameNanos {} }
+            back.forget()
+        }
+        CompositionLocalProvider(LocalTvReturn provides back, content = content)
+    }
+}
+
+/** On a television, gives [focus] the focus once the screen has laid out, as [key] changes. */
+@Composable
+fun TvFocusOnShow(focus: FocusRequester, key: Any? = Unit) {
+    if (!LocalTv.current) return
+    LaunchedEffect(key) {
+        withFrameNanos {}
+        focus.requestFocus()
     }
 }
 
@@ -276,8 +433,10 @@ fun <T> Strip(
     tile: @Composable (T) -> Unit,
 ) {
     if (items.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (seeAll == null) SectionTitle(title)
+    val tv = LocalTv.current
+    Column(verticalArrangement = Arrangement.spacedBy(if (tv) 0.dp else 10.dp)) {
+        // A television ends the row with See all, as a last tile.
+        if (seeAll == null || tv) SectionTitle(title)
         else
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle(title, Modifier.weight(1f))
@@ -288,7 +447,22 @@ fun <T> Strip(
                     Text("See all")
                 }
             }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(items) { tile(it) } }
+        LazyRow(
+            Modifier.tvBleed(tv),
+            contentPadding = tvLiftRoom(tv),
+            horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 12.dp),
+            verticalAlignment = if (tv) Alignment.CenterVertically else Alignment.Top,
+        ) {
+            items(items) { tile(it) }
+            if (tv && seeAll != null)
+                item {
+                    Pill(
+                        "See all",
+                        seeAll.open,
+                        Modifier.semantics { contentDescription = "See all ${seeAll.name}" },
+                    )
+                }
+        }
     }
 }
 
@@ -402,6 +576,14 @@ fun Header(
 ) {
     val nav = LocalNav.current
     val compact = LocalWidth.current == WidthClass.Compact
+    // A television's top bar names the tab and holds Search and the profile.
+    if (LocalTv.current)
+        return Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -494,6 +676,14 @@ fun SearchPill(search: Route = Route.Search) {
 @Composable
 fun BackBar(label: String, actions: @Composable RowScope.() -> Unit = {}) {
     val nav = LocalNav.current
+    // A remote's Back goes back, and the Search tab searches.
+    if (LocalTv.current)
+        return Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -537,6 +727,15 @@ fun AudienceChoices(current: Audience?, choose: (Audience) -> Unit) {
 
 @Composable
 fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
+    if (LocalTv.current)
+        return TvButton(
+            onClick,
+            Modifier.semantics { this.selected = selected },
+            container = if (selected) Palette.accent else Palette.tonal,
+            rest = if (selected) Palette.onAccent else Palette.text,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
     FilterChip(
         selected,
         onClick,
@@ -578,6 +777,7 @@ fun <T> ViewTabs(
     onSelect: (T) -> Unit,
 ) {
     if (views.size < 2 && trailing == null) return
+    if (LocalTv.current) return TvViewTabs(views, selected, label, trailing, onSelect)
     val phone = LocalWidth.current.bottomBar
     // The content padding Shell gives the destination.
     val bleed = if (phone) 16.dp else 24.dp
@@ -643,6 +843,52 @@ fun <T> ViewTabs(
             }
         }
         HorizontalDivider(color = Palette.tonal)
+    }
+}
+
+/** The television's view tabs, as its top bar's tabs, then [trailing]; no line under them. */
+@Composable
+private fun <T> TvViewTabs(
+    views: List<T>,
+    selected: T,
+    label: (T) -> String,
+    trailing: (@Composable RowScope.() -> Unit)?,
+    onSelect: (T) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier.weight(1f).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (views.size > 1)
+                views.forEach { view ->
+                    val current = view == selected
+                    TvButton(
+                        { onSelect(view) },
+                        Modifier.semantics {
+                            role = Role.Tab
+                            this.selected = current
+                        },
+                        container = Color.White.copy(alpha = if (current) 0.26f else 0f),
+                        rest = if (current) Color.White else Tv.tabText,
+                        shape = CircleShape,
+                        padding = 13.dp,
+                        height = 28.dp,
+                    ) {
+                        Text(label(view), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+        }
+        trailing?.let {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                content = it,
+            )
+        }
     }
 }
 
