@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -101,7 +100,7 @@ internal fun TvLink(app: AppModel, server: String, password: () -> Unit, back: (
             Box(
                 Modifier.size(220.dp)
                     .alpha(if (offer != null) 1f else 0.2f)
-                    .background(Color.White, RoundedCornerShape(12.dp))
+                    .background(Color.White, MaterialTheme.shapes.medium)
                     .padding(13.dp)
                     .semantics { contentDescription = "QR code to link this TV" },
             ) {

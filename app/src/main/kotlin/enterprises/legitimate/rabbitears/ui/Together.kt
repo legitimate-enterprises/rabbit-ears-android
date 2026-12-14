@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -113,7 +112,7 @@ fun TogetherLobby(together: WatchTogetherModel) {
     val members = together.current?.members?.takeIf { together.lobby } ?: return
     Column(
         Modifier.fillMaxWidth()
-            .background(Palette.raised, RoundedCornerShape(16.dp))
+            .background(Palette.raised, MaterialTheme.shapes.large)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -243,7 +242,7 @@ fun LeavingSheet(body: String, keep: () -> Unit, leave: () -> Unit, endForAll: (
 fun SyncChip(label: String, onLeave: () -> Unit) {
     Row(
         Modifier.height(40.dp)
-            .background(Palette.ok.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+            .background(Palette.ok.copy(alpha = 0.16f), MaterialTheme.shapes.extraLarge)
             .padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -252,7 +251,7 @@ fun SyncChip(label: String, onLeave: () -> Unit) {
         Text(label, color = Palette.ok, fontWeight = FontWeight.Medium, fontSize = 14.sp)
         Text(
             "Leave",
-            Modifier.background(Palette.tonal, RoundedCornerShape(16.dp))
+            Modifier.background(Palette.tonal, MaterialTheme.shapes.large)
                 .clickable(onClick = onLeave)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             fontSize = 12.sp,
@@ -284,7 +283,7 @@ fun WaitingForEveryone(rows: List<HoldRow>, finishing: Boolean, modifier: Modifi
         Column(
             Modifier.padding(top = 72.dp, start = 24.dp, end = 24.dp)
                 .widthIn(max = 380.dp)
-                .background(Palette.raised, RoundedCornerShape(20.dp))
+                .background(Palette.raised, MaterialTheme.shapes.extraLarge)
                 .padding(20.dp),
         ) {
             Text("Waiting for everyone", fontSize = 20.sp, fontWeight = FontWeight.Bold)

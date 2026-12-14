@@ -110,6 +110,12 @@ private val shapes =
         extraLarge = RoundedCornerShape(20.dp),
     )
 
+/** Search fields and other pills. */
+val PillShape = RoundedCornerShape(24.dp)
+
+/** Raised cards holding a list of actions. */
+val PanelShape = RoundedCornerShape(14.dp)
+
 @Composable
 fun RabbitEarsTheme(tv: Boolean = false, content: @Composable () -> Unit) {
     MaterialTheme(

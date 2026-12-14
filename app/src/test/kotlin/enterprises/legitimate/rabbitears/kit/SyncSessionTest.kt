@@ -308,7 +308,7 @@ class SyncSessionTest {
         assertEquals(
             "the person is told as before",
             true,
-            app.live.notice?.startsWith("Couldn't save"),
+            app.live.notice?.startsWith("Couldn’t save"),
         )
         scope.cancel()
     }
@@ -322,11 +322,11 @@ class SyncSessionTest {
         sync.queue.flush()
 
         until { app.live.notice != null }
-        assertEquals("Couldn't save watch progress.", app.live.notice)
-        assertEquals("Couldn't save a playlist share.", SyncSession.rejected("createPlaylistShare"))
-        assertEquals("Couldn't save a favorite.", SyncSession.rejected("putFavorite"))
-        assertEquals("Couldn't save a favorite.", SyncSession.rejected("deleteFavorite"))
-        assertEquals("Couldn't save a change.", SyncSession.rejected("lockDevice"))
+        assertEquals("Couldn’t save watch progress.", app.live.notice)
+        assertEquals("Couldn’t save a playlist share.", SyncSession.rejected("createPlaylistShare"))
+        assertEquals("Couldn’t save a favorite.", SyncSession.rejected("putFavorite"))
+        assertEquals("Couldn’t save a favorite.", SyncSession.rejected("deleteFavorite"))
+        assertEquals("Couldn’t save a change.", SyncSession.rejected("lockDevice"))
     }
 
     @Test
@@ -393,7 +393,7 @@ class SyncSessionTest {
         val refused = runCatching { app.chooseHousehold(app.households.last()) }.exceptionOrNull()
 
         assertEquals(
-            "Changes made here haven't reached the server yet. Try again once it's back.",
+            "Changes made here haven’t reached the server yet. Try again once it’s back.",
             refused?.message,
         )
         assertTrue("it stays put", server.called("PUT /me/household").isEmpty())

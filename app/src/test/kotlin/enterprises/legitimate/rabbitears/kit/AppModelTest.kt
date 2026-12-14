@@ -70,7 +70,7 @@ class AppModelTest {
         val app = AppModel(sealless, "Pixel 9", server.http)
         val error = runCatching { app.signIn("192.168.1.20", "a@example.com", "pw") }
         assertEquals(
-            "This device couldn't keep the sign-in. Try again.",
+            "This device couldn’t keep the sign-in. Try again.",
             error.exceptionOrNull()?.message,
         )
         assertEquals("Bearer t1", server.called("POST /auth/sign-out").single().auth)

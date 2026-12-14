@@ -137,7 +137,7 @@ fun WhichHousehold(app: AppModel) {
             textAlign = TextAlign.Center,
         )
         Column(
-            Modifier.widthIn(max = 480.dp)
+            Modifier.widthIn(max = Layout.FORM_MAX)
                 .fillMaxWidth()
                 .background(Palette.raised, MaterialTheme.shapes.medium)
                 .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -171,7 +171,7 @@ fun WhichHousehold(app: AppModel) {
                     busy = false
                 }
             },
-            Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+            Modifier.widthIn(max = Layout.FORM_MAX).fillMaxWidth(),
             primary = true,
             enabled = !busy,
         )

@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +32,7 @@ import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.kit.WatchStatus
 import enterprises.legitimate.rabbitears.ui.theme.Palette
+import enterprises.legitimate.rabbitears.ui.theme.PanelShape
 import kotlinx.coroutines.launch
 
 /**
@@ -56,7 +57,7 @@ fun Modifier.pick(
     val menu = more.takeIf { !active }
     return this.then(if (active) Modifier.alpha(if (picked) 1f else 0.6f) else Modifier)
         .then(
-            if (picked) Modifier.border(3.dp, Palette.accent, RoundedCornerShape(8.dp))
+            if (picked) Modifier.border(3.dp, Palette.accent, MaterialTheme.shapes.small)
             else Modifier,
         )
         .semantics { if (active) selected = picked }
@@ -123,7 +124,7 @@ fun SelectionBar(
         modifier
             .fillMaxWidth()
             .padding(12.dp)
-            .background(Palette.raised, RoundedCornerShape(14.dp))
+            .background(Palette.raised, PanelShape)
             .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

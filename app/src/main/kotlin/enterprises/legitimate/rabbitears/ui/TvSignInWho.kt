@@ -165,7 +165,10 @@ internal fun TvWhichHousehold(app: AppModel) {
             style = MaterialTheme.typography.displayLarge,
             textAlign = TextAlign.Center,
         )
-        Column(Modifier.widthIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.widthIn(max = Layout.FORM_MAX),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             app.households.forEachIndexed { i, household ->
                 TvControl(
                     {

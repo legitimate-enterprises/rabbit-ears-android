@@ -248,7 +248,7 @@ class OffersTest {
                 """"expiresAt":"2026-07-01T00:00:00Z"}""",
         )
         assertNull(model.offer(robin(), " new@example.test "))
-        assertEquals("If they're on this server, they'll get your offer.", model.notice)
+        assertEquals("If they’re on this server, they’ll get your offer.", model.notice)
         val body = posted().single().body
         assertTrue(body, body.contains(""""email":"new@example.test""""))
         assertTrue(body, body.contains(""""profileId":"${uid(2)}""""))
@@ -279,7 +279,7 @@ class OffersTest {
     fun tooManyOffersSaysSoInline() = runBlocking {
         synced.server.error("POST /household/offers", 429, "too_many_requests")
         assertEquals(
-            "You've sent a lot of offers today. Try again later.",
+            "You’ve sent a lot of offers today. Try again later.",
             model.offer(robin(), "new@example.test"),
         )
         assertNull(model.notice)

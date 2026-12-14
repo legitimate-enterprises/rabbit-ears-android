@@ -111,7 +111,7 @@ fun Grid(kind: ItemKind) {
     }
 
     Refreshable(reload) {
-        TileGrid(if (wide) 136.dp else 104.dp) {
+        TileGrid(TileSizes.posterGrid(wide)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
                     Header(if (tv) "TV" else "Movies") { SelectButton(selection, selectKind) }

@@ -50,11 +50,11 @@ class TroubleshootingTest {
     fun unsentChangesAreNamedWithTheirCount() {
         assertTrue(
             Clearing.Cache.body("phone", 3)
-                .endsWith("\n\n3 changes made here haven't reached your server and will be lost."),
+                .endsWith("\n\n3 changes made here haven’t reached your server and will be lost."),
         )
         assertTrue(
             Clearing.Reset.body("phone", 1)
-                .endsWith("\n\n1 change made here hasn't reached your server and will be lost."),
+                .endsWith("\n\n1 change made here hasn’t reached your server and will be lost."),
         )
     }
 

@@ -52,6 +52,7 @@ import enterprises.legitimate.rabbitears.kit.isEmpty
 import enterprises.legitimate.rabbitears.kit.placeholderKind
 import enterprises.legitimate.rabbitears.kit.tv
 import enterprises.legitimate.rabbitears.ui.theme.Palette
+import enterprises.legitimate.rabbitears.ui.theme.PillShape
 import kotlinx.coroutines.launch
 
 @Composable
@@ -71,7 +72,7 @@ fun Search() {
     LaunchedEffect(typing) { if (tv && typing) keyboard?.show() }
     LaunchedEffect(query) { nav.catalog.searchTyped(query) { results = it } }
     val wide = LocalWidth.current != WidthClass.Compact
-    val poster = if (tv) 110.dp else if (wide) 136.dp else 104.dp
+    val poster = if (tv) 110.dp else TileSizes.posterGrid(wide)
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
@@ -103,7 +104,7 @@ fun Search() {
                     },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
                     singleLine = true,
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    shape = PillShape,
                     readOnly = !typing,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     // Results show as one types; the key only uncovers them.

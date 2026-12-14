@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +53,7 @@ import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.PlaylistPlayOrderItem
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
+import enterprises.legitimate.rabbitears.kit.CatalogModel
 import enterprises.legitimate.rabbitears.kit.ChannelSort
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.ListFilter
@@ -71,9 +71,8 @@ import enterprises.legitimate.rabbitears.kit.formatLine
 import enterprises.legitimate.rabbitears.kit.resumeProgress
 import enterprises.legitimate.rabbitears.kit.status
 import enterprises.legitimate.rabbitears.ui.theme.Palette
+import enterprises.legitimate.rabbitears.ui.theme.PillShape
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -191,7 +190,7 @@ fun YouTubeTab() {
             .orEmpty()
     val wide = Wide
     Refreshable(reload) {
-        TileGrid(if (Wide) 240.dp else 168.dp, tvColumns = 4) {
+        TileGrid(TileSizes.videoGrid(Wide), tvColumns = 4) {
             row {
                 Column {
                     Header("YouTube", search = Route.YouTubeSearch) {
@@ -290,10 +289,10 @@ fun YouTubeSearch() {
     LaunchedEffect(Unit) { if (query.isEmpty() && !tv) focus.requestFocus() }
     LaunchedEffect(query, revision) {
         if (query.isBlank()) return@LaunchedEffect run { found = null }
-        delay(SEARCH_PAUSE_MS)
+        delay(CatalogModel.SEARCH_PAUSE_MS)
         found = nav.youtube.search(query)
     }
-    TileGrid(if (Wide) 240.dp else 168.dp, tvColumns = 4) {
+    TileGrid(TileSizes.videoGrid(Wide), tvColumns = 4) {
         row {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 64.dp),
@@ -307,7 +306,7 @@ fun YouTubeSearch() {
                     placeholder = { Text("Search YouTube") },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
                     singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = PillShape,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 )
             }
@@ -318,9 +317,6 @@ fun YouTubeSearch() {
         row { Box(Modifier.height(80.dp)) }
     }
 }
-
-/** How long typing must pause before a search is sent. */
-private const val SEARCH_PAUSE_MS = 250L
 
 /** The caption names the channel on the YouTube tab and the date on a channel. */
 @Composable
@@ -367,7 +363,7 @@ fun ChannelScreen(id: String) {
     val loaded = rememberLoaded(id, version, nav.app.live.watched) { model.channel(id) }
     val detail = loaded.value
     Refreshable(loaded::reload) {
-        TileGrid(if (Wide) 240.dp else 168.dp, tvColumns = 4) {
+        TileGrid(TileSizes.videoGrid(Wide), tvColumns = 4) {
             row { BackBar("Back") }
             val d =
                 detail
@@ -497,10 +493,10 @@ fun VideoScreen(id: String) {
             Art(
                 v.posterUrl,
                 artColor(v.id),
-                Modifier.widthIn(max = 720.dp)
+                Modifier.widthIn(max = Layout.READING_MAX)
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(16.dp)),
+                    .clip(MaterialTheme.shapes.large),
                 PlaceholderKind.Video,
             ) {
                 v.resumeProgress()?.let { TileBar(it) }
@@ -508,7 +504,7 @@ fun VideoScreen(id: String) {
         }
         item {
             Column(
-                Modifier.widthIn(max = 720.dp),
+                Modifier.widthIn(max = Layout.READING_MAX),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(v.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp)
@@ -589,8 +585,6 @@ fun VideoScreen(id: String) {
     }
 }
 
-/** `Nov 14, 2026, 6:12 AM` in this device's zone. */
+/** The date and time added, in this device's zone and locale. */
 private fun added(v: YouTubeVideo): String =
-    v.addedAt
-        .atZoneSameInstant(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("MMM d, yyyy, h:mm a", Locale.US))
+    Format.dateTime(v.addedAt.atZoneSameInstant(ZoneId.systemDefault()))

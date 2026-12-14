@@ -424,7 +424,7 @@ internal fun AccountPage(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
-            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(top = 48.dp),
+            Modifier.widthIn(max = Layout.FORM_MAX).fillMaxWidth().padding(top = 48.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(

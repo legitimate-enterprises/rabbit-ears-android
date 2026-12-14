@@ -193,7 +193,10 @@ private fun TvChooseServer(app: AppModel, chosen: (String) -> Unit) {
     val listed = nearby.servers.listed
     LaunchedEffect(listed.isNotEmpty()) { if (listed.isNotEmpty()) first.requestFocus() }
     TvPage(app.placeName("")) {
-        Column(Modifier.widthIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.widthIn(max = Layout.FORM_MAX),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text("Choose your server", style = MaterialTheme.typography.displayLarge)
             Text(
                 if (listed.isNotEmpty()) "Rabbit Ears servers found on this network."
@@ -296,7 +299,10 @@ private fun TvPassword(app: AppModel, server: String, useCode: () -> Unit, back:
         }
     }
     TvPage(app.placeName(server)) {
-        Column(Modifier.widthIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.widthIn(max = Layout.FORM_MAX),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text(
                 "Sign in to ${app.placeName(server)}",
                 style = MaterialTheme.typography.headlineMedium,

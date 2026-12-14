@@ -105,6 +105,7 @@ import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.ProfileColors
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.ui.theme.Palette
+import enterprises.legitimate.rabbitears.ui.theme.PillShape
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -126,7 +127,7 @@ fun Pill(
             if (primary) Palette.accent else Palette.tonal,
             if (primary) Palette.onAccent else Palette.text,
             fills = !primary,
-            scale = 1.06f,
+            scale = Tv.LIFT_BUTTON,
         ) {
             icon?.let { Icon(painterResource(it), null, Modifier.size(18.dp)) }
             Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
@@ -228,13 +229,13 @@ val TvCorner = RoundedCornerShape(6.dp)
 fun Modifier.tvLift(tv: Boolean, row: Boolean = false): Modifier =
     when {
         !tv -> this
-        row -> focusLift(1.03f, RoundedCornerShape(10.dp), fills = true)
-        else -> focusLift(1.1f, TvCorner, fills = false, shadow = false)
+        row -> focusLift(Tv.LIFT_ROW, RoundedCornerShape(10.dp), fills = true)
+        else -> focusLift(Tv.LIFT_TILE, TvCorner, fills = false, shadow = false)
     }
 
 /** On a television, the small lift of a link in a line of text; place it before the clickable. */
 fun Modifier.tvLink(tv: Boolean): Modifier =
-    if (tv) focusLift(1.04f, TvCorner, fills = false, shadow = false) else this
+    if (tv) focusLift(Tv.LIFT_LINK, TvCorner, fills = false, shadow = false) else this
 
 /** The room a lazy row or grid leaves around its tiles on a television, so their lift shows. */
 private val LIFT_ROOM_X = 16.dp
@@ -432,7 +433,7 @@ fun Avatar(name: String, color: String?, avatarUrl: String?, size: Dp, locked: B
             value = avatarUrl?.let { store?.load(it) }
         }
     val arrived by
-        animateFloatAsState(if (picture != null) 1f else 0f, tween(200), label = "avatar")
+        animateFloatAsState(if (picture != null) 1f else 0f, tween(IMAGE_FADE_MS), label = "avatar")
     Box(Modifier.size(size)) {
         Box(
             Modifier.matchParent()
@@ -718,7 +719,7 @@ fun SearchPill(search: Route = Route.Search) {
         Modifier.widthIn(max = 320.dp)
             .fillMaxWidth()
             .height(48.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(PillShape)
             .background(Palette.raised)
             .clickable { nav.open(search) }
             .padding(horizontal = 16.dp),

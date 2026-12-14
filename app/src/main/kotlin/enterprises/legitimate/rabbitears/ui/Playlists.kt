@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -910,7 +909,7 @@ fun MediaRow(
                 // Over the art, as wide as the art: the bar alone would fill the row.
                 if (progress == null && status == null) art()
                 else
-                    Box(Modifier.width(IntrinsicSize.Min).clip(RoundedCornerShape(6.dp))) {
+                    Box(Modifier.width(IntrinsicSize.Min).clip(TvCorner)) {
                         art()
                         status?.let { StatusDot(it, inset = 2.dp, size = 12.dp) }
                         progress?.let { TileBar(it) }

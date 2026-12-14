@@ -78,19 +78,19 @@ class AppErrorTest {
     @Test
     fun eachFailedCheckNamesTheHostInItsOwnWords() {
         fun words(kind: Kind) = AppError.NoServer(kind, "media.example.com").message
-        assertEquals("Can't find media.example.com. Check the spelling.", words(Kind.NotFound))
+        assertEquals("Can’t find media.example.com. Check the spelling.", words(Kind.NotFound))
         assertEquals(
-            "media.example.com isn't answering. Check that the server is running and that this " +
+            "media.example.com isn’t answering. Check that the server is running and that this " +
                 "device is online.",
             words(Kind.NotAnswering),
         )
         assertEquals(
-            "The security certificate for media.example.com isn't valid, so this connection " +
-                "can't be trusted. Nothing was sent.",
+            "The security certificate for media.example.com isn’t valid, so this connection " +
+                "can’t be trusted. Nothing was sent.",
             words(Kind.Certificate),
         )
         assertEquals(
-            "Something answered at media.example.com, but it isn't a Rabbit Ears server.",
+            "Something answered at media.example.com, but it isn’t a Rabbit Ears server.",
             words(Kind.NotRabbitEars),
         )
     }

@@ -85,6 +85,7 @@ import enterprises.legitimate.rabbitears.kit.QualityChoice
 import enterprises.legitimate.rabbitears.kit.RemoteScrub
 import enterprises.legitimate.rabbitears.kit.UP_NEXT_SECONDS
 import enterprises.legitimate.rabbitears.ui.theme.Palette
+import enterprises.legitimate.rabbitears.ui.theme.PanelShape
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -730,7 +731,7 @@ private fun TvPlayerButton(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
-    FocusLift(onClick, modifier, scale = 1.05f) {
+    FocusLift(onClick, modifier, scale = Tv.LIFT_SMALL) {
         Row(
             Modifier.height(32.dp)
                 .background(Palette.tonal, CircleShape)
@@ -753,8 +754,8 @@ private fun TvButton(
     wide: Boolean = false,
     leading: @Composable () -> Unit = {},
 ) {
-    val shape = RoundedCornerShape(6.dp)
-    FocusLift(onClick, modifier, scale = 1.06f, shape = shape, rest = rest) {
+    val shape = TvCorner
+    FocusLift(onClick, modifier, scale = Tv.LIFT_BUTTON, shape = shape, rest = rest) {
         Row(
             (if (wide) Modifier.fillMaxWidth() else Modifier)
                 .heightIn(min = 38.dp)
@@ -918,7 +919,7 @@ private fun TvChapterStrip(model: PlayerModel, at: Long, playing: Long, onPick: 
             Column(
                 (if (index == start) Modifier.focusRequester(first) else Modifier)
                     .width(160.dp)
-                    .focusLift(1.1f, RoundedCornerShape(6.dp), fills = false)
+                    .focusLift(Tv.LIFT_TILE, TvCorner, fills = false)
                     .clickable { onPick(chapter.startMs) }
                     .semantics { contentDescription = "${chapters.spoken(index)}, from $clock" },
                 verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -927,7 +928,7 @@ private fun TvChapterStrip(model: PlayerModel, at: Long, playing: Long, onPick: 
                 Art(
                     model.previewPath(chapter.startMs + 5_000),
                     Palette.raised,
-                    Modifier.size(160.dp, 90.dp).clip(RoundedCornerShape(6.dp)),
+                    Modifier.size(160.dp, 90.dp).clip(TvCorner),
                 )
                 Text(
                     chapters.name(index),
@@ -963,7 +964,7 @@ private fun ColumnScope.TvPopup(
             .weight(1f, fill = false)
             .padding(bottom = 12.dp)
             .width(355.dp)
-            .background(Palette.raised, RoundedCornerShape(14.dp))
+            .background(Palette.raised, PanelShape)
             .verticalScroll(rememberScrollState())
             .padding(vertical = 6.dp),
     ) {
@@ -1053,7 +1054,7 @@ private fun TvMenuRow(
         (if (focus != null) Modifier.focusRequester(focus) else Modifier)
             .padding(horizontal = 6.dp)
             .fillMaxWidth()
-            .focusLift(1.03f, shape)
+            .focusLift(Tv.LIFT_ROW, shape)
             .clickable(interaction, null, enabled = enabled, onClick = onClick)
             .alpha(if (enabled) 1f else 0.45f)
             .padding(horizontal = 13.dp, vertical = 7.dp),
@@ -1108,9 +1109,7 @@ internal fun TvUpNextCard(
     LaunchedEffect(Unit) { play.requestFocus() }
     Box(Modifier.fillMaxSize().padding(Tv.safeArea), Alignment.BottomEnd) {
         Column(
-            Modifier.widthIn(max = 550.dp)
-                .background(Palette.raised, RoundedCornerShape(14.dp))
-                .padding(24.dp),
+            Modifier.widthIn(max = 550.dp).background(Palette.raised, PanelShape).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Up next: $title", style = MaterialTheme.typography.titleLarge, maxLines = 2)
@@ -1163,9 +1162,7 @@ private fun TvLeaveDialog(
     LaunchedEffect(Unit) { first.requestFocus() }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(0.6f)), Alignment.Center) {
         Column(
-            Modifier.width(410.dp)
-                .background(Palette.raised, RoundedCornerShape(14.dp))
-                .padding(24.dp),
+            Modifier.width(410.dp).background(Palette.raised, PanelShape).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

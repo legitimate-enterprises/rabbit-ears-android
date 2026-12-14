@@ -177,7 +177,7 @@ fun MusicTab() {
             },
             Modifier.weight(1f),
         ) {
-            TileGrid(if (wide) 136.dp else 104.dp) {
+            TileGrid(TileSizes.posterGrid(wide)) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
                         Header("Music") { SelectButton(selection, selectKind) }

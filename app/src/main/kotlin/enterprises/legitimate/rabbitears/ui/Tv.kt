@@ -65,6 +65,14 @@ object Tv {
     /** Overscan margin every screen keeps its content inside. */
     val safeArea = PaddingValues(start = 40.dp, top = 30.dp, end = 40.dp, bottom = 30.dp)
     const val LIFT = 1.08f
+
+    // Smaller lifts for elements whose size or neighbors leave less room to grow.
+    const val LIFT_ROW = 1.03f
+    const val LIFT_LINK = 1.04f
+    const val LIFT_SMALL = 1.05f
+    const val LIFT_BUTTON = 1.06f
+    const val LIFT_TILE = 1.1f
+    const val LIFT_HEADER = 1.14f
     const val FOCUS_MS = 150
     val shadow = 15.dp
     val bar = Color(0xFF48484C).copy(alpha = 0.7f)

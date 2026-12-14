@@ -169,10 +169,10 @@ class AutoLibraryTest {
             said[AppModel.Phase.ChoosingHousehold],
         )
         assertEquals(
-            "Choose who's watching in Rabbit Ears on your phone.",
+            "Choose who’s watching in Rabbit Ears on your phone.",
             said[AppModel.Phase.ChoosingProfile],
         )
-        assertEquals("Rabbit Ears can't reach your server.", said[AppModel.Phase.Unreachable])
+        assertEquals("Rabbit Ears can’t reach your server.", said[AppModel.Phase.Unreachable])
         assertEquals(
             "Open Rabbit Ears on your phone to load your library.",
             said[AppModel.Phase.Starting],

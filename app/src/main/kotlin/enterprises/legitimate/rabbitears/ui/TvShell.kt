@@ -108,7 +108,7 @@ fun TvShell(nav: Navigator, tabs: List<Tab>, route: Route?, tabStates: SaveableS
                         }
                     }
                 }
-                Box(Modifier.align(Alignment.CenterEnd).focusLift(1.14f, fills = false)) {
+                Box(Modifier.align(Alignment.CenterEnd).focusLift(Tv.LIFT_HEADER, fills = false)) {
                     ProfileButton()
                 }
             }
@@ -167,7 +167,7 @@ private fun NowPlayingChip(player: MusicPlayer, modifier: Modifier) {
         { nav.open(Route.NowPlaying()) },
         // Beneath the lift, so the focused fill covers it.
         modifier.background(Tv.bar, CircleShape),
-        scale = 1.05f,
+        scale = Tv.LIFT_SMALL,
     ) {
         Row(
             Modifier.padding(horizontal = 6.dp, vertical = 4.dp),

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -397,7 +396,7 @@ private fun Hero(
             Color(0xFF17304A),
             Modifier.fillMaxWidth()
                 .height(if (wide) 240.dp else 200.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(MaterialTheme.shapes.large)
                 .then(if (LocalTv.current) Modifier else gesture),
         ) {
             Box(

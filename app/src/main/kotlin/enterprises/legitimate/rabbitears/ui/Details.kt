@@ -154,7 +154,7 @@ internal fun <T> LazyListScope.neighborItems(
 ) {
     neighborSections(kind, previous, next).forEach { (title, neighbor) ->
         item {
-            Column(Modifier.widthIn(max = 720.dp)) {
+            Column(Modifier.widthIn(max = Layout.READING_MAX)) {
                 SectionTitle(title, Modifier.padding(bottom = 6.dp))
                 card(neighbor)
             }
@@ -419,7 +419,7 @@ private fun PeopleRow(title: String, people: List<Billed>) {
     val tv = LocalTv.current
     Strip(title, people) { person ->
         Column(
-            Modifier.width(if (Wide) 112.dp else 84.dp).tvLift(tv).clickable(
+            Modifier.width(TileSizes.detailsSmall(Wide)).tvLift(tv).clickable(
                 null,
                 tvIndication(tv),
             ) {
@@ -606,23 +606,23 @@ private fun Movie(item: Item, editions: List<Edition>) {
                         it,
                         c.caption(it),
                         { nav.open(Route.Details(it.id)) },
-                        Modifier.width(if (Wide) 112.dp else 84.dp),
+                        Modifier.width(TileSizes.detailsSmall(Wide)),
                         kind = PlaceholderKind.Movie,
                     )
                 }
             }
         }
-        occasionStrips(occasions) { if (Wide) 112.dp else 84.dp }
+        occasionStrips(occasions) { TileSizes.detailsSmall(Wide) }
         item { Cast(credits) }
         item { Crew(credits) }
-        item { MovieCollections(inCollections, if (Wide) 112.dp else 84.dp) }
+        item { MovieCollections(inCollections, TileSizes.detailsSmall(Wide)) }
         if (!wide) item { DetailLines(lines, media, false, verdict = verdict) }
         neighborItems("film", related?.previous, related?.next) {
             PosterTile(
                 it,
                 c.caption(it),
                 { nav.replace(Route.Details(it.id)) },
-                Modifier.width(if (Wide) 112.dp else 84.dp),
+                Modifier.width(TileSizes.detailsSmall(Wide)),
                 kind = PlaceholderKind.Movie,
             )
         }
@@ -655,7 +655,7 @@ private fun Show(item: Item) {
                     season,
                     c.caption(season),
                     { nav.open(Route.Details(season.id)) },
-                    Modifier.width(if (tv) 110.dp else if (wide) 140.dp else 104.dp),
+                    Modifier.width(if (tv) 110.dp else TileSizes.detailsStrip(wide)),
                     kind = PlaceholderKind.Show,
                 )
             }
@@ -684,7 +684,7 @@ private fun Show(item: Item) {
             item { Overview(item) }
         }
         if (!tv) item { seasonStrip() }
-        occasionStrips(occasions) { if (wide) 140.dp else 104.dp }
+        occasionStrips(occasions) { TileSizes.detailsStrip(wide) }
         item { Cast(credits) }
         item { Crew(credits) }
     }
@@ -937,7 +937,7 @@ private fun Episode(item: Item, editions: List<Edition>) {
             Art(
                 item.posterUrl,
                 artColor(item.id),
-                modifier.clip(RoundedCornerShape(16.dp)),
+                modifier.clip(MaterialTheme.shapes.large),
                 placeholderKind(item.kind.value),
             ) {
                 c.progress(item.id)?.let { TileBar(it) }
@@ -946,7 +946,7 @@ private fun Episode(item: Item, editions: List<Edition>) {
     val heading =
         @Composable {
             Column(
-                Modifier.widthIn(max = if (tv) 520.dp else 720.dp),
+                Modifier.widthIn(max = if (tv) 520.dp else Layout.READING_MAX),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Titles(
@@ -997,7 +997,7 @@ private fun Episode(item: Item, editions: List<Edition>) {
         else {
             item {
                 still(
-                    Modifier.widthIn(max = 720.dp)
+                    Modifier.widthIn(max = Layout.READING_MAX)
                         .fillMaxWidth()
                         .height(if (Wide) 360.dp else 214.dp),
                 )

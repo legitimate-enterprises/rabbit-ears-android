@@ -299,7 +299,7 @@ class FriendsTest {
             )
             assertNull(model.send(" $email"))
             assertEquals(
-                "If they're on this server, they'll get your friend request.",
+                "If they’re on this server, they’ll get your friend request.",
                 model.notice,
             )
             assertTrue(posted().last().body.contains(""""email":"$email""""))
@@ -325,7 +325,7 @@ class FriendsTest {
     fun tooManySendsSaysSoInline() = runBlocking {
         synced.server.error("POST /friend-requests", 429, "too_many_requests")
         assertEquals(
-            "You've sent a lot of requests today. Try again later.",
+            "You’ve sent a lot of requests today. Try again later.",
             model.send("new@example.test"),
         )
         assertNull(model.notice)

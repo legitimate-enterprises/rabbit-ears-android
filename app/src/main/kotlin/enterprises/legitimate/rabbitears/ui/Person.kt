@@ -40,7 +40,7 @@ fun PersonScreen(id: String) {
             loaded = true
         }
     val wide = LocalWidth.current != WidthClass.Compact
-    TileGrid(if (wide) 136.dp else 104.dp) {
+    TileGrid(TileSizes.posterGrid(wide)) {
         item(span = { GridItemSpan(maxLineSpan) }) { BackBar("Back") }
         val (person, titles) =
             found

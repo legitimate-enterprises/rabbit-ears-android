@@ -33,7 +33,7 @@ fun OccasionScreen(occasion: ActiveOccasion) {
     val wide = LocalWidth.current != WidthClass.Compact
     val full: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
     Refreshable({ loaded.reload() }) {
-        TileGrid(if (wide) 136.dp else 104.dp) {
+        TileGrid(TileSizes.posterGrid(wide)) {
             item(span = full) { BackBar("Back") }
             item(span = full) {
                 Text(occasion.name, style = MaterialTheme.typography.headlineMedium)
