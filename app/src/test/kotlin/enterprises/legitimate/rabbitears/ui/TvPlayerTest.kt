@@ -20,6 +20,8 @@ class TvPlayerTest {
         assertEquals(RemoteKey.Select, RemoteKey.of(KeyEvent.KEYCODE_DPAD_CENTER))
         assertEquals(RemoteKey.Select, RemoteKey.of(KeyEvent.KEYCODE_ENTER))
         assertEquals(RemoteKey.PlayPause, RemoteKey.of(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+        assertEquals(RemoteKey.Play, RemoteKey.of(KeyEvent.KEYCODE_MEDIA_PLAY))
+        assertEquals(RemoteKey.Pause, RemoteKey.of(KeyEvent.KEYCODE_MEDIA_PAUSE))
         assertEquals(RemoteKey.Left, RemoteKey.of(KeyEvent.KEYCODE_DPAD_LEFT))
         assertEquals(RemoteKey.Right, RemoteKey.of(KeyEvent.KEYCODE_DPAD_RIGHT))
         assertEquals(RemoteKey.Up, RemoteKey.of(KeyEvent.KEYCODE_DPAD_UP))
@@ -29,7 +31,7 @@ class TvPlayerTest {
         listOf(
                 KeyEvent.KEYCODE_CHANNEL_UP,
                 KeyEvent.KEYCODE_CHANNEL_DOWN,
-                KeyEvent.KEYCODE_MEDIA_PLAY,
+                KeyEvent.KEYCODE_MEDIA_STOP,
                 KeyEvent.KEYCODE_BACK,
             )
             .forEach { assertEquals("$it", RemoteKey.Other, RemoteKey.of(it)) }
@@ -53,13 +55,26 @@ class TvPlayerTest {
     @Test
     fun selectAndPlayPauseToggleUnlessScrubbingWhenTheyConfirm() {
         assertEquals(TvKey.Toggle, key(RemoteKey.Select))
-        assertEquals(TvKey.Confirm, key(RemoteKey.Select, scrubbing = true))
+        assertEquals(TvKey.Confirm(), key(RemoteKey.Select, scrubbing = true))
         assertEquals(TvKey.Toggle, key(RemoteKey.PlayPause, TvFocus.Buttons))
-        assertEquals(TvKey.Confirm, key(RemoteKey.PlayPause, TvFocus.Strip, scrubbing = true))
+        assertEquals(TvKey.Confirm(), key(RemoteKey.PlayPause, TvFocus.Strip, scrubbing = true))
         // A focused button or row takes Select itself.
         assertEquals(TvKey.Pass, key(RemoteKey.Select, TvFocus.Buttons))
         assertEquals(TvKey.Pass, key(RemoteKey.Select, TvFocus.Strip))
         assertEquals(TvKey.Pass, key(RemoteKey.PlayPause, TvFocus.Modal))
+    }
+
+    @Test
+    fun playAndPauseSetPlaybackOrCommitAScrubFromAnywhereButAModal() {
+        assertEquals(TvKey.SetPlaying(true), key(RemoteKey.Play))
+        assertEquals(TvKey.SetPlaying(false), key(RemoteKey.Pause, TvFocus.Buttons))
+        assertEquals(TvKey.Confirm(), key(RemoteKey.Play, scrubbing = true))
+        assertEquals(
+            TvKey.Confirm(paused = true),
+            key(RemoteKey.Pause, TvFocus.Strip, scrubbing = true),
+        )
+        assertEquals(TvKey.Pass, key(RemoteKey.Play, TvFocus.Modal, scrubbing = true))
+        assertEquals(TvKey.Show, key(RemoteKey.Pause, station = true))
     }
 
     @Test
@@ -88,6 +103,8 @@ class TvPlayerTest {
                 RemoteKey.FastForward,
                 RemoteKey.Select,
                 RemoteKey.PlayPause,
+                RemoteKey.Play,
+                RemoteKey.Pause,
                 RemoteKey.Down,
             )
             .forEach { assertEquals("$it", TvKey.Show, key(it, station = true)) }

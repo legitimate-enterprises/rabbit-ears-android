@@ -95,6 +95,8 @@ import kotlinx.coroutines.launch
 enum class RemoteKey {
     Select,
     PlayPause,
+    Play,
+    Pause,
     Up,
     Down,
     Left,
@@ -110,6 +112,8 @@ enum class RemoteKey {
                 AndroidKey.KEYCODE_ENTER,
                 AndroidKey.KEYCODE_NUMPAD_ENTER -> Select
                 AndroidKey.KEYCODE_MEDIA_PLAY_PAUSE -> PlayPause
+                AndroidKey.KEYCODE_MEDIA_PLAY -> Play
+                AndroidKey.KEYCODE_MEDIA_PAUSE -> Pause
                 AndroidKey.KEYCODE_DPAD_UP -> Up
                 AndroidKey.KEYCODE_DPAD_DOWN -> Down
                 AndroidKey.KEYCODE_DPAD_LEFT -> Left
@@ -134,10 +138,12 @@ enum class TvFocus {
 sealed interface TvKey {
     data class Scrub(val direction: RemoteScrub.Direction, val media: Boolean) : TvKey
 
-    /** Plays from the scrub target. */
-    data object Confirm : TvKey
+    /** Seeks to the scrub target, then plays unless [paused]. */
+    data class Confirm(val paused: Boolean = false) : TvKey
 
     data object Toggle : TvKey
+
+    data class SetPlaying(val playing: Boolean) : TvKey
 
     /** Focuses the button row. */
     data object Buttons : TvKey
@@ -166,7 +172,8 @@ sealed interface TvKey {
             station: Boolean,
         ): TvKey {
             val action = video(key, at, shown, scrubbing, chapters)
-            val playback = action is Scrub || action == Confirm || action == Toggle
+            val playback =
+                action is Scrub || action is Confirm || action is SetPlaying || action == Toggle
             return if (station && (playback || action == Strip)) Show else action
         }
 
@@ -177,9 +184,15 @@ sealed interface TvKey {
             scrubbing: Boolean,
             chapters: Boolean,
         ): TvKey {
-            val play = if (scrubbing) Confirm else Toggle
+            val play = if (scrubbing) Confirm() else Toggle
             if (at == TvFocus.Modal) return Pass
-            if (key == RemoteKey.PlayPause) return play
+            when (key) {
+                RemoteKey.PlayPause -> return play
+                RemoteKey.Play -> return if (scrubbing) Confirm() else SetPlaying(true)
+                RemoteKey.Pause ->
+                    return if (scrubbing) Confirm(paused = true) else SetPlaying(false)
+                else -> Unit
+            }
             val media =
                 when (key) {
                     RemoteKey.Rewind -> Scrub(RemoteScrub.Direction.Back, true)
@@ -332,18 +345,18 @@ internal fun TvVideoControls(
             }
         }
     }
-    fun playFrom(to: Long) {
+    fun playFrom(to: Long, paused: Boolean = false) {
         stopScan()
         remote.cancel()
         seek(to)
-        setPlaying(true)
+        setPlaying(!paused)
         if (strip) {
             onSheet(null)
             focus.surface.requestFocus()
         }
     }
-    fun confirm() {
-        remote.target?.let(::playFrom)
+    fun confirm(paused: Boolean) {
+        remote.target?.let { playFrom(it, paused) }
     }
     val chapters = model.chapters.list.isNotEmpty()
     val at =
@@ -364,8 +377,9 @@ internal fun TvVideoControls(
             poke()
             when (action) {
                 is TvKey.Scrub -> if (native.repeatCount == 0) press(action.direction, action.media)
-                TvKey.Confirm -> confirm()
+                is TvKey.Confirm -> confirm(action.paused)
                 TvKey.Toggle -> setPlaying(!playing)
+                is TvKey.SetPlaying -> setPlaying(action.playing)
                 TvKey.Buttons -> focus.first(model.pill != null).requestFocus()
                 TvKey.Strip -> onSheet(Sheet.Chapters)
                 TvKey.Surface -> focus.surface.requestFocus()
