@@ -127,7 +127,7 @@ internal fun TvWho(app: AppModel) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(app.householdLine(deviceWord(true, true)), color = Palette.secondary)
+                Text(app.householdLine(), color = Palette.secondary)
                 TvButton("Sign in as someone else", { scope.launch { app.signOut() } })
             }
         }

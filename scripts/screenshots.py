@@ -632,7 +632,6 @@ def shots(dev, out, kind, api, ids, env):
     )
     portrait = (1080, 1920) if kind == "phone" else (2560, 1600)
     landscape = (1920, 1080) if kind == "phone" else (2560, 1600)
-    noun = kind
 
     # 05 Who's watching
     upright(dev, kind)
@@ -643,8 +642,8 @@ def shots(dev, out, kind, api, ids, env):
     for name in ("Maya", "Theo", "Ivy", "Leo"):
         if not find(nodes, name):
             raise Failed(f"Who's watching lacks {name}")
-    if not find(nodes, rf"This {noun} is in .*"):
-        raise Failed(f"Who's watching does not say this {noun}")
+    if not find(nodes, r"This device is in .*"):
+        raise Failed("Who's watching does not say This device")
     shoot(dev, out, "05-whos-watching.png", portrait, nodes)
     dev.tap("Maya")
     dev.wait("Profile: Maya", 40)
@@ -813,7 +812,7 @@ TV_TEXT = {
     "sign_in_button": r"Sign in",
     "household_choice": r"Which household is this .*",
     "whos_watching": r"Who’s watching\?",
-    "whos_watching_hint": r"This TV is in .*",
+    "whos_watching_hint": r"This device is in .*",
     "profile": r"Maya",
     "home": r"Continue watching",
     "movie_title": r"Sprite Fright \(\d{4}\)",

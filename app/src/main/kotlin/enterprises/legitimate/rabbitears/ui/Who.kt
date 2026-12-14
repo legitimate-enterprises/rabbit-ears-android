@@ -87,7 +87,6 @@ fun Who(app: AppModel) {
         verticalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterVertically),
     ) {
         Text("Who’s watching?", style = MaterialTheme.typography.headlineMedium)
-        val device = deviceWord(false, LocalWidth.current == WidthClass.Expanded)
         val across = if (LocalWidth.current == WidthClass.Compact) 2 else 4
         Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
             app.profiles.chunked(across).forEach { row ->
@@ -105,7 +104,7 @@ fun Who(app: AppModel) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             error?.let { Text(it, color = Palette.accent) }
-            Text(app.householdLine(device), color = Palette.dim)
+            Text(app.householdLine(), color = Palette.dim)
             TextButton({ scope.launch { app.signOut() } }) {
                 Text("Not you? Sign in as someone else", color = Palette.accent)
             }
