@@ -39,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -314,6 +316,13 @@ fun WhatsNew() {
 }
 
 /** A row that opens a page or a link: its [title], a [detail] under it, and [trailing] after. */
+/**
+ * The title of the [LinkRow] a television last opened a screen from, which takes focus back when it
+ * shows again. shortcut: one app-wide title, so two pages with a row of one title share it; key it
+ * by route if that ever matters.
+ */
+private var tvOpenedLink: String? = null
+
 @Composable
 internal fun LinkRow(
     title: String,
@@ -327,10 +336,17 @@ internal fun LinkRow(
     var focused by remember { mutableStateOf(false) }
     // On a television the focused row fills light, under dark text.
     val lit = tv && focused
+    val back = remember { FocusRequester() }
+    if (tv && tvOpenedLink == title)
+        LaunchedEffect(Unit) {
+            tvOpenedLink = null
+            runCatching { back.requestFocus() }
+        }
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 72.dp)
             .alpha(if (enabled) 1f else 0.5f)
+            .focusRequester(back)
             .onFocusChanged { focused = it.isFocused }
             .tvLift(tv, row = true)
             .clickable(
@@ -338,8 +354,10 @@ internal fun LinkRow(
                 tvIndication(tv),
                 enabled = enabled,
                 role = Role.Button,
-                onClick = onClick,
-            )
+            ) {
+                if (tv) tvOpenedLink = title
+                onClick()
+            }
             .padding(vertical = 8.dp, horizontal = if (tv) 14.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
