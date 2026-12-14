@@ -279,8 +279,11 @@ class FriendsModel(
             list()
         }
             .getOrDefault(emptyList())
-        // shortcut: the first 200 friends only; page once anyone has more.
-        val friends = got { api.call { profiles.listFriends(200, 0) }.items }
+        val friends = got {
+            pages { o ->
+                api.call { profiles.listFriends(Paging.PAGE, o ?: 0) }.let { it.items to it.nextOffset }
+            }
+        }
         val requests = got { api.call { profiles.listFriendRequests() }.incoming }
         val offers = got { api.call { profiles.listProfileOffers() }.incoming }
         return buildMap {

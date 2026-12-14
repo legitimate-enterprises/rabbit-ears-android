@@ -247,6 +247,25 @@ class FriendsTest {
     }
 
     @Test
+    fun aPictureOnALaterPageOfTheServersFriendsStillShows() = runBlocking {
+        fun friend(id: Int, name: String, picture: String) =
+            Json.account("\"${uid(id)}\"", name).dropLast(1) + ""","avatarUrl":"$picture"}"""
+        synced.server.on("GET /friend-requests", body = """{"incoming":[],"outgoing":[]}""")
+        synced.server.respond = { request ->
+            if (request.url.encodedPath.endsWith("/friends")) {
+                val second = request.url.queryParameter("offset") == "1"
+                val item = if (second) friend(11, "Bea", "/a/11") else friend(10, "zed", "/a/10")
+                200 to
+                    """{"items":[$item],"total":2""" + (if (second) "}" else ""","nextOffset":1}""")
+            } else {
+                null
+            }
+        }
+        model.load()
+        assertEquals(listOf("/a/11", "/a/10"), model.friends.map { it.avatarUrl })
+    }
+
+    @Test
     fun aFriendCarriesTheirEmailWhereKnownAndWhenTheFriendshipBegan() {
         assertEquals(listOf(null, "zed@example.test"), model.friends.map { it.email })
         assertEquals(
