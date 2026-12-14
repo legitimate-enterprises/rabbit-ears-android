@@ -719,16 +719,9 @@ fun Header(
     search: Route = Route.Search,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val nav = LocalNav.current
     val compact = LocalWidth.current == WidthClass.Compact
     // A television's top bar names the tab and holds Search and the profile.
-    if (LocalTv.current)
-        return Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-            content = actions,
-        )
+    if (LocalTv.current) return TvActionsRow(actions)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -741,11 +734,27 @@ fun Header(
             overflow = TextOverflow.Ellipsis,
         )
         actions()
-        if (compact) {
-            IconAction(R.drawable.ic_search, "Search", { nav.open(search) })
-            ProfileButton()
-        } else SearchPill(search)
+        SearchEntry(search)
+        if (compact) ProfileButton()
     }
+}
+
+@Composable
+private fun TvActionsRow(actions: @Composable RowScope.() -> Unit) =
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+        content = actions,
+    )
+
+/** Search as an icon on a phone, the pill with a rail. */
+@Composable
+private fun SearchEntry(route: Route = Route.Search) {
+    val nav = LocalNav.current
+    if (LocalWidth.current == WidthClass.Compact)
+        IconAction(R.drawable.ic_search, "Search", { nav.open(route) })
+    else SearchPill(route)
 }
 
 /**
@@ -822,22 +831,14 @@ fun SearchPill(search: Route = Route.Search) {
 fun BackBar(label: String, actions: @Composable RowScope.() -> Unit = {}) {
     val nav = LocalNav.current
     // A remote's Back goes back, and the Search tab searches.
-    if (LocalTv.current)
-        return Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-            content = actions,
-        )
+    if (LocalTv.current) return TvActionsRow(actions)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconAction(R.drawable.ic_back, label, { nav.back() })
         Spacer(Modifier.weight(1f))
-        if (LocalWidth.current == WidthClass.Compact)
-            IconAction(R.drawable.ic_search, "Search", { nav.open(Route.Search) })
-        else SearchPill()
+        SearchEntry()
         actions()
     }
 }

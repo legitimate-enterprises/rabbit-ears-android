@@ -238,13 +238,7 @@ private fun Sections() {
                                 open(s)
                             }
                         }
-                    PreferenceSection.ThisPhone ->
-                        LinkRow(
-                            s.title,
-                            "Remember profile ${if (app.profileMemory.remember) "on" else "off"}",
-                        ) {
-                            open(s)
-                        }
+                    PreferenceSection.ThisPhone,
                     PreferenceSection.ThisTv ->
                         LinkRow(
                             s.title,
