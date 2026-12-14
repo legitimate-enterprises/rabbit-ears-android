@@ -52,6 +52,8 @@ SHOTS = [
     "06-stations.png",
     "07-watch-together.png",
 ]
+# The desktop head unit's default size, which its taps are measured on.
+HEAD_UNIT = (800, 480)
 # Play's TV screenshots are 16:9.
 TV_SIZE = (1920, 1080)
 # Text no shot may show.
@@ -1083,6 +1085,23 @@ def run_avd(kind, apk, env):
             raise Failed(f"{out / name} was not written")
 
 
+def head_tap(x, y, size):
+    """A tap measured on the head unit's 800x480 default layout, placed on one of `size`."""
+    return round(x * size[0] / HEAD_UNIT[0]), round(y * size[1] / HEAD_UNIT[1])
+
+
+def head_size(path, timeout=15):
+    """The head unit's size, from the PNG it was told to write at `path`."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            return png_size(path)
+        except (OSError, Failed):
+            if time.monotonic() > deadline:
+                raise Failed(f"the head unit wrote no screenshot at {path}") from None
+            time.sleep(0.5)
+
+
 def run_auto(apk, env):
     adb = env["ADB"]
     serial = physical_serial(adb)
@@ -1111,14 +1130,23 @@ def run_auto(apk, env):
             head.stdin.flush()
 
         time.sleep(15)
-        # shortcut: the head unit has no UI tree, so these taps are at the 800x480 default
-        # layout's places (media app, its browse button, Playlists); re-measure if it changes.
+        probe = Path("build") / "screenshots-auto-size.png"
+        probe.parent.mkdir(exist_ok=True)
+        probe.unlink(missing_ok=True)
+        tell(f"screenshot {probe.resolve()}")
+        size = head_size(probe)
+
+        def tap(x, y):
+            tell("tap {} {}".format(*head_tap(x, y, size)))
+
+        # The head unit has no UI tree: the taps are the 800x480 layout's places (media app, its
+        # browse button, Playlists), scaled to the size it captures.
         for x, y in ((40, 330), (40, 80), (400, 200)):
-            tell(f"tap {x} {y}")
+            tap(x, y)
             time.sleep(3)
         tell(f"screenshot {(out / '01-playlist.png').resolve()}")
         time.sleep(3)
-        tell("tap 400 120")  # Road Trip, which plays from its first song
+        tap(400, 120)  # Road Trip, which plays from its first song
         time.sleep(8)
         tell(f"screenshot {(out / '02-now-playing.png').resolve()}")
         time.sleep(3)

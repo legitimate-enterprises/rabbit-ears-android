@@ -1,6 +1,9 @@
 """The pure parts of screenshots.py: its env check, UI tree reading, seek and layout checks."""
 
+import contextlib
 import inspect
+import io
+import os
 import re
 import struct
 import tempfile
@@ -290,6 +293,72 @@ class TvRunTest(unittest.TestCase):
         source = inspect.getsource(s)
         unused = [key for key in s.TV_TEXT if len(re.findall(rf'"{key}"(?!:)', source)) == 0]
         self.assertEqual(unused, [])
+
+
+class AutoRunTest(unittest.TestCase):
+    """The head unit has no UI tree: its taps scale from the size of what it captures."""
+
+    @staticmethod
+    def png(width, height):
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+        crc = struct.pack(">I", zlib.crc32(b"IHDR" + ihdr))
+        return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + ihdr + crc
+
+    def test_a_tap_is_placed_by_each_axis_of_the_head_units_size(self):
+        self.assertEqual(s.head_tap(40, 330, (800, 480)), (40, 330))
+        self.assertEqual(s.head_tap(40, 330, (1280, 720)), (64, 495))
+        self.assertEqual(s.head_tap(400, 120, (1920, 720)), (960, 180))
+
+    def run_auto(self, size):
+        sent = []
+
+        class Head:
+            def __init__(self, *_args, **_kwargs):
+                self.stdin = self
+
+            def write(self, text):
+                sent.append(text.strip())
+                command, _, path = text.strip().partition(" ")
+                if command == "screenshot":
+                    Path(path).write_bytes(AutoRunTest.png(*size))
+
+            def flush(self):
+                pass
+
+            def terminate(self):
+                pass
+
+            def wait(self, _timeout):
+                pass
+
+        dev = mock.Mock()
+        with (
+            tempfile.TemporaryDirectory() as d,
+            mock.patch.object(s, "physical_serial", return_value="phone"),
+            mock.patch.object(s.os, "access", return_value=True),
+            mock.patch.object(s, "Device", return_value=dev),
+            mock.patch.object(s, "launch"),
+            mock.patch.object(s.subprocess, "Popen", Head),
+            mock.patch.object(s.time, "sleep"),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            cwd = os.getcwd()
+            os.chdir(d)
+            try:
+                s.run_auto("app.apk", {"ADB": "adb", "DHU": "dhu"})
+            finally:
+                os.chdir(cwd)
+        return [c for c in sent if c.startswith("tap ")]
+
+    def test_the_run_taps_at_the_places_of_the_size_the_head_unit_captures(self):
+        self.assertEqual(
+            self.run_auto((800, 480)),
+            ["tap 40 330", "tap 40 80", "tap 400 200", "tap 400 120"],
+        )
+        self.assertEqual(
+            self.run_auto((1280, 720)),
+            ["tap 64 495", "tap 64 120", "tap 640 300", "tap 640 180"],
+        )
 
 
 if __name__ == "__main__":
