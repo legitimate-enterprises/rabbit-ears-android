@@ -51,16 +51,13 @@ class FormatTest {
     @Test
     fun aDateTimeReadsInItsOwnZoneWithACommaAfterTheYear() {
         val at = Instant.parse("2026-11-14T11:12:00Z")
-        val us = Locale.US
-        assertEquals(
-            "Nov 14, 2026, 6:12 AM",
-            Format.dateTime(at.atZone(ZoneId.of("America/New_York")), us),
-        )
-        assertEquals("Nov 14, 2026, 11:12 AM", Format.dateTime(at.atZone(ZoneId.of("UTC")), us))
-        assertEquals(
-            "Nov 14, 2026, 12:05 PM",
-            Format.dateTime(Instant.parse("2026-11-14T12:05:00Z").atZone(ZoneId.of("UTC")), us),
-        )
+
+        // The JDK's CLDR data may put a narrow no-break space before AM and PM.
+        fun read(zone: String, instant: Instant = at) =
+            Format.dateTime(instant.atZone(ZoneId.of(zone)), Locale.US).replace('\u202f', ' ')
+        assertEquals("Nov 14, 2026, 6:12 AM", read("America/New_York"))
+        assertEquals("Nov 14, 2026, 11:12 AM", read("UTC"))
+        assertEquals("Nov 14, 2026, 12:05 PM", read("UTC", Instant.parse("2026-11-14T12:05:00Z")))
     }
 
     @Test
