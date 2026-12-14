@@ -167,6 +167,17 @@ class YouTubeTest {
     }
 
     @Test
+    fun theVideosViewReachesEveryVideoPastTheFirstPage() = runBlocking {
+        val model =
+            model(
+                library { db -> for (n in 1000 until 1250) db.video(n, "Extra $n", channel = 60) },
+            )
+        val shown = model.videos(VideoSort.Newest).map { it.id }
+        assertEquals(255, shown.size)
+        assertEquals(uid(1000), shown.last())
+    }
+
+    @Test
     fun aSearchCutsItsQueryAndABlankOneFindsNothing() = runBlocking {
         val model = model(library { it.video(75, "x".repeat(200) + "tail", channel = 60) })
         assertEquals(emptyList<String>(), model.search("   ").map { it.id })

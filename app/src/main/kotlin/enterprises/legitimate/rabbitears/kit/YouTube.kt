@@ -52,14 +52,13 @@ class YouTubeModel(
     var error by mutableStateOf<String?>(null)
         private set
 
-    /** shortcut: one page of 200 videos per view; page on scroll once channels keep more. */
     suspend fun videos(
         sort: VideoSort,
         reversed: Boolean = false,
         unwatched: Boolean = false,
         inProgress: Boolean = false,
         channelId: String? = null,
-        limit: Int = Paging.PAGE,
+        limit: Int = ALL,
     ): List<YouTubeVideo> = read { db, me ->
         YouTubeRows.videos(
                 db,
@@ -108,7 +107,7 @@ class YouTubeModel(
             YouTubeRows.videos(
                     db,
                     me,
-                    YouTubeRows.VideoFilter(channelId = id, limit = Int.MAX_VALUE - 1),
+                    YouTubeRows.VideoFilter(channelId = id, limit = ALL),
                 )
                 .first
         ChannelDetail(channel, videos)
@@ -185,6 +184,7 @@ class YouTubeModel(
         attempt({ error = it }, block = block) != null
 
     companion object {
+        const val ALL = Int.MAX_VALUE - 1
         /** The longest search sent; the rest is cut. */
         const val QUERY = 200
     }
