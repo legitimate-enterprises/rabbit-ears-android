@@ -154,7 +154,7 @@ import kotlinx.coroutines.launch
 /** Outlives the player screen, so starting and ending a session finish after it closes. */
 private val sessions = MainScope()
 
-private enum class Sheet {
+internal enum class Sheet {
     Quality,
     Subtitles,
     Chapters,
@@ -168,6 +168,7 @@ private fun PlayerScreen(route: Route.Player) {
     val nav = LocalNav.current
     val context = LocalContext.current
     val activity = LocalActivity.current
+    val tv = LocalTv.current
     val scope = rememberCoroutineScope()
     val output = remember { ExoOutput(context) }
     val captions = rememberCaptionStyle()
@@ -322,6 +323,12 @@ private fun PlayerScreen(route: Route.Player) {
     }
     var upNext by remember { mutableStateOf<UpNextPlay?>(null) }
     var autoplay by remember { mutableStateOf(nav.app.activeProfile?.autoplay != false) }
+    val setAutoplay: (Boolean) -> Unit = { on ->
+        autoplay = on
+        nav.app.activeProfile?.let { me ->
+            scope.launch { runCatching { nav.app.setPreferences(me, autoplay = on) } }
+        }
+    }
     val playUpNext = { next: UpNextPlay ->
         nav.back()
         nav.play(next.itemId, title = next.title, run = next.run, editionId = next.editionId)
@@ -347,7 +354,7 @@ private fun PlayerScreen(route: Route.Player) {
     SideEffect { view.keepScreenOn = output.playing }
     activity?.let { FullScreen(it) }
     val pip = activity?.let { rememberPictureInPicture(it) } == true
-    val pipActivity = activity?.takeIf(::canPip)
+    val pipActivity = activity?.takeIf { !tv && canPip(it) }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(output.aspect, bounds, output.playing) {
         runCatching {
@@ -369,7 +376,7 @@ private fun PlayerScreen(route: Route.Player) {
     var touches by remember { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
-    val poke = {
+    val poke: () -> Unit = {
         shown = true
         touches++
     }
@@ -427,7 +434,7 @@ private fun PlayerScreen(route: Route.Player) {
         }
     }
     LaunchedEffect(touches, sheet, scrubbing, output.playing) {
-        delay(CONTROLS_MS)
+        delay(if (tv) REMOTE_CONTROLS_MS else CONTROLS_MS)
         if (sheet == null && scrubbing == null && output.playing) {
             idle = true
             shown = false
@@ -443,19 +450,20 @@ private fun PlayerScreen(route: Route.Player) {
                     bounds = it.boundsInWindow().toAndroidRect()
                 },
         )
-        Box(
-            Modifier.fillMaxSize().clickable(
-                remember { MutableInteractionSource() },
-                null,
-                onClickLabel = "Show controls",
-            ) {
-                if (sheet != null) sheet = null
-                else if (shown) {
-                    idle = false
-                    shown = false
-                } else poke()
-            },
-        )
+        if (!tv)
+            Box(
+                Modifier.fillMaxSize().clickable(
+                    remember { MutableInteractionSource() },
+                    null,
+                    onClickLabel = "Show controls",
+                ) {
+                    if (sheet != null) sheet = null
+                    else if (shown) {
+                        idle = false
+                        shown = false
+                    } else poke()
+                },
+            )
         model.cue(now)?.let {
             Caption(
                 it,
@@ -471,7 +479,7 @@ private fun PlayerScreen(route: Route.Player) {
         }
         if (together?.waiting == true && !pip)
             WaitingForEveryone(together.holdRows, together.finishing)
-        if (fade > 0f && !pip) {
+        if (fade > 0f && !pip && !tv) {
             Controls(
                 fade,
                 model = model,
@@ -534,32 +542,84 @@ private fun PlayerScreen(route: Route.Player) {
                     fontWeight = FontWeight.Medium,
                 )
             }
-        upNext?.let { next ->
-            UpNextCard(
-                next.title,
-                next.run?.place,
-                autoplay,
-                onAutoplay = { on ->
-                    autoplay = on
-                    nav.app.activeProfile?.let { me ->
-                        scope.launch { runCatching { nav.app.setPreferences(me, autoplay = on) } }
-                    }
+        if (tv)
+            TvVideoControls(
+                fade,
+                shown,
+                poke,
+                model,
+                capabilities,
+                title,
+                subtitle,
+                together?.takeIf { synced }?.syncLabel,
+                output.playing,
+                now,
+                duration,
+                scrubbing,
+                onScrub = {
+                    scrubbing = it
+                    poke()
                 },
-                onPlay = { playUpNext(next) },
-                onCancel = { nav.back() },
-                modifier = Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(16.dp),
+                sheet,
+                onSheet = {
+                    sheet = it
+                    poke()
+                },
+                skipBack,
+                skipForward,
+                next =
+                    when {
+                        upcoming != null -> "Next"
+                        next != null -> "Next episode"
+                        else -> null
+                    },
+                onNext = { playNext() },
+                seek,
+                setPlaying,
+                exit = close,
+                upNext =
+                    upNext?.let { next ->
+                        {
+                            TvUpNextCard(
+                                next.title,
+                                next.run?.place,
+                                autoplay,
+                                setAutoplay,
+                                onPlay = { playUpNext(next) },
+                                onCancel = { nav.back() },
+                            )
+                        }
+                    },
+                cancelUpNext = { nav.back() },
+                leaving = together?.takeIf { it.asking && synced }?.leavingBody,
+                keepWatching = { together?.keepWatching() },
+                leave = { leave(ScopeLeaveWatchTogether.self) },
+                endForAll = { leave(ScopeLeaveWatchTogether.everyone) },
             )
-        }
-        if (!pip)
-            when (sheet) {
-                Sheet.Quality -> QualitySheet(model, capabilities, scope) { sheet = null }
-                Sheet.Subtitles -> SubtitleSheet(model, scope) { sheet = null }
-                Sheet.Chapters -> ChapterSheet(model.chapters, now, seek) { sheet = null }
-                null -> Unit
+        else {
+            upNext?.let { next ->
+                UpNextCard(
+                    next.title,
+                    next.run?.place,
+                    autoplay,
+                    setAutoplay,
+                    onPlay = { playUpNext(next) },
+                    onCancel = { nav.back() },
+                    modifier =
+                        Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(16.dp),
+                )
             }
+            if (!pip)
+                when (sheet) {
+                    Sheet.Quality -> QualitySheet(model, capabilities, scope) { sheet = null }
+                    Sheet.Subtitles -> SubtitleSheet(model, scope) { sheet = null }
+                    Sheet.Chapters -> ChapterSheet(model.chapters, now, seek) { sheet = null }
+                    null -> Unit
+                }
+        }
         model.error?.let { ErrorCard(it) { nav.back() } }
     }
-    if (together?.asking == true && synced)
+    if (!tv && together?.asking == true && synced)
         together?.let { t ->
             LeavingSheet(
                 t.leavingBody,
@@ -583,8 +643,12 @@ private fun controlsAlpha(shown: Boolean, idle: Boolean): Float =
         )
         .value
 
-/** How long the controls stay while playing untouched, and how long they take to fade. */
+/**
+ * How long the controls stay while playing untouched, longer from a remote, and how long they take
+ * to fade.
+ */
 private const val CONTROLS_MS = 2_000L
+private const val REMOTE_CONTROLS_MS = 3_000L
 private const val FADE_MS = 1_000
 
 @Composable
@@ -897,7 +961,7 @@ private fun ScrubBar(
 }
 
 @Composable
-private fun PreviewCard(
+internal fun PreviewCard(
     path: String?,
     time: String,
     chapter: String?,
@@ -1163,6 +1227,7 @@ private fun StationPlayerScreen(station: Station) {
     val nav = LocalNav.current
     val context = LocalContext.current
     val activity = LocalActivity.current
+    val tv = LocalTv.current
     val scope = rememberCoroutineScope()
     val output = remember { ExoOutput(context) }
     val captions = rememberCaptionStyle()
@@ -1209,7 +1274,7 @@ private fun StationPlayerScreen(station: Station) {
     SideEffect { view.keepScreenOn = output.playing }
     activity?.let { FullScreen(it) }
     val pip = activity?.let { rememberPictureInPicture(it) } == true
-    val pipActivity = activity?.takeIf(::canPip)
+    val pipActivity = activity?.takeIf { !tv && canPip(it) }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(output.aspect, bounds, output.playing) {
         runCatching {
@@ -1228,7 +1293,7 @@ private fun StationPlayerScreen(station: Station) {
     BackHandler(sheet != null) { sheet = null }
     var touches by remember { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(0L) }
-    val poke = {
+    val poke: () -> Unit = {
         shown = true
         touches++
     }
@@ -1239,7 +1304,7 @@ private fun StationPlayerScreen(station: Station) {
         }
     }
     LaunchedEffect(touches, sheet, output.playing) {
-        delay(CONTROLS_MS)
+        delay(if (tv) REMOTE_CONTROLS_MS else CONTROLS_MS)
         if (sheet == null && output.playing) {
             idle = true
             shown = false
@@ -1306,19 +1371,20 @@ private fun StationPlayerScreen(station: Station) {
             model.error?.let { ErrorCard(it) { nav.back() } }
             return@Box
         }
-        Box(
-            Modifier.fillMaxSize().clickable(
-                remember { MutableInteractionSource() },
-                null,
-                onClickLabel = "Show controls",
-            ) {
-                if (sheet != null) sheet = null
-                else if (shown) {
-                    idle = false
-                    shown = false
-                } else poke()
-            },
-        )
+        if (!tv)
+            Box(
+                Modifier.fillMaxSize().clickable(
+                    remember { MutableInteractionSource() },
+                    null,
+                    onClickLabel = "Show controls",
+                ) {
+                    if (sheet != null) sheet = null
+                    else if (shown) {
+                        idle = false
+                        shown = false
+                    } else poke()
+                },
+            )
         model.cue(now)?.let {
             Caption(
                 it,
@@ -1332,7 +1398,26 @@ private fun StationPlayerScreen(station: Station) {
                     ),
             )
         }
-        if (fade > 0f && !pip) {
+        if (tv)
+            TvStationControls(
+                fade,
+                shown,
+                poke,
+                model,
+                capabilities,
+                station.name,
+                lines.first(),
+                live,
+                now,
+                onAir.now?.durationMs ?: 0,
+                sheet,
+                onSheet = {
+                    sheet = it
+                    poke()
+                },
+                exit = { nav.back() },
+            )
+        else if (fade > 0f && !pip) {
             val length = onAir.now?.durationMs ?: 0
             Box(
                 Modifier.fillMaxSize()
@@ -1403,7 +1488,7 @@ private fun StationPlayerScreen(station: Station) {
                 }
             }
         }
-        if (!pip)
+        if (!pip && !tv)
             when (sheet) {
                 Sheet.Quality -> QualitySheet(model, capabilities, scope) { sheet = null }
                 Sheet.Subtitles -> SubtitleSheet(model, scope) { sheet = null }
