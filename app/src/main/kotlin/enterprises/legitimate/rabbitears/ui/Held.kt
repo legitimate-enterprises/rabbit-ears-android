@@ -20,6 +20,7 @@ import enterprises.legitimate.rabbitears.kit.Subject
 import enterprises.legitimate.rabbitears.kit.WatchStatus
 import enterprises.legitimate.rabbitears.kit.resumeProgress
 import enterprises.legitimate.rabbitears.kit.status
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** A movie, show, season, episode, video, album, artist or song that a tile or row stands for. */
@@ -146,16 +147,11 @@ private fun TitleHold(
             close = dismiss,
             play = { start?.let { nav.play(it.itemId, it.positionMs, editionId = it.editionId) } },
             mark = { scope.launch { nav.catalog.setWatched(it, item) } },
-            star = { scope.launch { nav.favorites.set(item.id, it) } },
-            select = selection?.let { s -> { s.begin(held.id) } },
+            star = starToggle(nav, scope, item.id),
+            select = beginSelect(selection, held.id),
             enabled = start?.let { nav.canPlay(it.itemId) } ?: false,
         )
-        details?.let {
-            MenuAction("Go to details") {
-                dismiss()
-                it()
-            }
-        }
+        DetailsEntry(details, dismiss)
     }
 }
 
@@ -180,44 +176,70 @@ private fun VideoHold(
             close = dismiss,
             play = { nav.play(video.id, video.positionMs, title = video.title) },
             mark = { scope.launch { if (nav.youtube.setWatched(video, it)) held.changed() } },
-            star = { scope.launch { nav.favorites.set(video.id, it) } },
-            select = selection?.let { s -> { s.begin(held.id) } },
+            star = starToggle(nav, scope, video.id),
+            select = beginSelect(selection, held.id),
             enabled = nav.canPlay(video.id),
         )
-        details?.let {
-            MenuAction("Go to details") {
-                dismiss()
-                it()
-            }
+        DetailsEntry(details, dismiss)
+    }
+}
+
+private fun starToggle(nav: Navigator, scope: CoroutineScope, id: String): (Boolean) -> Unit = {
+    scope.launch { nav.favorites.set(id, it) }
+}
+
+private fun beginSelect(selection: Selection?, id: String): (() -> Unit)? = selection?.let { s ->
+    { s.begin(id) }
+}
+
+@Composable
+private fun DetailsEntry(details: (() -> Unit)?, dismiss: () -> Unit) {
+    details?.let {
+        MenuAction("Go to details") {
+            dismiss()
+            it()
         }
+    }
+}
+
+@Composable
+private fun MusicHold(
+    subject: Subject,
+    id: String,
+    spec: MenuSpec,
+    selection: Selection?,
+    shown: Boolean,
+    close: () -> Unit,
+    play: () -> Unit,
+) {
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    SubjectMenu(shown, close, spec) { dismiss ->
+        HoldTop(
+            subject,
+            resuming = false,
+            watched = false,
+            starred = id in nav.favorites,
+            close = dismiss,
+            play = play,
+            mark = {},
+            star = starToggle(nav, scope, id),
+            select = beginSelect(selection, id),
+            enabled = nav.canPlay(id),
+        )
     }
 }
 
 @Composable
 private fun SongHold(held: Held.Song, selection: Selection?, shown: Boolean, close: () -> Unit) {
     val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
     val spec = songMenu(held.song)
-    SubjectMenu(shown, close, spec) { dismiss ->
-        HoldTop(
-            Subject.Song,
-            resuming = false,
-            watched = false,
-            starred = held.id in nav.favorites,
-            close = dismiss,
-            play = { playSong(nav, held.song) },
-            mark = {},
-            star = { scope.launch { nav.favorites.set(held.id, it) } },
-            select = selection?.let { s -> { s.begin(held.id) } },
-            enabled = nav.canPlay(held.id),
-        )
-    }
+    MusicHold(Subject.Song, held.id, spec, selection, shown, close) { playSong(nav, held.song) }
 }
 
 @Composable
 private fun AlbumHold(held: Held.Album, selection: Selection?, shown: Boolean, close: () -> Unit) {
     val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
     val album = held.album
     val spec =
         musicMenu(
@@ -226,19 +248,8 @@ private fun AlbumHold(held: Held.Album, selection: Selection?, shown: Boolean, c
             album.title,
             listOf(GoTo(MenuId.GoToArtist, album.artistId)),
         )
-    SubjectMenu(shown, close, spec) { dismiss ->
-        HoldTop(
-            Subject.Album,
-            resuming = false,
-            watched = false,
-            starred = held.id in nav.favorites,
-            close = dismiss,
-            play = { playAlbum(nav, album, false) },
-            mark = {},
-            star = { scope.launch { nav.favorites.set(held.id, it) } },
-            select = selection?.let { s -> { s.begin(held.id) } },
-            enabled = nav.canPlay(album.id),
-        )
+    MusicHold(Subject.Album, held.id, spec, selection, shown, close) {
+        playAlbum(nav, album, false)
     }
 }
 
@@ -250,21 +261,9 @@ private fun ArtistHold(
     close: () -> Unit,
 ) {
     val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
     val spec = musicMenu(Subject.Artist, held.id, held.name)
-    SubjectMenu(shown, close, spec) { dismiss ->
-        HoldTop(
-            Subject.Artist,
-            resuming = false,
-            watched = false,
-            starred = held.id in nav.favorites,
-            close = dismiss,
-            play = { playArtist(nav, held.id, held.name) },
-            mark = {},
-            star = { scope.launch { nav.favorites.set(held.id, it) } },
-            select = selection?.let { s -> { s.begin(held.id) } },
-            enabled = nav.canPlay(held.id),
-        )
+    MusicHold(Subject.Artist, held.id, spec, selection, shown, close) {
+        playArtist(nav, held.id, held.name)
     }
 }
 
