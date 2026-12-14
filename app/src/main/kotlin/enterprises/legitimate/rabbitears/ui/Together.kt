@@ -203,6 +203,19 @@ fun TogetherBanner(t: WatchTogether) {
     }
 }
 
+const val LEAVING_TITLE = "Leaving the player"
+
+/** One answer to leaving the player while others watch on. */
+class LeaveChoice(val label: String, val destructive: Boolean, val pick: () -> Unit)
+
+/** The answers in the order both screens show them; the first keeps watching. */
+fun leaveChoices(keep: () -> Unit, leave: () -> Unit, endForAll: () -> Unit) =
+    listOf(
+        LeaveChoice("Keep watching", false, keep),
+        LeaveChoice("Leave Watch Together", false, leave),
+        LeaveChoice("End for all", true, endForAll),
+    )
+
 /** Asked on closing the player while others are in it; dismissing it keeps watching. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -213,27 +226,27 @@ fun LeavingSheet(body: String, keep: () -> Unit, leave: () -> Unit, endForAll: (
         containerColor = Palette.raised,
     ) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-            Text("Leaving the player", style = MaterialTheme.typography.titleLarge)
+            Text(LEAVING_TITLE, style = MaterialTheme.typography.titleLarge)
             Text(
                 body,
                 Modifier.padding(top = 8.dp, bottom = 12.dp),
                 color = Palette.secondary,
             )
-            listOf(
-                    Triple("Keep watching", Palette.accent, keep),
-                    Triple("Leave Watch Together", Palette.text, leave),
-                    Triple("End for all", Palette.bad, endForAll),
-                )
-                .forEach { (label, color, onClick) ->
-                    TextButton(onClick, Modifier.fillMaxWidth()) {
-                        Text(
-                            label,
-                            Modifier.fillMaxWidth(),
-                            color = color,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+            leaveChoices(keep, leave, endForAll).forEachIndexed { i, choice ->
+                TextButton(choice.pick, Modifier.fillMaxWidth()) {
+                    Text(
+                        choice.label,
+                        Modifier.fillMaxWidth(),
+                        color =
+                            when {
+                                choice.destructive -> Palette.bad
+                                i == 0 -> Palette.accent
+                                else -> Palette.text
+                            },
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
+            }
         }
     }
 }

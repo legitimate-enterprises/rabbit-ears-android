@@ -1138,7 +1138,7 @@ private fun TvLeaveDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Leaving the player", style = MaterialTheme.typography.headlineMedium)
+            Text(LEAVING_TITLE, style = MaterialTheme.typography.headlineMedium)
             Text(
                 body,
                 Modifier.padding(bottom = 6.dp),
@@ -1146,20 +1146,16 @@ private fun TvLeaveDialog(
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
             )
-            TvButton(
-                "Keep watching",
-                keep,
-                Modifier.focusRequester(first).fillMaxWidth(),
-                wide = true,
-            )
-            TvButton("Leave Watch Together", leave, Modifier.fillMaxWidth(), wide = true)
-            TvButton(
-                "End for all",
-                endForAll,
-                Modifier.fillMaxWidth(),
-                rest = Palette.bad,
-                wide = true,
-            )
+            leaveChoices(keep, leave, endForAll).forEachIndexed { i, choice ->
+                TvButton(
+                    choice.label,
+                    choice.pick,
+                    Modifier.fillMaxWidth()
+                        .then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                    rest = if (choice.destructive) Palette.bad else Palette.text,
+                    wide = true,
+                )
+            }
         }
     }
 }
