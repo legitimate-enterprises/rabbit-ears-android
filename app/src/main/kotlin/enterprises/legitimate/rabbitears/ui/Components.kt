@@ -276,7 +276,11 @@ fun TileGrid(min: Dp, tvColumns: Int = 6, content: LazyGridScope.() -> Unit) {
  * Which tile of a television's tab opened the screen over it, by its place in the composition, so
  * the tile takes focus again once Back shows the tab.
  */
-class TvReturn(private var opener: Int? = null) {
+class TvReturn(opener: Int? = null) {
+    /** The opener's place, until it claims focus back or is forgotten. */
+    var opener by mutableStateOf(opener)
+        private set
+
     fun opened(key: Int) {
         opener = key
     }
@@ -329,8 +333,10 @@ fun TvTab(states: SaveableStateHolder, tab: Tab, content: @Composable () -> Unit
     states.SaveableStateProvider(tab.name) {
         val back = rememberSaveable(saver = TvReturn.Saver) { TvReturn() }
         // The opener lays out in the first frame back, or it is gone; a tile scrolled to later
-        // must not take focus.
-        LaunchedEffect(Unit) {
+        // must not take focus. A tab still shown after its opener was set opened no screen (a song
+        // plays where it is), so that opener must not take focus when the bar next shows the tab.
+        LaunchedEffect(back.opener) {
+            if (back.opener == null) return@LaunchedEffect
             repeat(2) { withFrameNanos {} }
             back.forget()
         }
