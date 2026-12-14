@@ -37,6 +37,7 @@ import enterprises.legitimate.rabbitears.kit.Api
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.AutoLibrary
 import enterprises.legitimate.rabbitears.kit.FavoritesModel
+import enterprises.legitimate.rabbitears.kit.HoldId
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
 import enterprises.legitimate.rabbitears.kit.StationsModel
 import java.io.IOException
@@ -420,7 +421,7 @@ class PlaybackService : MediaLibraryService() {
                 )
                 .setSessionCommand(FAVORITE)
                 .setCustomIconResId(if (on) R.drawable.ic_star_filled else R.drawable.ic_star)
-                .setDisplayName(if (on) "Remove from Favorites" else "Add to Favorites")
+                .setDisplayName((if (on) HoldId.Unfavorite else HoldId.Favorite).label)
                 .build()
 
         /** Takes a video session out of the notification, before it is released. */
