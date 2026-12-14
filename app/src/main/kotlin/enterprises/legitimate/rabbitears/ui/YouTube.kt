@@ -86,7 +86,7 @@ private enum class YouTubeView(val label: String) {
 private const val MORE = 12
 
 private val Wide: Boolean
-    @Composable get() = LocalWidth.current != WidthClass.Compact
+    @Composable get() = LocalWidth.current.wide
 
 private fun LazyGridScope.row(content: @Composable () -> Unit) =
     item(span = { GridItemSpan(maxLineSpan) }) { content() }

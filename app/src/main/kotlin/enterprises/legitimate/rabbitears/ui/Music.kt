@@ -112,7 +112,7 @@ fun MusicTab() {
     LaunchedEffect(nav.playlists) { if (!nav.playlists.loaded) nav.playlists.load() }
     var creating by remember { mutableStateOf(false) }
     if (creating) NewPlaylist(PlaylistKind.music) { creating = false }
-    val wide = LocalWidth.current != WidthClass.Compact
+    val wide = LocalWidth.current.wide
     // A television's top bar shows the song playing in place of the pane.
     val pane =
         !LocalTv.current &&

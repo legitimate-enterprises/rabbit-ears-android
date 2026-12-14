@@ -1291,7 +1291,7 @@ private fun FullScreen(activity: Activity) {
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
         val orientation = activity.requestedOrientation
-        if (activity.resources.configuration.smallestScreenWidthDp < 600)
+        if (activity.resources.configuration.smallestScreenWidthDp < WidthClass.MEDIUM_MIN_DP)
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose {
             controller.show(WindowInsetsCompat.Type.systemBars())

@@ -70,7 +70,7 @@ fun Search() {
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(typing) { if (tv && typing) keyboard?.show() }
     LaunchedEffect(query) { nav.catalog.searchTyped(query) { results = it } }
-    val wide = LocalWidth.current != WidthClass.Compact
+    val wide = LocalWidth.current.wide
     val poster = if (tv) 110.dp else TileSizes.posterGrid(wide)
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {

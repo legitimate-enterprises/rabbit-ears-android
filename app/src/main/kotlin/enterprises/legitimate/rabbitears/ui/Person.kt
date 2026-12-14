@@ -37,7 +37,7 @@ fun PersonScreen(id: String) {
             value = nav.catalog.person(id)
             loaded = true
         }
-    val wide = LocalWidth.current != WidthClass.Compact
+    val wide = LocalWidth.current.wide
     TileGrid(TileSizes.posterGrid(wide)) {
         item(span = { GridItemSpan(maxLineSpan) }) { BackBar("Back") }
         val (person, titles) =

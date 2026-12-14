@@ -211,7 +211,7 @@ private fun Page(
 }
 
 private val Wide: Boolean
-    @Composable get() = LocalWidth.current != WidthClass.Compact
+    @Composable get() = LocalWidth.current.wide
 
 @Composable
 private fun Poster(item: Item, width: Dp, radius: Dp = 12.dp, progress: Double? = null) {
@@ -538,7 +538,7 @@ private fun rememberEditionPick(
 @Composable
 private fun Movie(item: Item, editions: List<Edition>) {
     // Poster beside the text needs the room of an expanded window.
-    val wide = LocalWidth.current == WidthClass.Expanded
+    val expanded = LocalWidth.current == WidthClass.Expanded
     val nav = LocalNav.current
     val c = nav.catalog.catalog
     val credits = credits(item.id)
@@ -579,7 +579,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
         }
     val lines = emptyList<Pair<String, String>>()
     Page("Back") {
-        if (wide)
+        if (expanded)
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                     Poster(item, 240.dp, 16.dp, progress)
@@ -624,7 +624,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
         item { Cast(credits) }
         item { Crew(credits) }
         item { MovieCollections(inCollections, TileSizes.detailsSmall(Wide)) }
-        if (!wide) item { DetailLines(lines, media, false, verdict = verdict) }
+        if (!expanded) item { DetailLines(lines, media, false, verdict = verdict) }
         neighborItems("film", related?.previous, related?.next) {
             TitleTile(it, Modifier.width(TileSizes.detailsSmall(Wide)), replace = true)
         }
@@ -633,7 +633,7 @@ private fun Movie(item: Item, editions: List<Edition>) {
 
 @Composable
 private fun Show(item: Item) {
-    val wide = LocalWidth.current == WidthClass.Expanded
+    val expanded = LocalWidth.current == WidthClass.Expanded
     val nav = LocalNav.current
     val c = nav.catalog.catalog
     val credits = credits(item.id)
@@ -653,34 +653,37 @@ private fun Show(item: Item) {
     val seasonStrip =
         @Composable {
             Strip("Seasons", seasons) { season ->
-                TitleTile(season, Modifier.width(if (tv) 110.dp else TileSizes.detailsStrip(wide)))
+                TitleTile(
+                    season,
+                    Modifier.width(if (tv) 110.dp else TileSizes.detailsStrip(expanded)),
+                )
             }
         }
     Page("Back") {
         item {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 32.dp else 16.dp),
-                verticalAlignment = if (wide) Alignment.Top else Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(if (expanded) 32.dp else 16.dp),
+                verticalAlignment = if (expanded) Alignment.Top else Alignment.Bottom,
             ) {
-                Poster(item, if (wide) 200.dp else 112.dp, progress = c.resumeProgress(item))
+                Poster(item, if (expanded) 200.dp else 112.dp, progress = c.resumeProgress(item))
                 Column(
                     Modifier.widthIn(max = 680.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Titles(emptyList(), c.detailTitle(item), c.rating(item), meta, big = wide)
-                    if (wide) ContainerActions(item, Subject.Show, FavoriteKind.show)
-                    if (wide) Overview(item)
+                    Titles(emptyList(), c.detailTitle(item), c.rating(item), meta, big = expanded)
+                    if (expanded) ContainerActions(item, Subject.Show, FavoriteKind.show)
+                    if (expanded) Overview(item)
                     // Beside the poster, as tvOS has it, so the first screen holds them whole.
                     if (tv) seasonStrip()
                 }
             }
         }
-        if (!wide) {
+        if (!expanded) {
             item { ContainerActions(item, Subject.Show, FavoriteKind.show) }
             item { Overview(item) }
         }
         if (!tv) item { seasonStrip() }
-        occasionStrips(occasions) { TileSizes.detailsStrip(wide) }
+        occasionStrips(occasions) { TileSizes.detailsStrip(expanded) }
         item { Cast(credits) }
         item { Crew(credits) }
     }
@@ -810,7 +813,7 @@ private fun Season(item: Item) {
             EpisodeRow(
                 it,
                 current = it.id == target?.id,
-                wide = LocalWidth.current != WidthClass.Compact,
+                wide = LocalWidth.current.wide,
             )
         }
     }

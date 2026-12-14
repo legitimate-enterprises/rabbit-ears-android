@@ -29,7 +29,7 @@ fun OccasionScreen(occasion: ActiveOccasion) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     val loaded = rememberLoaded(occasion.id) { nav.occasions.members(occasion.id) }
-    val wide = LocalWidth.current != WidthClass.Compact
+    val wide = LocalWidth.current.wide
     val full: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
     Refreshable({ loaded.reload() }) {
         TileGrid(TileSizes.posterGrid(wide)) {

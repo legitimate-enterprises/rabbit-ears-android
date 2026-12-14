@@ -99,7 +99,7 @@ fun Grid(kind: ItemKind) {
             audiences = true,
             reverse = reversed,
         )
-    val wide = LocalWidth.current != WidthClass.Compact
+    val wide = LocalWidth.current.wide
     val reload: suspend () -> Unit = {
         when (view) {
             GridView.Titles -> model.reload()

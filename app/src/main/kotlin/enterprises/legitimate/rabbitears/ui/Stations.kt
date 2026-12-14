@@ -315,7 +315,7 @@ fun StationScreen(id: String) {
         produceState<List<StationProgram>?>(null, id, station?.modifiedAt) {
             value = model.schedule(id, LocalDate.now(nav.app.serverZone))
         }
-    val wide = LocalWidth.current != WidthClass.Compact
+    val wide = LocalWidth.current.wide
     // Use rules asks first, then edits new rules; Edit rules opens the saved ones.
     var asking by remember { mutableStateOf(false) }
     var ruling by remember { mutableStateOf<SmartDraft?>(null) }
@@ -854,7 +854,7 @@ fun StationEditor(stationId: String?) {
             Pill("Save", save, primary = true, enabled = form.ready && !busy)
         }
         model.error?.let { Text(it, Modifier.padding(bottom = 8.dp), color = Palette.accent) }
-        if (LocalWidth.current != WidthClass.Compact)
+        if (LocalWidth.current.wide)
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 Box(Modifier.weight(1f)) { details() }
                 Box(Modifier.weight(1f)) { schedule() }

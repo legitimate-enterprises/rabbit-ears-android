@@ -28,4 +28,11 @@ class WidthClassTest {
         assertEquals(false, WidthClass.Medium.bottomBar)
         assertEquals(false, WidthClass.Expanded.bottomBar)
     }
+
+    @Test
+    fun everyClassButCompactIsWide() {
+        assertEquals(false, WidthClass.Compact.wide)
+        assertEquals(true, WidthClass.Medium.wide)
+        assertEquals(true, WidthClass.Expanded.wide)
+    }
 }

@@ -308,7 +308,7 @@ fun Modifier.tvBleed(tv: Boolean): Modifier =
 @Composable
 fun TileGrid(min: Dp, tvColumns: Int = 6, content: LazyGridScope.() -> Unit) {
     val tv = LocalTv.current
-    val wide = LocalWidth.current != WidthClass.Compact
+    val wide = LocalWidth.current.wide
     LazyVerticalGrid(
         if (tv) GridCells.Fixed(tvColumns) else GridCells.Adaptive(min),
         Modifier.fillMaxSize().tvBleed(tv),

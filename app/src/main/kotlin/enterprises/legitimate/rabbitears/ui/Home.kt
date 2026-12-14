@@ -76,7 +76,7 @@ fun Home() {
         remember(model.catalog, rows) {
             model.catalog.with(rows.flatMap { r -> r.propertyEntries.mapNotNull { it.watchState } })
         }
-    val wide = LocalWidth.current != WidthClass.Compact
+    val wide = LocalWidth.current.wide
     val tv = LocalTv.current
     // A television shows Also in progress as a row, as the Apple TV app does.
     val beside = wide && !tv
