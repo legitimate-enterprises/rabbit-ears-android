@@ -275,6 +275,17 @@ class TvRunTest(unittest.TestCase):
     def test_the_tv_run_keeps_no_shot_list_of_its_own(self):
         self.assertFalse(hasattr(s, "TV_SHOTS"))
 
+    def test_the_tv_emulator_boots_cold_so_its_clock_is_the_hosts(self):
+        # A snapshot resumes the clock it was saved at, and the tv image ignores a telephony time.
+        self.assertEqual(
+            s.emulator_start(["android", "--no-metrics"], "google_tv", "tv"),
+            ["android", "--no-metrics", "emulator", "start", "--cold", "google_tv"],
+        )
+        self.assertEqual(
+            s.emulator_start(["android"], "medium_phone", "phone"),
+            ["android", "emulator", "start", "medium_phone"],
+        )
+
     def test_every_tv_text_entry_is_used(self):
         source = inspect.getsource(s)
         unused = [key for key in s.TV_TEXT if len(re.findall(rf'"{key}"(?!:)', source)) == 0]

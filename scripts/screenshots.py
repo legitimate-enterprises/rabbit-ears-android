@@ -481,6 +481,11 @@ def emulator_serial(adb, avd):
     return None
 
 
+def emulator_start(android, avd, kind):
+    # A snapshot resumes the clock it was saved at, and the tv image ignores a telephony time.
+    return [*android, "emulator", "start", *(["--cold"] if kind == "tv" else []), avd]
+
+
 def physical_serial(adb):
     out = subprocess.run([adb, "devices"], capture_output=True, text=True, check=True).stdout
     for line in out.splitlines()[1:]:
@@ -1015,7 +1020,7 @@ def run_avd(kind, apk, env):
     started = serial is None
     if started:
         print(f"starting {avd}")
-        subprocess.run([*android, "emulator", "start", avd], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(emulator_start(android, avd, kind), check=True, stdout=subprocess.DEVNULL)
         serial = emulator_serial(adb, avd)
         if not serial:
             raise Failed(f"{avd} started but adb does not see it")
