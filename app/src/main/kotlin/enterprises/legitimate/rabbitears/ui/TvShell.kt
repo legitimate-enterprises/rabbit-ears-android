@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.kit.MusicPlayer
+import kotlinx.coroutines.delay
 
 /**
  * The television's shell, after the Apple TV app's: a top bar of tabs over the tab's content, and a
@@ -67,6 +69,18 @@ fun TvShell(nav: Navigator, tabs: List<Tab>, route: Route?, tabStates: SaveableS
     // The tab in view takes focus as the bar appears; a screen may take it from there.
     LaunchedEffect(route == null) {
         if (route == null && tab in tabs) focus.getValue(tab).requestFocus()
+    }
+    val screen = remember { FocusRequester() }
+    var screenFocused by remember { mutableStateOf(false) }
+    // A screen that places no focus of its own, once its content has come, gets it on its first.
+    LaunchedEffect(route) {
+        if (route == null) return@LaunchedEffect
+        repeat(SCREEN_FOCUS_TRIES) {
+            withFrameNanos {}
+            delay(50)
+            if (screenFocused) return@LaunchedEffect
+            screen.requestFocus()
+        }
     }
     Column(Modifier.fillMaxSize().padding(Tv.safeArea)) {
         nav.invites.banner?.let { TogetherBanner(it) }
@@ -100,9 +114,21 @@ fun TvShell(nav: Navigator, tabs: List<Tab>, route: Route?, tabStates: SaveableS
             }
             Spacer(Modifier.height(20.dp))
         }
-        Destination(tab, route, Modifier.weight(1f), 0.dp, true, tabStates)
+        Destination(
+            tab,
+            route,
+            Modifier.weight(1f).focusRequester(screen).onFocusChanged {
+                screenFocused = it.hasFocus
+            },
+            0.dp,
+            true,
+            tabStates,
+        )
     }
 }
+
+/** How many times, about 50 ms apart, a screen without focus is offered it as its content loads. */
+private const val SCREEN_FOCUS_TRIES = 40
 
 @Composable
 private fun TabButton(tab: Tab, current: Boolean, focus: FocusRequester, select: (Tab) -> Unit) {
