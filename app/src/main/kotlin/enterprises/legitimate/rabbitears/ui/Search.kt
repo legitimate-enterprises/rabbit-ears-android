@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -29,6 +30,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -56,6 +64,11 @@ fun Search() {
     // field, and Back is the remote's.
     val tv = LocalTv.current
     LaunchedEffect(Unit) { if (!tv) focus.requestFocus() }
+    // A television's IME opens with any input session, so the field starts one only once clicked,
+    // and Down can pass it to the results.
+    var typing by remember { mutableStateOf(!tv) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(typing) { if (tv && typing) keyboard?.show() }
     LaunchedEffect(query) { nav.catalog.searchTyped(query) { results = it } }
     val wide = LocalWidth.current != WidthClass.Compact
     val poster = if (tv) 110.dp else if (wide) 136.dp else 104.dp
@@ -71,14 +84,30 @@ fun Search() {
                 OutlinedTextField(
                     query,
                     { query = it },
-                    (if (tv) Modifier.width(500.dp) else Modifier.weight(1f)).focusRequester(focus),
+                    (if (tv)
+                            Modifier.width(500.dp)
+                                .tvFieldExits()
+                                .onFocusChanged { if (!it.isFocused) typing = false }
+                                .onPreviewKeyEvent {
+                                    val start =
+                                        !typing &&
+                                            it.type == KeyEventType.KeyDown &&
+                                            it.key in setOf(Key.DirectionCenter, Key.Enter)
+                                    if (start) typing = true
+                                    start
+                                }
+                        else Modifier.weight(1f))
+                        .focusRequester(focus),
                     placeholder = {
                         Text(if (tv) "Movies, shows, music, videos and people" else "Search")
                     },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
                     singleLine = true,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    readOnly = !typing,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    // Results show as one types; the key only uncovers them.
+                    keyboardActions = KeyboardActions(onSearch = { if (tv) keyboard?.hide() }),
                 )
             }
         }
