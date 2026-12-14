@@ -2,6 +2,7 @@ package enterprises.legitimate.rabbitears.ui
 
 import android.app.Activity
 import android.app.PictureInPictureParams
+import android.app.RemoteAction
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Rect
@@ -430,10 +431,18 @@ private fun PlayerScreen(route: Route.Player) {
     activity?.let { FullScreen(it) }
     val pip = activity?.let { rememberPictureInPicture(it) } == true
     val pipActivity = activity?.takeIf { !tv && canPip(it) }
+    val pipRemote =
+        rememberPipActions(
+            pipActivity,
+            pipActions(station = false, synced = synced, hasNext = nextId != null),
+            output.playing,
+        )
     var bounds by remember { mutableStateOf<Rect?>(null) }
-    LaunchedEffect(output.aspect, bounds, output.playing) {
+    LaunchedEffect(output.aspect, bounds, output.playing, pipRemote) {
         runCatching {
-            pipActivity?.setPictureInPictureParams(pipParams(output.aspect, bounds, output.playing))
+            pipActivity?.setPictureInPictureParams(
+                pipParams(output.aspect, bounds, output.playing, pipRemote)
+            )
         }
     }
     DisposableEffect(pipActivity) {
@@ -473,6 +482,7 @@ private fun PlayerScreen(route: Route.Player) {
         commands.skip(it)
         poke()
     }
+    PipActionReceiver(pipActivity, { setPlaying(!output.playing) }, { playNext() })
     val title =
         Editions.titled(
             item?.let { catalog.show(it) ?: it }?.let(Catalog::title) ?: route.title.orEmpty(),
@@ -576,7 +586,9 @@ private fun PlayerScreen(route: Route.Player) {
                     pipActivity?.let {
                         {
                             runCatching {
-                                it.enterPictureInPictureMode(pipParams(output.aspect, bounds, true))
+                                it.enterPictureInPictureMode(
+                                    pipParams(output.aspect, bounds, true, pipRemote)
+                                )
                             }
                         }
                     },
@@ -1292,9 +1304,15 @@ private fun canPip(activity: Activity) =
     activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
 /** The platform keeps the picture's shape within 1:2.39 to 2.39:1. */
-private fun pipParams(aspect: Float, bounds: Rect?, auto: Boolean): PictureInPictureParams {
+private fun pipParams(
+    aspect: Float,
+    bounds: Rect?,
+    auto: Boolean,
+    actions: List<RemoteAction> = emptyList(),
+): PictureInPictureParams {
     val ratio = aspect.coerceIn(1 / 2.39f, 2.39f)
     return PictureInPictureParams.Builder()
+        .setActions(actions)
         .setAspectRatio(Rational((ratio * 1000).toInt(), 1000))
         .setSourceRectHint(bounds)
         .apply { if (Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(auto) }
