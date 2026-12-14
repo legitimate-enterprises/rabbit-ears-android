@@ -246,7 +246,7 @@ private fun TvPinPad(profile: Account, submit: suspend (String) -> Unit, close: 
             verticalArrangement = Arrangement.spacedBy(17.dp),
         ) {
             Avatar(profile, 60.dp)
-            Text("Enter ${profile.name}'s PIN", style = MaterialTheme.typography.headlineMedium)
+            Text("Enter ${profile.name}’s PIN", style = MaterialTheme.typography.headlineMedium)
             Row(
                 Modifier.semantics { contentDescription = entry.description },
                 horizontalArrangement = Arrangement.spacedBy(14.dp),

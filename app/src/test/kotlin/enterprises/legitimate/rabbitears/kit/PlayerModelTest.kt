@@ -312,7 +312,7 @@ class PlayerModelTest {
     fun aConflictSaysTheTitleCannotPlayHere() = runBlocking {
         server.error("POST /playback/sessions", 409, "conflict")
         model.start(0)
-        assertEquals("This title can't play on this device.", model.error)
+        assertEquals("This title can’t play on this device.", model.error)
         assertTrue(output.loads.isEmpty())
     }
 

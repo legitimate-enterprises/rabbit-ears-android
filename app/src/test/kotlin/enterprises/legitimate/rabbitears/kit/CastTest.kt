@@ -259,7 +259,7 @@ class CastPlayerModelTest {
             model.start(0)
             assertTrue(receiver.loads.isEmpty())
             assertTrue(output.inner.loads.isEmpty())
-            assertEquals("This title can't play on this device.", model.error)
+            assertEquals("This title can’t play on this device.", model.error)
         }
         assertEquals(2, server.called("DELETE /playback/sessions/7").size)
     }

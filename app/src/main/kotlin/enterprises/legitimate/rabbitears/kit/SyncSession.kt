@@ -125,7 +125,7 @@ private constructor(
                     "Collection" to "a collection",
                     "Station" to "a station",
                     "WatchState" to "watch progress",
-                    "Kids" to "a kids' content setting",
+                    "Kids" to "a kids’ content setting",
                     "recordPlay" to "a play",
                     "Preferences" to "profile settings",
                     "Favorite" to "a favorite",

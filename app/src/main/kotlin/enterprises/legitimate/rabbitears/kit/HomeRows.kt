@@ -147,6 +147,6 @@ class HomeRowsModel(
 
     companion object {
         const val UNSUPPORTED =
-            "Your Home rows include one this app can't edit. Edit them in the web app."
+            "Your Home rows include one this app can’t edit. Edit them in the web app."
     }
 }

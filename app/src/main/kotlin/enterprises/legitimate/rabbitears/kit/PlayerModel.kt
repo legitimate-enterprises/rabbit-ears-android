@@ -440,12 +440,12 @@ class PlayerModel(
         // The receiver walks the plan itself, through the session's stream key.
         if (output.receiver != null) {
             ClientErrors.shared?.report("playback.cast", reason)
-            error = "This title can't play on the Cast device."
+            error = "This title can’t play on the Cast device."
             return
         }
         if (isLocal) {
             ClientErrors.shared?.report("playback.local", reason)
-            error = "This download can't be played."
+            error = "This download can’t be played."
             return
         }
         val session =
@@ -800,13 +800,13 @@ class PlayerModel(
                 playback.endPlayback(sessionId = started.sessionId, positionMs = started.positionMs)
             }
         }
-        error = "This title can't play on this device."
+        error = "This title can’t play on this device."
         return true
     }
 
     private fun fail(e: Exception) {
         error =
-            if (ApiError.from(e)?.status == 409) "This title can't play on this device."
+            if (ApiError.from(e)?.status == 409) "This title can’t play on this device."
             else AppError.from(e, AppError.SignedOut).message
     }
 

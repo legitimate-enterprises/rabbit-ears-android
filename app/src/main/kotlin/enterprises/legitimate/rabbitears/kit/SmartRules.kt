@@ -511,7 +511,7 @@ class SmartDraft(kind: PlaylistKind, name: String = "", rules: SmartRules? = nul
         const val GROUP_LIMIT = 20
         const val CONDITION_LIMIT = 50
         const val UNSUPPORTED =
-            "These rules use something this app can't edit. Edit them in the web app."
+            "These rules use something this app can’t edit. Edit them in the web app."
 
         /**
          * Create in a New playlist dialog: a draft named [name] to continue into the rule editor

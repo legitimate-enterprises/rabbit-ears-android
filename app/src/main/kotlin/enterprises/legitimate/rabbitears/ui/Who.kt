@@ -242,7 +242,7 @@ fun PinDialog(profile: Account, submit: suspend (String) -> Unit, dismiss: () ->
             ) {
                 Avatar(profile, 56.dp)
                 Text(
-                    "Enter ${profile.name}'s PIN",
+                    "Enter ${profile.name}’s PIN",
                     style = MaterialTheme.typography.titleMedium,
                     fontSize = 22.sp,
                 )
