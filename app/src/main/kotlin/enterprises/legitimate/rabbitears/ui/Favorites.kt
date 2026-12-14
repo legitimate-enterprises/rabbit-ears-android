@@ -3,6 +3,7 @@ package enterprises.legitimate.rabbitears.ui
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -21,6 +22,20 @@ fun FavoriteStar(id: String, kind: FavoriteKind, compact: Boolean = false) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     val on = id in nav.favorites
+    if (LocalTv.current)
+        return TvButton(
+            { scope.launch { nav.favorites.set(id, !on, kind.containerKind()) } },
+            Modifier.semantics { selected = on },
+            padding = if (compact) 6.dp else 10.dp,
+            height = if (compact) 28.dp else 38.dp,
+        ) {
+            Icon(
+                painterResource(if (on) R.drawable.ic_star_filled else R.drawable.ic_star),
+                "Favorite",
+                Modifier.size(18.dp),
+                tint = if (on) Palette.accent else LocalContentColor.current,
+            )
+        }
     IconButton(
         { scope.launch { nav.favorites.set(id, !on, kind.containerKind()) } },
         Modifier.semantics { selected = on }.then(if (compact) Modifier.size(36.dp) else Modifier),

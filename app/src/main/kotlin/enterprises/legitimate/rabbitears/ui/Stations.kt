@@ -152,8 +152,11 @@ fun StationTile(station: Station, modifier: Modifier = Modifier, onNow: Boolean 
     val nav = LocalNav.current
     val process = LocalContext.current.applicationContext as RabbitEarsApp
     var menu by remember { mutableStateOf(false) }
+    val tv = LocalTv.current
+    // A television has no station page, so a click tunes in, as the Apple TV app's does.
     val tap =
-        if (onNow)
+        if (tv) Modifier.tvLift(true).clickable { tuneIn(nav, process, station) }
+        else if (onNow)
             Modifier.combinedClickable(
                 onClickLabel = Stations.onNowLabel(station),
                 onLongClickLabel = "More actions",

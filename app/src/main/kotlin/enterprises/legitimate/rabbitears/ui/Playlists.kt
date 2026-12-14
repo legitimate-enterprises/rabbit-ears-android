@@ -27,11 +27,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -113,8 +116,14 @@ fun playlistCaption(p: Playlist): String =
 fun PlaylistTile(p: Playlist, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     var held by remember { mutableStateOf(false) }
+    val opener = rememberTvOpener()
+    val open = { nav.open(Route.Playlist(p.id)) }
     Box(modifier) {
-        Column(Modifier.pick(null, p.id, { held = true }) { nav.open(Route.Playlist(p.id)) }) {
+        Column(
+            Modifier.tvOpener(opener)
+                .tvLift(LocalTv.current)
+                .pick(null, p.id, { held = true }, open = opener?.opening(open) ?: open),
+        ) {
             Art(
                 p.imageUrl ?: p.artItemId?.let { p.posterUrl },
                 artColor(p.id),
@@ -883,13 +892,16 @@ fun MediaRow(
     /** The row a container's place is at, marked as the current episode of a season is. */
     current: Boolean = false,
 ) {
+    // A television lifts the row whole, so its lift is not clipped.
+    val tv = LocalTv.current
     val row =
         @Composable { gesture: Modifier ->
             Row(
                 Modifier.fillMaxWidth()
+                    .then(if (tv) gesture else Modifier)
                     .clip(MaterialTheme.shapes.medium)
                     .background(if (current) Palette.raised else Color.Transparent)
-                    .then(gesture),
+                    .then(if (tv) Modifier else gesture),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -919,8 +931,17 @@ fun MediaRow(
                 removeLabel?.let { IconAction(R.drawable.ic_close, it, onRemove) }
             }
         }
-    if (held == null) row(Modifier.clickable(onClick = onOpen))
-    else Hold(held, null, onOpen, content = row)
+    if (held != null) return Hold(held, null, onOpen, row = true, content = row)
+    var focused by remember { mutableStateOf(false) }
+    CompositionLocalProvider(
+        LocalContentColor provides if (tv && focused) Palette.ground else LocalContentColor.current,
+    ) {
+        row(
+            Modifier.onFocusChanged { focused = it.isFocused }
+                .tvLift(tv, row = true)
+                .clickable(onClick = onOpen),
+        )
+    }
 }
 
 @Composable

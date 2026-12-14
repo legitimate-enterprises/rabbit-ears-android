@@ -3,13 +3,10 @@ package enterprises.legitimate.rabbitears.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -43,16 +40,11 @@ fun PersonScreen(id: String) {
             loaded = true
         }
     val wide = LocalWidth.current != WidthClass.Compact
-    LazyVerticalGrid(
-        GridCells.Adaptive(if (wide) 136.dp else 104.dp),
-        Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    TileGrid(if (wide) 136.dp else 104.dp) {
         item(span = { GridItemSpan(maxLineSpan) }) { BackBar("Back") }
         val (person, titles) =
             found
-                ?: return@LazyVerticalGrid run {
+                ?: return@TileGrid run {
                     if (loaded)
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text("Not available", color = Palette.dim)

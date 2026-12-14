@@ -1,16 +1,21 @@
 package enterprises.legitimate.rabbitears.ui
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,6 +48,10 @@ fun PlayPill(
 /** Shuffle: an icon alone, in secondary gray. */
 @Composable
 fun ShuffleButton(onClick: () -> Unit, enabled: Boolean = true) {
+    if (LocalTv.current)
+        return TvButton(onClick, enabled = enabled, padding = 10.dp) {
+            Icon(painterResource(R.drawable.ic_shuffle), "Shuffle", Modifier.size(18.dp))
+        }
     IconButton(onClick, enabled = enabled) {
         Icon(painterResource(R.drawable.ic_shuffle), "Shuffle", tint = Palette.secondary)
     }
@@ -53,7 +62,8 @@ fun ShuffleButton(onClick: () -> Unit, enabled: Boolean = true) {
  * is a row of its own and the rest are centered under it; on a tablet all sit on one. [span], the
  * line saying what Play plays, sits between Play and Shuffle, truncated to one line, or under the
  * row when [spanBelow]. A null [play] leaves it out, as for a show with no episodes; a null
- * [shuffle] leaves out that button.
+ * [shuffle] leaves out that button. On a television its first button takes focus as the page shows,
+ * as Play does on the Apple TV app's pages.
  */
 @Composable
 fun ControlRow(
@@ -76,6 +86,9 @@ fun ControlRow(
             }
         }
     val rows = controlRows(shown, phone)
+    val tv = LocalTv.current
+    val first = remember { FocusRequester() }
+    TvFocusOnShow(first)
     val spanText =
         @Composable { modifier: Modifier ->
             span?.let {
@@ -99,13 +112,17 @@ fun ControlRow(
                 Control.More -> more()
             }
         }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(
+        Modifier.fillMaxWidth()
+            .then(if (tv) Modifier.focusRequester(first).focusGroup() else Modifier),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         rows.forEach { row ->
             Row(
                 if (phone) Modifier.fillMaxWidth() else Modifier,
                 horizontalArrangement =
                     if (phone) Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
-                    else Arrangement.spacedBy(4.dp),
+                    else Arrangement.spacedBy(if (tv) 12.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 row.forEach { control ->

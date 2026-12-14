@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -193,12 +191,7 @@ fun YouTubeTab() {
             .orEmpty()
     val wide = Wide
     Refreshable(reload) {
-        LazyVerticalGrid(
-            GridCells.Adaptive(if (Wide) 240.dp else 168.dp),
-            Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(if (Wide) 16.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+        TileGrid(if (Wide) 240.dp else 168.dp, tvColumns = 4) {
             row {
                 Column {
                     Header("YouTube", search = Route.YouTubeSearch) {
@@ -241,9 +234,8 @@ fun YouTubeTab() {
                         row { Text("You're all caught up.", color = Palette.dim) }
                     items(channels.orEmpty(), key = { it.id }) { channel ->
                         Column(
-                            Modifier.pick(selection, channel.id) {
-                                    nav.open(Route.Channel(channel.id))
-                                }
+                            Modifier.tvLift(LocalTv.current)
+                                .pick(selection, channel.id) { nav.open(Route.Channel(channel.id)) }
                                 .dimmedOffline(channel.id),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -292,25 +284,22 @@ fun YouTubeSearch() {
     var found by remember { mutableStateOf<List<YouTubeVideo>?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     val focus = remember { FocusRequester() }
-    // Back from one of its results, a search keeps the keyboard down.
-    LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
+    val tv = LocalTv.current
+    // Back from one of its results, a search keeps the keyboard down; a television waits for Down
+    // or a click to reach the field, and Back is the remote's.
+    LaunchedEffect(Unit) { if (query.isEmpty() && !tv) focus.requestFocus() }
     LaunchedEffect(query, revision) {
         if (query.isBlank()) return@LaunchedEffect run { found = null }
         delay(SEARCH_PAUSE_MS)
         found = nav.youtube.search(query)
     }
-    LazyVerticalGrid(
-        GridCells.Adaptive(if (Wide) 240.dp else 168.dp),
-        Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(if (Wide) 16.dp else 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    TileGrid(if (Wide) 240.dp else 168.dp, tvColumns = 4) {
         row {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 64.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconAction(R.drawable.ic_back, "Back", { nav.back() })
+                if (!tv) IconAction(R.drawable.ic_back, "Back", { nav.back() })
                 OutlinedTextField(
                     query,
                     { query = it },
@@ -378,16 +367,11 @@ fun ChannelScreen(id: String) {
     val loaded = rememberLoaded(id, version, nav.app.live.watched) { model.channel(id) }
     val detail = loaded.value
     Refreshable(loaded::reload) {
-        LazyVerticalGrid(
-            GridCells.Adaptive(if (Wide) 240.dp else 168.dp),
-            Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(if (Wide) 16.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+        TileGrid(if (Wide) 240.dp else 168.dp, tvColumns = 4) {
             row { BackBar("Back") }
             val d =
                 detail
-                    ?: return@LazyVerticalGrid row {
+                    ?: return@TileGrid row {
                         model.error?.let { ErrorNote(it) { scope.launch { loaded.reload() } } }
                     }
             val channel = d.channel
@@ -535,7 +519,9 @@ fun VideoScreen(id: String) {
                             ?.let { Text(it + Subline.SEP, color = Palette.dim) }
                         Text(
                             v.channelTitle,
-                            Modifier.clickable { nav.open(Route.Channel(v.channelId)) },
+                            Modifier.tvLink(LocalTv.current).clickable {
+                                nav.open(Route.Channel(v.channelId))
+                            },
                             color = Palette.accent,
                         )
                     }
@@ -580,7 +566,9 @@ fun VideoScreen(id: String) {
                         KeyValue("Source", key) {
                             Text(
                                 "Open on YouTube",
-                                Modifier.clickable { runCatching { uri.openUri(url) } },
+                                Modifier.tvLink(LocalTv.current).clickable {
+                                    runCatching { uri.openUri(url) }
+                                },
                                 color = Palette.accent,
                             )
                         }

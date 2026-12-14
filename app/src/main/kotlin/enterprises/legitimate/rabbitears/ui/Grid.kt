@@ -1,14 +1,10 @@
 package enterprises.legitimate.rabbitears.ui
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,12 +111,7 @@ fun Grid(kind: ItemKind) {
     }
 
     Refreshable(reload) {
-        LazyVerticalGrid(
-            GridCells.Adaptive(if (wide) 136.dp else 104.dp),
-            Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+        TileGrid(if (wide) 136.dp else 104.dp) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
                     Header(if (tv) "TV" else "Movies") { SelectButton(selection, selectKind) }
@@ -146,17 +137,17 @@ fun Grid(kind: ItemKind) {
             if (view == GridView.Playlists) {
                 playlistCells(type, nav) { creating = true }
                 item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.height(8.dp)) }
-                return@LazyVerticalGrid
+                return@TileGrid
             }
             if (view == GridView.Stations) {
                 stationCells(type, nav, wide)
                 item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.height(8.dp)) }
-                return@LazyVerticalGrid
+                return@TileGrid
             }
             if (view == GridView.Collections) {
                 collectionCells(nav)
                 item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.height(8.dp)) }
-                return@LazyVerticalGrid
+                return@TileGrid
             }
             if (model.loaded && titles.isEmpty())
                 item(span = { GridItemSpan(maxLineSpan) }) {

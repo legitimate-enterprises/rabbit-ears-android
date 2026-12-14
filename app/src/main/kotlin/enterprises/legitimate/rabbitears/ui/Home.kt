@@ -76,7 +76,10 @@ fun Home() {
             model.catalog.with(rows.flatMap { r -> r.propertyEntries.mapNotNull { it.watchState } })
         }
     val wide = LocalWidth.current != WidthClass.Compact
-    val tileWidth = if (wide) 264.dp else 168.dp
+    val tv = LocalTv.current
+    // A television shows Also in progress as a row, as the Apple TV app does.
+    val beside = wide && !tv
+    val tileWidth = if (tv) 190.dp else if (wide) 264.dp else 168.dp
     val open = { item: Item -> nav.open(Route.Details(item.id)) }
     HomeLoad(nav)
     val reload: suspend () -> Unit = {
@@ -90,7 +93,7 @@ fun Home() {
             it,
             c.caption(it),
             { open(it) },
-            Modifier.width(if (wide) 160.dp else 112.dp),
+            Modifier.width(if (tv) 110.dp else if (wide) 160.dp else 112.dp),
             kind = placeholderKind(it.kind.value),
         )
     }
@@ -116,7 +119,7 @@ fun Home() {
                         val hero = entries.first()
                         val also = entries.drop(1)
                         item {
-                            if (also.isNotEmpty() && wide)
+                            if (also.isNotEmpty() && beside)
                                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                                     Box(Modifier.weight(2f)) { EntryHero(c, hero, wide) }
                                     Column(
@@ -146,7 +149,7 @@ fun Home() {
                                 }
                             else EntryHero(c, hero, wide)
                         }
-                        if (!wide && also.isNotEmpty())
+                        if (!beside && also.isNotEmpty())
                             item {
                                 Strip("Also in progress", also) {
                                     val pick = it.pick(c, nav)
@@ -384,7 +387,10 @@ private fun Hero(
     play: () -> Unit,
     playable: Boolean,
     place: String?,
-) =
+) {
+    // A television focuses the hero's buttons alone, and Resume again as Back shows Home.
+    val opener = if (LocalTv.current) rememberTvOpener() else null
+    val resume = Modifier.tvOpener(opener)
     Hold(held, null, details) { gesture ->
         Art(
             art,
@@ -392,7 +398,7 @@ private fun Hero(
             Modifier.fillMaxWidth()
                 .height(if (wide) 240.dp else 200.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .then(gesture),
+                .then(if (LocalTv.current) Modifier else gesture),
         ) {
             Box(
                 Modifier.fillMaxSize()
@@ -435,15 +441,17 @@ private fun Hero(
                     ) {
                         Pill(
                             "Resume",
-                            play,
+                            opener?.opening(play) ?: play,
+                            resume,
                             primary = true,
                             icon = R.drawable.ic_play,
                             enabled = playable,
                         )
-                        Pill("Details", details)
+                        Pill("Details", opener?.opening(details) ?: details)
                     }
                 }
             }
             progress?.let { TileBar(it, track = Color.White.copy(alpha = 0.18f)) }
         }
     }
+}

@@ -247,6 +247,7 @@ private fun Titles(
     meta: @Composable () -> Unit,
     big: Boolean,
 ) {
+    val tv = LocalTv.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (eyebrow.isNotEmpty())
             FlowRow(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -254,7 +255,7 @@ private fun Titles(
                     if (i > 0) Text(Subline.SEP, color = Palette.accent)
                     Text(
                         link.text,
-                        Modifier.clickable(onClick = link.onClick),
+                        Modifier.tvLink(tv).clickable(onClick = link.onClick),
                         color = Palette.accent,
                         fontWeight = FontWeight.Medium,
                     )
@@ -412,9 +413,10 @@ private class Billed(val personId: String, val name: String, val photo: String?,
 @Composable
 private fun PeopleRow(title: String, people: List<Billed>) {
     val nav = LocalNav.current
+    val tv = LocalTv.current
     Strip(title, people) { person ->
         Column(
-            Modifier.width(if (Wide) 112.dp else 84.dp).clickable {
+            Modifier.width(if (Wide) 112.dp else 84.dp).tvLift(tv).clickable {
                 nav.open(Route.Person(person.personId))
             },
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -768,7 +770,12 @@ private fun Season(item: Item) {
                     actions()
                     Overview(item)
                 }
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val tv = LocalTv.current
+                LazyColumn(
+                    Modifier.weight(1f).tvBleed(tv),
+                    contentPadding = tvLiftRoom(tv),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     items(episodes, key = { it.id }) {
                         EpisodeRow(it, current = it.id == target?.id, wide = true)
                     }
@@ -809,12 +816,15 @@ private fun EpisodeRow(item: Item, current: Boolean, wide: Boolean, replace: Boo
         val route = Route.Details(item.id)
         if (replace) nav.replace(route) else nav.open(route)
     }
-    Hold(Held.Title(item), null, show) { gesture ->
+    // A television lifts the row whole, so its lift is not clipped.
+    val tv = LocalTv.current
+    Hold(Held.Title(item), null, show, row = true) { gesture ->
         Row(
             Modifier.fillMaxWidth()
+                .then(if (tv) gesture else Modifier)
                 .clip(MaterialTheme.shapes.medium)
                 .background(if (current) Palette.raised else Color.Transparent)
-                .then(gesture)
+                .then(if (tv) Modifier else gesture)
                 .dimmedOffline(item.id)
                 .padding(if (wide) 12.dp else 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -909,23 +919,22 @@ private fun Episode(item: Item, editions: List<Edition>) {
                 else null,
         )
     val lines = emptyList<Pair<String, String>>()
-    Page("Back to ${season?.let(Catalog::title) ?: "season"}") {
-        item {
+    val tv = LocalTv.current
+    val still =
+        @Composable { modifier: Modifier ->
             Art(
                 item.posterUrl,
                 artColor(item.id),
-                Modifier.widthIn(max = 720.dp)
-                    .fillMaxWidth()
-                    .height(if (Wide) 360.dp else 214.dp)
-                    .clip(RoundedCornerShape(16.dp)),
+                modifier.clip(RoundedCornerShape(16.dp)),
                 placeholderKind(item.kind.value),
             ) {
                 c.progress(item.id)?.let { TileBar(it) }
             }
         }
-        item {
+    val heading =
+        @Composable {
             Column(
-                Modifier.widthIn(max = 720.dp),
+                Modifier.widthIn(max = if (tv) 520.dp else 720.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Titles(
@@ -963,6 +972,25 @@ private fun Episode(item: Item, editions: List<Edition>) {
                 Overview(item)
                 DetailLines(lines, media, true, verdict = verdict)
             }
+        }
+    Page("Back to ${season?.let(Catalog::title) ?: "season"}") {
+        // A television sets the still beside the text, as the Apple TV app does.
+        if (tv)
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    still(Modifier.width(280.dp).height(158.dp))
+                    heading()
+                }
+            }
+        else {
+            item {
+                still(
+                    Modifier.widthIn(max = 720.dp)
+                        .fillMaxWidth()
+                        .height(if (Wide) 360.dp else 214.dp),
+                )
+            }
+            item { heading() }
         }
         item { Cast(credits) }
         item { Crew(credits) }

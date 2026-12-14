@@ -48,8 +48,14 @@ fun CollectionTile(c: Collection, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     var held by remember { mutableStateOf(false) }
     val container = remember(c.id) { Container.OfCollection(c.id) }
+    val opener = rememberTvOpener()
+    val open = { nav.open(Route.Collection(c.id)) }
     Box(modifier) {
-        Column(Modifier.pick(null, c.id, { held = true }) { nav.open(Route.Collection(c.id)) }) {
+        Column(
+            Modifier.tvOpener(opener)
+                .tvLift(LocalTv.current)
+                .pick(null, c.id, { held = true }, open = opener?.opening(open) ?: open),
+        ) {
             Art(
                 c.posterUrl,
                 artColor(c.id),

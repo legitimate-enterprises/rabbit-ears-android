@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -29,6 +30,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -55,6 +58,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -71,6 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
@@ -222,6 +227,10 @@ fun Modifier.tvLift(tv: Boolean, row: Boolean = false): Modifier =
         else -> focusLift(1.1f, TvCorner, fills = false)
     }
 
+/** On a television, the small lift of a link in a line of text; place it before the clickable. */
+fun Modifier.tvLink(tv: Boolean): Modifier =
+    if (tv) focusLift(1.04f, TvCorner, fills = false) else this
+
 /** The room a lazy row or grid leaves around its tiles on a television, so their lift shows. */
 private val LIFT_ROOM_X = 16.dp
 private val LIFT_ROOM_Y = 14.dp
@@ -240,9 +249,23 @@ fun Modifier.tvBleed(tv: Boolean): Modifier =
             layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
         }
 
-/** A grid of tiles at least [min] wide; six to a line on a television, as the Apple TV app's. */
-fun tileCells(tv: Boolean, min: Dp): GridCells =
-    if (tv) GridCells.Fixed(6) else GridCells.Adaptive(min)
+/**
+ * A screen's grid of tiles, as many at least [min] wide as fit; on a television [tvColumns] to a
+ * line, as the Apple TV app's, with room for their lift.
+ */
+@Composable
+fun TileGrid(min: Dp, tvColumns: Int = 6, content: LazyGridScope.() -> Unit) {
+    val tv = LocalTv.current
+    val wide = LocalWidth.current != WidthClass.Compact
+    LazyVerticalGrid(
+        if (tv) GridCells.Fixed(tvColumns) else GridCells.Adaptive(min),
+        Modifier.fillMaxSize().tvBleed(tv),
+        contentPadding = tvLiftRoom(tv),
+        horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else if (wide) 16.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (tv) 24.dp else 16.dp),
+        content = content,
+    )
+}
 
 /**
  * Which tile of a television's tab opened the screen over it, by its place in the composition, so
@@ -266,6 +289,31 @@ class TvReturn(private var opener: Int? = null) {
 }
 
 val LocalTvReturn = staticCompositionLocalOf<TvReturn?> { null }
+
+/**
+ * What opens screens from one place of a television's tab: [focus] goes on it, and it takes focus
+ * back as Back shows the tab if its [opening] wrapper opened the screen.
+ */
+class TvOpener(val focus: FocusRequester, private val back: TvReturn, private val place: Int) {
+    fun opening(open: () -> Unit): () -> Unit = {
+        back.opened(place)
+        open()
+    }
+}
+
+/** Puts [opener]'s focus on what it opens screens from. */
+fun Modifier.tvOpener(opener: TvOpener?): Modifier =
+    opener?.let { focusRequester(it.focus) } ?: this
+
+/** The [TvOpener] of the place this is composed at; null off a television's tab. */
+@Composable
+fun rememberTvOpener(): TvOpener? {
+    val back = LocalTvReturn.current ?: return null
+    val place = currentCompositeKeyHash
+    val opener = remember(back, place) { TvOpener(FocusRequester(), back, place) }
+    LaunchedEffect(opener) { if (back.claims(place)) opener.focus.requestFocus() }
+    return opener
+}
 
 /**
  * A television's [tab], its scroll places and the tile that opened a screen kept in [states] while

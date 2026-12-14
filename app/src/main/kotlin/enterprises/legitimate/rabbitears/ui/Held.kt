@@ -4,16 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
@@ -109,24 +105,12 @@ fun Hold(
     var shown by remember { mutableStateOf(false) }
     val close = { shown = false }
     val tv = LocalTv.current
-    val back = LocalTvReturn.current
-    val place = currentCompositeKeyHash
-    val focus = remember { FocusRequester() }
+    val opener = rememberTvOpener()
     var focused by remember { mutableStateOf(false) }
-    if (back != null) LaunchedEffect(Unit) { if (back.claims(place)) focus.requestFocus() }
-    val opens =
-        if (back == null) open
-        else
-            ({
-                back.opened(place)
-                open()
-            })
+    val opens = opener?.opening(open) ?: open
     val gesture =
         if (!tv) Modifier
-        else
-            Modifier.focusRequester(focus)
-                .onFocusChanged { focused = it.isFocused }
-                .tvLift(true, row)
+        else Modifier.tvOpener(opener).onFocusChanged { focused = it.isFocused }.tvLift(true, row)
     Box(modifier) {
         CompositionLocalProvider(
             LocalContentColor provides

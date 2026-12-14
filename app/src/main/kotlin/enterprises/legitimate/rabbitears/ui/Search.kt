@@ -52,23 +52,29 @@ fun Search() {
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<SearchResult?>(null) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // A television's Search tab leaves focus on its top bar until Down or a click reaches the
+    // field, and Back is the remote's.
+    val tv = LocalTv.current
+    LaunchedEffect(Unit) { if (!tv) focus.requestFocus() }
     LaunchedEffect(query) { nav.catalog.searchTyped(query) { results = it } }
     val wide = LocalWidth.current != WidthClass.Compact
-    val poster = if (wide) 136.dp else 104.dp
+    val poster = if (tv) 110.dp else if (wide) 136.dp else 104.dp
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 64.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (tv) Arrangement.Center else Arrangement.Start,
             ) {
-                IconAction(R.drawable.ic_back, "Back", { nav.back() })
+                if (!tv) IconAction(R.drawable.ic_back, "Back", { nav.back() })
                 OutlinedTextField(
                     query,
                     { query = it },
-                    Modifier.weight(1f).focusRequester(focus),
-                    placeholder = { Text("Search") },
+                    (if (tv) Modifier.width(500.dp) else Modifier.weight(1f)).focusRequester(focus),
+                    placeholder = {
+                        Text(if (tv) "Movies, shows, music, videos and people" else "Search")
+                    },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
                     singleLine = true,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
@@ -135,7 +141,7 @@ fun Search() {
                     it.title,
                     it.caption(),
                     { nav.open(Route.Video(it.id)) },
-                    Modifier.width(220.dp),
+                    Modifier.width(if (tv) 190.dp else 220.dp),
                     kind = PlaceholderKind.Video,
                 )
             }
@@ -173,7 +179,7 @@ internal fun Round(
     onClick: () -> Unit,
 ) {
     Column(
-        Modifier.width(96.dp).clickable(onClick = onClick),
+        Modifier.width(96.dp).tvLift(LocalTv.current).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

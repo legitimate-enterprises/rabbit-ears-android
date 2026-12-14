@@ -78,6 +78,14 @@ fun BoxScope.StatusDot(status: WatchStatus, inset: Dp = 8.dp, size: Dp = 14.dp) 
 fun WatchedButton(status: WatchStatus, mark: (watched: Boolean) -> Unit) {
     val watched = status == WatchStatus.Watched
     val label = if (watched) "Mark as unwatched" else "Mark as watched"
+    if (LocalTv.current)
+        return TvButton(
+            { mark(!watched) },
+            Modifier.semantics { contentDescription = label },
+            padding = 10.dp,
+        ) {
+            StatusGlyph(status, 18.dp)
+        }
     Tip(label) {
         IconButton({ mark(!watched) }, Modifier.semantics { contentDescription = label }) {
             StatusGlyph(status, 22.dp)

@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -335,6 +336,17 @@ fun CheckTag(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    if (LocalTv.current)
+        return TvButton(
+            choice.choose,
+            modifier.semantics { selected = choice.on },
+            container = if (choice.on) Palette.accent.copy(alpha = 0.18f) else Palette.tonal,
+            padding = 12.dp,
+        ) {
+            CheckGlyph(choice.on)
+            Text(choice.label, style = MaterialTheme.typography.labelLarge)
+            trailing?.invoke()
+        }
     FilterChip(
         choice.on,
         choice.choose,
@@ -407,7 +419,9 @@ fun WideControls(controls: Controls) {
             }
             if (!full && controls.filters) FilterMenu(controls)
             if (controls.active > 0 && !folded)
-                TextButton(controls.clear) { Text("Clear", color = Palette.accent) }
+                if (LocalTv.current)
+                    TvButton(controls.clear, rest = Palette.accent) { Text("Clear") }
+                else TextButton(controls.clear) { Text("Clear", color = Palette.accent) }
             Spacer(Modifier.weight(1f))
             controls.sorts
                 .firstOrNull { it.on }
@@ -461,14 +475,8 @@ private fun FilterMenu(controls: Controls) {
         open = false
         picking = null
     }
-    Box {
-        OutlinedButton(
-            { open = true },
-            Modifier.height(36.dp),
-            shape = MaterialTheme.shapes.small,
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.text),
-        ) {
+    val label =
+        @Composable {
             Icon(painterResource(R.drawable.ic_filter), null, Modifier.size(18.dp))
             Text("Filter", Modifier.padding(horizontal = 6.dp))
             if (controls.active > 0)
@@ -476,6 +484,18 @@ private fun FilterMenu(controls: Controls) {
                     Text("${controls.active}")
                 }
         }
+    Box {
+        if (LocalTv.current) TvButton({ open = true }, padding = 12.dp) { label() }
+        else
+            OutlinedButton(
+                { open = true },
+                Modifier.height(36.dp),
+                shape = MaterialTheme.shapes.small,
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.text),
+            ) {
+                label()
+            }
         DropdownMenu(open, close) {
             val chosen = controls.picks.firstOrNull { it.name == picking }
             if (chosen != null) {
@@ -546,7 +566,14 @@ private fun SortMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        if (icon) IconAction(R.drawable.ic_swap_vert, "Sort: ${sort.label}", { open = true })
+        if (LocalTv.current)
+            TvButton({ open = true }, padding = 12.dp) {
+                Icon(painterResource(R.drawable.ic_swap_vert), null, Modifier.size(18.dp))
+                Text("Sort:", color = Palette.dim)
+                Text(sort.label)
+                Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(18.dp))
+            }
+        else if (icon) IconAction(R.drawable.ic_swap_vert, "Sort: ${sort.label}", { open = true })
         else
             OutlinedButton(
                 { open = true },

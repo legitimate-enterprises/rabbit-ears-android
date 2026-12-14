@@ -1,13 +1,9 @@
 package enterprises.legitimate.rabbitears.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,12 +33,7 @@ fun OccasionScreen(occasion: ActiveOccasion) {
     val wide = LocalWidth.current != WidthClass.Compact
     val full: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
     Refreshable({ loaded.reload() }) {
-        LazyVerticalGrid(
-            GridCells.Adaptive(if (wide) 136.dp else 104.dp),
-            Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+        TileGrid(if (wide) 136.dp else 104.dp) {
             item(span = full) { BackBar("Back") }
             item(span = full) {
                 Text(occasion.name, style = MaterialTheme.typography.headlineMedium)

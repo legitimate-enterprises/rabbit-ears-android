@@ -16,13 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -114,8 +113,10 @@ fun MusicTab() {
     var creating by remember { mutableStateOf(false) }
     if (creating) NewPlaylist(PlaylistKind.music) { creating = false }
     val wide = LocalWidth.current != WidthClass.Compact
+    // A television's top bar shows the song playing in place of the pane.
     val pane =
-        LocalWidth.current == WidthClass.Expanded &&
+        !LocalTv.current &&
+            LocalWidth.current == WidthClass.Expanded &&
             player?.current != null &&
             player.station == null
     // Favorites keeps only what was starred as this list's own kind.
@@ -176,12 +177,7 @@ fun MusicTab() {
             },
             Modifier.weight(1f),
         ) {
-            LazyVerticalGrid(
-                GridCells.Adaptive(if (wide) 136.dp else 104.dp),
-                Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
+            TileGrid(if (wide) 136.dp else 104.dp) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
                         Header("Music") { SelectButton(selection, selectKind) }
@@ -324,8 +320,8 @@ private fun SongRow(
     selection: Selection? = null,
     onClick: () -> Unit,
 ) {
-    val color = if (current) Palette.accent else Palette.text
-    Hold(Held.Song(song), selection, onClick) { gesture ->
+    Hold(Held.Song(song), selection, onClick, row = true) { gesture ->
+        val color = if (current) Palette.accent else LocalContentColor.current
         Row(
             Modifier.fillMaxWidth().then(gesture).dimmedOffline(song.id).padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -506,7 +502,9 @@ fun AlbumScreen(id: String) {
             MusicHeader({ AlbumArt(album.id, album.posterUrl, 136.dp, 12.dp) }) {
                 Text(
                     album.artistName,
-                    Modifier.clickable { nav.open(Route.Artist(album.artistId)) },
+                    Modifier.tvLink(LocalTv.current).clickable {
+                        nav.open(Route.Artist(album.artistId))
+                    },
                     color = Palette.accent,
                     fontWeight = FontWeight.Medium,
                 )
