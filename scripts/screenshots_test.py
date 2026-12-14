@@ -11,8 +11,8 @@ from unittest import mock
 import screenshots as s
 
 
-def node(text="", desc="", bounds=(0, 0, 10, 10), clickable=False):
-    return s.Node(text, desc, "", clickable, bounds)
+def node(text="", desc="", bounds=(0, 0, 10, 10), clickable=False, focused=False):
+    return s.Node(text, desc, "", clickable, bounds, focused)
 
 
 class EnvTest(unittest.TestCase):
@@ -25,6 +25,7 @@ class EnvTest(unittest.TestCase):
 
     def test_main_refuses_to_run_without_them(self):
         self.assertEqual(s.main(["screenshots.py", "phone", "app.apk"], {}), 1)
+        self.assertEqual(s.main(["screenshots.py", "tv", "app.apk"], {}), 1)
         self.assertEqual(s.main(["screenshots.py", "watch", "app.apk"], {}), 64)
 
 
@@ -179,6 +180,87 @@ class HomeTest(unittest.TestCase):
         self.assertEqual(s.progress_tiles_without_titles(nodes), ([bare], 2), "no time left")
         nodes += [node("7m left", bounds=(515, 1264, 621, 1327))]
         self.assertEqual(s.progress_tiles_without_titles(nodes), ([], 2))
+
+
+class RemoteTest(unittest.TestCase):
+    """The tv run moves focus with a remote's keys and reads it from the UI tree."""
+
+    def test_reads_focus_from_the_smallest_focused_node(self):
+        nodes = s.parse_ui(
+            '<hierarchy><node text="" content-desc="" class="" clickable="false" focused="true" '
+            'bounds="[0,0][1920,1080]"><node text="" content-desc="" class="" clickable="true" '
+            'focused="true" bounds="[100,100][500,300]"><node text="Resume" content-desc="" '
+            'class="" clickable="false" bounds="[150,150][300,200]" /></node>'
+            '<node text="Other" content-desc="" class="" clickable="true" bounds="[600,100][900,300]" />'
+            "</node></hierarchy>"
+        )
+        self.assertEqual(s.focused_node(nodes).bounds, (100, 100, 500, 300))
+        self.assertEqual(s.focus_label(nodes), "Resume")
+        self.assertTrue(s.is_focused(nodes, "Resume"))
+        self.assertFalse(s.is_focused(nodes, "Other"))
+        self.assertIsNone(s.focused_node([node("Resume")]))
+        self.assertFalse(s.is_focused([node("Resume")], "Resume"))
+
+    def test_presses_the_key_toward_the_target(self):
+        here = node(bounds=(0, 0, 100, 100))
+        self.assertEqual(s.dpad_toward(here, node(bounds=(0, 500, 100, 600))), "DPAD_DOWN")
+        self.assertEqual(s.dpad_toward(here, node(bounds=(0, -500, 100, -400))), "DPAD_UP")
+        self.assertEqual(s.dpad_toward(here, node(bounds=(700, 20, 800, 120))), "DPAD_RIGHT")
+        self.assertEqual(s.dpad_toward(node(bounds=(700, 0, 800, 100)), here), "DPAD_LEFT")
+        self.assertEqual(s.dpad_toward(None, here), "DPAD_DOWN")
+
+    def test_swaps_the_axis_for_each_press_that_left_focus_in_place(self):
+        here, target = node(bounds=(0, 0, 100, 100)), node(bounds=(700, 20, 800, 120))
+        self.assertEqual(s.dpad_toward(here, target, 1), "DPAD_DOWN")
+        self.assertEqual(s.dpad_toward(here, target, 2), "DPAD_RIGHT")
+        self.assertEqual(s.dpad_toward(here, None, 0), "DPAD_DOWN")
+        self.assertEqual(s.dpad_toward(here, None, 1), "DPAD_RIGHT")
+
+    def test_seeks_toward_the_target_until_within_tolerance(self):
+        self.assertEqual(s.seek_key(100, 168, 10), "DPAD_RIGHT")
+        self.assertEqual(s.seek_key(200, 168, 10), "DPAD_LEFT")
+        self.assertIsNone(s.seek_key(160, 168, 10))
+        self.assertIsNone(s.seek_key(178, 168, 10))
+        self.assertEqual(s.seek_key(179, 168, 10), "DPAD_LEFT")
+
+    def test_reads_the_player_clock(self):
+        nodes = [node("2:48"), node("-7:41"), node("Play")]
+        self.assertEqual(s.player_clock(nodes), (168, 461))
+        with self.assertRaises(s.Failed):
+            s.player_clock([node("2:48")])
+
+    def test_focus_walks_down_to_the_target_then_stops(self):
+        def screen(row):
+            rows = [
+                node(label, bounds=(0, i * 100, 200, i * 100 + 90)) for i, label in enumerate("ABC")
+            ]
+            return [node(n.text, bounds=n.bounds, focused=i == row) for i, n in enumerate(rows)]
+
+        dev = s.Device("adb", "emulator-5554")
+        keys = []
+        with (
+            mock.patch.object(s.Device, "ui", side_effect=[screen(0), screen(1), screen(2)]),
+            mock.patch.object(s.Device, "key", lambda self, name: keys.append(name)),
+            mock.patch.object(s.time, "sleep"),
+        ):
+            dev.focus("C")
+        self.assertEqual(keys, ["DPAD_DOWN", "DPAD_DOWN"])
+
+    def test_focus_fails_in_bounded_presses_naming_where_it_is(self):
+        stuck = [
+            node("A", bounds=(0, 0, 200, 90), focused=True),
+            node("Z", bounds=(0, 500, 200, 590)),
+        ]
+        dev = s.Device("adb", "emulator-5554")
+        keys = []
+        with (
+            mock.patch.object(s.Device, "ui", return_value=stuck),
+            mock.patch.object(s.Device, "key", lambda self, name: keys.append(name)),
+            mock.patch.object(s.time, "sleep"),
+            self.assertRaisesRegex(s.Failed, r"reach 'B' in 5 key presses.*on 'A'"),
+        ):
+            dev.focus("B", max_steps=5)
+        self.assertEqual(len(keys), 5)
 
 
 if __name__ == "__main__":

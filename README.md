@@ -20,9 +20,9 @@ a self-hosted open-source media server, for phones and tablets.
   error shown to the person, a crash, and a playback failure the server is
   not otherwise told of. They queue on the device until a request to the
   server succeeds, are sent once, and are dropped on sign-out.
-- `make screenshots` refreshes the store screenshots in `screenshots/phone/`
-  and `screenshots/tablet/` on the emulators `PHONE_AVD` and `TABLET_AVD`,
-  signed in to the demo server `.envrc.local` names. It fails on a screen
+- `make screenshots` refreshes the store screenshots in `screenshots/phone/`,
+  `screenshots/tablet/` and `screenshots/tv/` on the emulators `PHONE_AVD`,
+  `TABLET_AVD` and `TV_AVD`, the last driven by remote keys, signed in to the demo server `.envrc.local` names. It fails on a screen
   that shows an error or lacks what its shot must show.
   `make screenshots-auto` takes `screenshots/auto/` through the desktop head
   unit from an attached phone running Android Auto's head unit server, with a
@@ -33,8 +33,9 @@ a self-hosted open-source media server, for phones and tablets.
   under `build/`, or from the checkout `RABBIT_EARS_SERVER_SRC` names.
 - Every green CI run on `main` signs the App Bundle with the upload key and
   sends it to Google Play's Internal testing track, then replaces the store
-  listing's en-US phone and 10-inch tablet screenshots with
-  `screenshots/phone/` and `screenshots/tablet/` where their hashes differ.
+  listing's en-US phone, 10-inch tablet and TV screenshots with
+  `screenshots/phone/`, `screenshots/tablet/` and `screenshots/tv/`, and its TV
+  banner with `assets/google-play/tv-banner.png`, where their hashes differ.
 - `make deploy` tags `main` `v<M.m.N>` once CI is green there. The tag's
   release job promotes that versionCode to Closed testing without a second
   upload and, once Play has taken it, publishes the signed APK and the

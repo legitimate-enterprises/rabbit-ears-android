@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Replaces the Google Play listing's en-US phone and 10-inch tablet screenshots
-# with screenshots/phone/ and screenshots/tablet/, in file order, for each set
-# whose SHA-256 hashes differ from the images Play holds.
+# Replaces the Google Play listing's en-US phone, 10-inch tablet and TV
+# screenshots with screenshots/phone/, screenshots/tablet/ and screenshots/tv/,
+# in file order, and its TV banner with assets/google-play/tv-banner.png, for
+# each image type whose SHA-256 hashes differ from the images Play holds. The
+# image types are the Play Developer API's AppImageType values.
 #
 #   GOOGLE_PLAY_SERVICE_ACCOUNT_KEY   the service account's JSON key, base64
 #   DRY_RUN=1                         say what would change; change nothing
@@ -20,10 +22,11 @@ source "$(dirname "$0")/play-api.sh"
 
 edit="$(call -H @<(auth) --json '{}' "$edits" | jq -er .id)"
 changed=""
-for set in phone:phoneScreenshots tablet:tenInchScreenshots; do
-    dir="screenshots/${set%%:*}" type="${set##*:}"
-    files=("$dir"/*.png)
-    [ -e "${files[0]}" ] || die "$dir holds no PNG"
+for set in phoneScreenshots:screenshots/phone/*.png tenInchScreenshots:screenshots/tablet/*.png \
+    tvScreenshots:screenshots/tv/*.png tvBanner:assets/google-play/tv-banner.png; do
+    type="${set%%:*}" glob="${set#*:}"
+    files=($glob)
+    [ -e "${files[0]}" ] || die "no PNG matches $glob"
     want="$(for f in "${files[@]}"; do openssl dgst -sha256 -r "$f" | cut -d' ' -f1; done)"
     url="$edits/$edit/listings/en-US/$type"
     have="$(call -H @<(auth) "$url" | jq -r '.images[]?.sha256')"
@@ -32,7 +35,7 @@ for set in phone:phoneScreenshots tablet:tenInchScreenshots; do
         continue
     fi
     changed=1
-    echo "$type: $(grep -c . <<< "$have" || true) live images become ${#files[@]} from $dir/"
+    echo "$type: $(grep -c . <<< "$have" || true) live images become ${#files[@]} from $glob"
     [ -z "${DRY_RUN:-}" ] || continue
     call -H @<(auth) -X DELETE "$url" >/dev/null
     for f in "${files[@]}"; do
@@ -45,8 +48,8 @@ done
 
 if [ -n "$changed" ] && [ -z "${DRY_RUN:-}" ]; then
     call -H @<(auth) --data '' "$edits/$edit:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW" >/dev/null
-    echo "listing screenshots replaced"
+    echo "listing images replaced"
 else
     call -H @<(auth) -X DELETE "$edits/$edit" >/dev/null
-    echo "listing screenshots not changed"
+    echo "listing images not changed"
 fi

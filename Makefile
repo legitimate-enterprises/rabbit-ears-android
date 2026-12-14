@@ -16,7 +16,7 @@ export GRADLE_OPTS := -Dorg.gradle.daemon=false $(GRADLE_OPTS)
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help deps server-deps generate spec build run sim sims-up sims-down screenshots screenshots-phone screenshots-tablet screenshots-auto test test-unit test-e2e style lint drift format release upload listing deploy clean
+.PHONY: help deps server-deps generate spec build run sim sims-up sims-down screenshots screenshots-phone screenshots-tablet screenshots-tv screenshots-auto test test-unit test-e2e style lint drift format release upload listing deploy clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -101,10 +101,11 @@ $(DEBUG_KEY):
 # The emulators each store size is shot on; started for the run and stopped after when stopped.
 PHONE_AVD  ?= medium_phone
 TABLET_AVD ?= medium_tablet
+TV_AVD     ?= google_tv
 SHOTS_ENV  := ADB="$(ANDROID_HOME)/platform-tools/adb" ANDROID="$(ANDROID)" \
-	DHU="$(ANDROID_HOME)/extras/google/auto/desktop-head-unit" PHONE_AVD="$(PHONE_AVD)" TABLET_AVD="$(TABLET_AVD)"
+	DHU="$(ANDROID_HOME)/extras/google/auto/desktop-head-unit" PHONE_AVD="$(PHONE_AVD)" TABLET_AVD="$(TABLET_AVD)" TV_AVD="$(TV_AVD)"
 
-screenshots: screenshots-phone screenshots-tablet ## Refresh screenshots/{phone,tablet}/ from the demo server; Android Auto runs only from its own target
+screenshots: screenshots-phone screenshots-tablet screenshots-tv ## Refresh screenshots/{phone,tablet,tv}/ from the demo server; Android Auto runs only from its own target
 	@echo "screenshots-auto runs only as make screenshots-auto: it opens the head unit's window"
 
 screenshots-phone: build/app-debug.apk ## Refresh screenshots/phone/ on the PHONE_AVD emulator
@@ -112,6 +113,9 @@ screenshots-phone: build/app-debug.apk ## Refresh screenshots/phone/ on the PHON
 
 screenshots-tablet: build/app-debug.apk ## Refresh screenshots/tablet/ on the TABLET_AVD emulator
 	$(SHOTS_ENV) scripts/screenshots.py tablet build/app-debug.apk
+
+screenshots-tv: build/app-debug.apk ## Refresh screenshots/tv/ on the TV_AVD emulator, driven by remote keys
+	$(SHOTS_ENV) scripts/screenshots.py tv build/app-debug.apk
 
 # A build of its own application id, so it installs beside the Play app and never replaces it.
 # Phony, as build is, so Gradle decides what the checkout changed.
@@ -151,7 +155,7 @@ lint: drift ## Android lint, ruff and API client drift
 release: ## CI only, on a v* tag: build the signed APK and put its versionCode on Closed testing
 	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh promote
 
-listing: ## CI only, on main: replace the store listing's screenshots with screenshots/{phone,tablet}/ where they differ
+listing: ## CI only, on main: replace the store listing's screenshots with screenshots/{phone,tablet,tv}/, and its TV banner with assets/google-play/tv-banner.png, where they differ
 	scripts/store-listing.sh
 
 upload: ## CI only, on main: build the signed App Bundle and send it to Internal testing

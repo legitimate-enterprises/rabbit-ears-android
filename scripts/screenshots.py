@@ -2,14 +2,15 @@
 """Store screenshots of the debug build, signed in to the demo server as Maya.
 
     screenshots.py phone|tablet <apk>   the 7 shots into screenshots/<device>/
+    screenshots.py tv <apk>             the 8 shots into screenshots/tv/, driven by remote keys
     screenshots.py auto <apk>           the 2 Android Auto shots into screenshots/auto/
 
-phone and tablet run on the Android Virtual Devices PHONE_AVD and TABLET_AVD,
-starting a stopped one and stopping it again after. auto needs a physical phone
+phone, tablet and tv run on the Android Virtual Devices PHONE_AVD, TABLET_AVD and
+TV_AVD, starting a stopped one and stopping it again after. auto needs a physical phone
 with Android Auto's head unit server running, and is skipped without one.
 
-Every step finds what it taps by its text or content description in the UI
-tree, and fails when a screen lacks what the shot must show or shows an error.
+Every step finds what it taps (on tv, focuses) by its text or content description in the
+UI tree, and fails when a screen lacks what the shot must show or shows an error.
 Demo state is left as found: Maya's Sprite Fright position at 2:48, every
 Watch Together this run opened ended, nothing playing.
 
@@ -50,6 +51,18 @@ SHOTS = [
     "06-stations.png",
     "07-watch-together.png",
 ]
+TV_SHOTS = [
+    "01-home.png",
+    "02-movie-details.png",
+    "03-player.png",
+    "04-now-playing.png",
+    "05-whos-watching.png",
+    "06-library.png",
+    "07-show.png",
+    "08-search.png",
+]
+# Play's TV screenshots are 16:9.
+TV_SIZE = (1920, 1080)
 # Text no shot may show.
 # Each account's API token, kept so every run reuses one device. Git-ignored with build/.
 KEPT = Path("build/screenshots-tokens.json")
@@ -88,6 +101,7 @@ class Node:
     cls: str
     clickable: bool
     bounds: tuple  # left, top, right, bottom
+    focused: bool = False
 
     @property
     def center(self):
@@ -120,6 +134,7 @@ def parse_ui(xml):
                 e.get("class", ""),
                 e.get("clickable") == "true",
                 tuple(nums),
+                e.get("focused") == "true",
             )
         )
     return nodes
@@ -131,6 +146,64 @@ def find(nodes, pattern):
     return [
         n for n in nodes if (n.text and rx.fullmatch(n.text)) or (n.desc and rx.fullmatch(n.desc))
     ]
+
+
+def focused_node(nodes):
+    """The smallest focused node, the one a remote's center key would press."""
+    focused = [n for n in nodes if n.focused]
+    return (
+        min(focused, key=lambda n: (n.bounds[2] - n.bounds[0]) * (n.bounds[3] - n.bounds[1]))
+        if focused
+        else None
+    )
+
+
+def focus_label(nodes):
+    """The first label on the focused node or inside it; empty when nothing is focused."""
+    node = focused_node(nodes)
+    return next((n.label() for n in nodes if node and n.label() and n.inside(node.bounds)), "")
+
+
+def is_focused(nodes, pattern):
+    """Whether the focused node is, or holds, a label that wholly matches pattern."""
+    node = focused_node(nodes)
+    return bool(node) and any(n.inside(node.bounds) for n in find(nodes, pattern))
+
+
+def dpad_toward(src, dst, stuck=0):
+    """The remote key that moves focus from node src toward node dst, either may be None.
+
+    Each press that left focus where it was (stuck) swaps the axis tried, so a row that ends
+    short of the target is left sideways and a column that does.
+    """
+    if not src:
+        return "DPAD_DOWN"
+    if not dst:
+        return "DPAD_RIGHT" if stuck % 2 else "DPAD_DOWN"
+    (sx, sy), (dx, dy) = src.center, dst.center
+    vertical = abs(dy - sy) >= abs(dx - sx)
+    if stuck % 2:
+        vertical = not vertical
+    if vertical:
+        return "DPAD_DOWN" if dy >= sy else "DPAD_UP"
+    return "DPAD_RIGHT" if dx >= sx else "DPAD_LEFT"
+
+
+def seek_key(now, target, tolerance):
+    """The remote key that seeks a player at now seconds toward target; None within tolerance."""
+    if abs(target - now) <= tolerance:
+        return None
+    return "DPAD_RIGHT" if target > now else "DPAD_LEFT"
+
+
+def player_clock(nodes):
+    """The player's elapsed and remaining readouts, as seconds."""
+    times = [n.text for n in nodes if re.fullmatch(r"-?\d+:\d{2}(:\d{2})?", n.text)]
+    elapsed = next((t for t in times if not t.startswith("-")), None)
+    remaining = next((t for t in times if t.startswith("-")), None)
+    if elapsed is None or remaining is None:
+        raise Failed(f"the player shows no elapsed and remaining time; it shows {times}")
+    return clock_seconds(elapsed), clock_seconds(remaining)
 
 
 def movie_playing(audio_dump, uid):
@@ -248,6 +321,14 @@ class Api:
                 return hit
         raise Failed(f"the demo server has no {kind[:-1]} {title!r}")
 
+    def first_show(self):
+        """The id and title of the first show the demo lists."""
+        shows = self.call("GET", "/items", query={"kind": "show", "limit": 1})["items"]
+        if not shows:
+            raise Failed("the demo server has no show")
+        show = shows[0]
+        return show["id"], (show.get("metadata") or {}).get("title") or show["parsedTitle"]
+
     def set_position(self, item, ms):
         state = self.call("GET", f"/profiles/{self.profile}/watch-state/{item}")
         body = {"watched": False, "positionMs": ms, "editionId": state["editionId"]}
@@ -311,6 +392,46 @@ class Device:
         node = hits[-1] if last else hits[0]
         self.tap_at(*node.center)
         return node
+
+    def key(self, name):
+        self.shell(f"input keyevent KEYCODE_{name}")
+
+    def focus(self, pattern, max_steps=40):
+        """Presses the remote's arrows until the focused node is, or holds, pattern."""
+        previous, stuck = None, 0
+        for step in range(max_steps + 1):
+            nodes = self.ui()
+            if is_focused(nodes, pattern):
+                return nodes
+            if step == max_steps:
+                break
+            src = focused_node(nodes)
+            here = src.bounds if src else None
+            stuck = stuck + 1 if here is not None and here == previous else 0
+            previous = here
+            hits = find(nodes, pattern)
+            self.key(dpad_toward(src, hits[0] if hits else None, stuck))
+            time.sleep(0.4)
+        labels = sorted({n.label() for n in nodes if n.label()})[:40]
+        raise Failed(
+            f"focus did not reach {pattern!r} in {max_steps} key presses; "
+            f"it is on {focus_label(nodes)!r} and the screen shows {labels}"
+        )
+
+    def select(self, pattern):
+        self.focus(pattern)
+        self.key("DPAD_CENTER")
+
+    def type_into(self, pattern, value):
+        """Opens the field pattern names with the remote and types value into it."""
+        self.select(pattern)
+        time.sleep(1)
+        self.shell("input text " + shlex.quote(value))
+        self.key("ENTER")
+        time.sleep(1)
+
+    def keyboard_shown(self):
+        return "mInputShown=true" in self.shell("dumpsys input_method", check=False)
 
     def tab(self, name):
         """Taps the navigation bar's or rail's name, the smallest of the labels it matches."""
@@ -643,13 +764,215 @@ def pause_at(dev, seconds):
     raise Failed(f"the player would not stop at {seconds // 60}:{seconds % 60:02}")
 
 
+# --- television: the remote drives it ------------------------------------------------------
+
+# Every on-screen text the tv run depends on, as whole-label patterns. The tv app's screens are
+# not final: adjust here, nowhere else. Sign-in mirrors tvOS (choose a server, a link code, a
+# password instead).
+TV_TEXT = {
+    "choose_server": r"Choose your server",
+    "enter_address": r"Enter an address",
+    "address_field": r"Server address",
+    "link_code": r"Link this TV",
+    "use_password": r"Sign in with a password instead",
+    "password_title": r"Sign in to .*",
+    "email_field": r"Email",
+    "password_field": r"Password",
+    "sign_in_button": r"Sign in",
+    "household_choice": r"Which household is this .*",
+    "whos_watching": r"Who's watching\?",
+    "whos_watching_hint": r"This TV is in .*",
+    "profile": r"Maya",
+    "home": r"Continue watching",
+    "movie_title": r"Sprite Fright \(\d{4}\)",
+    "movie_resume": r"Resume",
+    "tab_movies": r"Movies",
+    "tab_search": r"Search",
+    "library_title": r"Sprite Fright",
+    "season": r"Season \d+",
+    "search_field": r"Search",
+    "search_query": "Sprite",
+    "search_result": r"Sprite Fright",
+    "track": r"Monkeys Spinning Monkeys",
+    "now_playing": r"Playing from",
+    "now_playing_open": r"Now playing",
+    "now_playing_text": (r"Kevin MacLeod", r"Best of 2014"),
+    "player_play": r"Play",
+    "player_seek": r"Seek",
+}
+# One remote seek press moves a player at most this far from the target.
+TV_SEEK_TOLERANCE = 10
+
+
+def tv_matching(*keys):
+    return "|".join(f"(?:{TV_TEXT[k]})" for k in keys)
+
+
+def tv_launch(dev, env):
+    """Starts the app and signs in by password, through the code screen's other button."""
+    dev.shell(f"am start -W -n {dev.package}/{PACKAGE}.MainActivity")
+    states = (
+        "choose_server",
+        "link_code",
+        "password_title",
+        "household_choice",
+        "whos_watching",
+        "home",
+    )
+    for _ in range(8):
+        label = dev.wait(tv_matching(*states), 40)[0].label()
+        state = next(k for k in states if re.fullmatch(TV_TEXT[k], label))
+        if state == "choose_server":
+            dev.select(TV_TEXT["enter_address"])
+            host = urllib.parse.urlparse(env["SCREENSHOTS_SERVER"]).netloc
+            dev.type_into(TV_TEXT["address_field"], host)
+        elif state == "link_code":
+            dev.select(TV_TEXT["use_password"])
+        elif state == "password_title":
+            dev.type_into(TV_TEXT["email_field"], env["SCREENSHOTS_EMAIL"])
+            dev.type_into(TV_TEXT["password_field"], env["SCREENSHOTS_PASSWORD"])
+            if dev.keyboard_shown():
+                dev.key("BACK")
+            dev.select(TV_TEXT["sign_in_button"])
+        elif state == "household_choice":
+            raise Failed("the demo account is in several households; choose The Riveras on the TV")
+        else:
+            return
+    raise Failed("signing in did not reach a profile or Home in 8 screens")
+
+
+def tv_home(dev):
+    """Backs out to Home, which no link opens."""
+    for _ in range(8):
+        if find(dev.ui(), TV_TEXT["home"]):
+            return
+        dev.key("BACK")
+        time.sleep(1)
+    raise Failed("Back did not return to Home in 8 presses")
+
+
+def tv_shoot(dev, out, name, nodes=None):
+    nodes = nodes or dev.ui()
+    if not focused_node(nodes):
+        raise Failed(f"{name} shows no focused element")
+    shoot(dev, out, name, TV_SIZE, nodes)
+
+
+def tv_pause_at(dev, seconds):
+    """Pauses the player and seeks it to within TV_SEEK_TOLERANCE of seconds, controls showing."""
+    uid = re.search(r"uid:(\d+)", dev.shell(f"pm list packages -U {dev.package}")).group(1)
+    deadline = time.time() + 40
+    paused = 0
+    while paused < 2:
+        if time.time() > deadline:
+            raise Failed("the player never paused")
+        if movie_playing(dev.shell("dumpsys audio"), uid):
+            paused = 0
+            dev.key("MEDIA_PLAY_PAUSE")
+            time.sleep(1)
+            continue
+        nodes = dev.ui()
+        paused = paused + 1 if find(nodes, TV_TEXT["player_play"]) else 0
+        time.sleep(1)
+    dev.focus(TV_TEXT["player_seek"])
+    for _ in range(20):
+        now, remaining = player_clock(dev.ui())
+        if remaining == 0:
+            raise Failed("the player reads -0:00")
+        key = seek_key(now, seconds, TV_SEEK_TOLERANCE)
+        if key is None:
+            return
+        dev.key(key)
+        time.sleep(1.5)
+    raise Failed(f"the player would not seek to {seconds // 60}:{seconds % 60:02}")
+
+
+def tv_shots(dev, out, api, ids, env):
+    # 05 Who's watching: "Remember profile" is off on TV, so a fresh start asks.
+    dev.shell(f"am force-stop {dev.package}")
+    dev.shell(f"am start -W -n {dev.package}/{PACKAGE}.MainActivity")
+    dev.wait(TV_TEXT["whos_watching"], 40)
+    nodes = dev.ui()
+    for name in ("Maya", "Theo", "Ivy", "Leo"):
+        if not find(nodes, name):
+            raise Failed(f"Who's watching lacks {name}")
+    if not find(nodes, TV_TEXT["whos_watching_hint"]):
+        raise Failed("Who's watching does not say this TV")
+    tv_shoot(dev, out, "05-whos-watching.png", nodes)
+    dev.select(TV_TEXT["profile"])
+    dev.wait(TV_TEXT["home"], 40)
+
+    # 01 Home
+    api.set_position(ids["movie"], SPRITE_FRIGHT_MS)
+    tv_home(dev)
+    time.sleep(3)
+    nodes = dev.ui()
+    if not find(nodes, "Sprite Fright"):
+        raise Failed("Continue watching does not feature Sprite Fright")
+    tv_shoot(dev, out, "01-home.png", nodes)
+
+    # 02 Details
+    dev.link(f"rabbit-ears://item/{ids['movie']}")
+    dev.wait(TV_TEXT["movie_title"], 30)
+    dev.wait(TV_TEXT["movie_resume"], 20)
+    tv_shoot(dev, out, "02-movie-details.png")
+
+    # 03 Player, paused at 2:48 with its controls showing
+    dev.link(f"rabbit-ears://play/{ids['movie']}")
+    tv_pause_at(dev, SPRITE_FRIGHT_MS // 1000)
+    if dev.lit() < 0.2:
+        raise Failed("the player's picture is black")
+    tv_shoot(dev, out, "03-player.png")
+    dev.key("BACK")
+    dev.wait(TV_TEXT["movie_title"], 20)
+    api.set_position(ids["movie"], SPRITE_FRIGHT_MS)
+
+    # 04 Now Playing
+    dev.link(f"rabbit-ears://item/{ids['album']}")
+    dev.select(TV_TEXT["track"])
+    try:
+        dev.wait(TV_TEXT["now_playing"], 8)
+    except Failed:
+        dev.select(TV_TEXT["now_playing_open"])
+        dev.wait(TV_TEXT["now_playing"], 20)
+    time.sleep(3)
+    nodes = dev.ui()
+    for text in TV_TEXT["now_playing_text"]:
+        if not find(nodes, text):
+            raise Failed(f"Now Playing does not show {text}")
+    tv_shoot(dev, out, "04-now-playing.png", nodes)
+    dev.key("MEDIA_STOP")
+    dev.key("BACK")
+
+    # 06 Library
+    tv_home(dev)
+    dev.select(TV_TEXT["tab_movies"])
+    dev.wait(TV_TEXT["library_title"], 30)
+    tv_shoot(dev, out, "06-library.png")
+
+    # 07 Show, with its seasons
+    dev.link(f"rabbit-ears://item/{ids['show']}")
+    dev.wait(re.escape(ids["show_title"]), 30)
+    dev.wait(TV_TEXT["season"], 20)
+    tv_shoot(dev, out, "07-show.png")
+
+    # 08 Search, with results
+    tv_home(dev)
+    dev.select(TV_TEXT["tab_search"])
+    dev.type_into(TV_TEXT["search_field"], TV_TEXT["search_query"])
+    if dev.keyboard_shown():
+        dev.key("BACK")
+    dev.wait(TV_TEXT["search_result"], 30)
+    tv_shoot(dev, out, "08-search.png")
+
+
 # --- runs -----------------------------------------------------------------------------------
 
 
 def run_avd(kind, apk, env):
     adb = env["ADB"]
     android = shlex.split(env["ANDROID"])
-    avd = env["PHONE_AVD" if kind == "phone" else "TABLET_AVD"]
+    avd = env[{"phone": "PHONE_AVD", "tablet": "TABLET_AVD", "tv": "TV_AVD"}[kind]]
     avds = subprocess.run(
         [*android, "emulator", "list"], capture_output=True, text=True, check=True
     ).stdout.split()
@@ -679,6 +1002,8 @@ def run_avd(kind, apk, env):
             "movie": api.search("Sprite Fright", "movies", "Sprite Fright")["id"],
             "album": api.search("Best of 2014", "albums", "Best of 2014")["id"],
         }
+        if kind == "tv":
+            ids["show"], ids["show_title"] = api.first_show()
         print(f"installing on {avd} ({serial})")
         dev.run("install", "-r", apk, timeout=300)
         dev.shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS", check=False)
@@ -686,12 +1011,22 @@ def run_avd(kind, apk, env):
             dev.shell("wm size 1080x1920")
             dev.shell("wm density 420")
             dev.shell("wm user-rotation lock 0")
-        demo_mode(dev, True)
+        if kind == "tv":
+            # A 1080p panel at 320 dpi lays out as the 960x540 dp of a real TV; the image's
+            # default is a 720p override.
+            dev.shell("wm size 1920x1080")
+            dev.shell("wm density 320")
+        else:
+            demo_mode(dev, True)
         set_clock(dev)
         ensure_online(dev, urllib.parse.urlparse(env["SCREENSHOTS_SERVER"]).hostname)
         dev.shell(f"am force-stop {PACKAGE}")
-        launch(dev, env)
-        shots(dev, out, kind, api, ids, env)
+        if kind == "tv":
+            tv_launch(dev, env)
+            tv_shots(dev, out, api, ids, env)
+        else:
+            launch(dev, env)
+            shots(dev, out, kind, api, ids, env)
     except Failed:
         failure = Path("build") / f"screenshots-{kind}-failure.png"
         failure.parent.mkdir(exist_ok=True)
@@ -704,15 +1039,17 @@ def run_avd(kind, apk, env):
             api.set_position(ids["movie"], SPRITE_FRIGHT_MS)
         except (Failed, NameError, KeyError) as e:
             print(f"warning: Sprite Fright's position not restored: {e}", file=sys.stderr)
-        demo_mode(dev, False)
-        if kind == "phone":
+        if kind != "tv":
+            demo_mode(dev, False)
+        if kind in ("phone", "tv"):
             dev.shell("wm size reset", check=False)
             dev.shell("wm density reset", check=False)
+        if kind == "phone":
             dev.shell("wm user-rotation free", check=False)
         if started:
             print(f"stopping {avd}")
             subprocess.run([*android, "emulator", "stop", serial], check=False)
-    for name in SHOTS:
+    for name in TV_SHOTS if kind == "tv" else SHOTS:
         if not (out / name).exists():
             raise Failed(f"{out / name} was not written")
 
@@ -768,8 +1105,8 @@ def run_auto(apk, env):
 
 
 def main(argv, env):
-    if len(argv) != 3 or argv[1] not in ("phone", "tablet", "auto"):
-        print("usage: screenshots.py phone|tablet|auto <apk>", file=sys.stderr)
+    if len(argv) != 3 or argv[1] not in ("phone", "tablet", "tv", "auto"):
+        print("usage: screenshots.py phone|tablet|tv|auto <apk>", file=sys.stderr)
         return 64
     if missing := missing_env(env):
         print(
