@@ -479,6 +479,23 @@ class WatchTogetherTest {
     }
 
     @Test
+    fun thePollCarriesOnlyTheNamesOfTheSpecItWasBuiltAgainst() = runBlocking {
+        joined()
+        server.on("GET /watch-together/5", body = together(helga, mary, version = 2))
+        model.poll()
+        model.poll(held = true)
+        val keys =
+            server.called("GET /watch-together/5").map {
+                it.query!!.split("&").map { pair -> pair.substringBefore("=") }
+            }
+        assertEquals(
+            "getWatchTogether sends after, never afterVersion beside it",
+            listOf(listOf("waits"), listOf("after", "rttMs", "waits")),
+            keys,
+        )
+    }
+
+    @Test
     fun theLatestQuickRoundTripIsReportedOnHeldPollsAndActions() = runBlocking {
         joined()
         val state = together(helga, mary, version = 2)

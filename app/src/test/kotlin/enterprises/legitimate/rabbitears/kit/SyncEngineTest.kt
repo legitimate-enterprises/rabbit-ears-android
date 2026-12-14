@@ -510,6 +510,39 @@ class SyncEngineTest {
     }
 
     @Test
+    fun theSyncWireCarriesOnlyTheNamesOfTheSpecItWasBuiltAgainst() = runBlocking {
+        adopt(version = 5, titles = listOf("Antenna"))
+        var rings = 0
+        server.respond = { request ->
+            val query = query(request.url.query)
+            when {
+                request.url.encodedPath.endsWith("/sync/changes") ->
+                    if (query == "schema=1&since=5") 200 to SyncFixture.diff(5, "p2")
+                    else 200 to SyncFixture.diff(6)
+                request.url.encodedPath.endsWith("/sync/version") ->
+                    if (++rings == 1)
+                        200 to """{"changed":false,"ranges":${SyncFixture.ranges()}}"""
+                    else error(401, "unauthorized")
+                else -> null
+            }
+        }
+
+        engine().follow()
+
+        fun keys(raw: String) = raw.split("&").map { it.substringBefore("=") }
+        assertEquals(
+            "getSyncChanges sends since and cursor, never afterVersion or after beside them",
+            listOf(listOf("schema", "since"), listOf("schema", "since", "cursor")),
+            queries.map(::keys),
+        )
+        assertEquals(
+            "waitSyncVersion sends after, never afterVersion beside it",
+            listOf(listOf("after"), listOf("after")),
+            queries("GET /sync/version").map(::keys),
+        )
+    }
+
+    @Test
     fun anUnauthorizedPullSignsOutAndStops() = runBlocking {
         adopt(version = 5, titles = listOf("Antenna"))
         changes { error(401, "unauthorized") }
