@@ -2,12 +2,9 @@ package enterprises.legitimate.rabbitears.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,8 +16,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.api.models.AccountDeletion
 import enterprises.legitimate.rabbitears.kit.AppError
@@ -87,16 +82,7 @@ private fun Confirm(close: () -> Unit) {
                 deletion?.let { Text(it.summary) }
                 if (deletion == null && error == null)
                     CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-                if (allowed)
-                    OutlinedTextField(
-                        password,
-                        { password = it },
-                        Modifier.fillMaxWidth(),
-                        label = { Text("Password") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    )
+                if (allowed) SecretField("Password", password, null) { password = it }
                 error?.let { Text(it, color = Palette.accent) }
             }
         },

@@ -40,6 +40,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -91,6 +93,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -1079,3 +1084,31 @@ fun NameDialog(
         },
     )
 }
+
+/**
+ * A password field, or [keyboardType] PIN's, that shows [error] under it; [onGo] runs on the
+ * keyboard's Go.
+ */
+@Composable
+internal fun SecretField(
+    label: String,
+    value: String,
+    error: String?,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Password,
+    imeAction: ImeAction = ImeAction.Default,
+    onGo: () -> Unit = {},
+    onChange: (String) -> Unit,
+) =
+    OutlinedTextField(
+        value,
+        onChange,
+        Modifier.fillMaxWidth().then(modifier),
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onGo = { onGo() }),
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+    )

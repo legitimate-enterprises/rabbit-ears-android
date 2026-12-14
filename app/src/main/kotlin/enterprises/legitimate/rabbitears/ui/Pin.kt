@@ -3,8 +3,6 @@ package enterprises.legitimate.rabbitears.ui
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.PinEntry
 import enterprises.legitimate.rabbitears.kit.setOwnPin
@@ -52,27 +49,17 @@ fun ChangePin() {
             "Four digits, asked for when switching to ${profile.name} on any device.",
             color = Palette.secondary,
         )
-        val digits = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
-        OutlinedTextField(
-            pin,
-            { pin = it.take(PinEntry.LENGTH) },
-            Modifier.fillMaxWidth(),
-            label = { Text("PIN") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = digits,
-        )
-        OutlinedTextField(
+        SecretField("PIN", pin, null, keyboardType = KeyboardType.NumberPassword) {
+            pin = it.take(PinEntry.LENGTH)
+        }
+        SecretField(
+            "Confirm PIN",
             confirmation,
-            { confirmation = it.take(PinEntry.LENGTH) },
-            Modifier.fillMaxWidth(),
-            label = { Text("Confirm PIN") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = digits,
-            isError = mismatch,
-            supportingText = if (mismatch) ({ Text("PINs don’t match.") }) else null,
-        )
+            "PINs don’t match.".takeIf { mismatch },
+            keyboardType = KeyboardType.NumberPassword,
+        ) {
+            confirmation = it.take(PinEntry.LENGTH)
+        }
         error?.let { Text(it, color = Palette.accent) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (profile.hasPin)

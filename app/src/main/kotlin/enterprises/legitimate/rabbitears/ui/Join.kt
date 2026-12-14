@@ -17,8 +17,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -184,18 +182,3 @@ fun Join(app: AppModel, back: () -> Unit) {
         }
     }
 }
-
-/** A password field that shows [error] under it. */
-@Composable
-internal fun SecretField(label: String, value: String, error: String?, onChange: (String) -> Unit) =
-    OutlinedTextField(
-        value,
-        onChange,
-        Modifier.fillMaxWidth(),
-        label = { Text(label) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        isError = error != null,
-        supportingText = error?.let { { Text(it) } },
-    )

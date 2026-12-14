@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -35,7 +34,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.kit.AppError
@@ -269,17 +267,16 @@ private fun TvPassword(app: AppModel, server: String, useCode: () -> Unit, back:
                 keyboardOptions =
                     KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             )
-            OutlinedTextField(
+            SecretField(
+                "Password",
                 password,
-                { password = it },
-                Modifier.fillMaxWidth().tvFieldExits(),
-                label = { Text("Password") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions =
-                    KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { submit() }),
-            )
+                null,
+                Modifier.tvFieldExits(),
+                imeAction = ImeAction.Go,
+                onGo = ::submit,
+            ) {
+                password = it
+            }
             error?.let { Text(it, color = Palette.bad) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvButton(if (busy) "Signing in…" else "Sign in", ::submit, enabled = !busy)
