@@ -137,14 +137,14 @@ class CustomImageModel(private val api: Api) {
     private suspend fun write(block: suspend () -> Unit): Boolean {
         busy = true
         return try {
-            block()
-            error = null
-            true
-        } catch (e: Exception) {
-            error =
-                ApiError.from(e)?.fields?.values?.firstOrNull()
-                    ?: AppError.from(e, AppError.SignedOut).message
-            false
+            attempt(
+                { error = it },
+                {
+                    ApiError.from(it)?.fields?.values?.firstOrNull()
+                        ?: AppError.from(it, AppError.SignedOut).message
+                },
+                block,
+            ) != null
         } finally {
             busy = false
         }

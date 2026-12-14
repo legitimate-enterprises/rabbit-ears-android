@@ -82,7 +82,7 @@ class CatalogModel(
             return
         } catch (e: Exception) {
             if (mine != loads) return
-            error = AppError.from(e).message
+            error = AppError.from(e, AppError.SignedOut).message
         }
         loaded = true
     }
@@ -105,48 +105,33 @@ class CatalogModel(
             if (item.kind == ItemKind.show || item.kind == ItemKind.season)
                 catalog.episodes(item.id)
             else listOf(item)
-        try {
+        attempt({ error = it }) {
             for (target in targets) queue.putWatchState(
                 watched,
                 item = target.id,
                 profileId = profileId,
             )
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
         }
         heard(Replica.Group.Watched)
     }
 
     /** Takes a movie or episode out of progress, keeping whether it was watched. */
     suspend fun dismiss(item: Item) {
-        try {
-            queue.dismissWatchState(item.id, profileId)
-            error = null
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-        }
+        attempt({ error = it }) { queue.dismissWatchState(item.id, profileId) }
         heard(Replica.Group.Watched)
     }
 
     /** Marks a selection; a show or season marks each episode. */
     suspend fun setWatched(watched: Boolean, items: List<Item>) {
-        try {
+        attempt({ error = it }) {
             queue.putWatchStates(watched, items.map { it.id }, profileId, replica)
-            error = null
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
         }
         heard(Replica.Group.Watched)
     }
 
     /** Marks a selection of movies and shows for [audience]. */
     suspend fun setAudience(items: List<Item>, audience: Audience) {
-        try {
-            queue.setAudiences(audience, items.map { it.id }, profileId)
-            error = null
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-        }
+        attempt({ error = it }) { queue.setAudiences(audience, items.map { it.id }, profileId) }
         heard(Replica.Group.Library)
     }
 
@@ -371,12 +356,7 @@ class CatalogModel(
     suspend fun useRating(id: String) = mark(id, null)
 
     private suspend fun mark(id: String, audience: Audience?) {
-        try {
-            queue.setAudience(audience, id, profileId)
-            error = null
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-        }
+        attempt({ error = it }) { queue.setAudience(audience, id, profileId) }
         heard(Replica.Group.Library)
     }
 

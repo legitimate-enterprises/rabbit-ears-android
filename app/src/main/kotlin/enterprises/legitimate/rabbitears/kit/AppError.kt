@@ -5,6 +5,7 @@ import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
+import kotlinx.coroutines.CancellationException
 
 /** What went wrong, in the words shown on screen. */
 open class AppError(override val message: String) : Exception(message) {
@@ -98,8 +99,12 @@ open class AppError(override val message: String) : Exception(message) {
         )
 
     companion object {
-        /** Maps a thrown error; [unauthorized] names what a 401 means where it was made. */
+        /**
+         * Maps a thrown error; [unauthorized] names what a 401 means where it was made. A
+         * cancellation is no error to show and is thrown again.
+         */
         fun from(error: Throwable, unauthorized: AppError = WrongCredentials): AppError {
+            if (error is CancellationException) throw error
             if (error is AppError) return error
             if (ClientErrors.unexpected(error)) ClientErrors.shared?.report(error)
             val api =
@@ -117,3 +122,21 @@ open class AppError(override val message: String) : Exception(message) {
         }
     }
 }
+
+/**
+ * Runs [block] for a model whose [report] shows an error: success clears it and returns the value;
+ * failure shows [describe] and returns null. A cancellation is no failure and passes through.
+ */
+suspend fun <T> attempt(
+    report: (String?) -> Unit,
+    describe: (Throwable) -> String = { AppError.from(it, AppError.SignedOut).message },
+    block: suspend () -> T,
+): T? =
+    try {
+        block().also { report(null) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        report(describe(e))
+        null
+    }

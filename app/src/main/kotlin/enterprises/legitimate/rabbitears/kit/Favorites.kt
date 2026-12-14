@@ -86,15 +86,12 @@ class FavoritesModel(val replica: Replica, val queue: ActionQueue, val profileId
      * [kind] says a playlist or a collection, whose stars the replica keeps apart from items'.
      */
     suspend fun set(id: String, on: Boolean, kind: FavoriteKind? = null) {
-        try {
+        attempt({ error = it }) {
             // A screen or menu that closes mid-write must still read the star back.
             withContext(NonCancellable) {
                 if (on) queue.putFavorite(id, profileId, kind)
                 else queue.deleteFavorite(id, profileId, kind)
             }
-            error = null
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
         }
         load()
     }

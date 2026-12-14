@@ -457,13 +457,8 @@ class FriendsModel(
 
     private suspend fun queued(action: suspend () -> Unit) {
         if (!adult) return
-        try {
-            // A screen that closes mid-write must still read back what it did.
-            withContext(NonCancellable) { action() }
-            error = null
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-        }
+        // A screen that closes mid-write must still read back what it did.
+        attempt({ error = it }) { withContext(NonCancellable) { action() } }
         load()
     }
 

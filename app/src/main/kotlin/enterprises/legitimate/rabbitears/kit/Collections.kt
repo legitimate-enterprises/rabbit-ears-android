@@ -92,11 +92,6 @@ class CollectionsModel(
     }
 
     private suspend fun read(block: suspend () -> Unit) {
-        try {
-            block()
-            error = null
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-        }
+        attempt({ error = it }, block = block)
     }
 }

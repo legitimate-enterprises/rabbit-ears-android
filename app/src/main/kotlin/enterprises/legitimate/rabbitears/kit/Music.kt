@@ -254,12 +254,7 @@ class MusicModel(
     }
 
     private suspend fun <T> call(block: suspend () -> T): T? =
-        try {
-            block().also { error = null }
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-            null
-        }
+        attempt({ error = it }, block = block)
 
     companion object {
         /** The other albums an album page lists beside the one shown. */

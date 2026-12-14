@@ -178,23 +178,11 @@ class YouTubeModel(
 
     /** Null after an error, which [error] names. */
     private suspend fun <T> read(body: (SQLiteConnection, String) -> T): T? =
-        try {
-            replica.read { body(it, profileId) }.also { error = null }
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-            null
-        }
+        attempt({ error = it }) { replica.read { body(it, profileId) } }
 
     /** False after an error, which [error] names. */
     private suspend fun call(block: suspend () -> Unit): Boolean =
-        try {
-            block()
-            error = null
-            true
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-            false
-        }
+        attempt({ error = it }, block = block) != null
 
     companion object {
         /** The longest search sent; the rest is cut. */

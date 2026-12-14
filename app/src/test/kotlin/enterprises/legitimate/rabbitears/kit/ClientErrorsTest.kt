@@ -18,6 +18,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -250,7 +251,9 @@ class ClientErrorsTest {
         shown("GET /me", 503, "")
         server.respond = { throw IOException("timeout") }
         AppError.from(runCatching { api.call { auth.getMe() } }.exceptionOrNull()!!)
-        AppError.from(kotlinx.coroutines.CancellationException("left"))
+        assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+            AppError.from(kotlinx.coroutines.CancellationException("left"))
+        }
         AppError.from(AppError.WrongPin)
         assertTrue(errors.entries.map { it.message }.toString(), errors.entries.isEmpty())
     }

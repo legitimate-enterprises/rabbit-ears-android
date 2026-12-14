@@ -9,11 +9,13 @@ import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class AppErrorTest {
@@ -31,6 +33,17 @@ class AppErrorTest {
         val decoding = SerializationException("Unexpected JSON token at offset 0: Expected '{'")
         assertEquals("Something went wrong.", AppError.from(decoding).message)
         assertSame(AppError.Unreachable, AppError.from(IOException("timeout")))
+    }
+
+    @Test
+    fun aCancellationIsRethrownNotMappedToAnError() {
+        val cancelled = CancellationException("left the screen")
+        try {
+            AppError.from(cancelled)
+            fail("cancellation was mapped")
+        } catch (e: CancellationException) {
+            assertSame(cancelled, e)
+        }
     }
 
     @Test

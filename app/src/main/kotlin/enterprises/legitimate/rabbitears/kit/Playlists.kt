@@ -428,14 +428,7 @@ class PlaylistsModel(
         }
 
     private suspend fun write(block: suspend () -> Unit): Boolean =
-        try {
-            block()
-            error = null
-            true
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-            false
-        }
+        attempt({ error = it }, block = block) != null
 
     companion object {
         /** The kinds of item whose entry plays one edition. */

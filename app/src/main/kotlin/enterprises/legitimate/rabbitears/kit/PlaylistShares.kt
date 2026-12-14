@@ -232,12 +232,5 @@ class PlaylistSharesModel(
         PlaylistShareAccess.entries.firstOrNull { it.value == value }
 
     private suspend fun write(block: suspend () -> Unit): Boolean =
-        try {
-            block()
-            error = null
-            true
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-            false
-        }
+        attempt({ error = it }, block = block) != null
 }

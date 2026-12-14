@@ -449,12 +449,7 @@ class WatchTogetherModel(
     }
 
     private suspend fun act(request: Api.() -> WatchTogether) {
-        try {
-            receive(api.call(request))
-            error = null
-        } catch (e: Exception) {
-            error = AppError.from(e, AppError.SignedOut).message
-        }
+        attempt({ error = it }) { receive(api.call(request)) }
     }
 
     /** The server's clock as of the round trip's midpoint, from the quickest round trip yet. */

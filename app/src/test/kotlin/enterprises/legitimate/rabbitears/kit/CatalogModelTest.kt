@@ -290,6 +290,27 @@ class CatalogModelTest {
     }
 
     @Test
+    fun aSuccessfulMarkClearsTheErrorAnEarlierOneLeft() = runBlocking {
+        val source = ReplicaFixture()
+        val rows = { db: SQLiteConnection ->
+            db.account(1, "Avery")
+            db.item(20, "movie", "Dune")
+        }
+        try {
+            val title = loaded(source.v1(rows = rows), 1).catalog.item(uid(20))!!
+            val replica = fixture.open()
+            val model = model(replica, 1)
+            model.setWatched(true, title)
+            assertNotNull("nothing to mark before the first snapshot", model.error)
+            replica.adopt(fixture.v1File(rows = rows), ReplicaSearch::build)
+            model.setWatched(true, title)
+            assertNull(model.error)
+        } finally {
+            source.remove()
+        }
+    }
+
+    @Test
     fun aSelectionIsMarkedAtOnceAndQueuedAsOneAction() = runBlocking {
         val replica = household()
         val model = loaded(replica, 1)
