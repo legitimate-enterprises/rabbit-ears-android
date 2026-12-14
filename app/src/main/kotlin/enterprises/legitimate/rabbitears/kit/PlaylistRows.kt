@@ -309,10 +309,7 @@ internal object PlaylistRows {
         return items.mapValues { (id, item) -> item to shows[id]?.let(items::get) }
     }
 
-    /**
-     * Albums by id, counting every song. shortcut: lastPlayedAt stays null, as the server reads it
-     * from playback sessions the replica lacks.
-     */
+    /** Albums by id, counting every song. */
     fun albums(
         db: SQLiteConnection,
         profile: ByteArray,
@@ -322,6 +319,7 @@ internal object PlaylistRows {
             db.rows(
                 "SELECT al.id, al.library_id, al.parent_id, al.parsed_title, al.parsed_year, " +
                     "al.added_at, ma.artist_name, ma.song_count, ma.duration_ms, ma.lossless, " +
+                    "${MusicRows.lastPlayed("al.id", "?1")}, " +
                     "${ReplicaRows.art("poster_url", "al.id", "?1")} AS poster_url " +
                     "FROM music_album ma JOIN item al ON al.id = ma.item_id " +
                     "WHERE ${ReplicaRows.inIds("ma.item_id", "?2")}",

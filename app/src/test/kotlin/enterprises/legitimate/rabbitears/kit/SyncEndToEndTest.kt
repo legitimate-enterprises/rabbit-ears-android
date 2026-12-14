@@ -616,7 +616,7 @@ class SyncEndToEndTest {
                 api.call { music.listMusicAlbums(limit = 200, offset = offset ?: 0) }
                     .let { it.items to it.nextOffset }
             }
-            assertEquals(albums.map { it.copy(lastPlayedAt = null) }, model.albums)
+            assertEquals(albums, model.albums)
             val artists = pages { offset ->
                 api.call { music.listMusicArtists(limit = 200, offset = offset ?: 0) }
                     .let { it.items to it.nextOffset }

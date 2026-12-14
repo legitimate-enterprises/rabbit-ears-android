@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
+import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -87,6 +88,25 @@ class PlaylistEntriesTest {
         assertEquals(listOf(1, 1, 1), music.map { it.itemCount })
         assertEquals(listOf(255_000L, 255_000L, 255_000L), music.map { it.durationMs })
         assertEquals(listOf("a0", "a2", "a2"), music.map { it.rank })
+    }
+
+    @Test
+    fun anAlbumEntryIsLastPlayedWhenTheProfileLastPlayedAnyOfItsSongs() = runBlocking {
+        fill()
+        synced.replica.write { db ->
+            db.music(83, "song", "Reckoner", parent = 81)
+            db.music(84, "album", "Kid A", parent = 80)
+            db.entry(46, playlist = 3, item = 84, rank = "a3")
+            db.watch(82, profile = 1, played = "2026-05-01T00:00:00Z")
+            db.watch(83, profile = 1, played = "2026-03-01T00:00:00Z")
+            db.watch(83, profile = 2, played = "2026-09-01T00:00:00Z")
+        }
+        val albums = model.entries(uid(3))!!.filter { it.kind == PlaylistEntryKind.album }
+        assertEquals(
+            "the later of the profile's songs, not another profile's later play",
+            listOf(Instant.parse("2026-05-01T00:00:00Z"), null),
+            albums.map { it.album?.lastPlayedAt?.toInstant() },
+        )
     }
 
     @Test

@@ -543,6 +543,22 @@ class MusicModelTest {
     }
 
     @Test
+    fun anAlbumIsLastPlayedWhenTheProfileLastPlayedAnyOfItsSongs() = runBlocking {
+        val replica = library { db ->
+            db.watch(3, profile = 1, played = "2026-03-01T00:00:00Z")
+            db.watch(2, profile = 1, played = "2026-05-01T00:00:00Z")
+            db.watch(2, profile = 3, played = "2026-09-01T00:00:00Z")
+            db.watch(5, profile = 3, played = "2026-09-02T00:00:00Z")
+        }
+        val played =
+            rows(replica) { db, me -> MusicRows.albums(db, me, MusicRows.Filter()).first }
+                .associate { it.id to it.lastPlayedAt?.toInstant() }
+        assertEquals(java.time.Instant.parse("2026-05-01T00:00:00Z"), played[uid(50)])
+        assertNull("another profile's play is not this one's", played[uid(52)])
+        assertNull("never played", played[uid(51)])
+    }
+
+    @Test
     fun songsSortByTitleAndAnArtistsSongsGoAlbumByAlbum() = runBlocking {
         val model = model(library())
         model.loadSongs()

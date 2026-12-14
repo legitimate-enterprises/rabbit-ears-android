@@ -100,7 +100,15 @@ object MusicRows {
     fun countArtists(db: SQLiteConnection, profile: String, filter: Filter) =
         count(db, profile, filter, artistsFrom())
 
-    /** Without `lastPlayedAt`: the profile's plays are not in the replica. */
+    /**
+     * An album's `lastPlayedAt` column: the profile's latest watch_state play of any of its songs.
+     * The server reads playback sessions, which the replica lacks; as for [recent], a song's last
+     * play stands in.
+     */
+    fun lastPlayed(album: String, me: String) =
+        "(SELECT MAX(w.last_played_at) FROM watch_state w JOIN item s ON s.id = w.item_id " +
+            "WHERE s.parent_id = $album AND s.kind = 'song' AND w.account_id = $me) AS last_played_at"
+
     fun albums(
         db: SQLiteConnection,
         profile: String,
@@ -121,7 +129,7 @@ object MusicRows {
                     "m.artist_name, ${ReplicaRows.art("poster_url", "al.id", "?1")} AS poster_url, " +
                     "CASE WHEN k.mode THEN m.clean_song_count ELSE m.song_count END AS song_count, " +
                     "CASE WHEN k.mode THEN m.clean_duration_ms ELSE m.duration_ms END AS duration_ms, " +
-                    "m.lossless ${albumsFrom()} ORDER BY ${order(filter, "al", by)}",
+                    "m.lossless, ${lastPlayed("al.id", "?1")} ${albumsFrom()} ORDER BY ${order(filter, "al", by)}",
             )
         val extras = extras(db, rows.first)
         return rows.first.map { album(it, extras[Uid.text(it["id"] as ByteArray)]) } to rows.second
@@ -129,7 +137,7 @@ object MusicRows {
 
     /**
      * An album row: id, library_id, parent_id, parsed_title, parsed_year, added_at, artist_name,
-     * song_count, duration_ms, lossless, poster_url.
+     * song_count, duration_ms, lossless, last_played_at, poster_url.
      */
     fun album(row: Map<String, Any?>, extras: Extras?): MusicAlbum =
         MusicAlbum(
@@ -145,6 +153,7 @@ object MusicRows {
             overview = extras?.overview,
             genres = extras?.genres.orEmpty(),
             musicBrainzId = extras?.mbid,
+            lastPlayedAt = (row["last_played_at"] as Long?)?.let(ReplicaRows::instant),
             addedAt = ReplicaRows.instant(row["added_at"] as Long),
             posterUrl = row["poster_url"] as String?,
         )
