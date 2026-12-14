@@ -8,6 +8,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -422,6 +423,25 @@ class AppModelTest {
         app.restore()
         assertEquals(Phase.Browsing, app.phase)
         assertFalse(app.locked)
+        assertTrue(server.called("POST /me/lock").isEmpty())
+    }
+
+    @Test
+    fun aLaunchCancelledWhileUnlockingStopsThereAndLocksNothing() = runBlocking {
+        stored(locked(Json.me()))
+        lateinit var launch: Job
+        server.respond = { request ->
+            if (request.url.encodedPath.endsWith("/profiles/1/unlock")) {
+                launch.cancel()
+                204 to ""
+            } else {
+                null
+            }
+        }
+        launch = launch { app.restore() }
+        launch.join()
+        assertTrue(launch.isCancelled)
+        assertFalse(app.phase == Phase.ChoosingProfile)
         assertTrue(server.called("POST /me/lock").isEmpty())
     }
 

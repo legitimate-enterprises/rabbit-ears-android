@@ -1125,7 +1125,13 @@ class AppModel(
         }
         if (locked) {
             launching.begin(LaunchStage.Profile)
-            if (runCatching { unlock(last) }.isFailure) return false
+            try {
+                unlock(last)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return false
+            }
         }
         activeProfile = last
         phase = Phase.Browsing
