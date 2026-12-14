@@ -165,8 +165,8 @@ fun Container.favoriteKind() =
     if (this is Container.OfCollection) FavoriteKind.collection else FavoriteKind.playlist
 
 /**
- * A container tile's long-press menu: Play or Resume, Mark as watched and Favorite, then its More. Its
- * place and rows are read once it first opens ([shown]), and its dialogs outlive it closing.
+ * A container tile's long-press menu: Play or Resume, Mark as watched and Favorite, then its More.
+ * Its place and rows are read once it first opens ([shown]), and its dialogs outlive it closing.
  */
 @Composable
 fun ContainerHoldMenu(

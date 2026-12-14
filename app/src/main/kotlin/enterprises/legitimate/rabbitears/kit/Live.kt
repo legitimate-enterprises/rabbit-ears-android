@@ -94,14 +94,14 @@ class LiveFeed {
             cursor = null
             cursorFor = api
         }
-        var wait = 1_000L
+        var wait = Backoff.FIRST
         while (true) {
             try {
                 val page = api.call { events.listEvents(cursor, FOLLOWED) }
                 if (page.resync) tell(emptyList())
                 else if (page.events.isNotEmpty()) tell(page.events)
                 cursor = page.cursor
-                wait = 1_000L
+                wait = Backoff.FIRST
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -110,13 +110,12 @@ class LiveFeed {
                 if (error != null && error.status < 500 && error.status !in RETRIED)
                     return error.code == "unauthorized"
                 sleep(wait)
-                wait = minOf(wait * 2, LONGEST_WAIT)
+                wait = Backoff.next(wait)
             }
         }
     }
 
     private companion object {
-        const val LONGEST_WAIT = 30_000L
         val RETRIED = setOf(408, 429)
 
         /** The kinds followed besides the first five, which the server sends only when named. */

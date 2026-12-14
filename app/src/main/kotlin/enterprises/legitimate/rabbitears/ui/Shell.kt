@@ -66,6 +66,7 @@ import enterprises.legitimate.rabbitears.RabbitEarsApp
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.kit.AppModel
 import enterprises.legitimate.rabbitears.kit.AppModel.Phase
+import enterprises.legitimate.rabbitears.kit.Backoff
 import enterprises.legitimate.rabbitears.kit.CatalogModel
 import enterprises.legitimate.rabbitears.kit.DeepLink
 import enterprises.legitimate.rabbitears.kit.LaunchPace
@@ -82,7 +83,7 @@ import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val RECONNECT_MS = 30_000L
+private const val RECONNECT_MS = Backoff.LONGEST
 
 enum class Tab(
     @StringRes val label: Int,

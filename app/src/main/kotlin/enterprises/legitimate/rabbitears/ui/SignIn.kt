@@ -379,7 +379,12 @@ internal fun NotEncryptedDialog(at: ServerCheck, cancel: () -> Unit, connect: ()
         cancel,
         {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill(AppError.NotEncrypted.DECLINE, cancel, Modifier.fillMaxWidth().height(48.dp), primary = true)
+                Pill(
+                    AppError.NotEncrypted.DECLINE,
+                    cancel,
+                    Modifier.fillMaxWidth().height(48.dp),
+                    primary = true,
+                )
                 TextButton(connect, Modifier.fillMaxWidth()) {
                     Text("Connect without encryption", color = Palette.bad)
                 }
@@ -396,9 +401,7 @@ internal fun NotEncryptedDialog(at: ServerCheck, cancel: () -> Unit, connect: ()
                 Text(AppError.NotEncrypted.TITLE)
             }
         },
-        text = {
-            Text(AppError.NotEncrypted.warning(at.name ?: "The server", at.endpoint.typed))
-        },
+        text = { Text(AppError.NotEncrypted.warning(at.name ?: "The server", at.endpoint.typed)) },
         containerColor = Palette.raised,
     )
 }

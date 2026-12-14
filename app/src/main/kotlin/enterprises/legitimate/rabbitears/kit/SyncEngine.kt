@@ -122,18 +122,18 @@ class SyncEngine(
 
     /**
      * Catches up, then again on each ring of the server's doorbell, until cancelled or unsupported.
-     * A failure is tried again after a wait that doubles up to [LONGEST_WAIT], cut short by [wake].
-     * A refusal stops; one saying the server no longer knows the device signs it out first.
+     * A failure is tried again after a wait that doubles up to [Backoff.LONGEST], cut short by
+     * [wake]. A refusal stops; one saying the server no longer knows the device signs it out first.
      * `device_locked` is tried again instead: a pass begun at Who's watching brings it after a
      * profile is picked, and a device locked again leaves the views that follow.
      */
     suspend fun follow(sleep: suspend (Long) -> Unit = { delay(it) }) {
-        var wait = FIRST_WAIT
+        var wait = Backoff.FIRST
         while (currentCoroutineContext().isActive) {
             try {
                 catchUp()
                 if (unsupported) return
-                wait = FIRST_WAIT
+                wait = Backoff.FIRST
                 while (!rang()) {}
             } catch (e: CancellationException) {
                 throw e
@@ -144,7 +144,7 @@ class SyncEngine(
                     return
                 }
                 pause(wait, sleep)
-                wait = minOf(wait * 2, LONGEST_WAIT)
+                wait = Backoff.next(wait)
             }
         }
     }
@@ -317,10 +317,6 @@ class SyncEngine(
     }
 
     companion object {
-        /** The longest wait between two tries of a failing catch-up. */
-        const val LONGEST_WAIT = 30_000L
-        private const val FIRST_WAIT = 1_000L
-
         private fun supports(ranges: SyncRanges, schema: Long): Boolean {
             val api = numbers(BuildConfig.API_VERSION)
             return ranges.schemaMin <= schema &&
