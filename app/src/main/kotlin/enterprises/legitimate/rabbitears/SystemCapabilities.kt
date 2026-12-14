@@ -40,6 +40,8 @@ class SystemCapabilities(private val context: Context) : CapabilitySource {
     private var network: NetworkCapabilities? =
         connectivity.getNetworkCapabilities(connectivity.activeNetwork)
     private var path = pathFacts()
+    private var screen = screen()
+    private var devices = devices()
 
     private val networkCallback =
         object : ConnectivityManager.NetworkCallback() {
@@ -61,18 +63,15 @@ class SystemCapabilities(private val context: Context) : CapabilitySource {
 
     private val outputs =
         object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) =
-                changed(CapabilityGroup.AudioRoute)
+            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = reroute()
 
-            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) =
-                changed(CapabilityGroup.AudioRoute)
+            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = reroute()
         }
 
     private val display =
         object : DisplayManager.DisplayListener {
             override fun onDisplayChanged(id: Int) {
-                if (id == ContextCompat.getDisplayOrDefault(context).displayId)
-                    changed(CapabilityGroup.Display)
+                if (id == ContextCompat.getDisplayOrDefault(context).displayId) rescreen()
             }
 
             override fun onDisplayAdded(id: Int) = Unit
@@ -100,20 +99,7 @@ class SystemCapabilities(private val context: Context) : CapabilitySource {
         displays.unregisterDisplayListener(display)
     }
 
-    override fun facts(): DeviceFacts =
-        DeviceFacts(
-            codecs,
-            screen(),
-            audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map {
-                OutputDevice(
-                    it.type,
-                    it.channelCounts.toList(),
-                    it.encodings.toList(),
-                    it.sampleRates.toList(),
-                )
-            },
-            path,
-        )
+    override fun facts(): DeviceFacts = DeviceFacts(codecs, screen(), devices(), path)
 
     private fun changed(group: CapabilityGroup) {
         onChange?.invoke(group)
@@ -125,6 +111,32 @@ class SystemCapabilities(private val context: Context) : CapabilitySource {
         path = now
         changed(CapabilityGroup.Network)
     }
+
+    // The system reports display and device changes these facts do not hold, as when a player
+    // starts; passed on, each would ask a playing station again.
+    private fun rescreen() {
+        val now = screen()
+        if (now == screen) return
+        screen = now
+        changed(CapabilityGroup.Display)
+    }
+
+    private fun reroute() {
+        val now = devices()
+        if (now == devices) return
+        devices = now
+        changed(CapabilityGroup.AudioRoute)
+    }
+
+    private fun devices(): List<OutputDevice> =
+        audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map {
+            OutputDevice(
+                it.type,
+                it.channelCounts.toList(),
+                it.encodings.toList(),
+                it.sampleRates.toList(),
+            )
+        }
 
     private fun pathFacts(): PathFacts {
         val caps = network ?: return PathFacts()
