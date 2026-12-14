@@ -565,10 +565,41 @@ class CatalogModelTest {
         )
         val facts = DeviceFacts(emptyList(), null, emptyList(), PathFacts())
         assertEquals(Verdict.video_transcode, model.verdict("1", facts))
-        assertTrue(server.calls.single().body.contains(""""auto":true"""))
+        assertTrue(
+            server.called("POST /items/1/playability").single().body.contains(""""auto":true"""),
+        )
 
         server.on("POST /items/1/playability", 500, "")
         assertNull(model.verdict("1", facts))
+    }
+
+    @Test
+    fun theVerdictChecksTheLocalNetworkFirstAsAPlayStartDoes() = runBlocking {
+        val model = model(fixture.open(), 1)
+        LocalChecks.serve(server)
+        server.on(
+            "POST /items/1/playability",
+            body =
+                """{"verdict":"direct_play","negotiated":{"verdict":"direct_play",""" +
+                    """"width":1920,"height":1080,"bitrate":8000000}}""",
+        )
+        val facts = DeviceFacts(emptyList(), null, emptyList(), PathFacts())
+        assertEquals(Verdict.direct_play, model.verdict("1", facts))
+        val routes = server.calls.map { it.route }
+        assertTrue(
+            "checked, then asked",
+            routes.indexOf("POST /local-checks") in
+                0 until routes.indexOf("POST /items/1/playability"),
+        )
+        assertTrue(
+            server
+                .called("POST /items/1/playability")
+                .single()
+                .body
+                .contains(
+                    """"discoveredLocally":true""",
+                ),
+        )
     }
 
     private fun file(id: String, name: String) =

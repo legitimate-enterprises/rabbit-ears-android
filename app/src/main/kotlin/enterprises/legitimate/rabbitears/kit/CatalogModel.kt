@@ -336,6 +336,8 @@ class CatalogModel(
      * tell.
      */
     suspend fun verdict(id: String, facts: DeviceFacts): Verdict? = runCatching {
+        // As a play start does: at a public address the server is home only once a check says so.
+        api.endpoint.confirmHome(api, facts.path)
         val snapshot = Snapshot.snapshot(facts, api.endpoint, QualityChoice.Auto)
         api.call { playback.checkPlayability(id, snapshot) }.verdict
     }
