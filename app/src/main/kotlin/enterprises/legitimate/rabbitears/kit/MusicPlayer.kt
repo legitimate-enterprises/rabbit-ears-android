@@ -9,6 +9,7 @@ import enterprises.legitimate.rabbitears.api.models.PlaybackEventKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackRequest
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.PlaybackUpdate
+import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.PositionReport
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationStatus
@@ -40,6 +41,15 @@ interface AudioOutput {
     val isPaused: Boolean
     var onFailure: ((String) -> Unit)?
     var onEnd: (() -> Unit)?
+
+    /** The Cast receiver playing in this device's place, if any. */
+    val receiver: Receiver?
+        get() = null
+
+    /** Told the stream a receiver moved to itself. */
+    var onStream: ((PlaybackStream) -> Unit)?
+        get() = null
+        set(_) = Unit
 }
 
 /**
@@ -89,6 +99,7 @@ class MusicPlayer(
     init {
         output.onFailure = { reason -> scope.launch { outputFailed(reason) } }
         output.onEnd = { scope.launch { songEnded() } }
+        output.onStream = { if (output.receiver != null && stream != null) stream = it }
     }
 
     val current: MusicSong?
@@ -163,6 +174,24 @@ class MusicPlayer(
         if (stream == null) return
         resumeAtMs = output.positionMs
         finish()
+    }
+
+    /**
+     * The output is moving to or from a receiver: the song's session ends where it stands, [switch]
+     * moves it, and the song or station starts again there if it was playing; paused, Play does.
+     */
+    suspend fun moved(switch: () -> Unit) {
+        val play = playing
+        attempt++
+        station?.cancel()
+        if (stream != null) {
+            resumeAtMs = output.positionMs
+            finish()
+        }
+        switch()
+        if (!play) return
+        if (station != null) tuneIn()
+        else if (queue.current != null) begin(queue, picked = true, fromMs = resumeAtMs)
     }
 
     suspend fun toggle() = if (playing) pause() else resume()
@@ -275,10 +304,16 @@ class MusicPlayer(
         val mine = ++attempt
         val facts = capabilities.facts()
         api.endpoint.confirmHome(api, facts.path)
-        val snapshot = Snapshot.snapshot(facts, api.endpoint, QualityChoice.Auto)
+        val receiver = output.receiver
+        val snapshot = Cast.snapshot(receiver, facts, api.endpoint, QualityChoice.Auto)
         val started =
             try {
-                tuner.tune(snapshot, again = ::tuneIn, cue = ::programEnded)
+                tuner.tune(
+                    snapshot,
+                    platform = Platform.chromecast.takeIf { receiver != null },
+                    again = ::tuneIn,
+                    cue = ::programEnded,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -300,6 +335,8 @@ class MusicPlayer(
      * its next song is due. Either way the station is asked again, once.
      */
     private suspend fun programEnded() {
+        // A receiver tunes the station again itself.
+        if (output.receiver != null) return
         val tuner = station ?: return
         if (stream == null && tuner.onAir.status == StationStatus.on_air) return
         endSession()
@@ -319,7 +356,9 @@ class MusicPlayer(
         val song = candidate.current?.song ?: return
         val mine = ++attempt
         if (picked) failures = 0
-        val copy = local(song.id)
+        val receiver = output.receiver
+        // A receiver cannot read this device's copy, so it plays the server's.
+        val copy = local(song.id).takeIf { receiver == null }
         val started =
             if (copy != null && (preferLocal() || unreachable())) LocalPlayback.stream(copy, fromMs)
             else {
@@ -329,9 +368,10 @@ class MusicPlayer(
                     PlaybackRequest(
                         profileId,
                         song.id,
-                        Snapshot.snapshot(facts, api.endpoint, QualityChoice.Auto),
+                        Cast.snapshot(receiver, facts, api.endpoint, QualityChoice.Auto),
                         positionMs = fromMs,
                         playlistId = candidate.playlistId,
+                        platform = Platform.chromecast.takeIf { receiver != null },
                     )
                 startSession(request, copy, fromMs, mine, patient = !picked)
             }
@@ -394,8 +434,17 @@ class MusicPlayer(
         begin(next, picked = false)
     }
 
-    private fun load(started: PlaybackStream, song: MusicSong) {
+    private suspend fun load(started: PlaybackStream, song: MusicSong) {
         stream = started
+        output.receiver?.let { receiver ->
+            reporter?.cancel()
+            val art = song.posterUrl?.let(api.endpoint::resolve)
+            val request =
+                Cast.request(api, started, song.title, song.artistName, station != null, art)
+            // Another start overtook this one while the request was built.
+            if (stream === started) receiver.load(request, play = true)
+            return
+        }
         output.load(
             api.endpoint.resolveStream(started.streamUrl),
             started.streamKind == PlaybackStream.StreamKind.hls,

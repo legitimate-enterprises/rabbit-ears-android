@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.CapabilitySnapshot
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
+import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.PlaylistKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationInput
@@ -421,12 +422,14 @@ class StationTuner(
         audioTrackId: String? = null,
         subtitleTrackId: String? = null,
         live: Boolean = false,
+        /** Set for a stream that plays on another device: `chromecast` for a receiver. */
+        platform: Platform? = null,
         again: suspend () -> Unit,
         cue: suspend () -> Unit,
     ): PlaybackStream? {
         cancel()
         val request =
-            StationPlaybackRequest(snapshot, audioTrackId, subtitleTrackId, live = live.takeIf { it })
+            StationPlaybackRequest(snapshot, audioTrackId, subtitleTrackId, platform, live.takeIf { it })
         val tuned =
             try {
                 api.call { stations.startStationPlayback(station.id, request) }

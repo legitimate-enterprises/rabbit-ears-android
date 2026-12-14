@@ -12,6 +12,7 @@ import enterprises.legitimate.rabbitears.api.models.PlaybackEventKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackRequest
 import enterprises.legitimate.rabbitears.api.models.PlaybackStream
 import enterprises.legitimate.rabbitears.api.models.PlaybackUpdate
+import enterprises.legitimate.rabbitears.api.models.Platform
 import enterprises.legitimate.rabbitears.api.models.PositionReport
 import enterprises.legitimate.rabbitears.api.models.StationStatus
 import enterprises.legitimate.rabbitears.api.models.ThroughputTelemetry
@@ -65,6 +66,15 @@ interface VideoOutput {
 
     var onFailure: ((String) -> Unit)?
     var onStall: (() -> Unit)?
+
+    /** The Cast receiver playing in this device's place, if any. */
+    val receiver: Receiver?
+        get() = null
+
+    /** Told the stream a receiver moved to itself. */
+    var onStream: ((PlaybackStream) -> Unit)?
+        get() = null
+        set(_) = Unit
 }
 
 /** The variant the player is on, which in Auto the player picks itself. */
@@ -171,6 +181,10 @@ class PlayerModel(
     var media by mutableStateOf<MediaSummary?>(null)
         private set
 
+    /** What a receiver shows of the title playing. */
+    var title = ""
+    var subtitle: String? = null
+
     private var cues by mutableStateOf(emptyList<SubtitleCue>())
     private var audioTrackId: String? = null
     private var audioPlayed: String? = null
@@ -186,6 +200,7 @@ class PlayerModel(
         output.onFailure = { reason -> scope.launch { playerFailed(reason) } }
         output.onStall = { scope.launch { stalled() } }
         capabilities.onChange = { group -> scope.launch { capabilitiesChanged(group) } }
+        output.onStream = { stream -> scope.launch { streamChanged(stream) } }
         output.onAudioLanguage = { language ->
             val before = localPick()
             audioPlayed = language
@@ -293,11 +308,19 @@ class PlayerModel(
     suspend fun start(startMs: Long, audioTrackId: String? = null, play: Boolean = true) {
         this.audioTrackId = audioTrackId
         error = null
-        if (station == null && local != null && (preferLocal || offline?.isUnreachable == true))
+        val receiver = output.receiver
+        // A receiver cannot read this device's copy, so it plays the server's.
+        if (
+            receiver == null &&
+                station == null &&
+                local != null &&
+                (preferLocal || offline?.isUnreachable == true)
+        )
             return playLocal(startMs)
         val facts = capabilities.facts()
         api.endpoint.confirmHome(api, facts.path)
-        val snapshot = Snapshot.snapshot(facts, api.endpoint, quality)
+        val snapshot = Cast.snapshot(receiver, facts, api.endpoint, quality)
+        val platform = Platform.chromecast.takeIf { receiver != null }
         sent = snapshot
         val mine = ++attempt
         val started =
@@ -308,6 +331,7 @@ class PlayerModel(
                         audioTrackId,
                         subtitleTrackId(),
                         live = true,
+                        platform = platform,
                         again = { if (mine == attempt) start(0, audioTrackId) },
                     ) {
                         // A wait set by an answer since overtaken cues nothing.
@@ -326,12 +350,13 @@ class PlayerModel(
                                 playlistId = playlistId,
                                 index = index.takeIf { playlistId != null },
                                 collectionId = collectionId,
+                                platform = platform,
                             ),
                         )
                     }
             } catch (e: Exception) {
                 if (!stopped && mine == attempt) {
-                    if (station == null && local != null && e is IOException)
+                    if (receiver == null && station == null && local != null && e is IOException)
                         return playLocal(startMs)
                     fail(e)
                 }
@@ -343,6 +368,8 @@ class PlayerModel(
             return
         }
         load(started, play)
+        // The receiver reports for itself, and this device's own changes are not its.
+        if (receiver != null) return
         catchUp(facts)
         if (stopped) return
         reporter?.cancel()
@@ -357,6 +384,7 @@ class PlayerModel(
     suspend fun capabilitiesChanged(group: CapabilityGroup) {
         if (isLocal) return
         val session = stream?.sessionId ?: return
+        if (output.receiver != null && group != CapabilityGroup.Network) return
         // A station is asked again, which decides for the device as it is now at the live position.
         if (station != null) return start(0, audioTrackId)
         val facts = capabilities.facts()
@@ -394,6 +422,12 @@ class PlayerModel(
 
     /** The player refused the stream: the entry is marked bad and the next one plays. */
     suspend fun playerFailed(reason: String) {
+        // The receiver walks the plan itself, through the session's stream key.
+        if (output.receiver != null) {
+            ClientErrors.shared?.report("playback.cast", reason)
+            error = "This title can't play on the Cast device."
+            return
+        }
         if (isLocal) {
             ClientErrors.shared?.report("playback.local", reason)
             error = "This download can't be played."
@@ -425,6 +459,7 @@ class PlayerModel(
 
     /** The ten-second report: throughput telemetry, which carries the position. */
     suspend fun tick() {
+        if (output.receiver != null) return
         if (isLocal) return recordLocal(output.positionMs)
         val session = stream?.sessionId ?: return
         val telemetry = output.telemetry().copy(positionMs = output.positionMs)
@@ -451,7 +486,8 @@ class PlayerModel(
      * schedule, so the ask waits for that program's end.
      */
     suspend fun programEnded() {
-        if (stopped || station == null) return
+        // A receiver tunes the station again itself.
+        if (stopped || station == null || output.receiver != null) return
         if (stream?.live == true) {
             val mine = attempt
             station.programOver()
@@ -558,6 +594,15 @@ class PlayerModel(
     private suspend fun load(stream: PlaybackStream, play: Boolean = true) {
         this.stream = stream
         rungInUse = null
+        output.receiver?.let { receiver ->
+            val request = Cast.request(api, stream, title, subtitle, live = station != null)
+            // An answer that lands after close, or after another start, loads nothing.
+            if (stopped || this.stream !== stream) return
+            receiver.load(request, play)
+            loadCues()
+            loadMedia(stream.mediaFileId)
+            return
+        }
         // The server picks the audio of a stream it makes; a file played whole is picked here.
         if (stream.streamKind == PlaybackStream.StreamKind.file && !audioLanguage.isNullOrEmpty())
             output.preferAudio(audioLanguage)
@@ -569,6 +614,34 @@ class PlayerModel(
         )
         if (play) output.play()
         loadCues()
+        loadMedia(stream.mediaFileId)
+    }
+
+    /**
+     * The output is moving to or from a receiver: the session ends where it stands, [switch] moves
+     * it, and a new session starts there at that position, playing if it was.
+     */
+    suspend fun moved(switch: () -> Unit) {
+        if (stopped) return switch()
+        attempt++
+        reporter?.cancel()
+        station?.cancel()
+        val position = output.positionMs
+        val play = !output.isPaused
+        output.pause()
+        if (isLocal) recordLocal(position)
+        else stream?.sessionId?.let { session ->
+            runCatching { api.call { playback.endPlayback(session, position) } }
+        }
+        stream = null
+        switch()
+        start(if (station != null) 0 else position, audioTrackId, play)
+    }
+
+    /** The receiver moved to [stream] itself: a station's next program, or the server's fallback. */
+    suspend fun streamChanged(stream: PlaybackStream) {
+        if (stopped || output.receiver == null) return
+        this.stream = stream
         loadMedia(stream.mediaFileId)
     }
 
@@ -589,13 +662,16 @@ class PlayerModel(
         val stream = stream ?: return
         val wanted =
             when (val choice = subtitleChoice) {
-                SubtitleChoice.Off -> return
+                SubtitleChoice.Off -> null
                 SubtitleChoice.ForcedOnly ->
                     // The server's own pick is the one sidecar of a stream it makes.
                     if (isLocal) localPick()
                     else stream.sidecars.firstOrNull { it.forced } ?: stream.sidecars.firstOrNull()
                 is SubtitleChoice.Track -> stream.sidecars.firstOrNull { it.trackId == choice.id }
-            } ?: return
+            }
+        // A receiver draws the sidecars as its own text tracks, in the stream's order.
+        output.receiver?.let { return it.showText(wanted?.let(stream.sidecars::indexOf)) }
+        wanted ?: return
         val text = api.call { LocalPlayback.text(this, wanted.url) } ?: return
         cues = SubtitleCue.parse(text)
     }
