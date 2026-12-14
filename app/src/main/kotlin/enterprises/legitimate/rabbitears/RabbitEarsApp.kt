@@ -26,6 +26,7 @@ import enterprises.legitimate.rabbitears.kit.QualityChoice
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
 import enterprises.legitimate.rabbitears.kit.Snapshot
 import enterprises.legitimate.rabbitears.kit.local
+import enterprises.legitimate.rabbitears.ui.BROWSE_PREFS
 import enterprises.legitimate.rabbitears.ui.isTelevision
 import java.io.File
 import kotlinx.coroutines.MainScope
@@ -109,7 +110,9 @@ class RabbitEarsApp : Application() {
                 launching = LaunchProgress(log = { Log.i("Launch", it) }),
                 browser = LanBrowser(this),
                 rememberProfileByDefault = !tv,
-                forgetChoices = { getSharedPreferences("browse", MODE_PRIVATE).edit { clear() } },
+                forgetChoices = {
+                    getSharedPreferences(BROWSE_PREFS, MODE_PRIVATE).edit { clear() }
+                },
             )
         scope.launch {
             snapshotFlow { Casting.receiver }

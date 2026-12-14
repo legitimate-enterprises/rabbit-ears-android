@@ -168,10 +168,16 @@ fun Grid(kind: ItemKind) {
     }
 }
 
+/**
+ * The preferences file of the sorts each profile keeps on this device, under `<profile>.<list>`;
+ * renaming a key forgets what people chose.
+ */
+const val BROWSE_PREFS = "browse"
+
 /** Whether [list] runs its sort backwards, kept per profile as its sort is. */
 @Composable
 fun rememberReversed(list: String): MutableState<Boolean> {
-    val prefs = LocalContext.current.getSharedPreferences("browse", Context.MODE_PRIVATE)
+    val prefs = LocalContext.current.getSharedPreferences(BROWSE_PREFS, Context.MODE_PRIVATE)
     val key = "${LocalNav.current.catalog.profileId}.$list.reversed"
     val state = remember(key) { mutableStateOf(prefs.getBoolean(key, false)) }
     LaunchedEffect(key, state.value) { prefs.edit { putBoolean(key, state.value) } }
@@ -181,7 +187,7 @@ fun rememberReversed(list: String): MutableState<Boolean> {
 /** A sort the active profile keeps on this device under [list], so it outlasts the app. */
 @Composable
 inline fun <reified E : Enum<E>> rememberStored(list: String, default: E): MutableState<E> {
-    val prefs = LocalContext.current.getSharedPreferences("browse", Context.MODE_PRIVATE)
+    val prefs = LocalContext.current.getSharedPreferences(BROWSE_PREFS, Context.MODE_PRIVATE)
     val key = "${LocalNav.current.catalog.profileId}.$list"
     val state = remember(key) { mutableStateOf(enumNamed(prefs.getString(key, null), default)) }
     LaunchedEffect(key, state.value) { prefs.edit { putString(key, state.value.name) } }
