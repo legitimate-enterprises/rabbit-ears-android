@@ -448,7 +448,16 @@ class Device:
 
     def lit(self):
         shell = [self.adb, "-s", self.serial, "exec-out", "screencap"]
-        return lit_share(subprocess.run(shell, capture_output=True, check=True, timeout=60).stdout)
+        # exec-out now and then cuts a raw frame short; a second read is whole.
+        for attempt in range(3):
+            try:
+                return lit_share(
+                    subprocess.run(shell, capture_output=True, check=True, timeout=60).stdout
+                )
+            except Failed:
+                if attempt == 2:
+                    raise
+                time.sleep(1)
 
     def capture(self, path):
         if self.panel:
@@ -802,9 +811,12 @@ TV_TEXT = {
     "search_field": r"Movies, shows, music, videos and people",
     "search_query": "Sprite",
     "search_result": r"Sprite Fright",
-    "track": r"Monkeys Spinning Monkeys",
+    "tab_music": r"Music",
+    "songs": r"Songs",
+    "track": r"Are You Afraid of the Dark Content\?",
     "now_playing": r"Playing from( .*)?",
-    "now_playing_text": (r"Kevin MacLeod", r"Best of 2014"),
+    "now_playing_text": (r"Chris Zabriskie", r"Up next", r"Back Porch Blues.*"),
+    "now_playing_focus": r"Shuffle",
     "player": r"Player",
     "player_paused": r"Paused",
 }
@@ -934,18 +946,24 @@ def tv_shots(dev, out, api, ids, env):
     dev.wait(TV_TEXT["movie_title"], 20)
     api.set_position(ids["movie"], SPRITE_FRIGHT_MS)
 
-    # 04 Now Playing
-    dev.link(f"rabbit-ears://item/{ids['album']}")
+    # 04 Now Playing, from Songs so Up next lists the rest, focus on its controls
+    tv_home(dev)
+    dev.focus(TV_TEXT["tab_music"])
+    # Down reaches the tab's own row; an arrow toward Songs from the bar would change tabs.
+    dev.key("DPAD_DOWN")
+    dev.select(TV_TEXT["songs"])
+    dev.wait(TV_TEXT["track"], 20)
     dev.select(TV_TEXT["track"])
-    try:
-        dev.wait(TV_TEXT["now_playing"], 8)
-    except Failed:
-        # The song plays on; its chip, at the start of Home's bar, opens Now playing.
-        tv_home(dev)
-        dev.select(TV_TEXT["track"])
-        dev.wait(TV_TEXT["now_playing"], 20)
+    time.sleep(3)
+    # The song plays on; its chip, at the start of Home's bar, opens Now playing.
+    tv_home(dev)
+    dev.select(TV_TEXT["track"])
+    dev.wait(TV_TEXT["now_playing"], 20)
+    dev.key("DPAD_DOWN")
     time.sleep(3)
     nodes = dev.ui()
+    if not is_focused(nodes, TV_TEXT["now_playing_focus"]):
+        raise Failed(f"Now Playing's focus is on {focus_label(nodes)!r}, not its controls")
     for text in TV_TEXT["now_playing_text"]:
         if not find(nodes, text):
             raise Failed(f"Now Playing does not show {text}")
