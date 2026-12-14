@@ -54,6 +54,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun Who(app: AppModel) {
+    if (LocalTv.current) return TvWho(app)
     // The profile whose PIN is asked for.
     var asking by remember { mutableStateOf(app.pinFor) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -82,7 +83,7 @@ fun Who(app: AppModel) {
         verticalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterVertically),
     ) {
         Text("Who's watching?", style = MaterialTheme.typography.headlineMedium)
-        val device = if (LocalWidth.current == WidthClass.Expanded) "tablet" else "phone"
+        val device = deviceWord(false, LocalWidth.current == WidthClass.Expanded)
         val across = if (LocalWidth.current == WidthClass.Compact) 2 else 4
         Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
             app.profiles.chunked(across).forEach { row ->
@@ -116,11 +117,12 @@ fun Who(app: AppModel) {
 /** Right after signing in, the household of the adult's several that this phone is in. */
 @Composable
 fun WhichHousehold(app: AppModel) {
+    if (LocalTv.current) return TvWhichHousehold(app)
     var chosen by remember { mutableStateOf(app.households.first()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val device = if (LocalWidth.current == WidthClass.Expanded) "tablet" else "phone"
+    val device = deviceWord(false, LocalWidth.current == WidthClass.Expanded)
     Column(
         Modifier.fillMaxSize()
             .safeDrawingPadding()

@@ -104,6 +104,7 @@ class RabbitEarsApp : Application() {
                 replicaDirectory = File(noBackupFilesDir, "Replica"),
                 launching = LaunchProgress(log = { Log.i("Launch", it) }),
                 browser = LanBrowser(this),
+                rememberProfileByDefault = !tv,
                 forgetChoices = { getSharedPreferences("browse", MODE_PRIVATE).edit { clear() } },
             )
         // Back on a network, a sync waiting out a failure tries again at once.

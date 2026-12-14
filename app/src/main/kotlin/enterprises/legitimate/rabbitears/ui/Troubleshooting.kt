@@ -66,7 +66,7 @@ fun TroubleshootingPage() {
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var asking by remember { mutableStateOf<Clearing?>(null) }
-    val device = if (LocalWidth.current == WidthClass.Expanded) "tablet" else "phone"
+    val device = deviceWord(LocalTv.current, LocalWidth.current == WidthClass.Expanded)
     val gathered by
         produceState<Gathered?>(null, refresh, app.offline) { value = gather(nav, process) }
     val errors = ClientErrors.shared?.recent.orEmpty()

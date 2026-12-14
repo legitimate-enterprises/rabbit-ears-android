@@ -25,6 +25,7 @@ import java.io.File
 import java.net.URLEncoder
 import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -528,6 +529,20 @@ class AppModel(
             link,
             found.endpoint.resolve("/api/v2/device-links/${link.id}/qr?token=$token"),
         )
+    }
+
+    /** The PNG of a link's QR code, fetched trusting only the key the server presented, if any. */
+    suspend fun linkQr(offer: DeviceLinkOffer, server: String): ByteArray? {
+        val found = secure(server)
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                client(found)
+                    .newCall(okhttp3.Request.Builder().url(offer.qrUrl).build())
+                    .execute()
+                    .use { if (it.isSuccessful) it.body.bytes() else null }
+            }
+                .getOrNull()
+        }
     }
 
     /**

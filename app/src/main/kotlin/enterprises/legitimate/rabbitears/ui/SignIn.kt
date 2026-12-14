@@ -68,6 +68,7 @@ import kotlinx.coroutines.launch
 /** Sign in, or join with the invite the owner of the household gave. */
 @Composable
 fun SignIn(app: AppModel) {
+    if (LocalTv.current) return TvSignIn(app)
     var joining by rememberSaveable { mutableStateOf(false) }
     if (joining) return Join(app) { joining = false }
     var server by rememberSaveable {
@@ -83,24 +84,9 @@ fun SignIn(app: AppModel) {
     var checking by remember { mutableStateOf<Job?>(null) }
     var asking by remember { mutableStateOf<ServerCheck?>(null) }
     val scope = rememberCoroutineScope()
-    val found = remember { FoundServers(scope) }
-    val context = LocalContext.current
-
-    var allowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 37) }
-    val ask =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            allowed = true
-        }
-    LaunchedEffect(Unit) {
-        // From Android 17 the local network is a runtime permission; browsing needs it.
-        if (Build.VERSION.SDK_INT >= 37) ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-    }
-    if (allowed)
-        DisposableEffect(Unit) {
-            val discovery = Discovery(context, { found.found(it) }, found::lost)
-            discovery.start()
-            onDispose { discovery.stop() }
-        }
+    val nearby = rememberNearbyServers()
+    val found = nearby.servers
+    val allowed = nearby.allowed
 
     /** Tidies the field and checks its address; null leaves an error or the opt-in to show. */
     suspend fun look(): ServerCheck? {
@@ -232,6 +218,32 @@ fun SignIn(app: AppModel) {
             textAlign = TextAlign.Center,
         )
     }
+}
+
+/** The servers discovery found, and whether this device may browse the network yet. */
+internal class NearbyServers(val servers: FoundServers, val allowed: Boolean)
+
+/** Browses for servers; from Android 17 the local network is a permission, asked for first. */
+@Composable
+internal fun rememberNearbyServers(): NearbyServers {
+    val scope = rememberCoroutineScope()
+    val found = remember { FoundServers(scope) }
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 37) }
+    val ask =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            allowed = true
+        }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 37) ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    }
+    if (allowed)
+        DisposableEffect(Unit) {
+            val discovery = Discovery(context, { found.found(it) }, found::lost)
+            discovery.start()
+            onDispose { discovery.stop() }
+        }
+    return NearbyServers(found, allowed)
 }
 
 /**
