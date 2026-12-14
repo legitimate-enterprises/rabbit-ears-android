@@ -25,7 +25,6 @@ import shlex
 import struct
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -56,6 +55,8 @@ SHOTS = [
 HEAD_UNIT = (800, 480)
 # Play's TV screenshots are 16:9.
 TV_SIZE = (1920, 1080)
+# The Google TV image caps its UI at 1280 px below xhdpi, so the AVD declares 320 dpi: 960x540 dp.
+TV_DENSITY = 320
 # Text no shot may show.
 # Each account's API token, kept so every run reuses one device. Git-ignored with build/.
 KEPT = Path("build/screenshots-tokens.json")
@@ -326,12 +327,10 @@ class Api:
 
 
 class Device:
-    def __init__(self, adb, serial, package=PACKAGE, panel=False):
+    def __init__(self, adb, serial, package=PACKAGE):
         self.adb = adb
         self.serial = serial
         self.package = package
-        # Captures the emulator's whole panel: a TV image caps its UI, and screencap, at 1280 px.
-        self.panel = panel
 
     def run(self, *args, check=True, timeout=120):
         r = subprocess.run(
@@ -452,12 +451,6 @@ class Device:
                 time.sleep(1)
 
     def capture(self, path):
-        if self.panel:
-            with tempfile.TemporaryDirectory() as tmp:
-                self.run("emu", "screenrecord", "screenshot", tmp, timeout=60)
-                (shot,) = Path(tmp).glob("*.png")
-                shot.replace(path)
-            return
         with open(path, "wb") as f:
             subprocess.run(
                 [self.adb, "-s", self.serial, "exec-out", "screencap", "-p"],
@@ -481,6 +474,30 @@ def emulator_serial(adb, avd):
             if name and name[0].strip() == avd:
                 return fields[0]
     return None
+
+
+def with_lcd_density(config, density):
+    line = f"hw.lcd.density={density}"
+    if re.search(r"^hw\.lcd\.density=", config, re.MULTILINE):
+        return re.sub(r"^hw\.lcd\.density=.*$", line, config, flags=re.MULTILINE)
+    return config.rstrip("\n") + "\n" + line + "\n"
+
+
+def set_avd_density(avd, density, env):
+    """Writes the AVD's density to its config.ini; it takes effect at the AVD's next boot."""
+    home = Path(env.get("ANDROID_AVD_HOME") or Path.home() / ".android" / "avd")
+    ini = (home / f"{avd}.ini").read_text()
+    config = Path(re.search(r"^path=(.*)$", ini, re.MULTILINE).group(1)) / "config.ini"
+    config.write_text(with_lcd_density(config.read_text(), density))
+
+
+def require_native_tv(size, density):
+    """Fails unless `wm size` and `wm density` show the panel's own 1920x1080 at TV_DENSITY."""
+    physical = f"{TV_SIZE[0]}x{TV_SIZE[1]}"
+    if f"Physical size: {physical}" not in size or "Override size" in size:
+        raise Failed(f"the TV does not render at its {physical} panel: {size.strip()!r}")
+    if f"Physical density: {TV_DENSITY}" not in density or "Override density" in density:
+        raise Failed(f"the TV is not at {TV_DENSITY} dpi: {density.strip()!r}; restart it")
 
 
 def emulator_start(android, avd, kind):
@@ -1021,18 +1038,22 @@ def run_avd(kind, apk, env):
     serial = emulator_serial(adb, avd)
     started = serial is None
     if started:
+        if kind == "tv":
+            set_avd_density(avd, TV_DENSITY, env)
         print(f"starting {avd}")
         subprocess.run(emulator_start(android, avd, kind), check=True, stdout=subprocess.DEVNULL)
         serial = emulator_serial(adb, avd)
         if not serial:
             raise Failed(f"{avd} started but adb does not see it")
-    dev = Device(adb, serial, panel=kind == "tv")
+    dev = Device(adb, serial)
     dev.run(
         "wait-for-device",
         "shell",
         'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done',
         timeout=300,
     )
+    if kind == "tv":
+        require_native_tv(dev.shell("wm size"), dev.shell("wm density"))
     out = Path("screenshots") / kind
     out.mkdir(parents=True, exist_ok=True)
     api = Api(env["SCREENSHOTS_SERVER"], env["SCREENSHOTS_EMAIL"], env["SCREENSHOTS_PASSWORD"])

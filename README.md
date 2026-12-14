@@ -23,7 +23,11 @@ a self-hosted open-source media server, for phones and tablets.
 - `make screenshots` refreshes the store screenshots in `screenshots/phone/`,
   `screenshots/tablet/` and `screenshots/tv/` on the emulators `PHONE_AVD`,
   `TABLET_AVD` and `TV_AVD`, the last driven by remote keys, signed in to the demo server `.envrc.local` names. It fails on a screen
-  that shows an error or lacks what its shot must show.
+  that shows an error or lacks what its shot must show, or on a TV shot that
+  is not 1920x1080. Before it boots `TV_AVD`, it sets that AVD's
+  `hw.lcd.density` to 320 in `config.ini`: the Google TV image caps its UI
+  at 1280x720 below xhdpi, and at 320 dpi it renders 1920x1080, 960x540 dp,
+  natively.
   `make screenshots-auto` takes `screenshots/auto/` through the desktop head
   unit from an attached phone running Android Auto's head unit server, with a
   build of its own application id; without a phone it is skipped.

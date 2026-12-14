@@ -289,6 +289,48 @@ class TvRunTest(unittest.TestCase):
             ["android", "emulator", "start", "medium_phone"],
         )
 
+    def test_the_tv_renders_natively_at_1080p_and_320_dpi(self):
+        self.assertEqual((s.TV_SIZE, s.TV_DENSITY), ((1920, 1080), 320))
+        s.require_native_tv("Physical size: 1920x1080\n", "Physical density: 320\n")
+        for size, density in (
+            ("Physical size: 1920x1080\nOverride size: 1280x720\n", "Physical density: 320\n"),
+            ("Physical size: 1920x1080\n", "Physical density: 213\n"),
+            ("Physical size: 1920x1080\n", "Physical density: 320\nOverride density: 213\n"),
+            ("Physical size: 1280x720\n", "Physical density: 320\n"),
+        ):
+            with self.subTest(size=size, density=density), self.assertRaises(s.Failed):
+                s.require_native_tv(size, density)
+
+    def test_sets_the_avd_density_in_its_config(self):
+        self.assertEqual(
+            s.with_lcd_density("a=1\nhw.lcd.density=213\nhw.lcd.width=1920\n", 320),
+            "a=1\nhw.lcd.density=320\nhw.lcd.width=1920\n",
+        )
+        self.assertEqual(s.with_lcd_density("a=1\n", 320), "a=1\nhw.lcd.density=320\n")
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            (home / "tv.avd").mkdir()
+            (home / "tv.ini").write_text(f"avd.ini.encoding=UTF-8\npath={home / 'tv.avd'}\n")
+            (home / "tv.avd" / "config.ini").write_text("hw.lcd.density=213\n")
+            s.set_avd_density("tv", 320, {"ANDROID_AVD_HOME": d})
+            self.assertEqual((home / "tv.avd" / "config.ini").read_text(), "hw.lcd.density=320\n")
+
+    def test_every_shot_is_captured_by_the_device_not_upscaled_from_a_panel(self):
+        self.assertFalse(hasattr(s.Device("adb", "emulator-5554"), "panel"))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(s.time, "sleep"):
+            dev = s.Device("adb", "emulator-5554")
+            for got, ok in (((1280, 720), False), ((1920, 1080), True)):
+                with (
+                    mock.patch.object(s, "assert_clean"),
+                    mock.patch.object(s.Device, "capture"),
+                    mock.patch.object(s, "png_size", return_value=got),
+                ):
+                    if ok:
+                        s.shoot(dev, Path(d), "01-home.png", s.TV_SIZE, [node("Home")])
+                    else:
+                        with self.assertRaisesRegex(s.Failed, "1280x720, not 1920x1080"):
+                            s.shoot(dev, Path(d), "01-home.png", s.TV_SIZE, [node("Home")])
+
     def test_every_tv_text_entry_is_used(self):
         source = inspect.getsource(s)
         unused = [key for key in s.TV_TEXT if len(re.findall(rf'"{key}"(?!:)', source)) == 0]
