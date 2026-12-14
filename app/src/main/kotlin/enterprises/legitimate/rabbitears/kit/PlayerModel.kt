@@ -299,6 +299,10 @@ class PlayerModel(
         return previews.frameUrl.replace("{n}", index.toString())
     }
 
+    /** The first preview frame after [ms], as a chapter's picture past its start. */
+    fun previewAfter(ms: Long): String? =
+        stream?.previews?.let { previewPath(ms + it.intervalMs / 2) }
+
     val chapters: Chapters
         get() = media?.chapters ?: NO_CHAPTERS
 

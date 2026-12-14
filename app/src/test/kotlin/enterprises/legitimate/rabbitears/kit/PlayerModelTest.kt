@@ -509,6 +509,20 @@ class PlayerModelTest {
     }
 
     @Test
+    fun aChaptersPictureIsTheFirstFrameAfterItsStartAtTheServersInterval() = runBlocking {
+        started(
+            stream(
+                previews =
+                    """{"intervalMs":20000,"count":5,"width":320,"height":180,""" +
+                        """"frameUrl":"/api/v2/streams/k7/previews/{n}.jpg","bifUrl":"/b"}""",
+            ),
+        )
+        assertEquals("/api/v2/streams/k7/previews/1.jpg", model.previewAfter(0))
+        assertEquals("/api/v2/streams/k7/previews/2.jpg", model.previewAfter(20_000))
+        assertEquals("/api/v2/streams/k7/previews/2.jpg", model.previewAfter(39_000))
+    }
+
+    @Test
     fun theChaptersAreTheFileInPlays() = runBlocking {
         val chapter = { id: Int, start: Long, end: Long, title: String ->
             """{"id":"$id","position":$id,"startMs":$start,"endMs":$end$title}"""

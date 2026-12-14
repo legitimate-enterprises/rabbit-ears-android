@@ -896,9 +896,8 @@ private fun TvChapterStrip(model: PlayerModel, at: Long, playing: Long, onPick: 
                     .semantics { contentDescription = "${chapters.spoken(index)}, from $clock" },
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                // Frames are 10 s apart, so 5 s in rounds to the first frame after the start.
                 Art(
-                    model.previewPath(chapter.startMs + 5_000),
+                    model.previewAfter(chapter.startMs),
                     Palette.raised,
                     Modifier.size(160.dp, 90.dp).clip(TvCorner),
                 )
