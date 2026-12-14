@@ -231,15 +231,7 @@ fun MusicTab() {
                                         )
                                         StatusBadges(isDownloaded(artist.id))
                                     }
-                                    Text(
-                                        artist.name,
-                                        Modifier.padding(top = 6.dp),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                    )
+                                    TileText(artist.name, null, centered = true)
                                 }
                             }
                         }

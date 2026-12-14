@@ -43,8 +43,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
@@ -249,19 +247,10 @@ fun YouTubeTab() {
                                 model.statuses[channel.id]?.let { StatusDot(it) }
                                 StatusBadges(isDownloaded(channel.id))
                             }
-                            Text(
+                            TileText(
                                 channel.title,
-                                Modifier.padding(top = 6.dp),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                            )
-                            Text(
                                 Format.plural(channel.videoCount, "video"),
-                                fontSize = 12.sp,
-                                color = Palette.dim,
+                                centered = true,
                             )
                         }
                     }

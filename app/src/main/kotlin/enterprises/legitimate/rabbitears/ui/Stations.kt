@@ -188,15 +188,11 @@ fun StationTile(station: Station, modifier: Modifier = Modifier, onNow: Boolean 
                 nav.open(Route.Station(station.id))
             }
         }
-        Text(
-            if (onNow) Stations.onNowName(station) else station.name,
-            Modifier.padding(top = 6.dp),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        CaptionLines(Stations.caption(station.onAir, station.kind, LocalNav.current.app.serverZone))
+        TileText(if (onNow) Stations.onNowName(station) else station.name) {
+            CaptionLines(
+                Stations.caption(station.onAir, station.kind, LocalNav.current.app.serverZone),
+            )
+        }
     }
 }
 

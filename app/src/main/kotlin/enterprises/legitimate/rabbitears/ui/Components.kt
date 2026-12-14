@@ -575,15 +575,8 @@ fun <T> Strip(
 }
 
 @Composable
-fun TileText(title: String, caption: String?) {
-    Column(Modifier.padding(top = 6.dp)) {
-        Text(
-            title,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+fun TileText(title: String, caption: String?, centered: Boolean = false) =
+    TileText(title, centered) {
         if (!caption.isNullOrEmpty())
             Text(
                 caption,
@@ -591,7 +584,26 @@ fun TileText(title: String, caption: String?) {
                 color = Palette.dim,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = if (centered) TextAlign.Center else null,
             )
+    }
+
+/** A tile's title with [caption] under it, for a caption that is not one plain line. */
+@Composable
+fun TileText(title: String, centered: Boolean = false, caption: @Composable () -> Unit) {
+    Column(
+        Modifier.padding(top = 6.dp),
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+    ) {
+        Text(
+            title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = if (centered) TextAlign.Center else null,
+        )
+        caption()
     }
 }
 
