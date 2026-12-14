@@ -146,6 +146,7 @@ import enterprises.legitimate.rabbitears.kit.Handoff
 import enterprises.legitimate.rabbitears.kit.POSITION_POLL_MS
 import enterprises.legitimate.rabbitears.kit.PlayerModel
 import enterprises.legitimate.rabbitears.kit.QualityChoice
+import enterprises.legitimate.rabbitears.kit.QualityOption
 import enterprises.legitimate.rabbitears.kit.StationTuner
 import enterprises.legitimate.rabbitears.kit.Stations
 import enterprises.legitimate.rabbitears.kit.UP_NEXT_SECONDS
@@ -1026,7 +1027,7 @@ private fun QualityPill(model: PlayerModel, modifier: Modifier, onClick: () -> U
         else {
             pill.tags.forEach { Tag(it) }
             Text(pill.label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(pill.rate, color = Palette.secondary, fontSize = 13.sp)
+            if (pill.rate.isNotEmpty()) Text(pill.rate, color = Palette.secondary, fontSize = 13.sp)
         }
         Icon(painterResource(R.drawable.ic_chevron_up), null, Modifier.size(14.dp))
     }
@@ -1234,6 +1235,22 @@ private fun SheetRow(
     }
 }
 
+/** The quality menu's heading: what caps the stream, or where it plays. */
+@Composable
+internal fun rememberQualityHeading(model: PlayerModel, capabilities: SystemCapabilities): String =
+    remember(model.stream?.away) {
+        Format.qualityHeading(model.stream?.away == true, capabilities.facts().path)
+    }
+
+/** A quality's verdict: gray while blocked, green when it plays as it is, else the accent. */
+internal val QualityOption.trailingColor: Color
+    get() =
+        when {
+            blocked -> Palette.secondary
+            verdict == Verdict.direct_play -> Palette.ok
+            else -> Palette.accent
+        }
+
 /** [scope] is the screen's: a pick closes the sheet before its request returns. */
 @Composable
 private fun QualitySheet(
@@ -1242,22 +1259,14 @@ private fun QualitySheet(
     scope: CoroutineScope,
     onClose: () -> Unit,
 ) {
-    val heading =
-        remember(model.stream?.away) {
-            Format.qualityHeading(model.stream?.away == true, capabilities.facts().path)
-        }
-    SideSheet("Quality", heading, onClose) {
+    SideSheet("Quality", rememberQualityHeading(model, capabilities), onClose) {
         model.qualityOptions.forEach { option ->
             SheetRow(
                 option.name,
                 option.detail,
                 option.selected,
                 option.trailing,
-                when {
-                    option.blocked -> Palette.secondary
-                    option.verdict == Verdict.direct_play -> Palette.ok
-                    else -> Palette.accent
-                },
+                option.trailingColor,
                 enabled = !option.blocked,
             ) {
                 onClose()
@@ -1302,7 +1311,7 @@ private fun ChapterSheet(
     }
     SideSheet("Chapters", null, onClose) {
         chapters.list.forEachIndexed { index, chapter ->
-            val start = Format.clock(chapter.startMs / 1000)
+            val start = chapters.start(index)
             Box(if (index == current) Modifier.bringIntoViewRequester(inView) else Modifier) {
                 SheetRow(
                     chapters.name(index),
@@ -1310,7 +1319,7 @@ private fun ChapterSheet(
                     index == current,
                     start,
                     number = "${index + 1}",
-                    description = "${chapters.spoken(index)}, from $start",
+                    description = chapters.described(index),
                 ) {
                     onClose()
                     onSeek(chapter.startMs)

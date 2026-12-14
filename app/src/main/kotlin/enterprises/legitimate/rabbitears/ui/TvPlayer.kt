@@ -74,7 +74,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.SystemCapabilities
-import enterprises.legitimate.rabbitears.api.models.Verdict
 import enterprises.legitimate.rabbitears.kit.Chapters
 import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.PlayerModel
@@ -839,13 +838,13 @@ private fun TvChapterStrip(model: PlayerModel, at: Long, playing: Long, onPick: 
     ) {
         itemsIndexed(chapters.list) { index, chapter ->
             val now = index == current
-            val clock = Format.clock(chapter.startMs / 1000)
+            val clock = chapters.start(index)
             Column(
                 (if (index == start) Modifier.focusRequester(first) else Modifier)
                     .width(160.dp)
                     .focusLift(Tv.LIFT_TILE, TvCorner, fills = false)
                     .clickable { onPick(chapter.startMs) }
-                    .semantics { contentDescription = "${chapters.spoken(index)}, from $clock" },
+                    .semantics { contentDescription = chapters.described(index) },
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Art(
@@ -893,15 +892,8 @@ private fun ColumnScope.TvPopup(
     ) {
         when (sheet) {
             Sheet.Quality -> {
-                val heading =
-                    remember(model.stream?.away) {
-                        Format.qualityHeading(
-                            model.stream?.away == true,
-                            capabilities.facts().path,
-                        )
-                    }
                 Text(
-                    heading,
+                    rememberQualityHeading(model, capabilities),
                     Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
                     color = Palette.secondary,
                     style = MaterialTheme.typography.bodySmall,
@@ -917,11 +909,7 @@ private fun ColumnScope.TvPopup(
                         option.selected,
                         if (index == pick) chosen else null,
                         option.trailing,
-                        when {
-                            option.blocked -> Palette.secondary
-                            option.verdict == Verdict.direct_play -> Palette.ok
-                            else -> Palette.accent
-                        },
+                        option.trailingColor,
                         enabled = !option.blocked,
                     ) {
                         onClose()

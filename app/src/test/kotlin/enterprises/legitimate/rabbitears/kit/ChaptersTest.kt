@@ -47,6 +47,7 @@ class ChaptersTest {
     fun aScreenReaderHearsTheNumberOnce() {
         assertEquals("Chapter 1 of 3, Low Tide", chapters.spoken(0))
         assertEquals("Chapter 2 of 3", chapters.spoken(1))
+        assertEquals("Chapter 3 of 3, Night Crossing, from 10:00", chapters.described(2))
     }
 
     @Test

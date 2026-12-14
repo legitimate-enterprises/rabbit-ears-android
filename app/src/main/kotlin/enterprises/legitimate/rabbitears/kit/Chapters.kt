@@ -22,6 +22,12 @@ class Chapters(chapters: List<Chapter>) {
         return "$number of ${list.size}" + if (name == number) "" else ", $name"
     }
 
+    /** `12:04`, where the chapter starts. */
+    fun start(index: Int): String = Format.clock(list[index].startMs / 1000)
+
+    /** `Chapter 3 of 8, Lighthouse Keeper, from 12:04`, as a list of them says each. */
+    fun described(index: Int): String = "${spoken(index)}, from ${start(index)}"
+
     /** Null on the last chapter, whose Next chapter is disabled. */
     fun next(ms: Long): Long? = list.firstOrNull { it.startMs > ms }?.startMs
 
