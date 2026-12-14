@@ -25,6 +25,7 @@ import shlex
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -88,6 +89,8 @@ def png_size(path):
 def lit_share(raw):
     """The share of an RGBA `screencap` (no -p) that is not near black, sampled."""
     width, height = struct.unpack("<II", raw[:8])
+    if len(raw) < width * height * 4:
+        raise Failed(f"screencap gave {len(raw)} bytes for {width}x{height}: {raw[:16].hex()}")
     pixels = memoryview(raw)[len(raw) - width * height * 4 :]
     samples = range(0, width * height, 7)
     lit = sum(1 for i in samples if max(pixels[i * 4 : i * 4 + 3]) > 40)
@@ -321,14 +324,6 @@ class Api:
                 return hit
         raise Failed(f"the demo server has no {kind[:-1]} {title!r}")
 
-    def first_show(self):
-        """The id and title of the first show the demo lists."""
-        shows = self.call("GET", "/items", query={"kind": "show", "limit": 1})["items"]
-        if not shows:
-            raise Failed("the demo server has no show")
-        show = shows[0]
-        return show["id"], (show.get("metadata") or {}).get("title") or show["parsedTitle"]
-
     def set_position(self, item, ms):
         state = self.call("GET", f"/profiles/{self.profile}/watch-state/{item}")
         body = {"watched": False, "positionMs": ms, "editionId": state["editionId"]}
@@ -339,10 +334,12 @@ class Api:
 
 
 class Device:
-    def __init__(self, adb, serial, package=PACKAGE):
+    def __init__(self, adb, serial, package=PACKAGE, panel=False):
         self.adb = adb
         self.serial = serial
         self.package = package
+        # Captures the emulator's whole panel: a TV image caps its UI, and screencap, at 1280 px.
+        self.panel = panel
 
     def run(self, *args, check=True, timeout=120):
         r = subprocess.run(
@@ -424,8 +421,14 @@ class Device:
 
     def type_into(self, pattern, value):
         """Opens the field pattern names with the remote and types value into it."""
-        self.select(pattern)
+        self.focus(pattern)
         time.sleep(1)
+        # A field may open its keyboard on focus, which then takes the center key itself.
+        if not self.keyboard_shown():
+            # The TV emulator's adb can drop as its keyboard opens, after the key has landed.
+            self.shell("input keyevent KEYCODE_DPAD_CENTER", check=False)
+            self.run("wait-for-device", timeout=60)
+            time.sleep(1)
         self.shell("input text " + shlex.quote(value))
         self.key("ENTER")
         time.sleep(1)
@@ -448,6 +451,12 @@ class Device:
         return lit_share(subprocess.run(shell, capture_output=True, check=True, timeout=60).stdout)
 
     def capture(self, path):
+        if self.panel:
+            with tempfile.TemporaryDirectory() as tmp:
+                self.run("emu", "screenrecord", "screenshot", tmp, timeout=60)
+                (shot,) = Path(tmp).glob("*.png")
+                shot.replace(path)
+            return
         with open(path, "wb") as f:
             subprocess.run(
                 [self.adb, "-s", self.serial, "exec-out", "screencap", "-p"],
@@ -772,7 +781,7 @@ def pause_at(dev, seconds):
 TV_TEXT = {
     "choose_server": r"Choose your server",
     "enter_address": r"Enter an address",
-    "address_field": r"Server address",
+    "address_field": r"Server",
     "link_code": r"Link this TV",
     "use_password": r"Sign in with a password instead",
     "password_title": r"Sign in to .*",
@@ -788,19 +797,18 @@ TV_TEXT = {
     "movie_resume": r"Resume",
     "tab_movies": r"Movies",
     "tab_search": r"Search",
-    "library_title": r"Sprite Fright",
-    "season": r"Season \d+",
-    "search_field": r"Search",
+    "library_title": r"Sort:",
+    "season": r"Seasons|Season \d+",
+    "search_field": r"Movies, shows, music, videos and people",
     "search_query": "Sprite",
     "search_result": r"Sprite Fright",
     "track": r"Monkeys Spinning Monkeys",
-    "now_playing": r"Playing from",
-    "now_playing_open": r"Now playing",
+    "now_playing": r"Playing from( .*)?",
     "now_playing_text": (r"Kevin MacLeod", r"Best of 2014"),
-    "player_play": r"Play",
-    "player_seek": r"Seek",
+    "player": r"Player",
+    "player_paused": r"Paused",
 }
-# One remote seek press moves a player at most this far from the target.
+# One remote step moves a player at most this far from the target.
 TV_SEEK_TOLERANCE = 10
 
 
@@ -859,22 +867,19 @@ def tv_shoot(dev, out, name, nodes=None):
 
 
 def tv_pause_at(dev, seconds):
-    """Pauses the player and seeks it to within TV_SEEK_TOLERANCE of seconds, controls showing."""
+    """Pauses the player once it plays, then steps it to within TV_SEEK_TOLERANCE of seconds.
+
+    Each arrow press starts a scrub that Pause commits, still paused, so every step is one.
+    """
+    dev.wait(TV_TEXT["player"], 30)
     uid = re.search(r"uid:(\d+)", dev.shell(f"pm list packages -U {dev.package}")).group(1)
     deadline = time.time() + 40
-    paused = 0
-    while paused < 2:
+    while not movie_playing(dev.shell("dumpsys audio"), uid):
         if time.time() > deadline:
-            raise Failed("the player never paused")
-        if movie_playing(dev.shell("dumpsys audio"), uid):
-            paused = 0
-            dev.key("MEDIA_PLAY_PAUSE")
-            time.sleep(1)
-            continue
-        nodes = dev.ui()
-        paused = paused + 1 if find(nodes, TV_TEXT["player_play"]) else 0
+            raise Failed("the player never played")
         time.sleep(1)
-    dev.focus(TV_TEXT["player_seek"])
+    dev.key("MEDIA_PAUSE")
+    dev.wait(TV_TEXT["player_paused"], 10)
     for _ in range(20):
         now, remaining = player_clock(dev.ui())
         if remaining == 0:
@@ -883,6 +888,8 @@ def tv_pause_at(dev, seconds):
         if key is None:
             return
         dev.key(key)
+        time.sleep(1)
+        dev.key("MEDIA_PAUSE")
         time.sleep(1.5)
     raise Failed(f"the player would not seek to {seconds // 60}:{seconds % 60:02}")
 
@@ -933,7 +940,9 @@ def tv_shots(dev, out, api, ids, env):
     try:
         dev.wait(TV_TEXT["now_playing"], 8)
     except Failed:
-        dev.select(TV_TEXT["now_playing_open"])
+        # The song plays on; its chip, at the start of Home's bar, opens Now playing.
+        tv_home(dev)
+        dev.select(TV_TEXT["track"])
         dev.wait(TV_TEXT["now_playing"], 20)
     time.sleep(3)
     nodes = dev.ui()
@@ -941,8 +950,9 @@ def tv_shots(dev, out, api, ids, env):
         if not find(nodes, text):
             raise Failed(f"Now Playing does not show {text}")
     tv_shoot(dev, out, "04-now-playing.png", nodes)
+    # Stopping may close Now playing itself, so Home's check comes before any Back.
     dev.key("MEDIA_STOP")
-    dev.key("BACK")
+    time.sleep(1)
 
     # 06 Library
     tv_home(dev)
@@ -952,13 +962,16 @@ def tv_shots(dev, out, api, ids, env):
 
     # 07 Show, with its seasons
     dev.link(f"rabbit-ears://item/{ids['show']}")
-    dev.wait(re.escape(ids["show_title"]), 30)
+    dev.wait("Caminandes", 30)
     dev.wait(TV_TEXT["season"], 20)
     tv_shoot(dev, out, "07-show.png")
 
     # 08 Search, with results
     tv_home(dev)
     dev.select(TV_TEXT["tab_search"])
+    dev.wait(TV_TEXT["search_field"], 10)
+    # The field sits below and left of the tab, where the arrow toward it would leave Search.
+    dev.key("DPAD_DOWN")
     dev.type_into(TV_TEXT["search_field"], TV_TEXT["search_query"])
     if dev.keyboard_shown():
         dev.key("BACK")
@@ -987,7 +1000,7 @@ def run_avd(kind, apk, env):
         serial = emulator_serial(adb, avd)
         if not serial:
             raise Failed(f"{avd} started but adb does not see it")
-    dev = Device(adb, serial)
+    dev = Device(adb, serial, panel=kind == "tv")
     dev.run(
         "wait-for-device",
         "shell",
@@ -1003,7 +1016,7 @@ def run_avd(kind, apk, env):
             "album": api.search("Best of 2014", "albums", "Best of 2014")["id"],
         }
         if kind == "tv":
-            ids["show"], ids["show_title"] = api.first_show()
+            ids["show"] = api.search("Caminandes", "shows", "Caminandes")["id"]
         print(f"installing on {avd} ({serial})")
         dev.run("install", "-r", apk, timeout=300)
         dev.shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS", check=False)
@@ -1011,12 +1024,7 @@ def run_avd(kind, apk, env):
             dev.shell("wm size 1080x1920")
             dev.shell("wm density 420")
             dev.shell("wm user-rotation lock 0")
-        if kind == "tv":
-            # A 1080p panel at 320 dpi lays out as the 960x540 dp of a real TV; the image's
-            # default is a 720p override.
-            dev.shell("wm size 1920x1080")
-            dev.shell("wm density 320")
-        else:
+        if kind != "tv":
             demo_mode(dev, True)
         set_clock(dev)
         ensure_online(dev, urllib.parse.urlparse(env["SCREENSHOTS_SERVER"]).hostname)
@@ -1041,10 +1049,9 @@ def run_avd(kind, apk, env):
             print(f"warning: Sprite Fright's position not restored: {e}", file=sys.stderr)
         if kind != "tv":
             demo_mode(dev, False)
-        if kind in ("phone", "tv"):
+        if kind == "phone":
             dev.shell("wm size reset", check=False)
             dev.shell("wm density reset", check=False)
-        if kind == "phone":
             dev.shell("wm user-rotation free", check=False)
         if started:
             print(f"stopping {avd}")
