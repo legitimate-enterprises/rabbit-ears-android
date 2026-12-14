@@ -15,6 +15,8 @@ import enterprises.legitimate.rabbitears.ui.PreferenceSection.Playback
 import enterprises.legitimate.rabbitears.ui.PreferenceSection.ThisPhone
 import enterprises.legitimate.rabbitears.ui.PreferenceSection.ThisTv
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreferencesTest {
@@ -123,5 +125,26 @@ class PreferencesTest {
             "Kids’ content shown · 1 Home row",
             browsingSummary(hidden = false, homeRows = 1),
         )
+    }
+
+    @Test
+    fun aRowTakesFocusBackOnlyOnTheScreenItOpenedFrom() {
+        val links = OpenedLinks()
+        val playback = Route.Preferences(Playback)
+        val browsing = Route.Preferences(Browsing)
+        links.opened(playback, "Skip")
+        assertFalse(links.takes(browsing, "Skip"))
+        assertFalse(links.takes(playback, "Other"))
+        assertTrue(links.takes(playback, "Skip"))
+        assertFalse("taking it forgets it", links.takes(playback, "Skip"))
+    }
+
+    @Test
+    fun theLastRowOpenedFromAScreenIsTheOneItRemembers() {
+        val links = OpenedLinks()
+        links.opened(null, "A")
+        links.opened(null, "B")
+        assertFalse(links.takes(null, "A"))
+        assertTrue(links.takes(null, "B"))
     }
 }

@@ -309,14 +309,25 @@ fun WhatsNew() {
     }
 }
 
-/** A row that opens a page or a link: its [title], a [detail] under it, and [trailing] after. */
 /**
- * The title of the [LinkRow] a television last opened a screen from, which takes focus back when it
- * shows again. shortcut: one app-wide title, so two pages with a row of one title share it; key it
- * by route if that ever matters.
+ * The title of the [LinkRow] a television last opened a screen from, for each screen the rows are
+ * on, so the row takes focus back when its screen shows again.
  */
-private var tvOpenedLink: String? = null
+internal class OpenedLinks {
+    private val titles = mutableMapOf<Route?, String>()
 
+    fun opened(screen: Route?, title: String) {
+        titles[screen] = title
+    }
+
+    /** Whether [title] is the row [screen] opened a screen from; asking forgets it. */
+    fun takes(screen: Route?, title: String) =
+        titles[screen] == title && titles.remove(screen) != null
+}
+
+private val tvOpenedLinks = OpenedLinks()
+
+/** A row that opens a page or a link: its [title], a [detail] under it, and [trailing] after. */
 @Composable
 internal fun LinkRow(
     title: String,
@@ -327,15 +338,13 @@ internal fun LinkRow(
     onClick: () -> Unit,
 ) {
     val tv = LocalTv.current
+    val screen = LocalNav.current.stack.lastOrNull()
     var focused by remember { mutableStateOf(false) }
     // On a television the focused row fills light, under dark text.
     val lit = tv && focused
     val back = remember { FocusRequester() }
-    if (tv && tvOpenedLink == title)
-        LaunchedEffect(Unit) {
-            tvOpenedLink = null
-            runCatching { back.requestFocus() }
-        }
+    if (remember { tv && tvOpenedLinks.takes(screen, title) })
+        LaunchedEffect(Unit) { runCatching { back.requestFocus() } }
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 72.dp)
@@ -349,7 +358,7 @@ internal fun LinkRow(
                 enabled = enabled,
                 role = Role.Button,
             ) {
-                if (tv) tvOpenedLink = title
+                if (tv) tvOpenedLinks.opened(screen, title)
                 onClick()
             }
             .padding(vertical = 8.dp, horizontal = if (tv) 14.dp else 0.dp),
