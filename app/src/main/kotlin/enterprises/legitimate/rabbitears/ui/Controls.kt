@@ -112,14 +112,13 @@ fun ControlRow(
                 Control.More -> more()
             }
         }
-    Column(
-        Modifier.fillMaxWidth()
-            .then(if (tv) Modifier.focusRequester(first).focusGroup() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        rows.forEach { row ->
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        rows.forEachIndexed { i, row ->
             Row(
-                if (phone) Modifier.fillMaxWidth() else Modifier,
+                (if (phone) Modifier.fillMaxWidth() else Modifier).then(
+                    // Focus enters the first row at its start, Play, not the leftmost button.
+                    if (tv && i == 0) Modifier.focusRequester(first).focusGroup() else Modifier,
+                ),
                 horizontalArrangement =
                     if (phone) Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
                     else Arrangement.spacedBy(if (tv) 12.dp else 4.dp),
