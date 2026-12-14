@@ -39,14 +39,6 @@ class TvSignInTextTest {
     }
 
     @Test
-    fun theCountdownReadsMinutesAndSeconds() {
-        assertEquals("10:00", countdown(600))
-        assertEquals("1:05", countdown(65))
-        assertEquals("0:09", countdown(9))
-        assertEquals("0:00", countdown(-3))
-    }
-
-    @Test
     fun theNumberRowAndThePadBothTypeDigits() {
         assertEquals('0', pinDigit(KeyEvent.KEYCODE_0))
         assertEquals('7', pinDigit(KeyEvent.KEYCODE_7))

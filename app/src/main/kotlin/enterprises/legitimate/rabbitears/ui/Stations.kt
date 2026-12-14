@@ -70,13 +70,13 @@ import enterprises.legitimate.rabbitears.kit.Format
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.SmartDraft
 import enterprises.legitimate.rabbitears.kit.StationForm
+import enterprises.legitimate.rabbitears.kit.StationRows
 import enterprises.legitimate.rabbitears.kit.StationTuner
 import enterprises.legitimate.rabbitears.kit.Stations
 import enterprises.legitimate.rabbitears.kit.isEditable
 import enterprises.legitimate.rabbitears.kit.title
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -526,7 +526,7 @@ private val timeFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 @Composable
 private fun TimeField(label: String, value: String, modifier: Modifier, onPick: (String) -> Unit) {
     val context = LocalContext.current
-    val time = runCatching { LocalTime.parse(value) }.getOrDefault(LocalTime.MIDNIGHT)
+    val time = StationRows.timeOfDay(value)
     Box(modifier) {
         OutlinedTextField(
             time.format(timeFormat),
@@ -539,7 +539,7 @@ private fun TimeField(label: String, value: String, modifier: Modifier, onPick: 
             Modifier.matchParentSize().clickable {
                 TimePickerDialog(
                         context,
-                        { _, h, m -> onPick("%02d:%02d".format(Locale.US, h, m)) },
+                        { _, h, m -> onPick(StationRows.clock(h * 60 + m)) },
                         time.hour,
                         time.minute,
                         DateFormat.is24HourFormat(context),

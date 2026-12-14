@@ -2,7 +2,9 @@ package enterprises.legitimate.rabbitears.kit
 
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.MediaFile
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.Locale
@@ -31,6 +33,43 @@ class FormatTest {
         assertEquals("38 Mb/s", Format.bitrate(38_000_000))
         assertEquals("English", Format.language("en"))
         assertEquals("24.1 GB", Format.bytes(24_100_000_000))
+    }
+
+    @Test
+    fun aBitrateRoundsToTheNearestKilobitAndSwitchesToMegabitsAtOne() {
+        assertEquals("256 kb/s", Format.bitrate(256_000))
+        assertEquals("256 kb/s", Format.bitrate(255_500))
+        assertEquals("255 kb/s", Format.bitrate(255_499))
+        assertEquals("999 kb/s", Format.bitrate(999_499))
+        assertEquals("1 Mb/s", Format.bitrate(1_000_000))
+        assertEquals("1.4 Mb/s", Format.bitrate(1_411_200))
+        assertEquals("2.1 Mb/s", Format.bitrate(2_116_000))
+        assertEquals("1.5 Mb/s", Format.bitrate(1_499_999))
+        assertEquals("38 Mb/s", Format.bitrate(38_000_000))
+    }
+
+    @Test
+    fun aDateTimeReadsInItsOwnZoneWithACommaAfterTheYear() {
+        val at = Instant.parse("2026-11-14T11:12:00Z")
+        val us = Locale.US
+        assertEquals(
+            "Nov 14, 2026, 6:12 AM",
+            Format.dateTime(at.atZone(ZoneId.of("America/New_York")), us),
+        )
+        assertEquals("Nov 14, 2026, 11:12 AM", Format.dateTime(at.atZone(ZoneId.of("UTC")), us))
+        assertEquals(
+            "Nov 14, 2026, 12:05 PM",
+            Format.dateTime(Instant.parse("2026-11-14T12:05:00Z").atZone(ZoneId.of("UTC")), us),
+        )
+    }
+
+    @Test
+    fun aClockCountsMinutesAndSecondsAndClampsBelowZero() {
+        assertEquals("10:00", Format.clock(600))
+        assertEquals("1:05", Format.clock(65))
+        assertEquals("0:09", Format.clock(9))
+        assertEquals("0:00", Format.clock(-3))
+        assertEquals("1:15:00", Format.clock(4500))
     }
 
     @Test

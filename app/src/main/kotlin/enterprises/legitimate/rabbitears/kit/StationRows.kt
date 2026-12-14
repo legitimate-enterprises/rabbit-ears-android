@@ -15,6 +15,7 @@ import enterprises.legitimate.rabbitears.api.models.StationVisibility
 import enterprises.legitimate.rabbitears.api.models.Weekday
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
 
@@ -336,7 +337,11 @@ object StationRows {
             .associateBy { it.id }
     }
 
-    private fun clock(minutes: Int) = "%02d:%02d".format(Locale.ROOT, minutes / 60, minutes % 60)
+    fun clock(minutes: Int) = "%02d:%02d".format(Locale.ROOT, minutes / 60, minutes % 60)
+
+    /** An `HH:mm` as a time of day: midnight for `24:00` or anything unreadable. */
+    fun timeOfDay(clock: String): LocalTime =
+        LocalTime.ofSecondOfDay(Math.floorMod(minutes(clock), 24 * 60) * 60L)
 
     /** An `HH:mm` as minutes of the day, read as leniently as the server reads it. */
     fun minutes(clock: String): Int {

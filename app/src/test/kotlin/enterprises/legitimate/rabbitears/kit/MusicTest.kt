@@ -783,7 +783,7 @@ class MusicModelTest {
                 "Source" to
                     listOf(
                         DetailRow("Format", "FLAC", lossless = true),
-                        DetailRow("Bitrate", "2,116 kb/s"),
+                        DetailRow("Bitrate", "2.1 Mb/s"),
                         DetailRow("Sample rate", "96 kHz"),
                         DetailRow("Bit depth", "24-bit"),
                         DetailRow("Channels", "Stereo"),
@@ -793,7 +793,7 @@ class MusicModelTest {
                     listOf(
                         DetailRow("Playback", "Direct play", success = true),
                         DetailRow("Codec", "FLAC"),
-                        DetailRow("Bitrate", "2,116 kb/s"),
+                        DetailRow("Bitrate", "2.1 Mb/s"),
                     ),
             ),
             Format.audioDetails(flac),

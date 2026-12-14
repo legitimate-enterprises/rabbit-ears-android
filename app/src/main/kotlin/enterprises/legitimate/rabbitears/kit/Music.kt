@@ -13,7 +13,6 @@ import enterprises.legitimate.rabbitears.api.models.MusicSongSort
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import enterprises.legitimate.rabbitears.kit.MusicRows.Filter
 import java.math.BigDecimal
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -308,7 +307,7 @@ fun Format.audioDetails(audio: AudioDetails): List<Pair<String, List<DetailRow>>
         "Source" to
             listOfNotNull(
                 source.codec?.let { DetailRow("Format", codec(it), lossless = source.lossless) },
-                source.bitrate?.let { DetailRow("Bitrate", kbps(it)) },
+                source.bitrate?.let { DetailRow("Bitrate", Format.bitrate(it)) },
                 source.sampleRateHz?.let {
                     DetailRow(
                         "Sample rate",
@@ -336,14 +335,10 @@ fun Format.audioDetails(audio: AudioDetails): List<Pair<String, List<DetailRow>>
                     success = delivered.verdict in listOf(Verdict.direct_play, Verdict.remux),
                 ),
                 DetailRow("Codec", codec(delivered.codec)),
-                delivered.bitrate?.let { DetailRow("Bitrate", kbps(it)) },
+                delivered.bitrate?.let { DetailRow("Bitrate", Format.bitrate(it)) },
             ),
     )
 }
-
-/** `2,116 kb/s` from bits per second. */
-private fun kbps(bitsPerSecond: Long): String =
-    "%,d kb/s".format(Locale.US, (bitsPerSecond + 500) / 1000)
 
 /** An ffprobe codec name as listeners know it: flac is FLAC, pcm_s16le is PCM. */
 fun Format.codec(name: String): String = name.substringBefore('_').uppercase()

@@ -24,7 +24,7 @@ object Subline {
     }
 
     /** A runtime known only in minutes. */
-    fun duration(minutes: Int?): String? = minutes?.let { duration(it * 60L) }
+    fun duration(minutes: Int?): String? = minutes?.takeIf { it > 0 }?.let(Format::runtime)
 
     fun movie(minutes: Int?, year: Int?) = join(duration(minutes), year?.toString())
 

@@ -87,7 +87,7 @@ object Format {
     }
 
     fun bitrate(bitsPerSecond: Long): String {
-        if (bitsPerSecond < 1_000_000) return "${bitsPerSecond / 1000} kb/s"
+        if (bitsPerSecond < 1_000_000) return "${(bitsPerSecond + 500) / 1000} kb/s"
         val mbps = bitsPerSecond / 1_000_000.0
         return if (mbps >= 10 || mbps == Math.rint(mbps)) "${Math.round(mbps)} Mb/s"
         else "%.1f Mb/s".format(Locale.US, mbps)
