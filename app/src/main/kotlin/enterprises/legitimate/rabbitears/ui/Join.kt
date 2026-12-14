@@ -52,7 +52,7 @@ fun Join(app: AppModel, back: () -> Unit) {
     val passwordError =
         "Use at least 12 characters.".takeIf { password.isNotEmpty() && password.length < 12 }
     val confirmError =
-        "Passwords don't match.".takeIf { confirmation.isNotEmpty() && confirmation != password }
+        "Passwords don’t match.".takeIf { confirmation.isNotEmpty() && confirmation != password }
     val canCreate =
         !busy && password.isNotEmpty() && passwordError == null && confirmation == password
 

@@ -90,7 +90,7 @@ internal fun TvWho(app: AppModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
         ) {
-            Text("Who's watching?", style = MaterialTheme.typography.displayLarge)
+            Text("Who’s watching?", style = MaterialTheme.typography.displayLarge)
             Row(
                 Modifier.padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(44.dp),

@@ -666,7 +666,7 @@ class AppModel(
         val sync = sync?.takeIf { moving && !it.replica.isEmpty }
         if (sync != null && sync.queue.flush() != ActionQueue.Flush.Done)
             throw AppError(
-                "Changes made here haven't reached the server yet. Try again once it's back.",
+                "Changes made here haven’t reached the server yet. Try again once it’s back.",
             )
         val me =
             arrived.takeIf { !moving }

@@ -21,28 +21,28 @@ open class AppError(override val message: String) : Exception(message) {
 
     object BadServer : AppError("Enter a server address, such as media.example.com.")
 
-    object Unreachable : AppError("Can't reach that server.")
+    object Unreachable : AppError("Can’t reach that server.")
 
     /** The server answers only over plain http and the person has not opted in to that. */
-    object NotEncrypted : AppError("This connection isn't encrypted.")
+    object NotEncrypted : AppError("This connection isn’t encrypted.")
 
     /** A check of the address typed found no server to use; the words name [host] as typed. */
     class NoServer(val kind: Kind, host: String) : AppError(kind.words(host)) {
         enum class Kind(val words: (host: String) -> String) {
-            NotFound({ "Can't find $it. Check the spelling." }),
+            NotFound({ "Can’t find $it. Check the spelling." }),
             NotAnswering(
                 {
-                    "$it isn't answering. Check that the server is running and that this device is " +
+                    "$it isn’t answering. Check that the server is running and that this device is " +
                         "online."
                 },
             ),
             Certificate(
                 {
-                    "The security certificate for $it isn't valid, so this connection can't be " +
+                    "The security certificate for $it isn’t valid, so this connection can’t be " +
                         "trusted. Nothing was sent."
                 },
             ),
-            NotRabbitEars({ "Something answered at $it, but it isn't a Rabbit Ears server." });
+            NotRabbitEars({ "Something answered at $it, but it isn’t a Rabbit Ears server." });
 
             companion object {
                 /**
@@ -81,9 +81,9 @@ open class AppError(override val message: String) : Exception(message) {
 
     /** A server's sign-in answer named another key than it presented, so nothing was kept. */
     object KeyMismatch :
-        AppError("The server couldn't prove it's the one you connected to. Try again.")
+        AppError("The server couldn’t prove it’s the one you connected to. Try again.")
 
-    object TokenNotKept : AppError("This device couldn't keep the sign-in. Try again.")
+    object TokenNotKept : AppError("This device couldn’t keep the sign-in. Try again.")
 
     class TooManyAttempts(minutes: Int) :
         AppError(

@@ -145,7 +145,7 @@ fun DownloadDialog(ask: DownloadAsk, onDone: () -> Unit) {
             onDone,
             {
                 FlowRow(horizontalArrangement = Arrangement.End) {
-                    TextButton({ add(big, true) }) { Text("Download, don't ask again") }
+                    TextButton({ add(big, true) }) { Text("Download, don’t ask again") }
                     TextButton({ add(big, false) }) { Text("Download") }
                 }
             },

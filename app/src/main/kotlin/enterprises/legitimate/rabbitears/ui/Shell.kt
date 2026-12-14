@@ -180,7 +180,7 @@ private fun LibraryUnavailable() {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Can't load the library", style = MaterialTheme.typography.headlineMedium)
+        Text("Can’t load the library", style = MaterialTheme.typography.headlineMedium)
         Text(nav.catalog.error.orEmpty(), color = Palette.secondary)
         Pill("Try again", { scope.launch { nav.catalog.load() } })
     }
@@ -201,11 +201,11 @@ private fun Unreachable(
     ) {
         if (needsLibrary)
             Text(
-                "Your library needs an update, and the server can't be reached.",
+                "Your library needs an update, and the server can’t be reached.",
                 color = Palette.secondary,
                 textAlign = TextAlign.Center,
             )
-        else Text("Can't reach the server", style = MaterialTheme.typography.headlineMedium)
+        else Text("Can’t reach the server", style = MaterialTheme.typography.headlineMedium)
         val endpoint = ServerEndpoint.parse(server)
         Text(endpoint?.typed ?: server, color = Palette.secondary)
         if (endpoint?.encrypted == false) NotEncryptedTag()

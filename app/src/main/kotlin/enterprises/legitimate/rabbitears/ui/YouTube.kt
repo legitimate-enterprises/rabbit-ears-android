@@ -231,7 +231,7 @@ fun YouTubeTab() {
                 YouTubeView.Stations -> stationCells(PlaylistKind.youtube, nav, wide)
                 YouTubeView.Channels -> {
                     if (channels?.isEmpty() == true && filtered)
-                        row { Text("You're all caught up.", color = Palette.dim) }
+                        row { Text("You’re all caught up.", color = Palette.dim) }
                     items(channels.orEmpty(), key = { it.id }) { channel ->
                         Column(
                             Modifier.tvLift(LocalTv.current)

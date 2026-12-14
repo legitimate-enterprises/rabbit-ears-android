@@ -138,7 +138,7 @@ fun ImageDialog(request: ImageRequest, onDone: (Boolean) -> Unit) {
                     { files.launch(arrayOf("image/*")) },
                     enabled = !model.busy,
                 )
-                Text("Pick a title's artwork", style = MaterialTheme.typography.titleSmall)
+                Text("Pick a title’s artwork", style = MaterialTheme.typography.titleSmall)
                 when {
                     choices == null -> Text("Loading…", color = Palette.dim)
                     choices.orEmpty().isEmpty() ->

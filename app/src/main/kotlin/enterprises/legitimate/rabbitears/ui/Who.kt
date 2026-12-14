@@ -82,7 +82,7 @@ fun Who(app: AppModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterVertically),
     ) {
-        Text("Who's watching?", style = MaterialTheme.typography.headlineMedium)
+        Text("Who’s watching?", style = MaterialTheme.typography.headlineMedium)
         val device = deviceWord(false, LocalWidth.current == WidthClass.Expanded)
         val across = if (LocalWidth.current == WidthClass.Compact) 2 else 4
         Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {

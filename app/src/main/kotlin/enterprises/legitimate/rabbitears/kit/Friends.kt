@@ -313,7 +313,7 @@ class FriendsModel(
                 "AND email = ?2 AND expires_at > ?3)",
             me,
             SENT,
-            "You've sent a lot of requests today. Try again later.",
+            "You’ve sent a lot of requests today. Try again later.",
             conflict = null,
             request = { id, to -> profiles.sendFriendRequest(FriendRequestInput(to, id)) },
             enqueue = { id, to -> queue.sendFriendRequest(id, to, profileId) },
@@ -331,7 +331,7 @@ class FriendsModel(
                 "AND email = ?2 AND expires_at > ?3)",
             ReplicaRows.id(profile.id),
             OFFERED,
-            "You've sent a lot of offers today. Try again later.",
+            "You’ve sent a lot of offers today. Try again later.",
             conflict = "${profile.name} can no longer be shared.",
             request = { id, to ->
                 profiles.sendProfileOffer(ProfileOfferInput(profile.id, to, id))
@@ -470,8 +470,8 @@ class FriendsModel(
     }
 
     companion object {
-        const val SENT = "If they're on this server, they'll get your friend request."
-        const val OFFERED = "If they're on this server, they'll get your offer."
+        const val SENT = "If they’re on this server, they’ll get your friend request."
+        const val OFFERED = "If they’re on this server, they’ll get your offer."
         private const val NOT_FOUND = 404
         private const val CONFLICT = 409
         private val EMAIL = Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")

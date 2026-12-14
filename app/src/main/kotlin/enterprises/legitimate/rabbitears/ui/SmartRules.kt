@@ -203,7 +203,7 @@ fun SmartRulesDialog(
                 draft.error?.let { Text(it, color = Palette.accent) }
                 if (draft.personal)
                     Text(
-                        "Watched, plays and favorites are yours, the owner's.",
+                        "Watched, plays and favorites are yours, the owner’s.",
                         color = Palette.dim,
                         fontSize = 13.sp,
                     )

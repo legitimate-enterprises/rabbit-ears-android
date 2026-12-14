@@ -198,7 +198,7 @@ private fun TvChooseServer(app: AppModel, chosen: (String) -> Unit) {
             Text(
                 if (listed.isNotEmpty()) "Rabbit Ears servers found on this network."
                 else if (!nearby.allowed)
-                    "This TV can't search the network. Enter your server's address."
+                    "This TV can’t search the network. Enter your server’s address."
                 else "Searching this network for Rabbit Ears servers.",
                 color = Palette.secondary,
             )
@@ -257,7 +257,7 @@ private fun TvNotEncrypted(app: AppModel, at: ServerCheck, back: () -> Unit, con
     BackHandler(onBack = back)
     TvPage(app.placeName(at.endpoint.typed), plain = true) {
         Column(Modifier.widthIn(max = 600.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("This connection isn't encrypted", style = MaterialTheme.typography.displayLarge)
+            Text("This connection isn’t encrypted", style = MaterialTheme.typography.displayLarge)
             Text(
                 "${at.name ?: "The server"} at ${at.endpoint.typed} answers only over plain " +
                     "HTTP. Anyone on this network could read your password and see what you watch.",

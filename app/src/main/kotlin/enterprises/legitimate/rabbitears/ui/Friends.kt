@@ -170,7 +170,7 @@ fun Friends() {
             title = { Text("Remove ${friend.name}?") },
             text = {
                 Text(
-                    "They won't be told. Playlists you've shared stay shared until you stop " +
+                    "They won’t be told. Playlists you’ve shared stay shared until you stop " +
                         "sharing them.",
                 )
             },
@@ -280,7 +280,7 @@ private fun FriendRow(friend: FriendCard, remove: () -> Unit) {
 private fun AddFriend(model: FriendsModel, close: () -> Unit) =
     EmailSheet(
         "Add friend",
-        "Friends can share playlists and watch together with you. They don't join your household.",
+        "Friends can share playlists and watch together with you. They don’t join your household.",
         "Send request",
         true,
         model::send,
@@ -295,9 +295,9 @@ internal fun ShareProfile(model: FriendsModel, close: () -> Unit) {
     EmailSheet(
         "Share a profile",
         "Offer ${name ?: "a profile"} to an adult in another household by their email. Once " +
-            "they accept, ${name ?: "it"} appears in Who's watching there with the same watch " +
+            "they accept, ${name ?: "it"} appears in Who’s watching there with the same watch " +
             "history, playlists and limits, and the adults there can change " +
-            "${name?.let { "$it's" } ?: "its"} settings as you can.",
+            "${name?.let { "$it’s" } ?: "its"} settings as you can.",
         "Send offer",
         picked != null,
         { email -> picked?.let { model.offer(it, email) } },

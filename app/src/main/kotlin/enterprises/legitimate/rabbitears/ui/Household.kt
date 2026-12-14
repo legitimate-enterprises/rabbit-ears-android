@@ -167,7 +167,7 @@ private fun HouseholdName(current: String, online: Boolean, save: suspend (Strin
             enabled = online && !busy && name.trim().let { it.isNotEmpty() && it != current },
         )
     }
-    if (!online) Text("Rename once you're connected.", color = Palette.dim)
+    if (!online) Text("Rename once you’re connected.", color = Palette.dim)
 }
 
 @Composable

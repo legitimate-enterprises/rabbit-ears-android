@@ -39,7 +39,7 @@ fun ChangePassword() {
     var busy by remember { mutableStateOf(false) }
     val newError = "Use at least 12 characters.".takeIf { new.isNotEmpty() && new.length < 12 }
     val confirmError =
-        "Passwords don't match.".takeIf { confirmation.isNotEmpty() && confirmation != new }
+        "Passwords don’t match.".takeIf { confirmation.isNotEmpty() && confirmation != new }
     val canSave = !busy && current.isNotEmpty() && new.length >= 12 && new == confirmation
     FormPage("Change password") {
         SecretField("Current password", current, null) { current = it }

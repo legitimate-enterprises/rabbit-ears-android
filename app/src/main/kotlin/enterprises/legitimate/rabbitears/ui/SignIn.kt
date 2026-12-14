@@ -393,7 +393,7 @@ internal fun NotEncryptedDialog(at: ServerCheck, cancel: () -> Unit, connect: ()
                     Modifier.size(28.dp),
                     tint = Palette.bad,
                 )
-                Text("This connection isn't encrypted")
+                Text("This connection isn’t encrypted")
             }
         },
         text = {

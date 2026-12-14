@@ -347,7 +347,7 @@ fun StationScreen(id: String) {
             },
             dismissButton = { TextButton({ asking = false }) { Text("Cancel") } },
             title = { Text("Use rules for this station?") },
-            text = { Text("Replaces this station's titles with those the rules match.") },
+            text = { Text("Replaces this station’s titles with those the rules match.") },
             containerColor = Palette.raised,
         )
     ruling?.let {
@@ -427,7 +427,7 @@ fun StationScreen(id: String) {
                 entries,
                 // A station's songs are not a queue; the song's album is the way in.
                 { entry -> entry.song?.let { nav.open(Route.Album(it.albumId)) } },
-                "Nothing here yet. Add from any title's More menu.",
+                "Nothing here yet. Add from any title’s More menu.",
                 // A station's own playlist is listed nowhere and is the owner's to edit.
                 editable =
                     station.smart != true &&
@@ -693,7 +693,7 @@ fun StationEditor(stationId: String?) {
                     form.choose(it)
                 }
                 Text(
-                    "A station holds one kind, chosen once. Add to it from any title's More menu.",
+                    "A station holds one kind, chosen once. Add to it from any title’s More menu.",
                     color = Palette.secondary,
                     fontSize = 13.sp,
                 )

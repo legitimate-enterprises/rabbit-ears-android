@@ -130,7 +130,7 @@ private constructor(
                     "Preferences" to "profile settings",
                     "Favorite" to "a favorite",
                 )
-            return "Couldn't save ${named.firstOrNull { it.first in operation }?.second ?: "a change"}."
+            return "Couldn’t save ${named.firstOrNull { it.first in operation }?.second ?: "a change"}."
         }
 
         /** Opens what [directory] keeps, and catches up off the way in. */

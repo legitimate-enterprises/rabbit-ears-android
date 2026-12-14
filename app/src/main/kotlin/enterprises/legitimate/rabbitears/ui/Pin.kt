@@ -70,7 +70,7 @@ fun ChangePin() {
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = digits,
             isError = mismatch,
-            supportingText = if (mismatch) ({ Text("PINs don't match.") }) else null,
+            supportingText = if (mismatch) ({ Text("PINs don’t match.") }) else null,
         )
         error?.let { Text(it, color = Palette.accent) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

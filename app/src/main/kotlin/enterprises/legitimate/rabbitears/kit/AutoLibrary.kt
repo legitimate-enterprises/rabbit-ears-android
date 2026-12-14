@@ -123,8 +123,8 @@ class AutoLibrary(
                 AppModel.Phase.SignedOut,
                 AppModel.Phase.ChoosingHousehold -> "Sign in to Rabbit Ears on your phone."
                 AppModel.Phase.ChoosingProfile ->
-                    "Choose who's watching in Rabbit Ears on your phone."
-                AppModel.Phase.Unreachable -> "Rabbit Ears can't reach your server."
+                    "Choose who’s watching in Rabbit Ears on your phone."
+                AppModel.Phase.Unreachable -> "Rabbit Ears can’t reach your server."
                 AppModel.Phase.Starting,
                 AppModel.Phase.Browsing -> "Open Rabbit Ears on your phone to load your library."
             }

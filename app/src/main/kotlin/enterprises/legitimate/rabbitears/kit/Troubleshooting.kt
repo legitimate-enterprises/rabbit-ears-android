@@ -41,8 +41,8 @@ enum class Clearing(val button: String) {
             }
         if (unsent == 0) return what
         val lost =
-            if (unsent == 1) "1 change made here hasn't reached your server and will be lost."
-            else "$unsent changes made here haven't reached your server and will be lost."
+            if (unsent == 1) "1 change made here hasn’t reached your server and will be lost."
+            else "$unsent changes made here haven’t reached your server and will be lost."
         return "$what\n\n$lost"
     }
 
