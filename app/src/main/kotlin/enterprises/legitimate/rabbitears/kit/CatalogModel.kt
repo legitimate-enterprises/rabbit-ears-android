@@ -418,12 +418,12 @@ class CatalogModel(
                 albums = MusicRows.albums(db, profile, music).first,
                 songs = MusicRows.songs(db, profile, music).first,
                 channels =
-                    YouTubeRows.channels(db, profile, sort = "best", query = query).take(limit),
+                    YouTubeRows.channels(db, profile, best = true, query = query).take(limit),
                 videos =
                     YouTubeRows.videos(
                             db,
                             profile,
-                            YouTubeRows.VideoFilter(query = query, sort = "best", limit = limit),
+                            YouTubeRows.VideoFilter(query = query, best = true, limit = limit),
                         )
                         .first,
             )

@@ -5,10 +5,12 @@ import enterprises.legitimate.rabbitears.api.models.AccountKind
 import enterprises.legitimate.rabbitears.api.models.FavoriteKind
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
+import enterprises.legitimate.rabbitears.api.models.MusicAlbumSort
 import enterprises.legitimate.rabbitears.api.models.MusicArtist
 import enterprises.legitimate.rabbitears.api.models.MusicRecent
 import enterprises.legitimate.rabbitears.api.models.MusicRecentKind
 import enterprises.legitimate.rabbitears.api.models.MusicSong
+import enterprises.legitimate.rabbitears.api.models.MusicSongSort
 
 /**
  * The music listings as the server's item.Repo pages them (Artists, Albums, Songs) over the
@@ -24,7 +26,8 @@ object MusicRows {
         val id: String? = null,
         val letter: String? = null,
         val query: String? = null,
-        val sort: String? = null,
+        val albumSort: MusicAlbumSort? = null,
+        val songSort: MusicSongSort? = null,
         val limit: Int = 100,
         val offset: Int = 0,
         /** Only the profile's favorites; the server's listings take no such filter. */
@@ -118,10 +121,12 @@ object MusicRows {
     ): Pair<List<MusicAlbum>, Int?> {
         val by =
             mapOf(
-                "artist" to "${sortKey("ar")}, al.parsed_year, ${sortKey("al")}, al.id",
-                "year" to "al.parsed_year IS NULL, al.parsed_year DESC, ${sortKey("al")}, al.id",
-                "added" to "al.added_at DESC, al.id DESC",
-            )[filter.sort] ?: "${sortKey("al")}, al.id"
+                MusicAlbumSort.artist to
+                    "${sortKey("ar")}, al.parsed_year, ${sortKey("al")}, al.id",
+                MusicAlbumSort.year to
+                    "al.parsed_year IS NULL, al.parsed_year DESC, ${sortKey("al")}, al.id",
+                MusicAlbumSort.added to "al.added_at DESC, al.id DESC",
+            )[filter.albumSort] ?: "${sortKey("al")}, al.id"
         val rows =
             page(
                 db,
@@ -222,16 +227,16 @@ object MusicRows {
             "COALESCE(s.disc_number, 1), s.track_number IS NULL, s.track_number, ${sortKey("s")}, s.id"
         val by =
             mapOf(
-                "title" to "${sortKey("s")}, s.id",
-                "artist" to
+                MusicSongSort.title to "${sortKey("s")}, s.id",
+                MusicSongSort.artist to
                     "COALESCE(pa.sort_title, pa.parsed_title, ar.sort_title, ar.parsed_title) " +
                         "COLLATE NOCASE, ${sortKey("al")}, al.id, $track",
-                "album" to "${sortKey("al")}, al.id, $track",
-                "added" to "s.added_at DESC, s.id DESC",
-                "popular" to
+                MusicSongSort.album to "${sortKey("al")}, al.id, $track",
+                MusicSongSort.added to "s.added_at DESC, s.id DESC",
+                MusicSongSort.popular to
                     "(SELECT COALESCE(SUM(w.play_count), 0) FROM watch_state w " +
                         "WHERE w.item_id = s.id) DESC, ${sortKey("s")}, s.id",
-            )[filter.sort] ?: if (filter.albumId != null) track else "${sortKey("s")}, s.id"
+            )[filter.songSort] ?: if (filter.albumId != null) track else "${sortKey("s")}, s.id"
         val rows =
             page(
                 db,
@@ -358,7 +363,7 @@ object MusicRows {
 
     /** A query's prefix matches first unless a sort was asked for. */
     private fun order(filter: Filter, alias: String, by: String) =
-        if (filter.query != null && filter.sort == null)
+        if (filter.query != null && filter.albumSort == null && filter.songSort == null)
             "instr(lower($alias.parsed_title), lower(?7)) != 1, $by"
         else by
 

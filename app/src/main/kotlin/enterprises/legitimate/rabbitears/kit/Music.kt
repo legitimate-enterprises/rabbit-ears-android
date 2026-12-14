@@ -7,6 +7,7 @@ import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.AudioDetails
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
+import enterprises.legitimate.rabbitears.api.models.MusicAlbumSort
 import enterprises.legitimate.rabbitears.api.models.MusicArtist
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.MusicSongSort
@@ -152,7 +153,7 @@ class MusicModel(
                     MusicRows.songs(
                             db,
                             me,
-                            Filter(genreId = genreId, sort = sort.api.value, limit = Filter.ALL),
+                            Filter(genreId = genreId, songSort = sort.api, limit = Filter.ALL),
                         )
                         .first
                 }
@@ -183,13 +184,21 @@ class MusicModel(
                     MusicRows.albums(
                             db,
                             me,
-                            Filter(artistId = id, sort = "year", limit = Filter.ALL),
+                            Filter(
+                                artistId = id,
+                                albumSort = MusicAlbumSort.year,
+                                limit = Filter.ALL,
+                            ),
                         )
                         .first,
                     MusicRows.songs(
                             db,
                             me,
-                            Filter(artistId = id, sort = "popular", limit = POPULAR),
+                            Filter(
+                                artistId = id,
+                                songSort = MusicSongSort.popular,
+                                limit = POPULAR,
+                            ),
                         )
                         .first,
                 )
@@ -224,7 +233,11 @@ class MusicModel(
             MusicRows.albums(
                     db,
                     me,
-                    Filter(artistId = album.artistId, sort = "year", limit = MORE_ALBUMS + 1),
+                    Filter(
+                        artistId = album.artistId,
+                        albumSort = MusicAlbumSort.year,
+                        limit = MORE_ALBUMS + 1,
+                    ),
                 )
                 .first
         AlbumDetail(album, songs, more.filter { it.id != id })
@@ -242,7 +255,11 @@ class MusicModel(
 
     /** Every song an artist plays, album by album, for Play and Shuffle on Artist. */
     suspend fun songsBy(artistId: String): List<MusicSong> = read { db, me ->
-        MusicRows.songs(db, me, Filter(artistId = artistId, sort = "album", limit = Filter.ALL))
+        MusicRows.songs(
+                db,
+                me,
+                Filter(artistId = artistId, songSort = MusicSongSort.album, limit = Filter.ALL),
+            )
             .first
     }
         .orEmpty()

@@ -2,7 +2,9 @@ package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannel
+import enterprises.legitimate.rabbitears.api.models.YouTubeChannelSort
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
+import enterprises.legitimate.rabbitears.api.models.YouTubeVideoSort
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -26,7 +28,8 @@ object YouTubeRows {
     fun channels(
         db: SQLiteConnection,
         profile: String,
-        sort: String? = null,
+        sort: YouTubeChannelSort? = null,
+        best: Boolean = false,
         reversed: Boolean = false,
         id: String? = null,
         query: String? = null,
@@ -34,10 +37,8 @@ object YouTubeRows {
     ): List<YouTubeChannel> {
         val title = "c.parsed_title COLLATE NOCASE, c.id"
         val by =
-            mapOf(
-                "latest" to "last IS NULL, last DESC, $title",
-                "best" to "instr(lower(c.parsed_title), lower(?3)) != 1, $title",
-            )[sort] ?: title
+            if (best) "instr(lower(c.parsed_title), lower(?3)) != 1, $title"
+            else if (sort == YouTubeChannelSort.latest) "last IS NULL, last DESC, $title" else title
         return db.rows(
                 "SELECT c.id, c.library_id, c.parsed_title, c.added_at, c.audience, c.shown_audience, " +
                     "${ReplicaRows.art("poster_url", "c.id", "?1")} AS poster_url, " +
@@ -108,7 +109,9 @@ object YouTubeRows {
         /** Only these, as the Downloaded filter keeps; null is no constraint. */
         val onDevice: Set<String>? = null,
         val query: String? = null,
-        val sort: String? = null,
+        val sort: YouTubeVideoSort? = null,
+        /** A title starting with the query first; not one of the API sorts. */
+        val best: Boolean = false,
         val reversed: Boolean = false,
         val limit: Int = 100,
         val offset: Int = 0,
@@ -123,15 +126,18 @@ object YouTubeRows {
     ): Pair<List<YouTubeVideo>, Int?> {
         val newest = "m.published_at IS NULL, m.published_at DESC, v.added_at DESC, v.id DESC"
         val by =
-            mapOf(
-                "oldest" to "m.published_at IS NULL, m.published_at, v.added_at, v.id",
-                "title" to "v.parsed_title COLLATE NOCASE, v.id",
-                "channel" to "c.parsed_title COLLATE NOCASE, c.id, $newest",
-                "length" to "dur IS NULL, dur DESC, v.id",
-                "played" to "w.last_played_at IS NULL, w.last_played_at DESC, v.id",
-                "best" to
-                    "instr(lower(v.parsed_title), lower(?5)) != 1, v.parsed_title COLLATE NOCASE, v.id",
-            )[filter.sort] ?: newest
+            if (filter.best)
+                "instr(lower(v.parsed_title), lower(?5)) != 1, v.parsed_title COLLATE NOCASE, v.id"
+            else
+                mapOf(
+                    YouTubeVideoSort.oldest to
+                        "m.published_at IS NULL, m.published_at, v.added_at, v.id",
+                    YouTubeVideoSort.title to "v.parsed_title COLLATE NOCASE, v.id",
+                    YouTubeVideoSort.channel to "c.parsed_title COLLATE NOCASE, c.id, $newest",
+                    YouTubeVideoSort.length to "dur IS NULL, dur DESC, v.id",
+                    YouTubeVideoSort.played to
+                        "w.last_played_at IS NULL, w.last_played_at DESC, v.id",
+                )[filter.sort] ?: newest
         val rows =
             db.rows(
                     "SELECT v.id, v.library_id, v.parent_id, c.parsed_title AS channel_title, v.parsed_title, " +

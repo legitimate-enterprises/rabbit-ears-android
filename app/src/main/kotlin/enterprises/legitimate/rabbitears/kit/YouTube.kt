@@ -67,7 +67,7 @@ class YouTubeModel(
                     channelId = channelId,
                     unwatched = unwatched,
                     inProgress = inProgress,
-                    sort = sort.api.value,
+                    sort = sort.api,
                     reversed = reversed,
                     limit = limit,
                 ),
@@ -91,7 +91,7 @@ class YouTubeModel(
 
     suspend fun loadChannels(sort: ChannelSort = ChannelSort.Title, reversed: Boolean = false) {
         read { db, me ->
-            YouTubeRows.channels(db, me, sort = sort.api.value, reversed = reversed) to
+            YouTubeRows.channels(db, me, sort = sort.api, reversed = reversed) to
                 YouTubeRows.statuses(db, me)
         }
             ?.let { (found, status) ->

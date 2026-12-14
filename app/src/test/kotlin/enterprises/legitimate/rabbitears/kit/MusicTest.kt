@@ -6,6 +6,7 @@ import enterprises.legitimate.rabbitears.api.models.AudioDetails
 import enterprises.legitimate.rabbitears.api.models.AudioSource
 import enterprises.legitimate.rabbitears.api.models.Genre
 import enterprises.legitimate.rabbitears.api.models.MusicAlbum
+import enterprises.legitimate.rabbitears.api.models.MusicAlbumSort
 import enterprises.legitimate.rabbitears.api.models.MusicSong
 import enterprises.legitimate.rabbitears.api.models.Verdict
 import java.io.IOException
@@ -522,12 +523,16 @@ class MusicModelTest {
         val replica = library()
         suspend fun albums(filter: MusicRows.Filter) =
             rows(replica) { db, me -> MusicRows.albums(db, me, filter) }
-        suspend fun sorted(sort: String?) =
-            albums(MusicRows.Filter(sort = sort)).first.map { it.id }
-        assertEquals(ids(52, 50, 51, 53, 54), sorted("title"))
-        assertEquals("Beatles first, years rising", ids(52, 53, 54, 51, 50), sorted("artist"))
-        assertEquals(ids(50, 53, 51, 52, 54), sorted("year"))
-        assertEquals(ids(53, 51, 50, 54, 52), sorted("added"))
+        suspend fun sorted(sort: MusicAlbumSort?) =
+            albums(MusicRows.Filter(albumSort = sort)).first.map { it.id }
+        assertEquals(ids(52, 50, 51, 53, 54), sorted(MusicAlbumSort.title))
+        assertEquals(
+            "Beatles first, years rising",
+            ids(52, 53, 54, 51, 50),
+            sorted(MusicAlbumSort.artist),
+        )
+        assertEquals(ids(50, 53, 51, 52, 54), sorted(MusicAlbumSort.year))
+        assertEquals(ids(53, 51, 50, 54, 52), sorted(MusicAlbumSort.added))
         val first = albums(MusicRows.Filter(limit = 2))
         assertEquals(ids(52, 50), first.first.map { it.id })
         assertEquals(2, first.second)
