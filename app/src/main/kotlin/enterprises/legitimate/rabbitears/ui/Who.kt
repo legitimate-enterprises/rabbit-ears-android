@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,9 +47,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.Account
-import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.AppModel
+import enterprises.legitimate.rabbitears.kit.Picked
 import enterprises.legitimate.rabbitears.kit.PinEntry
+import enterprises.legitimate.rabbitears.kit.chooseHouseholdOrMessage
+import enterprises.legitimate.rabbitears.kit.householdChoiceNote
+import enterprises.legitimate.rabbitears.kit.householdLine
+import enterprises.legitimate.rabbitears.kit.householdSubtitle
+import enterprises.legitimate.rabbitears.kit.pickProfile
+import enterprises.legitimate.rabbitears.kit.title
+import enterprises.legitimate.rabbitears.kit.whichHouseholdTitle
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
@@ -61,17 +69,13 @@ fun Who(app: AppModel) {
     val scope = rememberCoroutineScope()
 
     fun pick(profile: Account) {
-        if (profile.hasPin) asking = profile
-        else
-            scope.launch {
-                // A PIN set since the list loaded is asked for.
-                val refused = runCatching {
-                    app.choose(profile)
-                }
-                    .exceptionOrNull()
-                    ?.let { AppError.from(it) }
-                if (refused == AppError.PinRequired) asking = profile else error = refused?.message
+        scope.launch {
+            when (val picked = app.pickProfile(profile)) {
+                Picked.NeedsPin -> asking = profile
+                is Picked.Refused -> error = picked.message
+                Picked.Done -> error = null
             }
+        }
     }
 
     Column(
@@ -101,10 +105,7 @@ fun Who(app: AppModel) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             error?.let { Text(it, color = Palette.accent) }
-            Text(
-                "This $device is in ${app.householdName ?: "your"}'s household.",
-                color = Palette.dim,
-            )
+            Text(app.householdLine(device), color = Palette.dim)
             TextButton({ scope.launch { app.signOut() } }) {
                 Text("Not you? Sign in as someone else", color = Palette.accent)
             }
@@ -132,7 +133,7 @@ fun WhichHousehold(app: AppModel) {
         verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
     ) {
         Text(
-            "Which household is this $device in?",
+            whichHouseholdTitle(device),
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
         )
@@ -142,10 +143,10 @@ fun WhichHousehold(app: AppModel) {
                 .background(Palette.raised, MaterialTheme.shapes.medium)
                 .padding(horizontal = 16.dp, vertical = 4.dp),
         ) {
-            app.households.forEachIndexed { i, household ->
+            app.households.forEach { household ->
                 ChoiceRow(
-                    "${household.name}’s household",
-                    if (i == 0) "Yours" else "Visiting",
+                    household.title,
+                    app.householdSubtitle(household),
                     household == chosen,
                     { chosen = household },
                 ) {
@@ -164,10 +165,7 @@ fun WhichHousehold(app: AppModel) {
             {
                 busy = true
                 scope.launch {
-                    error =
-                        runCatching { app.chooseHousehold(chosen) }
-                            .exceptionOrNull()
-                            ?.let { AppError.from(it).message }
+                    error = app.chooseHouseholdOrMessage(chosen)
                     busy = false
                 }
             },
@@ -175,11 +173,7 @@ fun WhichHousehold(app: AppModel) {
             primary = true,
             enabled = !busy,
         )
-        Text(
-            "Your choice will be remembered on this $device.",
-            color = Palette.dim,
-            textAlign = TextAlign.Center,
-        )
+        Text(householdChoiceNote(device), color = Palette.dim, textAlign = TextAlign.Center)
     }
 }
 
@@ -233,21 +227,10 @@ private fun ProfileTile(name: String, onClick: () -> Unit, avatar: @Composable (
 @Composable
 fun PinDialog(profile: Account, submit: suspend (String) -> Unit, dismiss: () -> Unit) {
     val entry = remember { PinEntry() }
-    var error by remember { mutableStateOf<AppError?>(null) }
     val scope = rememberCoroutineScope()
 
     fun type(c: Char) {
-        if (error == AppError.PinLocked || !entry.type(c)) return
-        val pin = entry.digits
-        scope.launch {
-            try {
-                submit(pin)
-                dismiss()
-            } catch (e: Exception) {
-                error = AppError.from(e)
-                entry.clear()
-            }
-        }
+        scope.launch { if (entry.enter(c, submit)) dismiss() }
     }
 
     Dialog(dismiss) {
@@ -264,10 +247,7 @@ fun PinDialog(profile: Account, submit: suspend (String) -> Unit, dismiss: () ->
                     fontSize = 22.sp,
                 )
                 Row(
-                    Modifier.semantics {
-                        contentDescription =
-                            "PIN, ${entry.digits.length} of ${PinEntry.LENGTH} digits entered"
-                    },
+                    Modifier.semantics { contentDescription = entry.description },
                     horizontalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
                     repeat(PinEntry.LENGTH) {
@@ -281,7 +261,7 @@ fun PinDialog(profile: Account, submit: suspend (String) -> Unit, dismiss: () ->
                         )
                     }
                 }
-                error?.let { Text(it.message, color = Palette.accent) }
+                entry.error?.let { Text(it.message, color = Palette.accent) }
                 val keys = listOf("123", "456", "789", " 0<")
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     keys.forEach { row ->
@@ -305,8 +285,9 @@ fun PinDialog(profile: Account, submit: suspend (String) -> Unit, dismiss: () ->
                                     else ->
                                         Box(
                                             Modifier.size(72.dp)
+                                                .alpha(if (entry.locked) 0.38f else 1f)
                                                 .background(Palette.tonal, CircleShape)
-                                                .clickable { type(key) },
+                                                .clickable(enabled = !entry.locked) { type(key) },
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(key.toString(), fontSize = 26.sp)

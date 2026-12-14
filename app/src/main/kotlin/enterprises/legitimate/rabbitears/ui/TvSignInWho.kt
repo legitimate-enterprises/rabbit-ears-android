@@ -49,9 +49,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.api.models.Account
-import enterprises.legitimate.rabbitears.kit.AppError
 import enterprises.legitimate.rabbitears.kit.AppModel
+import enterprises.legitimate.rabbitears.kit.Picked
 import enterprises.legitimate.rabbitears.kit.PinEntry
+import enterprises.legitimate.rabbitears.kit.chooseHouseholdOrMessage
+import enterprises.legitimate.rabbitears.kit.householdChoiceNote
+import enterprises.legitimate.rabbitears.kit.householdLine
+import enterprises.legitimate.rabbitears.kit.householdSubtitle
+import enterprises.legitimate.rabbitears.kit.pickProfile
+import enterprises.legitimate.rabbitears.kit.title
+import enterprises.legitimate.rabbitears.kit.whichHouseholdTitle
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import kotlinx.coroutines.launch
 
@@ -66,17 +73,13 @@ internal fun TvWho(app: AppModel) {
     LaunchedEffect(asking) { if (asking == null) runCatching { first.requestFocus() } }
 
     fun pick(profile: Account) {
-        if (profile.hasPin) asking = profile
-        else
-            scope.launch {
-                // A PIN set since the list loaded is asked for.
-                val refused = runCatching {
-                    app.choose(profile)
-                }
-                    .exceptionOrNull()
-                    ?.let { AppError.from(it) }
-                if (refused == AppError.PinRequired) asking = profile else error = refused?.message
+        scope.launch {
+            when (val picked = app.pickProfile(profile)) {
+                Picked.NeedsPin -> asking = profile
+                is Picked.Refused -> error = picked.message
+                Picked.Done -> error = null
             }
+        }
     }
 
     asking?.let { profile ->
@@ -124,10 +127,7 @@ internal fun TvWho(app: AppModel) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(
-                    "This ${deviceWord(true, true)} is in ${app.householdName ?: "your"}'s household.",
-                    color = Palette.secondary,
-                )
+                Text(app.householdLine(deviceWord(true, true)), color = Palette.secondary)
                 TvButton("Sign in as someone else", { scope.launch { app.signOut() } })
             }
         }
@@ -161,7 +161,7 @@ internal fun TvWhichHousehold(app: AppModel) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         Text(
-            "Which household is this ${deviceWord(true, true)} in?",
+            whichHouseholdTitle(deviceWord(true, true)),
             style = MaterialTheme.typography.displayLarge,
             textAlign = TextAlign.Center,
         )
@@ -174,10 +174,7 @@ internal fun TvWhichHousehold(app: AppModel) {
                     {
                         busy = true
                         scope.launch {
-                            error =
-                                runCatching { app.chooseHousehold(household) }
-                                    .exceptionOrNull()
-                                    ?.let { AppError.from(it).message }
+                            error = app.chooseHouseholdOrMessage(household)
                             busy = false
                         }
                     },
@@ -194,9 +191,9 @@ internal fun TvWhichHousehold(app: AppModel) {
                     ) {
                         Icon(painterResource(R.drawable.ic_home), null, Modifier.size(22.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("${household.name}’s household", fontWeight = FontWeight.Bold)
+                            Text(household.title, fontWeight = FontWeight.Bold)
                             Text(
-                                if (i == 0) "Yours" else "Visiting",
+                                app.householdSubtitle(household),
                                 fontSize = 14.sp,
                                 color = Palette.dim,
                             )
@@ -206,7 +203,7 @@ internal fun TvWhichHousehold(app: AppModel) {
             }
         }
         error?.let { Text(it, color = Palette.accent) }
-        Text("Your choice will be remembered on this TV.", color = Palette.dim)
+        Text(householdChoiceNote(deviceWord(true, true)), color = Palette.dim)
     }
 }
 
@@ -214,24 +211,13 @@ internal fun TvWhichHousehold(app: AppModel) {
 @Composable
 private fun TvPinPad(profile: Account, submit: suspend (String) -> Unit, close: () -> Unit) {
     val entry = remember { PinEntry() }
-    var error by remember { mutableStateOf<AppError?>(null) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
     BackHandler(onBack = close)
 
     fun type(c: Char) {
-        if (error == AppError.PinLocked || !entry.type(c)) return
-        val pin = entry.digits
-        scope.launch {
-            try {
-                submit(pin)
-                close()
-            } catch (e: Exception) {
-                error = AppError.from(e)
-                entry.clear()
-            }
-        }
+        scope.launch { if (entry.enter(c, submit)) close() }
     }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.75f)).onPreviewKeyEvent { event
@@ -262,10 +248,7 @@ private fun TvPinPad(profile: Account, submit: suspend (String) -> Unit, close: 
             Avatar(profile, 60.dp)
             Text("Enter ${profile.name}'s PIN", style = MaterialTheme.typography.headlineMedium)
             Row(
-                Modifier.semantics {
-                    contentDescription =
-                        "PIN, ${entry.digits.length} of ${PinEntry.LENGTH} digits entered"
-                },
+                Modifier.semantics { contentDescription = entry.description },
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 repeat(PinEntry.LENGTH) {
@@ -288,7 +271,7 @@ private fun TvPinPad(profile: Account, submit: suspend (String) -> Unit, close: 
                                 .then(
                                     if (digit == '1') Modifier.focusRequester(first) else Modifier,
                                 ),
-                            enabled = error != AppError.PinLocked,
+                            enabled = !entry.locked,
                             shape = CircleShape,
                             padding = 0.dp,
                             height = 0.dp,
@@ -319,8 +302,8 @@ private fun TvPinPad(profile: Account, submit: suspend (String) -> Unit, close: 
                 }
             }
             Text(
-                error?.message ?: "Forgot it? An adult in your household can reset it.",
-                color = if (error == null) Palette.secondary else Palette.accent,
+                entry.error?.message ?: "Forgot it? An adult in your household can reset it.",
+                color = if (entry.error == null) Palette.secondary else Palette.accent,
                 style = MaterialTheme.typography.bodySmall,
             )
         }

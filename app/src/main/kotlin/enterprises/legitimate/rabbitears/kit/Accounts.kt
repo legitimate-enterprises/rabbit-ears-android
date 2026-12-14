@@ -1,7 +1,10 @@
 package enterprises.legitimate.rabbitears.kit
 
+import enterprises.legitimate.rabbitears.api.models.Account
+import enterprises.legitimate.rabbitears.api.models.HouseholdChoice
 import enterprises.legitimate.rabbitears.api.models.PasswordChange
 import enterprises.legitimate.rabbitears.api.models.PinRequest
+import kotlinx.coroutines.CancellationException
 
 /** The server's admin console, offered while an admin is browsing. */
 val AppModel.adminUrl: String?
@@ -45,3 +48,52 @@ suspend fun AppModel.leaveHousehold() {
     }
     reenter()
 }
+
+/** What [block] was refused with, in the words to show; null when it ran. */
+internal suspend fun refusal(block: suspend () -> Unit): AppError? =
+    try {
+        block()
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppError.from(e)
+    }
+
+/** What choosing a profile on Who's watching came to. */
+sealed interface Picked {
+    /** The profile's PIN is asked for. */
+    object NeedsPin : Picked
+
+    class Refused(val message: String) : Picked
+
+    object Done : Picked
+}
+
+/** Switches to [profile], unless it has a PIN, which a PIN set since the list loaded also means. */
+suspend fun AppModel.pickProfile(profile: Account): Picked {
+    if (profile.hasPin) return Picked.NeedsPin
+    val refused = refusal { choose(profile) } ?: return Picked.Done
+    return if (refused == AppError.PinRequired) Picked.NeedsPin else Picked.Refused(refused.message)
+}
+
+/** Puts this device in [household]; null when it did, else what to show. */
+suspend fun AppModel.chooseHouseholdOrMessage(household: HouseholdChoice): String? = refusal {
+    chooseHousehold(household)
+}
+    ?.message
+
+val HouseholdChoice.title: String
+    get() = "$name’s household"
+
+/** Whose household [household] is to the signed-in adult: the first of [AppModel.households] is. */
+fun AppModel.householdSubtitle(household: HouseholdChoice): String =
+    if (household == households.firstOrNull()) "Yours" else "Visiting"
+
+fun whichHouseholdTitle(device: String) = "Which household is this $device in?"
+
+fun householdChoiceNote(device: String) = "Your choice will be remembered on this $device."
+
+/** Who's watching's line naming the household this device shows. */
+fun AppModel.householdLine(device: String): String =
+    "This $device is in ${householdName?.let { "$it's" } ?: "your"} household."
