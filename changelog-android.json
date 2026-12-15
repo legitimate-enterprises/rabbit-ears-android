@@ -2,22 +2,12 @@
   {
     "date": "2026-12-14",
     "changes": [
-      "Android TV and Google TV: a ten-foot app driven by the remote.",
-      "Link a TV with a code or QR from your phone; sign in by password if you prefer.",
-      "Scrub video with the remote: click to step, hold to scan.",
-      "Play, pause, rewind and fast-forward keys work in the video player.",
-      "Cast videos, stations and music to a Chromecast, with controls in the notification.",
-      "Nothing contacts Google until you press Cast; the Cast button shows before any device is found.",
-      "Cast shows only when your server has a public https address.",
-      "On TV, text on a focused button stays legible, and tab icons sit close to their labels.",
-      "The settings for the device you are using are called This device on every screen size.",
-      "YouTube search finds every matching video, not just the first 200.",
-      "An audio track with no language shows only its sound type, such as Stereo or 5.1.",
-      "Details labels line up in one column that fits at any text size.",
-      "Up next names an untitled episode by its code once.",
-      "An interrupted profile switch no longer unlocks the profile.",
-      "A video that never starts now reports the failure instead of staying black.",
-      "Who's watching says This device in place of tablet, phone or TV."
+      "Android TV and Google TV app: link by code or QR, or sign in by password.",
+      "Cast to a Chromecast once your server has a public https address; nothing reaches Google until you press Cast.",
+      "YouTube search finds every match, not just the first 200.",
+      "A video that never starts reports it instead of staying black.",
+      "The device you use is This device; audio with no language shows just its sound type.",
+      "Fixes: legible TV buttons, aligned details labels; a cancelled profile switch stays locked."
     ]
   },
   {
