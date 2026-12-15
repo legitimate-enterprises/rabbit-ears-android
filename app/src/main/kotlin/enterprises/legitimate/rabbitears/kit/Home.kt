@@ -191,7 +191,8 @@ class HomeModel(
                                     if (video.id !in held) return@mapNotNull null
                                     // A video carries no instant of its state, so the replica's
                                     // stands.
-                                    entry.copy(video = video.watching(states[video.id]))
+                                    val state = states[video.id] ?: return@mapNotNull entry
+                                    entry.copy(video = video.watching(state))
                                 }
                                 else -> entry
                             }

@@ -117,7 +117,11 @@ fun rememberWatchRevision(
             .value
             .isAtLeast(Lifecycle.State.STARTED)
     LaunchedEffect(live, rereads) {
-        live.watchChanges.collect { if (rereads.heard(it, current())) revision++ else pending++ }
+        live.watchChanges.collect {
+            if (rereads.heard(it, current())) revision++
+            // Restarts any wait, so one a read just ended does not read again.
+            pending++
+        }
     }
     LaunchedEffect(rereads, visible, pending) {
         rereads.shown(visible)

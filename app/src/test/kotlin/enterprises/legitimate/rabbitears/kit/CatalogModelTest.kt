@@ -374,6 +374,22 @@ class CatalogModelTest {
     }
 
     @Test
+    fun theCatalogHoldsTheWatchStatesOfVideosTheirListsTakeAndDropsOneGone() = runBlocking {
+        val replica = household { db ->
+            db.library(4, "youtube")
+            db.channel(60, "Workbench Weekly")
+            db.video(70, "Dishwasher", channel = 60)
+            db.watch(70, profile = 1, position = 90_000)
+        }
+        val model = loaded(replica, 1)
+        assertEquals(90_000L, model.catalog.watchState(uid(70))?.positionMs)
+
+        replica.seed { it.execute("DELETE FROM watch_state WHERE item_id = ${sqlId(70)}") }
+        model.watched(setOf(uid(70)))
+        assertNull(model.catalog.watchState(uid(70)))
+    }
+
+    @Test
     fun aWatchChangePatchesOnlyItsItemsAndEverythingRereadsAll() = runBlocking {
         val replica = household { db ->
             db.watch(20, profile = 1, watched = true)

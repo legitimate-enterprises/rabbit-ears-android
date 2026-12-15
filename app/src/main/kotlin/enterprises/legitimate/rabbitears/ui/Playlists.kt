@@ -444,7 +444,7 @@ fun PlaylistScreen(id: String) {
     val container = remember(id) { Container.OfPlaylist(id) }
     val subject = playlist?.let { Subject.ofPlaylist(it.kind) }
     val place = rememberPlace(container, subject?.keepsProgress == true, version)
-    val rows = rememberRows(container, version)
+    val rows = rememberRows(container, version + watched)
     val together =
         if (subject?.together == true)
             rememberTogetherOf(rows.getOrNull(place?.startIndex ?: 0)?.itemId)

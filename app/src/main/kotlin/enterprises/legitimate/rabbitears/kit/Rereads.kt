@@ -58,7 +58,6 @@ class Rereads(
                 ListFilter.Unwatched in filters ||
                 ListFilter.InProgress in filters
 
-        private val WATCH_SORTS: Set<Enum<*>> =
-            setOf(VideoSort.Played, SongSort.Popular, GridSort.LastWatched)
+        private val WATCH_SORTS: Set<Enum<*>> = setOf(VideoSort.Played, SongSort.Popular)
     }
 }

@@ -190,13 +190,13 @@ class YouTubeModel(
     }
 }
 
-/**
- * The video with the watch state [state], as the replica or the catalog holds it; as it is without.
- */
+/** The video with the watch state [state], none being unwatched and never played. */
 fun YouTubeVideo.watching(state: WatchState?): YouTubeVideo =
-    state?.let {
-        copy(watched = it.watched, positionMs = it.positionMs, lastPlayedAt = it.lastPlayedAt)
-    } ?: this
+    copy(
+        watched = state?.watched == true,
+        positionMs = state?.positionMs ?: 0,
+        lastPlayedAt = state?.lastPlayedAt,
+    )
 
 /** The watched fraction Play resumes the video at; null when Play starts it from the top. */
 fun YouTubeVideo.resumeProgress(): Double? =

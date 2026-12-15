@@ -147,14 +147,14 @@ fun YouTubeTab() {
     val playable = rememberPlayable(downloadedOnly)
     // Favorites keeps only the videos starred themselves.
     val starred = nav.favorites.of(FavoriteKind.video).toSet()
-    val catalog = nav.catalog.catalog
+    val catalog = nav.catalog.catalog.takeIf { nav.catalog.loaded }
     val videos =
         loaded.value
             ?.filter {
                 (playable == null || it.id in playable) &&
                     (ListFilter.Favorites !in filters.on || it.id in starred)
             }
-            ?.map { if (derived) it else it.watching(catalog.watchState(it.id)) }
+            ?.map { if (derived || catalog == null) it else it.watching(catalog.watchState(it.id)) }
     val starredChannels = nav.favorites.of(FavoriteKind.channel).toSet()
     val channels =
         model.channels?.filter {
@@ -461,22 +461,23 @@ fun VideoScreen(id: String) {
     val model = nav.youtube
     val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }
-    var shown by remember { mutableStateOf(emptyList<YouTubeVideo>()) }
-    val watched = rememberWatchRevision({ setOf(id) + shown.map { it.id } })
-    val video by produceState<YouTubeVideo?>(null, id, version, watched) { value = model.video(id) }
+    // The page's watch marks are the catalog's, which each watch change patches.
+    val catalog = nav.catalog.catalog.takeIf { nav.catalog.loaded }
+    fun YouTubeVideo.marked() = catalog?.let { watching(it.watchState(this.id)) } ?: this
+    val read by produceState<YouTubeVideo?>(null, id, version) { value = model.video(id) }
+    val video = read?.marked()
     val media by produceState<MediaSummary?>(null, id) { value = nav.catalog.media(id) }
     val verdict = verdict(id)
     val together = rememberTogether(id, video?.title)
     val more by
-        produceState(emptyList<YouTubeVideo>(), video?.channelId, watched) {
+        produceState(emptyList<YouTubeVideo>(), video?.channelId) {
             val channel = video?.channelId ?: return@produceState
             value = model.channel(channel)?.videos.orEmpty().filter { it.id != id }.take(MORE)
         }
     val around by
-        produceState<Pair<YouTubeVideo?, YouTubeVideo?>>(null to null, id, version, watched) {
+        produceState<Pair<YouTubeVideo?, YouTubeVideo?>>(null to null, id, version) {
             value = model.neighbors(id)
         }
-    shown = listOfNotNull(around.first, around.second) + more
     val uri = LocalUriHandler.current
     androidx.compose.foundation.lazy.LazyColumn(
         Modifier.fillMaxSize(),
@@ -565,11 +566,11 @@ fun VideoScreen(id: String) {
             }
         }
         item {
-            Strip("More from ${v.channelTitle}", more) {
+            Strip("More from ${v.channelTitle}", more.map { it.marked() }) {
                 Box(Modifier.width(170.dp)) { VideoTile(it, channel = false) { version++ } }
             }
         }
-        neighborItems("video", around.first, around.second) {
+        neighborItems("video", around.first?.marked(), around.second?.marked()) {
             Box(Modifier.width(170.dp)) {
                 VideoTile(it, channel = false, replace = true) { version++ }
             }
