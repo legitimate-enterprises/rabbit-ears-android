@@ -37,7 +37,8 @@ plus anything a device must show.
   screens on a real TV.
 - The player's controls show with the position at 2:48:
   `screenshots/tv/03-player.png`.
-- Now Playing names Kevin MacLeod's Best of 2014 and shows the album art:
+- Now Playing names Chris Zabriskie's Are You Afraid of the Dark Content?,
+  played from Songs, and shows the album art:
   `screenshots/tv/04-now-playing.png`.
 - Who's watching offers Maya, Theo, Ivy and Leo:
   `screenshots/tv/05-whos-watching.png`.
