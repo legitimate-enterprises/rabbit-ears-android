@@ -2,6 +2,8 @@ name: release
 
 # Every push to main already sent its bundle to Internal testing (ci.yaml), so
 # the tag promotes that versionCode to Closed testing and sends nothing again.
+# The same Play edit replaces any store screenshots that changed, so Play
+# reviews the release and its listing together.
 # Play takes a versionCode once only, so a rerun after commit can only
 # recover the GitHub Release or the workflow artifact. While Play has changes in
 # review it refuses the promotion; `make release` then warns and succeeds, and

@@ -8,8 +8,13 @@ trap 'rm -rf "$tmp"' EXIT
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-mkdir -p "$tmp/stack/scripts" "$tmp/bin" "$tmp/runner"
-cp "$here/release.sh" "$here/play-api.sh" "$tmp/stack/scripts/"
+mkdir -p "$tmp/stack/scripts" "$tmp/bin" "$tmp/runner" "$tmp/stack/screenshots/phone" "$tmp/stack/screenshots/tablet" \
+    "$tmp/stack/screenshots/tv" "$tmp/stack/assets/google-play"
+cp "$here/release.sh" "$here/play-api.sh" "$here/store-listing.sh" "$tmp/stack/scripts/"
+for n in 1 2; do echo "phone $n" > "$tmp/stack/screenshots/phone/0$n-x.png"; done
+echo "tablet 1" > "$tmp/stack/screenshots/tablet/01-x.png"
+echo "tv 1" > "$tmp/stack/screenshots/tv/01-x.png"
+echo "banner" > "$tmp/stack/assets/google-play/tv-banner.png"
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$tmp/key.pem" 2>/dev/null
 openssl pkey -in "$tmp/key.pem" -pubout -out "$tmp/pub.pem"
 
@@ -39,6 +44,8 @@ EOF
 
 # Logs "<method> <url> <headers read from files> <body>" and answers as
 # Google would, refusing a call without timeouts or with FAKE_FAIL in its URL.
+# The listing holds the stack's own images, except an image type named in
+# FAKE_STALE, which holds none.
 cat > "$tmp/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 case " $* " in *" --connect-timeout 30 --max-time 1800 "*) ;; *) echo "curl without timeouts: $*" >&2; exit 98 ;; esac
@@ -66,6 +73,17 @@ case "$url" in
         else code=200 answer='{}'; fi ;;
     */token) code=200 answer='{"access_token":"fake-access-token"}' ;;
     */edits) code=200 answer='{"id":"e1"}' ;;
+    */listings/*uploadType=media*) code=200 answer="{\"image\":{\"sha256\":\"$(openssl dgst -sha256 -r "${body#@}" | cut -d' ' -f1)\"}}" ;;
+    */listings/en-US/*) code=200 type="${url##*/}" answer='{}'
+        if [ "$method" = GET ] && [ "$type" != "${FAKE_STALE:-}" ]; then
+            case "$type" in
+                phoneScreenshots) glob=screenshots/phone/*.png ;; tenInchScreenshots) glob=screenshots/tablet/*.png ;;
+                tvScreenshots) glob=screenshots/tv/*.png ;; tvBanner) glob=assets/google-play/tv-banner.png ;;
+            esac
+            # shellcheck disable=SC2086 # $glob is meant to expand
+            answer="$(for f in $glob; do openssl dgst -sha256 -r "$f" | cut -d' ' -f1; done |
+                jq -Rnc '{images: [inputs | {sha256: .}]}')"
+        fi ;;
     *uploadType=media*) code=200 answer='{"versionCode":7}' ;;
     */bundles) code=200 answer="${FAKE_BUNDLES:-{\}}" ;;
     */tracks/alpha) code=200 answer="${FAKE_TRACK:-}"
@@ -139,6 +157,8 @@ upload="POST $api/upload/androidpublisher/v3/$app/e1/bundles?uploadType=media ${
 list="GET $edit_url/e1/bundles $auth"
 commit="POST $edit_url/e1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW $auth"
 track="GET $edit_url/e1/tracks/alpha $auth"
+listing="$(for type in phoneScreenshots tenInchScreenshots tvScreenshots tvBanner; do
+    echo "GET $edit_url/e1/listings/en-US/$type $auth"; done)"
 put() { echo "PUT $edit_url/e1/tracks/internal $auth {\"releases\":[{\"versionCodes\":[\"7\"],\"status\":\"completed\"}]}"; }
 put_alpha() {
     echo "PUT $edit_url/e1/tracks/alpha $auth $(jq -nc --arg text "${1:-$notes}" '{releases: [{versionCodes: ["7"],
@@ -178,6 +198,7 @@ expect "$head
 $track
 $list
 $(put_alpha)
+$listing
 $commit" "promote"
 
 # A tag whose versionCode Play lacks sends the bundle once, then promotes it.
@@ -188,6 +209,7 @@ $track
 $list
 $upload
 $(put_alpha)
+$listing
 $commit" "missing"
 out="$(release CI=true "${secrets[@]}")" || fail "no bundles: $out"
 expect "$head
@@ -195,7 +217,19 @@ $track
 $list
 $upload
 $(put_alpha)
+$listing
 $commit" "no bundles on Play"
+
+# Changed screenshots are replaced in the release's own edit, before its one commit.
+out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES="{\"bundles\":[{\"versionCode\":7}]}" FAKE_STALE=tenInchScreenshots)" ||
+    fail "stale listing: $out"
+[[ "$out" == *"tenInchScreenshots: 0 live images become 1"* ]] || fail "stale listing said: $out"
+if [ "$(grep -c -e '^POST .*:commit' "$tmp/log")" != 1 ] || [ "$(tail -1 "$tmp/log")" != "$commit" ] ||
+    ! grep -q "^DELETE $edit_url/e1/listings/en-US/tenInchScreenshots " "$tmp/log" ||
+    ! grep -q "^POST $api/upload/androidpublisher/v3/$app/e1/listings/en-US/tenInchScreenshots?uploadType=media " "$tmp/log"; then
+    fail "stale listing: requests were:
+$(cat "$tmp/log")"
+fi
 
 # What's New takes every day when Closed testing holds nothing yet.
 out="$(release CI=true "${secrets[@]}" FAKE_BUNDLES='{"bundles":[{"versionCode":7}]}' FAKE_TRACK='{"track":"alpha"}')" ||
@@ -205,6 +239,7 @@ $track
 $list
 $(put_alpha "$notes
 · First")
+$listing
 $commit" "empty track"
 
 # Whole days up to Play's 500 characters: an overflowing day ends the text,
@@ -257,6 +292,7 @@ expect "$head
 $track
 $list
 $(put_alpha)
+$listing
 $commit" "an untagged versionCode"
 refused FAKE_TRACK='{"releases":[{"versionCodes":["2"],"status":"completed"}]}' \
     "changelog-android.json has no entry newer than 2026-03-01" "an untagged versionCode with no new entry"
@@ -304,6 +340,7 @@ expect "$head
 $track
 $list
 $(put_alpha)
+$listing
 $commit
 $delete" "in review"
 rm -f "$apk"

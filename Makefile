@@ -158,7 +158,7 @@ lint: drift ## Android lint, ruff, shellcheck and API client drift
 release: ## CI only, on a v* tag: build the signed APK and put its versionCode on Closed testing
 	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh promote
 
-listing: ## CI only, on main: replace the store listing's screenshots with screenshots/{phone,tablet,tv}/, and its TV banner with assets/google-play/tv-banner.png, where they differ
+listing: ## By hand, in its own Play review (a tag's release already does this): replace the store listing's screenshots with screenshots/{phone,tablet,tv}/, and its TV banner with assets/google-play/tv-banner.png, where they differ
 	scripts/store-listing.sh
 
 upload: ## CI only, on main: build the signed App Bundle and send it to Internal testing

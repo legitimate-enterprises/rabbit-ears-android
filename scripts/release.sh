@@ -82,6 +82,8 @@ fi
 
 # shellcheck source-path=SCRIPTDIR source=play-api.sh
 source "$(dirname "$0")/play-api.sh"
+# shellcheck source-path=SCRIPTDIR source=store-listing.sh
+source "$(dirname "$0")/store-listing.sh"
 
 # whats_new <the Closed testing track's JSON>: the changelog days at the tag
 # newer than the newest day at the tag of the versionCode the track holds,
@@ -143,6 +145,9 @@ call -H @<(auth) -X PUT \
     --json "$(jq -nc --arg code "$code" --arg notes "$notes" '{releases: [{versionCodes: [$code], status: "completed"}
         + if $notes == "" then {} else {releaseNotes: [{language: "en-US", text: $notes}]} end]}')" \
     "$edits/$edit/tracks/$track" >/dev/null
+# The listing's screenshots ride in the same edit, so Play reviews them with
+# the release instead of holding it behind a review of their own.
+[ "$mode" = upload ] || listing_into "$edit"
 # A release already in review, such as a production promotion made in Play
 # Console, stays in review: the commit fails instead of cancelling it. That
 # refusal alone is tolerated; the next release sends this versionCode on.
