@@ -16,7 +16,7 @@ export GRADLE_OPTS := -Dorg.gradle.daemon=false $(GRADLE_OPTS)
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help deps server-deps generate spec build run sim sims-up sims-down screenshots screenshots-phone screenshots-tablet screenshots-tv screenshots-auto test test-unit test-e2e style lint drift format release upload listing deploy clean
+.PHONY: help deps server-deps generate spec build run sim sims-up sims-down screenshots screenshots-phone screenshots-tablet screenshots-tv screenshots-auto test test-unit test-e2e style lint drift format release amazon amazon-status upload listing deploy clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -132,9 +132,10 @@ screenshots-auto: build/app-screenshots.apk ## Refresh screenshots/auto/ through
 
 test: style lint build test-unit test-e2e ## Every gate CI enforces
 
-test-unit: ## JVM unit tests, no emulator; the release scripts against fakes of Gradle and Google, the release notes, and the screenshot script's checks
+test-unit: ## JVM unit tests, no emulator; the release scripts against fakes of Gradle, Google and Amazon, the release notes, and the screenshot script's checks
 	$(GRADLE) :app:testDebugUnitTest --rerun
 	scripts/release-test.sh
+	scripts/amazon-release-test.sh
 	scripts/release-notes-test.sh
 	scripts/store-listing-test.sh
 	cd scripts && python3 -m unittest -q screenshots_test
@@ -160,6 +161,12 @@ release: ## CI only, on a v* tag: build the signed APK and put its versionCode o
 
 listing: ## By hand, in its own Play review (a tag's release already does this): replace the store listing's screenshots with screenshots/{phone,tablet,tv}/, and its TV banner with assets/google-play/tv-banner.png, where they differ
 	scripts/store-listing.sh
+
+amazon: ## CI only, on a v* tag: submit the release APK's versionCode for Amazon Appstore review unless an edit is open (make amazon APK=build/rabbit-ears-android-<tag>.apk)
+	scripts/amazon-release.sh submit "$(APK)"
+
+amazon-status: ## Print Amazon Appstore's open edit and live edit with their versionCodes, changing nothing; needs AMAZON_APPSTORE_CLIENT_ID and _SECRET
+	scripts/amazon-release.sh status
 
 upload: ## CI only, on main: build the signed App Bundle and send it to Internal testing
 	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh upload

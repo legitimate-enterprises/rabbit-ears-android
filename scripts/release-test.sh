@@ -10,7 +10,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 mkdir -p "$tmp/stack/scripts" "$tmp/bin" "$tmp/runner" "$tmp/stack/screenshots/phone" "$tmp/stack/screenshots/tablet" \
     "$tmp/stack/screenshots/tv" "$tmp/stack/assets/google-play"
-cp "$here/release.sh" "$here/play-api.sh" "$here/store-listing.sh" "$tmp/stack/scripts/"
+cp "$here/release.sh" "$here/play-api.sh" "$here/store-listing.sh" "$here/whats-new.sh" "$tmp/stack/scripts/"
 for n in 1 2; do echo "phone $n" > "$tmp/stack/screenshots/phone/0$n-x.png"; done
 echo "tablet 1" > "$tmp/stack/screenshots/tablet/01-x.png"
 echo "tv 1" > "$tmp/stack/screenshots/tv/01-x.png"

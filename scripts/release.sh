@@ -84,55 +84,15 @@ fi
 source "$(dirname "$0")/play-api.sh"
 # shellcheck source-path=SCRIPTDIR source=store-listing.sh
 source "$(dirname "$0")/store-listing.sh"
-
-# whats_new <the Closed testing track's JSON>: the changelog days at the tag
-# newer than the newest day at the tag of the versionCode the track holds,
-# plus that day's notes the held tag lacks (a second release on one day),
-# newest first, as whole days up to Play's limit. A tag is
-# v<M.m>.<versionCode>; a versionCode promoted by hand in Play Console has no
-# tag, and is read at the commit it counts, its `git rev-list --count`.
-whats_new() {
-    local live tag="" old='[]' result
-    live="$(jq -r '[.releases[]? | select(.status == "completed") | .versionCodes[] | tonumber] | max // empty' <<< "$1")"
-    if [ -n "$live" ]; then
-        tag="$(git tag --list "v*.*.$live")"
-        if [ -z "$tag" ]; then
-            tag="$(git rev-list --reverse "$GITHUB_REF_NAME" | sed -n "${live}p")"
-            [ -n "$tag" ] && [ "$(git rev-list --count "$tag")" = "$live" ] ||
-                die "Closed testing holds versionCode $live, which neither a v*.*.$live tag nor commit $live of $GITHUB_REF_NAME names"
-        fi
-        [ "$(wc -l <<< "$tag")" -eq 1 ] ||
-            die "Closed testing holds versionCode $live, which more than one v*.*.$live tag names"
-        # A tag from before the file existed has no entries.
-        old="$(git show "$tag:changelog-android.json" 2>/dev/null || echo '[]')"
-    fi
-    result="$(git show "$GITHUB_REF_NAME:changelog-android.json" | jq -c --argjson old "$old" --argjson limit 500 '
-        ([$old[].date] | max) as $cutoff
-        | [$old[] | select(.date == $cutoff) | .changes[]] as $seen
-        | [.[] | select($cutoff == null or .date >= $cutoff)
-            | if .date == $cutoff then .changes -= $seen else . end
-            | select(.changes | length > 0)] as $newer
-        | reduce ($newer[] | [.changes[] | "· " + .] | join("\n")) as $day ({first: $newer[0].date};
-            if .over then . else
-                ((if .text then .text + "\n" else "" end) + $day) as $grown
-                # A day is whole or absent: an overflowing day ends the text, even if an older day would fit.
-                | if ($grown | length) > $limit then .over = ($grown | length) else .text = $grown end
-            end)
-        | .cutoff = $cutoff')" || die "$GITHUB_REF_NAME has no readable changelog-android.json"
-    if jq -e '.text' <<< "$result" >/dev/null; then
-        jq -r .text <<< "$result"
-    elif jq -e '.first' <<< "$result" >/dev/null; then
-        die "the newest day in changelog-android.json, $(jq -r .first <<< "$result"), is $(jq -r .over <<< "$result") characters; Play allows 500"
-    else
-        die "changelog-android.json has no entry${tag:+ newer than $(jq -r .cutoff <<< "$result"), the newest at $tag, nor a new note on that day}; add an entry"
-    fi
-}
+# shellcheck source-path=SCRIPTDIR source=whats-new.sh
+source "$(dirname "$0")/whats-new.sh"
 
 edit="$(call -H @<(auth) --json '{}' "$edits" | jq -er .id)"
 notes=""
 if [ "$mode" = promote ]; then
     closed="$(call -H @<(auth) "$edits/$edit/tracks/$track")"
-    notes="$(whats_new "$closed")"
+    live="$(jq -r '[.releases[]? | select(.status == "completed") | .versionCodes[] | tonumber] | max // empty' <<< "$closed")"
+    notes="$(whats_new "$live" 500 "Closed testing" Play)"
 fi
 # A tag whose main upload never happened sends the bundle once; otherwise the
 # versionCode Play already holds is promoted without a second upload.
