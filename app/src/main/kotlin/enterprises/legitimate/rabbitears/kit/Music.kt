@@ -86,7 +86,7 @@ class MusicModel(
     var songTotal by mutableStateOf<Int?>(null)
         private set
 
-    /** What each list was last read for, [LiveFeed.watched] included. */
+    /** What each list was last read for, a watch revision included. */
     private var albumsFor: Pair<String?, Int>? = null
     private var artistsFor: Pair<String?, Int>? = null
     private var songsFor: Triple<SongSort, String?, Int>? = null
@@ -177,10 +177,9 @@ class MusicModel(
      * page opens offline and never reorders once shown.
      */
     suspend fun artist(id: String): ArtistDetail? {
-        val (artist, albums, played) =
+        val (artist, albums) =
             read { db, me ->
-                Triple(
-                    found(MusicRows.artists(db, me, Filter(id = id)).first),
+                found(MusicRows.artists(db, me, Filter(id = id)).first) to
                     MusicRows.albums(
                             db,
                             me,
@@ -190,20 +189,23 @@ class MusicModel(
                                 limit = Filter.ALL,
                             ),
                         )
-                        .first,
-                    MusicRows.songs(
-                            db,
-                            me,
-                            Filter(
-                                artistId = id,
-                                songSort = MusicSongSort.popular,
-                                limit = POPULAR,
-                            ),
-                        )
-                        .first,
-                )
+                        .first
             } ?: return null
-        return ArtistDetail(artist, served(id) ?: played, albums)
+        return ArtistDetail(artist, popular(id) ?: return null, albums)
+    }
+
+    /** The artist page's Popular alone, as [artist] reads it; null when it could not be read. */
+    suspend fun popular(id: String): List<MusicSong>? {
+        val played =
+            read { db, me ->
+                MusicRows.songs(
+                        db,
+                        me,
+                        Filter(artistId = id, songSort = MusicSongSort.popular, limit = POPULAR),
+                    )
+                    .first
+            } ?: return null
+        return served(id) ?: played
     }
 
     /** The server's Popular, or null once [popularWaitMs] passes or the call fails. */

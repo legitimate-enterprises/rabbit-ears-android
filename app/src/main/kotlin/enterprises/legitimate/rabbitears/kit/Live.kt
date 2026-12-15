@@ -10,6 +10,7 @@ import enterprises.legitimate.rabbitears.api.models.EventKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackSession
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -20,9 +21,6 @@ import kotlinx.coroutines.flow.SharedFlow
  */
 class LiveFeed {
     /** Each counts the changes to what it names; a screen showing it loads again when it moves. */
-    var watched by mutableIntStateOf(0)
-        private set
-
     var stations by mutableIntStateOf(0)
         private set
 
@@ -46,6 +44,24 @@ class LiveFeed {
     var progress by mutableIntStateOf(0)
         private set
 
+    /**
+     * The active profile, the only one whose rows of [OWN] are heard; none at Who's watching.
+     * Another one changes all of them.
+     */
+    @Volatile
+    var profile: String? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            watches.tryEmit(null)
+            progress++
+        }
+
+    private val watches = MutableSharedFlow<Set<String>?>(extraBufferCapacity = Channel.UNLIMITED)
+
+    /** The items whose watch state changed for [profile], or null for every item. */
+    val watchChanges: SharedFlow<Set<String>?> = watches
+
     /** A line shown for a few seconds over whatever is up, as "Moved to Living Room". */
     var notice by mutableStateOf<String?>(null)
 
@@ -60,8 +76,8 @@ class LiveFeed {
 
     fun tell(batch: List<Event>) {
         val kinds = batch.map { it.kind }.toSet()
-        if (batch.isEmpty() || EventKind.watch_state in kinds || EventKind.playback in kinds)
-            watched++
+        // The replica's commit tells each watch-state change, so only a resync does here.
+        if (batch.isEmpty()) watches.tryEmit(null)
         if (batch.isEmpty() || EventKind.station in kinds) stations++
         if (batch.isEmpty() || EventKind.playlist in kinds) playlists++
         if (batch.isEmpty() || EventKind.watch_together in kinds) together++
@@ -70,11 +86,17 @@ class LiveFeed {
         batches.tryEmit(batch)
     }
 
-    /** A commit to the replica, which moves the count of [group]. */
+    /** A commit to the replica, which moves the count of its group or tells its watch changes. */
     fun changed(change: Replica.Change) {
+        val rows =
+            change.rows?.mapValues { (table, keys) ->
+                if (table in OWN) keys.filter { it[0] == profile } else keys
+            }
+        if (rows != null && rows.values.all { it.isEmpty() }) return
         when (change.group) {
             Replica.Group.Library -> library++
-            Replica.Group.Watched -> watched++
+            Replica.Group.Watched ->
+                watches.tryEmit(rows?.get("watch_state")?.map { it[1] as String }?.toSet())
             Replica.Group.Playlists -> playlists++
             Replica.Group.Stations -> stations++
             Replica.Group.Household -> household++
@@ -117,6 +139,9 @@ class LiveFeed {
 
     private companion object {
         val RETRIED = setOf(408, 429)
+
+        /** The tables keyed first by the profile whose row it is. */
+        val OWN = setOf("watch_state", "playlist_progress", "collection_progress")
 
         /** The kinds followed besides the first five, which the server sends only when named. */
         val FOLLOWED = listOf(EventKind.library, EventKind.household, EventKind.progress)

@@ -258,7 +258,8 @@ fun Home() {
 /**
  * Asks the server for Home when it appears, the app returns to the foreground, the device's
  * calendar date turns, the profile's Hide kids' content changes, and the live counts of what its
- * rows hold move; for the watch rows alone when only the watch states moved.
+ * rows hold move; for the watch rows alone on a watch change, at once for an item Home shows and at
+ * most once a minute for any other, which may join Continue watching or Next up.
  */
 @Composable
 private fun HomeLoad(nav: Navigator) {
@@ -269,10 +270,13 @@ private fun HomeLoad(nav: Navigator) {
         today = LocalDate.now()
     }
     val live = nav.app.live
+    // The revision counts from 0 on each showing, which loads Home whole.
+    val showing = remember { Any() }
     val cause =
         HomeCause(
-            live.watched,
+            rememberWatchRevision({ nav.home.shown }, aggregate = true, key = nav),
             listOf(
+                showing,
                 nav,
                 starts,
                 today,

@@ -26,6 +26,13 @@ class HomeModel(
     var rows by mutableStateOf<List<HomeRow>>(emptyList())
         private set
 
+    /** The items and videos Home shows. */
+    val shown: Set<String>
+        get() =
+            rows.flatMapTo(mutableSetOf()) { row ->
+                row.propertyEntries.mapNotNull { it.item?.id ?: it.video?.id }
+            }
+
     /** The kept answer was drawn or the server was asked; with no rows, Home is empty. */
     var loaded by mutableStateOf(false)
         private set
@@ -184,15 +191,7 @@ class HomeModel(
                                     if (video.id !in held) return@mapNotNull null
                                     // A video carries no instant of its state, so the replica's
                                     // stands.
-                                    val state = states[video.id] ?: return@mapNotNull entry
-                                    entry.copy(
-                                        video =
-                                            video.copy(
-                                                watched = state.watched,
-                                                positionMs = state.positionMs,
-                                                lastPlayedAt = state.lastPlayedAt,
-                                            ),
-                                    )
+                                    entry.copy(video = video.watching(states[video.id]))
                                 }
                                 else -> entry
                             }

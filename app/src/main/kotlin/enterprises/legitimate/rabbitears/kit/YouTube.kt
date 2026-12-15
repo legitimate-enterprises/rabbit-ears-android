@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.sqlite.SQLiteConnection
 import enterprises.legitimate.rabbitears.api.models.Audience
+import enterprises.legitimate.rabbitears.api.models.WatchState
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannel
 import enterprises.legitimate.rabbitears.api.models.YouTubeChannelSort
 import enterprises.legitimate.rabbitears.api.models.YouTubeVideo
@@ -188,6 +189,14 @@ class YouTubeModel(
         const val QUERY = 200
     }
 }
+
+/**
+ * The video with the watch state [state], as the replica or the catalog holds it; as it is without.
+ */
+fun YouTubeVideo.watching(state: WatchState?): YouTubeVideo =
+    state?.let {
+        copy(watched = it.watched, positionMs = it.positionMs, lastPlayedAt = it.lastPlayedAt)
+    } ?: this
 
 /** The watched fraction Play resumes the video at; null when Play starts it from the top. */
 fun YouTubeVideo.resumeProgress(): Double? =

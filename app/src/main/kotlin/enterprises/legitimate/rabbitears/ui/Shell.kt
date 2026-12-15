@@ -75,7 +75,6 @@ import enterprises.legitimate.rabbitears.kit.LaunchPace
 import enterprises.legitimate.rabbitears.kit.LaunchStage
 import enterprises.legitimate.rabbitears.kit.LibrarySection
 import enterprises.legitimate.rabbitears.kit.OfflineLibrary
-import enterprises.legitimate.rabbitears.kit.Replica
 import enterprises.legitimate.rabbitears.kit.ServerEndpoint
 import enterprises.legitimate.rabbitears.kit.SyncSession
 import enterprises.legitimate.rabbitears.kit.TitleState
@@ -288,9 +287,7 @@ private fun Browse(app: AppModel) {
             else -> {}
         }
     }
-    LaunchedEffect(nav, live.watched) {
-        if (live.watched > 0) nav.catalog.heard(Replica.Group.Watched)
-    }
+    LaunchedEffect(nav) { live.watchChanges.collect { nav.catalog.watched(it) } }
     LaunchedEffect(nav, app.offline) { nav.downloadedFilter.offline(app.offline) }
     // Browsing downloads, the server is asked again now and then.
     LaunchedEffect(app.offline) {

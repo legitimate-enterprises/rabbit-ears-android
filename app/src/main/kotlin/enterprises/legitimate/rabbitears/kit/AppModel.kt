@@ -146,6 +146,7 @@ class AppModel(
         private set(value) {
             activeShown = value
             sync?.replica?.profile = value?.id
+            live.profile = value?.id
         }
 
     private var activeShown by mutableStateOf<Account?>(null)

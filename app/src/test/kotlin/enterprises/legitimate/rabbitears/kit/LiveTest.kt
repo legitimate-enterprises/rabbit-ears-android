@@ -5,11 +5,14 @@ import enterprises.legitimate.rabbitears.api.models.Event
 import enterprises.legitimate.rabbitears.api.models.EventKind
 import java.net.InetAddress
 import java.net.ServerSocket
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -38,7 +41,16 @@ class LiveTest {
         feed.follow(api) { waits += it }
     }
 
-    private fun counts() = listOf(feed.watched, feed.stations, feed.playlists, feed.together)
+    /** Each watch change the feed told, from the start. */
+    private val watches = mutableListOf<Set<String>?>()
+    private val hearing =
+        CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            feed.watchChanges.collect { watches += it }
+        }
+
+    @After fun stopHearing() = hearing.cancel()
+
+    private fun counts() = listOf(watches.size, feed.stations, feed.playlists, feed.together)
 
     private fun asked() =
         server.called("GET /events").map { call ->
@@ -67,13 +79,60 @@ class LiveTest {
         )
         heard.join()
         assertEquals(listOf(null, "after=c0", "after=c1", "after=c2", "after=c3"), asked())
-        assertEquals(listOf(1, 1, 1, 0), counts())
+        assertEquals("a watch-state event is the replica's to tell", listOf(0, 1, 1, 0), counts())
     }
 
     @Test
     fun aResyncLoadsEverythingAgain() = runBlocking {
         follow(page("c0"), page("c1", resync = true))
         assertEquals(listOf(1, 1, 1, 1), counts())
+        assertEquals(listOf(null), watches)
+    }
+
+    private fun watched(vararg keys: Pair<Int, Int>) =
+        Replica.Change(
+            Replica.Group.Watched,
+            mapOf("watch_state" to keys.map { (p, i) -> listOf<Any>(uid(p), uid(i)) }.toSet()),
+        )
+
+    private fun progress(table: String, profile: Int) =
+        Replica.Change(
+            Replica.Group.Progress,
+            mapOf(table to setOf(listOf<Any>(uid(profile), uid(5)))),
+        )
+
+    @Test
+    fun aReplicaChangeOfAnotherProfilesRowsReachesNoOne() {
+        feed.changed(watched(1 to 20))
+        assertEquals("no profile hears none", emptyList<Set<String>?>(), watches)
+        feed.profile = uid(1)
+        watches.clear()
+        val progressed = feed.progress
+
+        feed.changed(watched(2 to 20))
+        feed.changed(progress("playlist_progress", 2))
+        feed.changed(progress("collection_progress", 2))
+        assertEquals(emptyList<Set<String>?>(), watches)
+        assertEquals(progressed, feed.progress)
+
+        feed.changed(watched(2 to 20, 1 to 21, 1 to 22))
+        feed.changed(progress("collection_progress", 1))
+        feed.changed(Replica.Change(Replica.Group.Watched))
+        assertEquals(listOf(setOf(uid(21), uid(22)), null), watches)
+        assertEquals(progressed + 1, feed.progress)
+    }
+
+    @Test
+    fun anotherActiveProfileChangesEverything() {
+        feed.profile = uid(1)
+        watches.clear()
+        val progressed = feed.progress
+
+        feed.profile = uid(2)
+        feed.profile = uid(2)
+
+        assertEquals(listOf<Set<String>?>(null), watches)
+        assertEquals(progressed + 1, feed.progress)
     }
 
     @Test

@@ -58,6 +58,7 @@ import enterprises.legitimate.rabbitears.kit.ListFilter
 import enterprises.legitimate.rabbitears.kit.MediaSummary
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
 import enterprises.legitimate.rabbitears.kit.PlaylistRun
+import enterprises.legitimate.rabbitears.kit.Rereads
 import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.kit.Subject
@@ -68,6 +69,7 @@ import enterprises.legitimate.rabbitears.kit.channelParts
 import enterprises.legitimate.rabbitears.kit.formatLine
 import enterprises.legitimate.rabbitears.kit.resumeProgress
 import enterprises.legitimate.rabbitears.kit.status
+import enterprises.legitimate.rabbitears.kit.watching
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import enterprises.legitimate.rabbitears.ui.theme.PillShape
 import java.time.ZoneId
@@ -119,10 +121,14 @@ fun YouTubeTab() {
     }
     var creating by remember { mutableStateOf(false) }
     if (creating) NewPlaylist(LibraryKind.youtube) { creating = false }
-    val watched = nav.app.live.watched
-    LaunchedEffect(model, revision, watched, channelSort, reversed.value) {
+    // A channel's caption counts its unwatched videos.
+    val counted = rememberWatchRevision(aggregate = view == YouTubeView.Channels, key = view)
+    LaunchedEffect(model, revision, counted, channelSort, reversed.value) {
         model.loadChannels(channelSort, reversed.value)
     }
+    // A list in an order or of a filter of watch state reads again; any other takes the catalog's.
+    val derived = view == YouTubeView.Videos && Rereads.watchDerived(sort, filters.on)
+    val watched = rememberWatchRevision(aggregate = derived, key = listOf(view, sort, filters.on))
     // A failed read is null, so the list keeps what it showed.
     val loaded =
         rememberLoaded(view, sort, reversed.value, filters, revision, watched) {
@@ -141,11 +147,14 @@ fun YouTubeTab() {
     val playable = rememberPlayable(downloadedOnly)
     // Favorites keeps only the videos starred themselves.
     val starred = nav.favorites.of(FavoriteKind.video).toSet()
+    val catalog = nav.catalog.catalog
     val videos =
-        loaded.value?.filter {
-            (playable == null || it.id in playable) &&
-                (ListFilter.Favorites !in filters.on || it.id in starred)
-        }
+        loaded.value
+            ?.filter {
+                (playable == null || it.id in playable) &&
+                    (ListFilter.Favorites !in filters.on || it.id in starred)
+            }
+            ?.map { if (derived) it else it.watching(catalog.watchState(it.id)) }
     val starredChannels = nav.favorites.of(FavoriteKind.channel).toSet()
     val channels =
         model.channels?.filter {
@@ -348,8 +357,11 @@ fun ChannelScreen(id: String) {
     val model = nav.youtube
     val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }
-    val loaded = rememberLoaded(id, version, nav.app.live.watched) { model.channel(id) }
+    val loaded = rememberLoaded(id, version) { model.channel(id) }
     val detail = loaded.value
+    val watched =
+        rememberWatchRevision({ loaded.value?.videos.orEmpty().mapTo(mutableSetOf()) { it.id } })
+    LaunchedEffect(watched) { if (watched > 0) loaded.reload() }
     Refreshable(loaded::reload) {
         TileGrid(TileSizes.videoGrid(Wide), tvColumns = 4) {
             row { BackBar("Back") }
@@ -449,27 +461,22 @@ fun VideoScreen(id: String) {
     val model = nav.youtube
     val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }
-    val video by
-        produceState<YouTubeVideo?>(null, id, version, nav.app.live.watched) {
-            value = model.video(id)
-        }
+    var shown by remember { mutableStateOf(emptyList<YouTubeVideo>()) }
+    val watched = rememberWatchRevision({ setOf(id) + shown.map { it.id } })
+    val video by produceState<YouTubeVideo?>(null, id, version, watched) { value = model.video(id) }
     val media by produceState<MediaSummary?>(null, id) { value = nav.catalog.media(id) }
     val verdict = verdict(id)
     val together = rememberTogether(id, video?.title)
     val more by
-        produceState(emptyList<YouTubeVideo>(), video?.channelId) {
+        produceState(emptyList<YouTubeVideo>(), video?.channelId, watched) {
             val channel = video?.channelId ?: return@produceState
             value = model.channel(channel)?.videos.orEmpty().filter { it.id != id }.take(MORE)
         }
     val around by
-        produceState<Pair<YouTubeVideo?, YouTubeVideo?>>(
-            null to null,
-            id,
-            version,
-            nav.app.live.watched,
-        ) {
+        produceState<Pair<YouTubeVideo?, YouTubeVideo?>>(null to null, id, version, watched) {
             value = model.neighbors(id)
         }
+    shown = listOfNotNull(around.first, around.second) + more
     val uri = LocalUriHandler.current
     androidx.compose.foundation.lazy.LazyColumn(
         Modifier.fillMaxSize(),

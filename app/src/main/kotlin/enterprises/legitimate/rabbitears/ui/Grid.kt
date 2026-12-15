@@ -71,8 +71,8 @@ fun Grid(kind: ItemKind) {
             GridView.Stations -> nav.stations.load(type)
         }
     }
-    // A collection's mark follows the watch state, which moves under the tab.
-    val watched = nav.app.live.watched
+    // A collection's mark counts watch states, which move under the tab.
+    val watched = rememberWatchRevision(aggregate = view == GridView.Collections, key = view)
     LaunchedEffect(view, watched) { if (view == GridView.Collections) nav.collections.load() }
     if (creating) NewPlaylist(type) { creating = false }
     val views =

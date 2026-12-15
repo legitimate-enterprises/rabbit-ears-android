@@ -52,6 +52,7 @@ import enterprises.legitimate.rabbitears.kit.ListFilter
 import enterprises.legitimate.rabbitears.kit.MenuId
 import enterprises.legitimate.rabbitears.kit.MusicModel
 import enterprises.legitimate.rabbitears.kit.PlaceholderKind
+import enterprises.legitimate.rabbitears.kit.Rereads
 import enterprises.legitimate.rabbitears.kit.SelectKind
 import enterprises.legitimate.rabbitears.kit.Selection
 import enterprises.legitimate.rabbitears.kit.SongSort
@@ -96,13 +97,17 @@ fun MusicTab() {
             MusicView.Playlists,
             MusicView.Stations -> null
         }
-    // A watch change elsewhere reads the list shown again, keeping what is selected.
-    val watched = nav.app.live.watched
+    // Popular counts plays, so a watch change reads it again, keeping what is selected.
+    val watched =
+        rememberWatchRevision(
+            aggregate = view == MusicView.Songs && Rereads.watchDerived(songSort, emptySet()),
+            key = view to songSort,
+        )
     LaunchedEffect(view, genre, songSort) { selection.end() }
     val load: suspend () -> Unit = {
         when (view) {
-            MusicView.Albums -> library.loadAlbums(genre, watched)
-            MusicView.Artists -> library.loadArtists(genre, watched)
+            MusicView.Albums -> library.loadAlbums(genre)
+            MusicView.Artists -> library.loadArtists(genre)
             MusicView.Songs -> library.loadSongs(songSort, genre, watched)
             MusicView.Playlists -> nav.playlists.load()
             MusicView.Stations -> nav.stations.load(LibraryKind.music)
@@ -405,7 +410,18 @@ private fun DetailPage(reload: suspend () -> Unit, content: LazyListScope.() -> 
 fun ArtistScreen(id: String) {
     val nav = LocalNav.current
     val scope = nav.music?.scope
-    val detail = rememberLoaded(id, nav.app.live.watched) { nav.musicLibrary.artist(id) }
+    val detail = rememberLoaded(id) { nav.musicLibrary.artist(id) }
+    // Popular ranks plays, so a watch change to any of the artist's songs reads it again.
+    val songs by
+        produceState(emptySet<String>(), id) {
+            value = nav.musicLibrary.songsBy(id).mapTo(mutableSetOf()) { it.id }
+        }
+    val played = rememberWatchRevision({ songs }, key = id)
+    LaunchedEffect(played) {
+        if (played == 0) return@LaunchedEffect
+        val popular = nav.musicLibrary.popular(id) ?: return@LaunchedEffect
+        detail.value = detail.value?.copy(popular = popular)
+    }
     val d =
         detail.value
             ?: return DetailPage(detail::reload) {
@@ -474,7 +490,7 @@ fun ArtistScreen(id: String) {
 fun AlbumScreen(id: String) {
     val nav = LocalNav.current
     val scope = nav.music?.scope
-    val detail = rememberLoaded(id, nav.app.live.watched) { nav.musicLibrary.album(id) }
+    val detail = rememberLoaded(id) { nav.musicLibrary.album(id) }
     val d =
         detail.value
             ?: return DetailPage(detail::reload) {

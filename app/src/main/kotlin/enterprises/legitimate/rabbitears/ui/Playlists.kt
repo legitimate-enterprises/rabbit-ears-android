@@ -436,7 +436,9 @@ fun PlaylistScreen(id: String) {
     LaunchedEffect(model) { if (!model.loaded) model.load() }
     val playlist = model.playlists.firstOrNull { it.id == id }
     var version by remember { mutableStateOf(0) }
-    val loaded = rememberLoaded(id, version) { model.entries(id) }
+    // A smart playlist's rules may test watch state, plays or the last play.
+    val watched = rememberWatchRevision(aggregate = playlist?.isSmart == true, key = id)
+    val loaded = rememberLoaded(id, version, watched) { model.entries(id) }
     val entries = loaded.value
     val editable = model.adult && playlist?.isEditable == true
     val container = remember(id) { Container.OfPlaylist(id) }

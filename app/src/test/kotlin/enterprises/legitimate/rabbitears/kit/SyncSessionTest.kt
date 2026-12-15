@@ -6,6 +6,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -91,14 +92,22 @@ class SyncSessionTest {
     }
 
     @Test
-    fun eachCommitToTheReplicaMovesItsGroupsCount() = runBlocking {
+    fun eachCommitToTheReplicaMovesItsGroupsCountOrTellsItsWatchChanges() = runBlocking {
         val sync = synced()
         val live = app.live
         until { live.library > 0 && live.favorites > 0 }
+        // As choosing a profile sets it.
+        val me = uid(1)
+        live.profile = me
+        val watches = mutableListOf<Set<String>?>()
+        val hearing =
+            launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+                live.watchChanges.collect { watches += it }
+            }
         fun counts() =
             listOf(
                 live.library,
-                live.watched,
+                watches.size,
                 live.playlists,
                 live.stations,
                 live.household,
@@ -106,41 +115,47 @@ class SyncSessionTest {
             )
         val before = counts()
         assertEquals(
-            "a new replica changes every group",
+            "a new replica changes every counted group",
             emptyList<Int>(),
-            before.filter { it == 0 },
+            before.filterIndexed { i, count -> i != 1 && count == 0 },
         )
 
-        suspend fun commit(sql: String, table: String, vararg key: Any) =
+        suspend fun commit(sql: String, table: String, vararg keys: List<Any>) =
             sync.replica.write {
                 it.execute(sql)
-                Replica.Written(Unit, Replica.Changed.Rows(mapOf(table to setOf(key.toList()))))
+                Replica.Written(Unit, Replica.Changed.Rows(mapOf(table to keys.toSet())))
             }
+        commit(
+            "INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) " +
+                "VALUES (${sqlId(2)}, ${sqlId(21)}, 5, 0, 0, 0)",
+            "watch_state",
+            listOf(uid(2), uid(21)),
+        )
         commit(
             "INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) " +
                 "VALUES (${sqlId(1)}, ${sqlId(20)}, 5, 0, 0, 0)",
             "watch_state",
-            uid(1),
-            uid(20),
+            listOf(me, uid(20)),
+            listOf(uid(2), uid(20)),
         )
-        until { live.watched > before[1] }
+        until { watches.size > before[1] }
+        assertEquals("only the active profile's rows are heard", listOf(setOf(uid(20))), watches)
         commit(
             "INSERT INTO playlist(id, account_id, name) VALUES (${sqlId(1)}, ${sqlId(1)}, 'Road')",
             "playlist",
-            uid(1),
+            listOf(uid(1)),
         )
         until { live.playlists > before[2] }
         commit(
             "INSERT INTO account(id, kind, name) VALUES (${sqlId(9)}, 'kid', 'Sam')",
             "account",
-            uid(9),
+            listOf(uid(9)),
         )
         until { live.household > before[4] }
         commit(
             "INSERT INTO favorite VALUES (${sqlId(1)}, ${sqlId(20)}, 0)",
             "favorite",
-            uid(1),
-            uid(20),
+            listOf(uid(1), uid(20)),
         )
         until { live.favorites > before[5] }
 
@@ -155,6 +170,7 @@ class SyncSessionTest {
             ),
             counts(),
         )
+        hearing.cancel()
     }
 
     @Test

@@ -164,6 +164,11 @@ class HomeModelTest {
             ),
             shown(model),
         )
+        assertEquals(
+            "the items and videos a watch change reloads it for at once",
+            setOf(uid(20), uid(21), uid(70), uid(22)),
+            model.shown,
+        )
         val entries = model.rows.first().propertyEntries
         assertEquals("the replica's is newer", 5_000L, entries[0].watchState?.positionMs)
         assertEquals("the kept one is newer", 9_000L, entries[1].watchState?.positionMs)
