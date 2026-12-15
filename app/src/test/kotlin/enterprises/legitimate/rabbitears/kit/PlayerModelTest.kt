@@ -686,7 +686,9 @@ class PlayerModelTest {
         output.pause()
         repeat(3) { model.tick() }
         assertEquals(listOf(true), positions())
-        assertTrue(server.called("PUT /playback/sessions/7/position").single().body.contains("9000"))
+        assertTrue(
+            server.called("PUT /playback/sessions/7/position").single().body.contains("9000"),
+        )
         assertTrue(server.called("PUT /playback/sessions/7/throughput").isEmpty())
 
         // Played on without a resume, the next tick reports it and the one after is the usual.
