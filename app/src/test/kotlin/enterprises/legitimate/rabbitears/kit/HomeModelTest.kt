@@ -4,6 +4,7 @@ import enterprises.legitimate.rabbitears.api.models.HomeRowKind
 import enterprises.legitimate.rabbitears.api.models.HomeRowSetting
 import java.io.IOException
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -175,6 +176,25 @@ class HomeModelTest {
         assertEquals(3_000L, entries[2].video?.positionMs)
         assertNull("none either way", model.rows[1].propertyEntries.single().watchState)
     }
+
+    @Test
+    fun aVideoTheReplicaHasNoWatchStateForKeepsTheServersAndAWatchStateOfNoneIsUnwatched() =
+        runBlocking {
+            val replica = household()
+            keep(replica, home(row("continue_watching", video(70, position = 500))))
+            server.before = { throw IOException("connection refused") }
+            val model = model(replica)
+            model.load()
+
+            val video = model.rows.single().propertyEntries.single().video!!
+            assertEquals(500L, video.positionMs)
+            val none =
+                video.copy(watched = true, lastPlayedAt = OffsetDateTime.now()).watching(null)
+            assertEquals(
+                listOf(false, 0L, null),
+                listOf(none.watched, none.positionMs, none.lastPlayedAt),
+            )
+        }
 
     @Test
     fun aMarkMadeOfflineShowsOnTheNextLoad() = runBlocking {

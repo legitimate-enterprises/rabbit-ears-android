@@ -147,7 +147,7 @@ fun YouTubeTab() {
     val playable = rememberPlayable(downloadedOnly)
     // Favorites keeps only the videos starred themselves.
     val starred = nav.favorites.of(FavoriteKind.video).toSet()
-    val catalog = nav.catalog.catalog.takeIf { nav.catalog.loaded }
+    val catalog = nav.catalog.catalog.takeIf { nav.catalog.loaded && nav.catalog.error == null }
     val videos =
         loaded.value
             ?.filter {
@@ -462,7 +462,7 @@ fun VideoScreen(id: String) {
     val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }
     // The page's watch marks are the catalog's, which each watch change patches.
-    val catalog = nav.catalog.catalog.takeIf { nav.catalog.loaded }
+    val catalog = nav.catalog.catalog.takeIf { nav.catalog.loaded && nav.catalog.error == null }
     fun YouTubeVideo.marked() = catalog?.let { watching(it.watchState(this.id)) } ?: this
     val read by produceState<YouTubeVideo?>(null, id, version) { value = model.video(id) }
     val video = read?.marked()
