@@ -104,7 +104,7 @@ class TroubleshootingClearTest {
         chosen = 1
         app.restore()
         assertEquals(Phase.Browsing, app.phase)
-        app.sync!!.replica.write { it.execute(ReplicaFixture.enqueue("a1")) }
+        app.sync!!.replica.seed { it.execute(ReplicaFixture.enqueue("a1")) }
         assertEquals(1, app.unsentChanges())
         return app
     }

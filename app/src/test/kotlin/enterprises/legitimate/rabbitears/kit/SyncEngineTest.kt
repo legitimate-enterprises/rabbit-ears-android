@@ -2,11 +2,14 @@ package enterprises.legitimate.rabbitears.kit
 
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -644,14 +647,14 @@ class SyncEngineTest {
     @Test
     fun aPageMeetingUnsentActionsIsDroppedUntilAFlushEmptiesTheQueue() = runBlocking {
         adopt(version = 5, titles = listOf("Antenna"))
-        replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
         changes { 200 to SyncFixture.diff(8, tables = listOf(movie(3, "Dish"))) }
         val replica = replica
 
         engine(
                 flush = {
                     if (flushes.incrementAndGet() == 2)
-                        replica.write { it.execute("DELETE FROM queue.action") }
+                        replica.seed { it.execute("DELETE FROM queue.action") }
                 },
             )
             .catchUp()
@@ -669,7 +672,7 @@ class SyncEngineTest {
     @Test
     fun aQueuedErrorReportDropsNoPage() = runBlocking {
         adopt(version = 5, titles = listOf("Antenna"))
-        replica.write { it.execute(ReplicaFixture.enqueueReport("r")) }
+        replica.seed { it.execute(ReplicaFixture.enqueueReport("r")) }
         changes { 200 to SyncFixture.diff(8, tables = listOf(movie(3, "Dish"))) }
 
         engine().catchUp()
@@ -681,7 +684,7 @@ class SyncEngineTest {
     @Test
     fun aLocalResetSnapshotsAgainAndKeepsWhatTheQueueHolds() = runBlocking {
         adopt(version = 5, titles = listOf("Antenna"))
-        replica.write { it.execute(ReplicaFixture.keep("a")) }
+        replica.seed { it.execute(ReplicaFixture.keep("a")) }
         serve(version = 12, titles = listOf("Zed"))
         changes {
             if ("afterVersion=" in it) 200 to SyncFixture.diff(12)
@@ -764,15 +767,32 @@ class SyncEngineTest {
         }
     }
 
+    /** Every change the replica emits, in order, from now. */
+    private fun CoroutineScope.heard(): Channel<Replica.Change> {
+        val changes = Channel<Replica.Change>(Channel.UNLIMITED)
+        launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+            replica.changes.collect { changes.send(it) }
+        }
+        return changes
+    }
+
+    private val watchColumns = """["account_id","item_id","position_ms","watched","changed_at"]"""
+
+    private fun watchKey(profile: Int, item: Int) = listOf<Any>(uid(profile), uid(item))
+
     @Test
-    fun aDiffEmitsTheGroupsOfItsTables() = runBlocking {
+    fun aCommittedPageEmitsExactlyTheKeysItChangedIncludingDeletions() = runBlocking {
         adopt(
             version = 5,
             titles = listOf("Antenna"),
-            rows = "INSERT INTO account_card VALUES (${sqlId(2)}, 'Robin', 'kid', 'teal');",
+            rows =
+                """
+                INSERT INTO account_card VALUES (${sqlId(2)}, 'Robin', 'kid', 'teal');
+                INSERT INTO watch_state VALUES (${sqlId(1)}, ${sqlId(1)}, 1, 0, 5),
+                    (${sqlId(1)}, ${sqlId(2)}, 9, 0, 5);
+                """,
         )
-        val heard = mutableListOf<Replica.Group>()
-        val listening = launch(Dispatchers.Unconfined) { replica.changes.collect { heard += it } }
+        val changes = heard()
         changes {
             200 to
                 SyncFixture.diff(
@@ -781,18 +801,102 @@ class SyncEngineTest {
                         listOf(
                             SyncFixture.Table(
                                 "watch_state",
-                                """["account_id","item_id","position_ms","watched","changed_at"]""",
-                                """[[${id(1)},${id(1)},1,0,5]]""",
+                                watchColumns,
+                                "[[${id(1)},${id(1)},7,0,6],[${id(1)},${id(2)},9,0,5]," +
+                                    "[${id(1)},${id(3)},4,0,6]]",
                             ),
                         ),
-                    tombstones = listOf("account_card" to "[[${id(2)}]]"),
+                    tombstones = listOf("account_card" to "[[${id(2)}],[${id(3)}]]"),
                 )
         }
 
         engine().catchUp()
-        delay(100)
 
-        assertEquals(setOf(Replica.Group.Watched, Replica.Group.Household), heard.toSet())
-        listening.cancel()
+        assertEquals(
+            listOf(
+                Replica.Change(
+                    Replica.Group.Watched,
+                    mapOf("watch_state" to setOf(watchKey(1, 1), watchKey(1, 3))),
+                ),
+                Replica.Change(
+                    Replica.Group.Household,
+                    mapOf("account_card" to setOf(listOf<Any>(uid(2)))),
+                ),
+            ),
+            List(2) { withTimeout(5_000) { changes.receive() } },
+        )
+        assertTrue(changes.isEmpty)
+        coroutineContext.cancelChildren()
+    }
+
+    @Test
+    fun anIdenticalSyncedRowIsNotWrittenAndEmitsNothing() = runBlocking {
+        adopt(
+            version = 5,
+            titles = listOf("Antenna"),
+            rows = "INSERT INTO watch_state VALUES (${sqlId(1)}, ${sqlId(1)}, 1, 0, 5);",
+        )
+        val changes = heard()
+        changes {
+            200 to
+                SyncFixture.diff(
+                    6,
+                    tables =
+                        listOf(
+                            SyncFixture.Table(
+                                "watch_state",
+                                watchColumns,
+                                "[[${id(1)},${id(1)},1,0,5]]",
+                            ),
+                            movie(1, "Antenna"),
+                        ),
+                )
+        }
+
+        engine().catchUp()
+
+        assertEquals(listOf("6 nil"), state())
+        assertTrue(changes.isEmpty)
+        coroutineContext.cancelChildren()
+    }
+
+    @Test
+    fun aDeferredOrRolledBackPageEmitsNothing() = runBlocking {
+        adopt(version = 5, titles = listOf("Antenna"))
+        replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
+        val changes = heard()
+        changes { 200 to SyncFixture.diff(8, tables = listOf(movie(3, "Dish"))) }
+        val replica = replica
+        var deferred: Boolean? = null
+
+        engine(
+                flush = {
+                    if (flushes.incrementAndGet() == 2) {
+                        deferred = changes.isEmpty
+                        replica.seed { it.execute("DELETE FROM queue.action") }
+                    }
+                },
+            )
+            .catchUp()
+        assertEquals("the page met unsent actions", true, deferred)
+        assertEquals(Replica.Group.Library, withTimeout(5_000) { changes.receive() }.group)
+
+        changes {
+            200 to
+                SyncFixture.diff(
+                    9,
+                    tables =
+                        listOf(
+                            movie(4, "Echo"),
+                            SyncFixture.Table("item", """["id","kind"]""", "[[${id(5)}]]"),
+                        ),
+                )
+        }
+        try {
+            engine().catchUp()
+            fail("applied a short row")
+        } catch (e: SyncEngine.Failure) {}
+        assertTrue("a rolled-back page", changes.isEmpty)
+        coroutineContext.cancelChildren()
     }
 }

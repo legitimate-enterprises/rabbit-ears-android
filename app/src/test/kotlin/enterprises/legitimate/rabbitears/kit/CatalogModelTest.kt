@@ -217,7 +217,7 @@ class CatalogModelTest {
             assertTrue(robin.hideKidsContent)
             assertFalse(uid(1) in robin.catalog.grid(ItemKind.movie).map { it.id })
 
-            replica.write {
+            replica.seed {
                 it.execute("UPDATE account SET hide_kids_content = 0 WHERE id = ${sqlId(2)}")
             }
             robin.hideKids(false)
@@ -252,7 +252,7 @@ class CatalogModelTest {
     fun aFailedReloadKeepsTheLibraryItHas() = runBlocking {
         val replica = household()
         val model = loaded(replica, 1)
-        replica.write { it.execute("DROP TABLE watch_state") }
+        replica.seed { it.execute("DROP TABLE watch_state") }
         model.load()
         assertEquals("Something went wrong.", model.error)
         assertFalse(model.unavailable)
@@ -360,7 +360,7 @@ class CatalogModelTest {
         val replica = household { db -> db.watch(20, profile = 1, position = 60_000) }
         val model = loaded(replica, 1)
         assertTrue(model.catalog.isInProgress(uid(20)))
-        replica.write {
+        replica.seed {
             it.execute(
                 "UPDATE watch_state SET position_ms = 0, watched = 1 WHERE account_id = ${sqlId(1)}",
             )
@@ -368,7 +368,7 @@ class CatalogModelTest {
         model.refreshWatchState(uid(20))
         assertTrue(model.catalog.isWatched(uid(20)))
         assertFalse(model.catalog.isInProgress(uid(20)))
-        replica.write { it.execute("DELETE FROM watch_state") }
+        replica.seed { it.execute("DELETE FROM watch_state") }
         model.refreshWatchState(uid(20))
         assertFalse(model.catalog.isWatched(uid(20)))
     }
@@ -380,7 +380,7 @@ class CatalogModelTest {
             db.watch(2, profile = 1, position = 60_000)
         }
         val model = loaded(replica, 1)
-        replica.write { db ->
+        replica.seed { db ->
             db.execute("DELETE FROM watch_state WHERE item_id = ${sqlId(20)}")
             db.watch(1, profile = 1, watched = true)
             db.watch(2, profile = 2, watched = true)
@@ -390,7 +390,7 @@ class CatalogModelTest {
         assertTrue(model.catalog.isWatched(uid(1)))
         assertTrue("Robin's mark is Robin's", model.catalog.isInProgress(uid(2)))
 
-        replica.write { it.item(40, "movie", "Flow", rating = "PG") }
+        replica.seed { it.item(40, "movie", "Flow", rating = "PG") }
         model.heard(Replica.Group.Playlists)
         assertNull(model.catalog.item(uid(40)))
         model.heard(Replica.Group.Library)

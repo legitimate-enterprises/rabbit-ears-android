@@ -133,7 +133,7 @@ class HomeModelTest {
     fun theReplicasNewerWatchStateWinsAndAnEntryItNoLongerHasIsDropped() = runBlocking {
         val replica = household()
         // The replica's rows changed at 2026-01-01.
-        replica.write { db ->
+        replica.seed { db ->
             db.watch(20, 1, position = 5_000)
             db.watch(21, 1, position = 7_000)
             db.watch(70, 1, position = 3_000)

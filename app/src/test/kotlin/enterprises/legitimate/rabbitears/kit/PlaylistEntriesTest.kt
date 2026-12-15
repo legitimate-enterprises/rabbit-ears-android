@@ -44,7 +44,7 @@ class PlaylistEntriesTest {
      * Movie night; an episode in Ours.
      */
     private suspend fun fill() =
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.library(2, "music")
             db.item(20, "movie", "Dune", rating = "PG-13")
             db.edition(120, of = 20, ms = 9_960_000)
@@ -93,7 +93,7 @@ class PlaylistEntriesTest {
     @Test
     fun anAlbumEntryIsLastPlayedWhenTheProfileLastPlayedAnyOfItsSongs() = runBlocking {
         fill()
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.music(83, "song", "Reckoner", parent = 81)
             db.music(84, "album", "Kid A", parent = 80)
             db.entry(46, playlist = 3, item = 84, rank = "a3")
@@ -147,7 +147,7 @@ class PlaylistEntriesTest {
 
     @Test
     fun anUntaggedCutAmongSeveralIsNamedByItsLength() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.item(20, "movie", "Dune", rating = "PG-13")
             db.edition(120, of = 20, ms = 9_960_000)
             db.edition(121, of = 20, ms = 10_830_000)
@@ -158,7 +158,7 @@ class PlaylistEntriesTest {
 
     @Test
     fun aMoveIsRankedBetweenItsNewNeighboursAndQueued() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             for ((number, rank) in listOf(40 to "a0", 41 to "a1", 42 to "a1", 43 to "a3")) {
                 db.item(20 + number, "movie", "Movie $number", rating = "PG")
                 db.entry(number, playlist = 4, item = 20 + number, rank = rank)
@@ -200,7 +200,7 @@ class PlaylistEntriesTest {
 
     @Test
     fun thePlayOrderExpandsEntriesAsTheServerDoes() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.library(2, "music")
             db.music(80, "artist", "Radiohead")
             db.music(81, "album", "In Rainbows", parent = 80)
@@ -238,7 +238,7 @@ class PlaylistEntriesTest {
     @Test
     fun aBatchOverWhatOneCallTakesIsQueuedAsConsecutiveCalls() = runBlocking {
         val ids = (0..2000).map { 1000 + it }
-        synced.replica.write { db -> for (id in ids) db.item(id, "movie", "Movie") }
+        synced.replica.seed { db -> for (id in ids) db.item(id, "movie", "Movie") }
         assertTrue(model.add(ids.map(::uid), uid(4)))
         assertNull(model.error)
 

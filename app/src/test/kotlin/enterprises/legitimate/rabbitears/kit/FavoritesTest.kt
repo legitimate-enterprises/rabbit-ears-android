@@ -157,7 +157,7 @@ class FavoritesTest {
 
     @Test
     fun anUnstarGoesAtOnceButLeavesAStarMadeLater() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.execute(
                 "UPDATE favorite SET created_at = ? WHERE account_id = ${sqlId(1)} " +
                     "AND item_id = ${sqlId(10)}",

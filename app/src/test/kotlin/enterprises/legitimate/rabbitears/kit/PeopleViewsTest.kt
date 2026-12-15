@@ -139,7 +139,7 @@ class PeopleViewsTest {
     fun theActiveProfilesOwnWritesReachTheRowsBehindTheViews() = runBlocking {
         val replica = household()
         replica.profile = uid(1)
-        replica.write { db ->
+        replica.seed { db ->
             db.execute("UPDATE account_card SET color = 'teal' WHERE id = ?", idBytes(1))
             db.execute("DELETE FROM friendship WHERE a_id = ?", idBytes(1))
             db.execute(
@@ -161,7 +161,7 @@ class PeopleViewsTest {
         )
         // A write that leaves a blanked id alone keeps the id behind it.
         replica.profile = uid(3)
-        replica.write { db -> db.execute("UPDATE playlist SET name = 'Renamed'") }
+        replica.seed { db -> db.execute("UPDATE playlist SET name = 'Renamed'") }
         replica.profile = uid(1)
         assertEquals(listOf(uid(9)), ids(replica, "SELECT owner_id FROM playlist"))
     }

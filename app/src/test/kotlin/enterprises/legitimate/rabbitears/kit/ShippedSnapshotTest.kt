@@ -113,7 +113,7 @@ class ShippedSnapshotTest {
     @Test
     fun aReplicaLackingAViewIsDroppedAndTheQueueKept() = runBlocking {
         val replica = fixture.v1 { it.execute("DROP VIEW profile_art") }
-        replica.write { it.execute(ReplicaFixture.keep("a")) }
+        replica.seed { it.execute(ReplicaFixture.keep("a")) }
         assertTrue(replica.dropOutdated())
         assertTrue(replica.isEmpty)
         assertEquals(listOf("a"), fixture.kept())

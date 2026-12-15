@@ -80,7 +80,7 @@ class ActionQueueCrashTest : ActionQueueCase() {
     @Test
     fun aReplicaOfIntegerIdsIsDroppedForASnapshot() = runBlocking {
         session { replica, _ ->
-            replica.write { it.execute("UPDATE replica_meta SET household_id = 7") }
+            replica.seed { it.execute("UPDATE replica_meta SET household_id = 7") }
         }
 
         assertTrue("a v1 replica fails its check", fixture.open().isEmpty)

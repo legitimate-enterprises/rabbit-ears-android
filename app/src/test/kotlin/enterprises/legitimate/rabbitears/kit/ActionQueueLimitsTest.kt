@@ -72,7 +72,7 @@ class ActionQueueLimitsTest : ActionQueueCase() {
     fun anActionTooLargeToQueueGoesWhileOnlyAnErrorReportIsUnsent() = runBlocking {
         val replica = replica()
         val queue = queue(replica)
-        replica.write { it.execute(ReplicaFixture.enqueueReport("r")) }
+        replica.seed { it.execute(ReplicaFixture.enqueueReport("r")) }
         hold = { throw IOException("offline") }
         server.on(batchRoute, 204)
 

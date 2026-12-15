@@ -7,12 +7,16 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -136,7 +140,7 @@ class ActionQueueTest : ActionQueueCase() {
         val replica = replica()
         val queue = queue(replica)
         val uuids = (0..100).map { "a%03d".format(it) }
-        replica.write { db -> uuids.forEach { db.execute(ReplicaFixture.enqueue(it)) } }
+        replica.seed { db -> uuids.forEach { db.execute(ReplicaFixture.enqueue(it)) } }
 
         val flushed = queue.flush()
 
@@ -222,6 +226,47 @@ class ActionQueueTest : ActionQueueCase() {
 
         assertEquals(List(3) { ActionQueue.Flush.Done }, listOf(first, second, third).awaitAll())
         assertEquals(1, batches().size)
+    }
+
+    @Test
+    fun anActionEmitsTheRowsItTouchesOnceCommittedAndItsRemovalNothing() = runBlocking {
+        val replica = replica()
+        val queue = queue(replica)
+        val changes = Channel<Replica.Change>(Channel.UNLIMITED)
+        val listening =
+            launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+                replica.changes.collect { changes.send(it) }
+            }
+
+        queue.act(
+            "deleteStation",
+            uid(1),
+            listOf(touchedRow("station", uid(5)), touchedRow("station_day", uid(5), 3)),
+            call = { stations.deleteStation(uid(5)) },
+            apply = { _, _ -> },
+        )
+        watch(queue, uid(40))
+        queue.flush()
+
+        assertEquals(
+            listOf(
+                Replica.Change(
+                    Replica.Group.Stations,
+                    mapOf(
+                        "station" to setOf(listOf<Any>(uid(5))),
+                        "station_day" to setOf(listOf<Any>(uid(5), 3L)),
+                    ),
+                ),
+                Replica.Change(
+                    Replica.Group.Watched,
+                    mapOf("watch_state" to setOf(listOf<Any>(uid(1), uid(40)))),
+                ),
+            ),
+            List(2) { withTimeout(5_000) { changes.receive() } },
+        )
+        assertEquals(emptyList<String>(), queued(replica))
+        assertTrue("sending the queue changes no row", changes.isEmpty)
+        listening.cancel()
     }
 
     @Test

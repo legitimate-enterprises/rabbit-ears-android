@@ -72,7 +72,7 @@ class PlaylistSharesTest {
 
     /** Ana's write share, and Ola's, a kid of Cabin, for read; Cabin's own share is for write. */
     private suspend fun shared() =
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             // First, so the rows that follow are written through views that show them.
             db.visible(1, 4, 9)
             db.execute(
@@ -144,7 +144,7 @@ class PlaylistSharesTest {
     @Test
     fun noShareShowsWithWhomTheProfileCannotSeeOrWhoseAccountIsGone() = runBlocking {
         shared()
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.execute(
                 "INSERT INTO household(id, name, created_at) VALUES (?, 'Elsewhere', 0)",
                 idBytes(5),
@@ -223,7 +223,7 @@ class PlaylistSharesTest {
     @Test
     fun aProfileIsSharedChangedAndUnsharedAndAKidOnlyViews() = runBlocking {
         // A candidate is someone the profile sees.
-        synced.replica.write { db -> db.visible(1, 4, 5) }
+        synced.replica.seed { db -> db.visible(1, 4, 5) }
         answer(
             candidates =
                 listOf(

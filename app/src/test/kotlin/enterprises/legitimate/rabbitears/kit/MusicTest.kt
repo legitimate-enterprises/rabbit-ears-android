@@ -736,10 +736,10 @@ class MusicModelTest {
         val replica = library()
         val model = model(replica)
         model.loadAlbums()
-        replica.write { it.album(55, "Rainbow Road", artist = 41) }
+        replica.seed { it.album(55, "Rainbow Road", artist = 41) }
         model.loadAlbums()
         assertEquals("kept", 5, model.albums!!.size)
-        replica.write { it.execute("DROP VIEW music_artist") }
+        replica.seed { it.execute("DROP VIEW music_artist") }
         model.loadArtists()
         assertNotNull(model.error)
         assertNull(model.artists)
@@ -759,7 +759,7 @@ class MusicModelTest {
         val replica = library()
         val model = model(replica)
         model.loadAlbums(genreId = uid(5))
-        replica.write { it.genre(5, "Alternative", on = 52) }
+        replica.seed { it.genre(5, "Alternative", on = 52) }
         model.loadAlbums(genreId = uid(5))
         assertEquals(ids(50), model.albums!!.map { it.id })
         model.loadAlbums()
@@ -796,7 +796,7 @@ class MusicModelTest {
             model.loadArtists(watched = watched)
             model.loadSongs(watched = watched)
         }
-        replica.write { db ->
+        replica.seed { db ->
             db.artist(45, "Zoo")
             db.album(55, "Zoo Album", artist = 45)
             db.song(8, "Zoo Song", album = 55)

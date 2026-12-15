@@ -1063,8 +1063,16 @@ class AppModel(
             ending(wipe = fresh, flush = flush)
             if (fresh) Replica(directory).wipe()
             sync =
-                SyncSession.open(directory, endpoint, token, http, live, { signOut() }, refreshed)
-                    .also { it.replica.profile = activeProfile?.id }
+                SyncSession.open(
+                    directory,
+                    endpoint,
+                    token,
+                    http,
+                    live,
+                    { signOut() },
+                    refreshed,
+                    activeProfile?.id,
+                )
         }
     }
 

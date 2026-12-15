@@ -2,10 +2,12 @@ package enterprises.legitimate.rabbitears.kit
 
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -102,7 +104,7 @@ class ReplicaTest {
         holdTheQueue()
         replica.adopt(fixture.snapshot(version = 6))
         holdTheQueue()
-        replica.write { it.execute("INSERT INTO queue.meta VALUES ('k', 1)") }
+        replica.seed { it.execute("INSERT INTO queue.meta VALUES ('k', 1)") }
     }
 
     @Test
@@ -231,7 +233,7 @@ class ReplicaTest {
     fun whatTheQueueKeepsOutlivesASwap() = runBlocking {
         val replica = fixture.open()
         replica.adopt(fixture.snapshot(version = 5))
-        replica.write { it.execute(ReplicaFixture.keep("a")) }
+        replica.seed { it.execute(ReplicaFixture.keep("a")) }
 
         replica.adopt(fixture.snapshot(version = 7))
 
@@ -245,7 +247,7 @@ class ReplicaTest {
     fun unsentActionsOutliveASwap() = runBlocking {
         val replica = fixture.open()
         replica.adopt(fixture.snapshot(version = 5))
-        replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
 
         replica.adopt(fixture.snapshot(version = 7))
 
@@ -260,7 +262,7 @@ class ReplicaTest {
         val replica = fixture.open()
         replica.adopt(fixture.snapshot(version = 5))
 
-        val touched = replica.write { db ->
+        val touched = replica.seed { db ->
             db.execute(ReplicaFixture.enqueue("a"))
             db.execute(
                 "INSERT INTO queue.action_touch(action, table_name, key1, key2) " +
@@ -329,79 +331,116 @@ class ReplicaTest {
         assertFalse(fixture.open().lostActions)
     }
 
-    @Test
-    fun changesNameTheGroupsACommitTouchedAndEveryGroupOnASwap() = runBlocking {
-        val replica = fixture.open()
-        val changes = Channel<Replica.Group>(Channel.UNLIMITED)
-        val listening =
-            launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
-                replica.changes.collect { changes.send(it) }
-            }
-        suspend fun next() = withTimeout(5_000) { changes.receive() }
+    /** Every change [replica] emits, in order, from now. */
+    private fun CoroutineScope.heard(replica: Replica): Channel<Replica.Change> {
+        val changes = Channel<Replica.Change>(Channel.UNLIMITED)
+        launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+            replica.changes.collect { changes.send(it) }
+        }
+        return changes
+    }
 
+    private fun everything(vararg groups: Replica.Group = Replica.Group.entries.toTypedArray()) =
+        groups.map { Replica.Change(it) }.toSet()
+
+    private suspend fun Channel<Replica.Change>.next() = withTimeout(5_000) { receive() }
+
+    @Test
+    fun aCommitEmitsTheRowsItsWriteReportsByGroupAndARollbackNothing() = runBlocking {
+        val replica = fixture.open()
         replica.adopt(fixture.snapshot(version = 5))
+        val changes = heard(replica)
+        val rows =
+            mapOf(
+                "item" to setOf(listOf<Any>(uid(100))),
+                "smart_list" to setOf(listOf<Any>(uid(3))),
+                "watch_state" to setOf(listOf<Any>(uid(1), uid(100))),
+            )
+
+        replica.write {
+            it.execute("INSERT INTO item VALUES (100, 'Cable')")
+            Replica.Written(Unit, Replica.Changed.Rows(rows))
+        }
         assertEquals(
-            Replica.Group.entries.toSet(),
-            List(Replica.Group.entries.size) { next() }.toSet(),
+            listOf(
+                Replica.Change(Replica.Group.Library, rows - "watch_state"),
+                Replica.Change(Replica.Group.Watched, rows.filterKeys { it == "watch_state" }),
+                Replica.Change(Replica.Group.Playlists, rows.filterKeys { it == "smart_list" }),
+            ),
+            List(3) { changes.next() },
         )
 
-        replica.write { it.execute("INSERT INTO item VALUES (100, 'Cable')") }
-        assertEquals(Replica.Group.Library, next())
-
-        replica.write { it.execute(ReplicaFixture.keep("a")) }
         class Undone : Exception()
         runCatching {
-            replica.write { db ->
+            replica.write<Unit> { db ->
                 db.execute("INSERT INTO playlist VALUES (1, 1, 'Road trip')")
                 throw Undone()
             }
         }
-        replica.write { it.execute("INSERT INTO watch_state VALUES (1, 100, 5000)") }
+        replica.write {
+            it.execute(ReplicaFixture.keep("a"))
+            Replica.Written(Unit, Replica.Changed.NONE)
+        }
+        replica.write {
+            it.execute("INSERT INTO playlist VALUES (1, 1, 'Road trip')")
+            Replica.Written(Unit, Replica.Changed.Everything)
+        }
         assertEquals(
-            "the queue and a rolled-back write change no group",
-            Replica.Group.Watched,
-            next(),
+            "a rolled-back write and one that changed nothing emit nothing",
+            everything(),
+            List(Replica.Group.entries.size) { changes.next() }.toSet(),
         )
-
-        replica.write { it.execute("INSERT INTO playlist VALUES (1, 1, 'Road trip')") }
-        assertEquals(Replica.Group.Playlists, next())
-        listening.cancel()
+        assertTrue(changes.isEmpty)
+        coroutineContext.cancelChildren()
     }
 
-    /** An upsert's own conflict clause rules the triggers it fires, so theirs cannot be IGNORE. */
     @Test
-    fun aWriteOfTwoUpsertsThatEachUpdateNamesItsGroupOnce() = runBlocking {
-        val replica = fixture.v1 { db ->
-            db.account(1, "Avery")
-            db.item(10, "movie", "Dune")
-            db.item(11, "movie", "Arrival")
-            db.watch(10, 1)
-            db.watch(11, 1)
-        }
-        val changes = Channel<Replica.Group>(Channel.UNLIMITED)
-        val listening =
-            launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
-                replica.changes.collect { changes.send(it) }
-            }
-        replica.write { db ->
-            for (item in listOf(10, 11)) db.execute(
-                "INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, " +
-                    "changed_at) VALUES (?, ?, 0, 1, 1, 1) ON CONFLICT (account_id, item_id) " +
-                    "DO UPDATE SET watched = 1",
-                idBytes(1),
-                idBytes(item),
+    fun aSwapAndAnOpenEmitEverything() = runBlocking {
+        val replica = fixture.open()
+        val swapped = heard(replica)
+        replica.adopt(fixture.snapshot(version = 5))
+        assertEquals(everything(), List(Replica.Group.entries.size) { swapped.next() }.toSet())
+        replica.close()
+
+        val reopened = Replica(fixture.directory)
+        val opened = heard(reopened)
+        reopened.open()
+        assertEquals(everything(), List(Replica.Group.entries.size) { opened.next() }.toSet())
+        reopened.close()
+        coroutineContext.cancelChildren()
+    }
+
+    @Test
+    fun anotherProfileShownEmitsEveryGroupOfThePeopleViews() = runBlocking {
+        val replica = fixture.v1 { db -> db.account(1, "Avery") }
+        val changes = heard(replica)
+
+        // Occasions name their editors, whom the views blank.
+        val shown =
+            everything(
+                Replica.Group.Library,
+                Replica.Group.Playlists,
+                Replica.Group.Stations,
+                Replica.Group.Household,
             )
-        }
-        assertEquals(Replica.Group.Watched, withTimeout(5_000) { changes.receive() })
+        replica.profile = uid(1)
+        assertEquals(shown, List(4) { changes.next() }.toSet())
+        replica.profile = uid(1)
+        replica.profile = null
+        assertEquals(
+            "the same profile again changes nothing",
+            shown,
+            List(4) { changes.next() }.toSet(),
+        )
         assertTrue(changes.isEmpty)
-        listening.cancel()
+        coroutineContext.cancelChildren()
     }
 
     @Test
     fun wipingDeletesTheReplicaAndTheQueue() = runBlocking {
         val replica = fixture.open()
         replica.adopt(fixture.snapshot(version = 5))
-        replica.write { it.execute(ReplicaFixture.keep("a")) }
+        replica.seed { it.execute(ReplicaFixture.keep("a")) }
 
         replica.wipe()
 

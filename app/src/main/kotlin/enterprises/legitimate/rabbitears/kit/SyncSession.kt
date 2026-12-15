@@ -143,8 +143,10 @@ private constructor(
             signOut: suspend () -> Unit,
             /** Whether the replica was just removed on purpose, which counts as [outdated]. */
             refreshed: Boolean = false,
+            /** The [Replica.profile] it opens for, set before anything hears its changes. */
+            profile: String? = null,
         ): SyncSession {
-            val replica = Replica(directory)
+            val replica = Replica(directory).also { it.profile = profile }
             // One that does not open stays empty, and every read finds nothing until a snapshot.
             val unopened =
                 runCatching { replica.open() }.exceptionOrNull()?.toString() ?: replica.unopened

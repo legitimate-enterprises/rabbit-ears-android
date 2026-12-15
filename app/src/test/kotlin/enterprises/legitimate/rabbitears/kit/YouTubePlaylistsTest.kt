@@ -79,7 +79,7 @@ class YouTubePlaylistsTest {
 
     @Test
     fun entriesCarryTheirVideoOrChannelAndThePlayOrderItsVideos() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.entry(40, playlist = 3, item = 70, rank = "a0")
             db.entry(41, playlist = 3, item = 60, rank = "a1")
         }

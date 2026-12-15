@@ -111,26 +111,37 @@ class SyncSessionTest {
             before.filter { it == 0 },
         )
 
-        sync.replica.write {
-            it.execute(
-                "INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) " +
-                    "VALUES (${sqlId(1)}, ${sqlId(20)}, 5, 0, 0, 0)",
-            )
-        }
+        suspend fun commit(sql: String, table: String, vararg key: Any) =
+            sync.replica.write {
+                it.execute(sql)
+                Replica.Written(Unit, Replica.Changed.Rows(mapOf(table to setOf(key.toList()))))
+            }
+        commit(
+            "INSERT INTO watch_state(account_id, item_id, position_ms, watched, play_count, changed_at) " +
+                "VALUES (${sqlId(1)}, ${sqlId(20)}, 5, 0, 0, 0)",
+            "watch_state",
+            uid(1),
+            uid(20),
+        )
         until { live.watched > before[1] }
-        sync.replica.write {
-            it.execute(
-                "INSERT INTO playlist(id, account_id, name) VALUES (${sqlId(1)}, ${sqlId(1)}, 'Road')",
-            )
-        }
+        commit(
+            "INSERT INTO playlist(id, account_id, name) VALUES (${sqlId(1)}, ${sqlId(1)}, 'Road')",
+            "playlist",
+            uid(1),
+        )
         until { live.playlists > before[2] }
-        sync.replica.write {
-            it.execute("INSERT INTO account(id, kind, name) VALUES (${sqlId(9)}, 'kid', 'Sam')")
-        }
+        commit(
+            "INSERT INTO account(id, kind, name) VALUES (${sqlId(9)}, 'kid', 'Sam')",
+            "account",
+            uid(9),
+        )
         until { live.household > before[4] }
-        sync.replica.write {
-            it.execute("INSERT INTO favorite VALUES (${sqlId(1)}, ${sqlId(20)}, 0)")
-        }
+        commit(
+            "INSERT INTO favorite VALUES (${sqlId(1)}, ${sqlId(20)}, 0)",
+            "favorite",
+            uid(1),
+            uid(20),
+        )
         until { live.favorites > before[5] }
 
         assertEquals(
@@ -149,7 +160,7 @@ class SyncSessionTest {
     @Test
     fun aSignOutSendsWhatIsQueuedThenDeletesTheReplicaAndTheQueue() = runBlocking {
         val sync = synced()
-        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        sync.replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
 
         app.signOut()
 
@@ -185,7 +196,7 @@ class SyncSessionTest {
     @Test
     fun aSignOutWaitsOutAQueueTheServerDoesNotAnswerForThreeSecondsAtMost() = runBlocking {
         val sync = synced()
-        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        sync.replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
         server.before = { if (it == "POST /sync/actions") Thread.sleep(10_000) }
 
         val started = System.nanoTime()
@@ -199,7 +210,7 @@ class SyncSessionTest {
     @Test
     fun anEndWaitsForTheQueuesRequestInFlight() = runBlocking {
         val sync = synced()
-        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        sync.replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
         val sending = CompletableDeferred<Unit>()
         val answered = AtomicBoolean(false)
         server.before = {
@@ -220,7 +231,7 @@ class SyncSessionTest {
     @Test
     fun aSignInDuringASignOutWaitsForItsWipe() = runBlocking {
         val sync = synced()
-        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        sync.replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
         val sending = CompletableDeferred<Unit>()
         server.before = {
             if (it == "POST /sync/actions") {
@@ -267,7 +278,7 @@ class SyncSessionTest {
     @Test
     fun aFlushTheServerAnswersUnauthorizedSignsTheDeviceOut() = runBlocking {
         val sync = synced()
-        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        sync.replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
         replay = { 401 to """{"code":"unauthorized","message":"Signed out."}""" }
 
         sync.follow()
@@ -290,7 +301,7 @@ class SyncSessionTest {
                 rejecting = mapOf("putWatchState" to "not_replayable", "recordPlay" to "forbidden"),
             )
         }
-        sync.replica.write { db ->
+        sync.replica.seed { db ->
             db.execute(ReplicaFixture.enqueue("a"))
             db.execute(ReplicaFixture.enqueue("b").replace("'putWatchState'", "'recordPlay'"))
         }
@@ -317,7 +328,7 @@ class SyncSessionTest {
     fun aRefusedActionIsNamedInPlainWords() = runBlocking {
         val sync = synced()
         replay = { ActionQueueCase.answer(it, rejecting = mapOf("putWatchState" to "forbidden")) }
-        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        sync.replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
 
         sync.queue.flush()
 
@@ -331,7 +342,7 @@ class SyncSessionTest {
 
     @Test
     fun aLaunchOpensWhatIsKeptAndASignInStartsFromNothing() = runBlocking {
-        fixture.v1().apply { write { it.execute(ReplicaFixture.keep("a")) } }.close()
+        fixture.v1().apply { seed { it.execute(ReplicaFixture.keep("a")) } }.close()
         server.respond = { null }
         server.error("GET /sync/changes", 500, "internal")
         store.server = "https://192.168.1.20"
@@ -354,7 +365,7 @@ class SyncSessionTest {
     fun aLaunchOverAnOutdatedReplicaDropsItAndKeepsTheQueue() = runBlocking {
         fixture
             .v1 { it.execute("DROP VIEW profile_art") }
-            .apply { write { it.execute(ReplicaFixture.keep("a")) } }
+            .apply { seed { it.execute(ReplicaFixture.keep("a")) } }
             .close()
         server.respond = { null }
         server.error("GET /sync/changes", 500, "internal")
@@ -387,7 +398,7 @@ class SyncSessionTest {
         server.on("POST /auth/sign-in", 201, """{"token":"t1","me":${Json.me()},$households}""")
         server.on("PUT /me/household", 204)
         val sync = synced()
-        sync.replica.write { it.execute(ReplicaFixture.enqueue("a")) }
+        sync.replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
         replay = { 503 to """{"code":"unavailable","message":"Down."}""" }
 
         val refused = runCatching { app.chooseHousehold(app.households.last()) }.exceptionOrNull()

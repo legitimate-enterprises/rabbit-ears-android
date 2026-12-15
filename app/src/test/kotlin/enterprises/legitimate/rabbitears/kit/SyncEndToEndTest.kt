@@ -142,7 +142,7 @@ class SyncEndToEndTest {
             assertEquals(ActionQueue.Flush.Offline, session.queue.flush())
             assertEquals("it waits", listOf(1L), count(session, "queue.action"))
             // Only the server's row can put this right.
-            session.replica.write { it.execute("UPDATE watch_state SET position_ms = 1") }
+            session.replica.seed { it.execute("UPDATE watch_state SET position_ms = 1") }
 
             offline = false
             session.engine.catchUp()

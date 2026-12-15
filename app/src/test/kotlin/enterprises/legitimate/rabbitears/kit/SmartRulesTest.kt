@@ -421,7 +421,7 @@ class SmartRulesTest {
 
     @Test
     fun editingPutsTheRulesAndQueuesTheRename() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.playlist(5, "Rain")
             db.execute(
                 "INSERT INTO smart_list(id, playlist_id, created_at) VALUES (?, ?, 0)",
@@ -455,7 +455,7 @@ class SmartRulesTest {
 
     @Test
     fun aSmartPlaylistIsNotEditableAndNoPickerOffersIt() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.playlist(1, "A")
             db.playlist(2, "B")
             db.execute(

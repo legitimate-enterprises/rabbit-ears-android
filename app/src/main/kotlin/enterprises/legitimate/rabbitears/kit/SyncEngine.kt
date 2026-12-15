@@ -1,6 +1,7 @@
 package enterprises.legitimate.rabbitears.kit
 
 import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteStatement
 import enterprises.legitimate.rabbitears.BuildConfig
 import enterprises.legitimate.rabbitears.api.models.SyncChanges
 import enterprises.legitimate.rabbitears.api.models.SyncRanges
@@ -102,7 +103,11 @@ class SyncEngine(
      * replica is read, and every catch-up takes one.
      */
     suspend fun reset() {
-        if (!replica.isEmpty) replica.write { it.execute("DELETE FROM sync_state") }
+        if (!replica.isEmpty)
+            replica.write {
+                it.execute("DELETE FROM sync_state")
+                Replica.Written(Unit, Replica.Changed.NONE)
+            }
         catchUp()
     }
 
@@ -263,66 +268,84 @@ class SyncEngine(
      * Applies a diff page whole with the sync state it leads to, or nothing: false, writing
      * nothing, while changes wait in the queue.
      */
-    private fun apply(page: SyncChanges, version: Long, db: SQLiteConnection): Boolean {
-        if (changesQueued(db)) return false
+    private fun apply(
+        page: SyncChanges,
+        version: Long,
+        db: SQLiteConnection,
+    ): Replica.Written<Boolean> {
+        if (changesQueued(db)) return Replica.Written(false, Replica.Changed.NONE)
         val changed = mutableMapOf<String, MutableList<Any?>>()
-        for (table in page.tables.orEmpty()) {
-            val stored = Replica.stored(table.name)
-            val (columns, key) = shape(stored, db)
-            if (
-                !columns.keys.containsAll(table.columns) ||
-                    key[0] !in table.columns ||
-                    !table.columns.containsAll(key)
-            )
-                throw Failure("columns ${table.columns} of ${table.name}")
-            val first = table.columns.indexOf(key[0])
-            val declared = table.columns.map { columns.getValue(it) }
-            val rest = table.columns.filter { it !in key }
-            val update =
-                if (rest.isEmpty()) "NOTHING"
-                else
-                    "UPDATE SET " +
-                        rest.joinToString(", ") { "${quote(it)} = excluded.${quote(it)}" }
-            db.prepare(
-                    "INSERT INTO ${quote(stored)} (${table.columns.joinToString(", ", transform = ::quote)}) " +
-                        "VALUES (${table.columns.joinToString(", ") { "?" }}) " +
-                        "ON CONFLICT (${key.joinToString(", ", transform = ::quote)}) DO $update",
+        val keys = mutableMapOf<String, MutableSet<List<Any>>>()
+        db.prepare("SELECT changes()").use { count ->
+            fun run(statement: SQLiteStatement, values: List<Any?>): Boolean {
+                statement.reset()
+                statement.clearBindings()
+                statement.bindAll(values)
+                while (statement.step()) {}
+                count.reset()
+                count.step()
+                return count.getLong(0) > 0
+            }
+            fun report(table: String, key: List<Any?>) {
+                changed.getOrPut(table) { mutableListOf() } += key[0]
+                keys.getOrPut(table) { mutableSetOf() } += Replica.key(key)
+            }
+            for (table in page.tables.orEmpty()) {
+                val stored = Replica.stored(table.name)
+                val (columns, key) = shape(stored, db)
+                if (
+                    !columns.keys.containsAll(table.columns) ||
+                        key[0] !in table.columns ||
+                        !table.columns.containsAll(key)
                 )
-                .use { statement ->
-                    for (row in table.rows) {
-                        if (row.size != table.columns.size) throw Failure("a row of ${table.name}")
-                        val values = row.zip(declared).map { (cell, type) -> value(cell, type) }
-                        statement.reset()
-                        statement.clearBindings()
-                        statement.bindAll(values)
-                        while (statement.step()) {}
-                        changed.getOrPut(table.name) { mutableListOf() } += values[first]
+                    throw Failure("columns ${table.columns} of ${table.name}")
+                val at = key.map(table.columns::indexOf)
+                val declared = table.columns.map { columns.getValue(it) }
+                val rest = table.columns.filter { it !in key }
+                // A row equal to the one held is left unwritten, so it changes nothing.
+                val update =
+                    if (rest.isEmpty()) "NOTHING"
+                    else
+                        "UPDATE SET " +
+                            rest.joinToString(", ") { "${quote(it)} = excluded.${quote(it)}" } +
+                            " WHERE (${rest.joinToString(", ", transform = ::quote)}) IS NOT " +
+                            "(${rest.joinToString(", ") { "excluded.${quote(it)}" }})"
+                db.prepare(
+                        "INSERT INTO ${quote(stored)} (${table.columns.joinToString(", ", transform = ::quote)}) " +
+                            "VALUES (${table.columns.joinToString(", ") { "?" }}) " +
+                            "ON CONFLICT (${key.joinToString(", ", transform = ::quote)}) DO $update",
+                    )
+                    .use { statement ->
+                        for (row in table.rows) {
+                            if (row.size != table.columns.size)
+                                throw Failure("a row of ${table.name}")
+                            val values = row.zip(declared).map { (cell, type) -> value(cell, type) }
+                            if (run(statement, values)) report(table.name, at.map(values::get))
+                        }
                     }
-                }
-        }
-        for (tombstones in page.tombstones.orEmpty()) {
-            val stored = Replica.stored(tombstones.table)
-            val (columns, key) = shape(stored, db)
-            val declared = key.map { columns.getValue(it) }
-            db.prepare(
-                    "DELETE FROM ${quote(stored)} WHERE " +
-                        key.joinToString(" AND ") { "${quote(it)} = ?" },
-                )
-                .use { statement ->
-                    for (parts in tombstones.propertyKeys) {
-                        if (parts.size != key.size) throw Failure("a key of ${tombstones.table}")
-                        val values = parts.zip(declared).map { (cell, type) -> value(cell, type) }
-                        statement.reset()
-                        statement.clearBindings()
-                        statement.bindAll(values)
-                        while (statement.step()) {}
-                        changed.getOrPut(tombstones.table) { mutableListOf() } += values[0]
+            }
+            for (tombstones in page.tombstones.orEmpty()) {
+                val stored = Replica.stored(tombstones.table)
+                val (columns, key) = shape(stored, db)
+                val declared = key.map { columns.getValue(it) }
+                db.prepare(
+                        "DELETE FROM ${quote(stored)} WHERE " +
+                            key.joinToString(" AND ") { "${quote(it)} = ?" },
+                    )
+                    .use { statement ->
+                        for (parts in tombstones.propertyKeys) {
+                            if (parts.size != key.size)
+                                throw Failure("a key of ${tombstones.table}")
+                            val values =
+                                parts.zip(declared).map { (cell, type) -> value(cell, type) }
+                            if (run(statement, values)) report(tombstones.table, values)
+                        }
                     }
-                }
+            }
         }
         ReplicaSearch.update(db, changed)
         db.execute("UPDATE sync_state SET version = ?, cursor = ?", version, page.cursor)
-        return true
+        return Replica.Written(true, Replica.Changed.Rows(keys))
     }
 
     companion object {

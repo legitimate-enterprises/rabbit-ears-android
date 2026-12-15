@@ -367,7 +367,7 @@ class OffersTest {
 
     @Test
     fun anOfferOfAProfileOfAKindThisBuildLacksIsLeftOutNotACrash() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.execute("UPDATE account_card SET kind = 'ghost' WHERE id = ?", idBytes(21))
             db.execute("UPDATE account SET kind = 'ghost' WHERE id = ?", idBytes(2))
         }

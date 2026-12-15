@@ -75,7 +75,7 @@ class HomeRowsTest {
      * A server that has a Home row this build lacks: its view lists the row, which no kind names.
      */
     private suspend fun newServerRow() =
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.execute("DROP VIEW profile_home_row")
             db.execute(
                 "CREATE VIEW profile_home_row AS SELECT a.id AS account_id, k.kind, k.rank AS position, " +

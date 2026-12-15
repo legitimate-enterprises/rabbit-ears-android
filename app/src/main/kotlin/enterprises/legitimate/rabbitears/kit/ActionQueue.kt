@@ -115,6 +115,10 @@ class ActionQueue(
         val keys = touched.map { row ->
             listOf(row.table) + row.key.map(::part) + listOf(null, null)
         }
+        val rows =
+            touched.groupBy({ it.table }, { row -> row.key.map(::part) }).mapValues {
+                it.value.toSet()
+            }
         val uuid = UUID.randomUUID().toString()
         replica.write { db ->
             apply(db, ms)
@@ -157,6 +161,7 @@ class ActionQueue(
             )
             db.execute("DELETE FROM main.${Replica.APPLIED_TABLE}")
             db.execute("INSERT INTO main.${Replica.APPLIED_TABLE} VALUES (?)", seq)
+            Replica.Written(Unit, Replica.Changed.Rows(rows))
         }
         schedule()
     }
@@ -316,6 +321,7 @@ class ActionQueue(
                 *seqs.toTypedArray(),
             )
             db.execute("DELETE FROM queue.action WHERE seq IN ($list)", *seqs.toTypedArray())
+            Replica.Written(Unit, Replica.Changed.NONE)
         }
     }
 

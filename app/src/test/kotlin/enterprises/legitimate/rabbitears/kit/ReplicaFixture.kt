@@ -17,6 +17,11 @@ fun sqlId(n: Int): String = "x'00000000000070008000%012x'".format(n)
 /** uid.N(n) as its 16 bytes. */
 fun idBytes(n: Int): ByteArray = Uid.bytes(uid(n))!!
 
+/** A test's own write of rows, which reports nothing changed. */
+suspend fun <T> Replica.seed(body: (SQLiteConnection) -> T): T = write {
+    Replica.Written(body(it), Replica.Changed.NONE)
+}
+
 /** Runs each statement of [sql], which ends each with a semicolon at the end of a line. */
 fun SQLiteConnection.script(sql: String) {
     sql.split(Regex(";\\s*\\n"))
@@ -94,7 +99,7 @@ class ReplicaFixture {
     suspend fun closedWithAKeptValue() {
         val replica = open()
         replica.adopt(snapshot(version = 5, titles = listOf("Antenna")))
-        replica.write { it.execute(keep("a")) }
+        replica.seed { it.execute(keep("a")) }
         replica.close()
         for (name in listOf(current(), "queue.sqlite")) {
             check(!File(directory, "$name-wal").exists()) { "$name is open" }

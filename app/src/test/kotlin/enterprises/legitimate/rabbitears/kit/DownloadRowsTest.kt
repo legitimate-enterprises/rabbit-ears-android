@@ -164,7 +164,7 @@ class DownloadRowsTest {
 
     @Test
     fun aMovieOfAKindThisBuildLacksIsLeftOutNotACrash() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.item(64, "hologram", "Odd", rating = "PG")
             db.collect(64, 60)
         }

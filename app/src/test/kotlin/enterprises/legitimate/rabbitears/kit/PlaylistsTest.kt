@@ -98,7 +98,7 @@ class PlaylistsTest {
      */
     @Test
     fun aPlaylistIsOwnedByItsOwnerIdAndNamesOnlyAnOwnerTheProfileSees() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.playlist(10, "Unseen", owner = null)
             db.share(10, 1, "write")
             db.execute("DELETE FROM account_visible WHERE profile_id = ?", idBytes(1))
@@ -110,7 +110,7 @@ class PlaylistsTest {
         assertFalse(unseen.isOwned)
         assertNull("Avery no longer sees Ann", model.playlists.single { it.id == uid(5) }.ownerName)
         assertEquals(PlaylistAccess.owner, model.playlists.single { it.id == uid(4) }.access)
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.visible(1, 9)
             db.execute("DELETE FROM account_card WHERE id = ?", idBytes(9))
         }
@@ -135,7 +135,7 @@ class PlaylistsTest {
 
     @Test
     fun anOwnerNotVisibleToTheProfileOrWhoseAccountIsGoneGoesUnnamed() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.card(10, "Unseen")
             db.playlist(11, "Hers", owner = 10)
             db.share(11, 1, "read")
@@ -150,7 +150,7 @@ class PlaylistsTest {
 
     @Test
     fun aKidReadsWhatIsSharedWithItAndNeverWrites() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.item(20, "movie", "Coco", rating = "G")
             db.item(21, "movie", "Heat", rating = "R")
             for ((n, of) in listOf(20 to 120, 21 to 121)) db.edition(of, of = n, ms = 60_000)
@@ -180,7 +180,7 @@ class PlaylistsTest {
 
     @Test
     fun totalsArtAndImageCountOnlyWhatTheProfileMaySee() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.item(20, "movie", "Dune", rating = "PG-13")
             db.item(21, "movie", "Arrival", rating = "PG", year = 2016)
             db.item(22, "movie", "Coco", rating = "G", year = 2010)
@@ -226,7 +226,7 @@ class PlaylistsTest {
 
     @Test
     fun unwatchedCountIsTheRowsTheProfileMaySeeAndHasNotWatched() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.item(20, "movie", "Dune", rating = "PG-13")
             db.item(21, "movie", "Arrival", rating = "PG", year = 2016)
             db.item(22, "movie", "Coco", rating = "G", year = 2010)
@@ -310,7 +310,7 @@ class PlaylistsTest {
      * an extended edition; Arrival (21) of one; Severance (70).
      */
     private suspend fun fillAddable() =
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.library(2, "music")
             db.music(80, "artist", "Radiohead")
             db.music(81, "album", "In Rainbows", parent = 80)
@@ -418,7 +418,7 @@ class PlaylistsTest {
     @Test
     fun aBatchBeyondWhatAnActionMayTouchIsQueuedInCallsOfAtMostTheItemsLimit() = runBlocking {
         val ids = (0..ActionQueue.TOUCHED_LIMIT).map { 1000 + it }
-        synced.replica.write { db -> for (id in ids) db.item(id, "movie", "Movie") }
+        synced.replica.seed { db -> for (id in ids) db.item(id, "movie", "Movie") }
         assertTrue(model.add(ids.map(::uid), uid(4)))
         assertNull(model.error)
         assertEquals(
@@ -465,7 +465,7 @@ class PlaylistsTest {
 
     @Test
     fun aTitleOfSeveralEditionsAddedWithoutOneAsksWhichThenAddsIt() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.item(20, "movie", "Ferrous Tide")
             db.edition(5, of = 20, ms = 6_000_000, tag = "Standard")
             db.edition(6, of = 20, ms = 7_000_000, tag = "Extended")
@@ -494,7 +494,7 @@ class PlaylistsTest {
 
     @Test
     fun deletingAPlaylistAStationPlaysIsRefusedAtOnce() = runBlocking {
-        synced.replica.write { db -> db.station(50, owner = 1, playlist = 4) }
+        synced.replica.seed { db -> db.station(50, owner = 1, playlist = 4) }
         val night = model.playlists.first { it.id == uid(4) }
         assertFalse(model.delete(night))
         assertEquals(
@@ -590,7 +590,7 @@ class PlaylistsTest {
 
     @Test
     fun aSmartPlaylistIsNotEditableButItsOwnerStillRenamesSharesAndDeletesIt() = runBlocking {
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.execute(
                 "INSERT INTO smart_list(id, playlist_id, created_at) VALUES (?, ?, 0)",
                 idBytes(90),

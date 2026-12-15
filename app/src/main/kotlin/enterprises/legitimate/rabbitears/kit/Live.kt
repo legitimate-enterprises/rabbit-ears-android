@@ -71,8 +71,8 @@ class LiveFeed {
     }
 
     /** A commit to the replica, which moves the count of [group]. */
-    fun changed(group: Replica.Group) {
-        when (group) {
+    fun changed(change: Replica.Change) {
+        when (change.group) {
             Replica.Group.Library -> library++
             Replica.Group.Watched -> watched++
             Replica.Group.Playlists -> playlists++

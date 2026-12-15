@@ -118,7 +118,7 @@ class ContainerProgressTest {
         server.error("GET /profiles/${uid(1)}/collections/${uid(6)}/progress", 404, "not_found")
         assertNull(model.place(Container.OfCollection(uid(6))))
 
-        synced.replica.write { db ->
+        synced.replica.seed { db ->
             db.execute(
                 "INSERT INTO playlist_progress VALUES (?, ?, ?, ?, 1, 5, 6)",
                 idBytes(1),

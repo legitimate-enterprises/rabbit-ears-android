@@ -56,18 +56,50 @@ class Replica(val directory: File) {
         data class Unsupported(val schema: Long) : Failure("Sync schema $schema is not read here.")
     }
 
-    /** The group of each change committed, and every group on each new replica. */
-    val changes: SharedFlow<Group>
+    /**
+     * What a write changed: rows by table and primary key, each key's parts in key order with an id
+     * as its canonical string, or everything.
+     */
+    sealed interface Changed {
+        data object Everything : Changed
+
+        data class Rows(val keys: Map<String, Set<List<Any>>>) : Changed
+
+        companion object {
+            val NONE = Rows(emptyMap())
+        }
+    }
+
+    /** What a write's body returns: its result, and what it changed, which every write states. */
+    class Written<out T>(val value: T, val changed: Changed)
+
+    /** A committed change to [group]: every row when [rows] is null, else these rows by table. */
+    data class Change(val group: Group, val rows: Map<String, Set<List<Any>>>? = null)
+
+    /** Each change once committed, and every group on each new or reopened replica. */
+    val changes: SharedFlow<Change>
         get() = changed
 
-    private val changed = MutableSharedFlow<Group>(extraBufferCapacity = Channel.UNLIMITED)
+    private val changed = MutableSharedFlow<Change>(extraBufferCapacity = Channel.UNLIMITED)
 
     /**
      * What [group] shows changed with the clock, as a program starting, though nothing was
      * committed.
      */
     fun elapsed(group: Group) {
-        changed.tryEmit(group)
+        changed.tryEmit(Change(group))
+    }
+
+    private fun emit(report: Changed) {
+        when (report) {
+            Changed.Everything -> Group.entries.forEach { changed.tryEmit(Change(it)) }
+            is Changed.Rows ->
+                for ((group, tables) in GROUPS) {
+                    val rows =
+                        report.keys.filter { (table, keys) -> table in tables && keys.isNotEmpty() }
+                    if (rows.isNotEmpty()) changed.tryEmit(Change(group, rows))
+                }
+        }
     }
 
     private val writing = Mutex()
@@ -76,9 +108,17 @@ class Replica(val directory: File) {
 
     /**
      * The active profile's id, whom the people views show; null at Who's watching, where they show
-     * only the household's own profiles. A read or write begun after it is set sees it.
+     * only the household's own profiles. A read or write begun after it is set sees it, and another
+     * one changes every row of the groups those views are in.
      */
-    @Volatile var profile: String? = null
+    @Volatile
+    var profile: String? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            for ((group, tables) in GROUPS) if (tables.any { it in PEOPLE })
+                changed.tryEmit(Change(group))
+        }
 
     /** The [profile] each connection's views show, "" for none. */
     private val shownTo = ConcurrentHashMap<SQLiteConnection, String>()
@@ -140,6 +180,7 @@ class Replica(val directory: File) {
             install(opened)
             lostActions = lost
             unopened = failure?.toString()
+            if (opened != null) emit(Changed.Everything)
         }
 
     /**
@@ -166,6 +207,7 @@ class Replica(val directory: File) {
             install(null)?.let { old -> remove { it.startsWith(old) } }
             pointer.delete()
         }
+        emit(Changed.Everything)
         return true
     }
 
@@ -212,7 +254,7 @@ class Replica(val directory: File) {
                     throw e
                 }
                 install(made)?.let { old -> remove { it.startsWith(old) } }
-                Group.entries.forEach(changed::tryEmit)
+                emit(Changed.Everything)
             } finally {
                 file.delete()
             }
@@ -246,23 +288,16 @@ class Replica(val directory: File) {
 
     /**
      * The one writer, for applying the server's changes and this device's actions alike; [body]
-     * runs in one `BEGIN IMMEDIATE` transaction, rolled back when it throws.
+     * runs in one `BEGIN IMMEDIATE` transaction, rolled back when it throws. What it reports
+     * changed is emitted once committed, and nothing when it throws.
      */
-    suspend fun <T> write(body: (SQLiteConnection) -> T): T = writing.withLock {
+    suspend fun <T> write(body: (SQLiteConnection) -> Written<T>): T = writing.withLock {
         withContext(Dispatchers.IO) {
             val db = current().writer
             show(db, reader = false)
-            var touched = emptyList<String>()
-            val result = db.transaction {
-                body(db).also {
-                    touched = db.rows("SELECT name FROM temp.touched") { it.getText(0) }
-                    db.execute("DELETE FROM temp.touched")
-                }
-            }
-            GROUPS.filter { (_, tables) -> tables.any(touched::contains) }
-                .keys
-                .forEach(changed::tryEmit)
-            result
+            val written = db.transaction { body(db) }
+            emit(written.changed)
+            written.value
         }
     }
 
@@ -389,24 +424,7 @@ class Replica(val directory: File) {
         val people: Pair<List<String>, List<String>>
         try {
             writer.rows("PRAGMA journal_mode = WAL") {}
-            writer.execute("CREATE TEMP TABLE touched (name TEXT PRIMARY KEY)")
             writer.transaction { hide(writer) }
-            val tables =
-                writer.rows("SELECT name FROM main.sqlite_schema WHERE type = 'table'") {
-                    it.getText(0)
-                }
-            // Each table a group names, as the commit it changes; temp triggers see the writer's
-            // changes alone, which are all of them. An upsert's conflict clause overrides a
-            // trigger's, so the insert avoids the conflict rather than ignoring it.
-            for (table in GROUPS.values.flatten().toSet().filter { stored(it) in tables }) {
-                for (event in listOf("INSERT", "UPDATE", "DELETE")) {
-                    writer.execute(
-                        "CREATE TEMP TRIGGER \"touched_${table}_$event\" AFTER $event " +
-                            "ON main.\"${stored(table)}\" BEGIN INSERT INTO touched SELECT '$table' " +
-                            "WHERE NOT EXISTS (SELECT 1 FROM touched WHERE name = '$table'); END",
-                    )
-                }
-            }
             people = peopleViews(writer)
             people.first.forEach(writer::execute)
             people.second.forEach(writer::execute)
@@ -609,6 +627,15 @@ class Replica(val directory: File) {
 
         /** The id schema 1 puts where a never-NULL owner is one the household may not see. */
         private const val UNSEEN = "x'00000000000070008000000000000000'"
+
+        /** A row's key parts as a change reports them: an id as its canonical string. */
+        fun key(parts: List<Any?>): List<Any> = parts.map {
+            when (it) {
+                null -> throw IllegalArgumentException("A key part is never null.")
+                is ByteArray -> Uid.text(it)
+                else -> it
+            }
+        }
 
         /** The name sync keeps the table it calls [table] under. */
         fun stored(table: String) =
