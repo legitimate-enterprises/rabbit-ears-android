@@ -87,6 +87,8 @@ class MusicPlayer(
     var alert by mutableStateOf<String?>(null)
 
     private var reporter: Job? = null
+    /** Whether the last report said paused, so a pause is reported once and not every tick. */
+    private var pausedReported = false
     /** Whether the song playing was chosen rather than reached by the queue. */
     private var picked = false
     private var failures = 0
@@ -248,8 +250,9 @@ class MusicPlayer(
         finish()
     }
 
-    /** The ten-second report, which keeps the profile's Recently played current. */
+    /** The ten-second report, which keeps the profile's Recently played current; paused, once. */
     suspend fun tick() {
+        if (output.isPaused && pausedReported) return
         reportPosition()
     }
 
@@ -500,6 +503,7 @@ class MusicPlayer(
         val session = stream?.sessionId ?: return false
         if (session == LocalPlayback.SESSION) return false
         val report = PositionReport(output.positionMs, output.isPaused)
+        pausedReported = output.isPaused
         val error = runCatching {
             api.call {
                 playback.reportPlaybackPosition(sessionId = session, positionReport = report)

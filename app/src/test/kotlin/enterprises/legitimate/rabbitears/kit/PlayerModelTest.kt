@@ -655,6 +655,82 @@ class PlayerModelTest {
         assertTrue(body.contains(""""driftMs":-1500"""))
     }
 
+    private fun positions() =
+        server.called("PUT /playback/sessions/7/position").map { it.body.contains("true") }
+
+    @Test
+    fun pausedTheTenSecondReportSendsNothingAfterTheOnePauseReport() = runBlocking {
+        started()
+        server.on("PUT /playback/sessions/7/position", 204)
+        server.on("PUT /playback/sessions/7/throughput", body = update("continue", stream()))
+        output.pause()
+        model.reportPosition()
+        repeat(3) { model.tick() }
+        assertEquals(listOf(true), positions())
+        assertTrue(server.called("PUT /playback/sessions/7/throughput").isEmpty())
+
+        // Resumed, the report goes on as it did.
+        output.play()
+        model.resume()
+        model.tick()
+        assertEquals(listOf(true, false), positions())
+        assertEquals(1, server.called("PUT /playback/sessions/7/throughput").size)
+    }
+
+    @Test
+    fun aPauseNobodyReportedIsReportedOnceAtTheNextTick() = runBlocking {
+        started()
+        server.on("PUT /playback/sessions/7/position", 204)
+        server.on("PUT /playback/sessions/7/throughput", body = update("continue", stream()))
+        output.positionMs = 9_000
+        output.pause()
+        repeat(3) { model.tick() }
+        assertEquals(listOf(true), positions())
+        assertTrue(server.called("PUT /playback/sessions/7/position").single().body.contains("9000"))
+        assertTrue(server.called("PUT /playback/sessions/7/throughput").isEmpty())
+
+        // Played on without a resume, the next tick reports it and the one after is the usual.
+        output.play()
+        model.tick()
+        model.tick()
+        assertEquals(listOf(true, false), positions())
+        assertEquals(1, server.called("PUT /playback/sessions/7/throughput").size)
+        output.pause()
+        model.tick()
+        assertEquals(listOf(true, false, true), positions())
+    }
+
+    @Test
+    fun playFindingItsSessionGoneStartsTheSessionAgainWhereItStopped() = runBlocking {
+        started()
+        server.on("PUT /playback/sessions/7/position", 204)
+        output.positionMs = 42_000
+        output.pause()
+        model.reportPosition()
+        // The server ends a session that reports nothing for 30 minutes.
+        server.error("PUT /playback/sessions/7/position", 404, "not_found")
+        server.on("POST /playback/sessions", 201, stream(session = 8))
+        output.play()
+        model.resume()
+        val body = server.called("POST /playback/sessions").last().body
+        assertTrue(body.contains(""""positionMs":42000"""))
+        assertEquals("8", model.stream?.sessionId)
+        assertFalse(output.isPaused)
+        assertNull(model.error)
+    }
+
+    @Test
+    fun playOnALiveSessionStartsNothingAgain() = runBlocking {
+        started()
+        server.on("PUT /playback/sessions/7/position", 204)
+        output.pause()
+        model.reportPosition()
+        output.play()
+        model.resume()
+        assertEquals(1, server.called("POST /playback/sessions").size)
+        assertEquals("7", model.stream?.sessionId)
+    }
+
     @Test
     fun aStartAskedNotToPlayLoadsPaused() = runBlocking {
         server.on("POST /playback/sessions", 201, stream())

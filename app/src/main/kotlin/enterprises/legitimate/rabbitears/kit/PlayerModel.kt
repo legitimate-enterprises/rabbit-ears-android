@@ -197,6 +197,8 @@ class PlayerModel(
     private var audioPlayed: String? = null
     private var sent: CapabilitySnapshot? = null
     private var reporter: Job? = null
+    /** Whether the last report said paused, so a pause is reported once and not every tick. */
+    private var pausedReported = false
     private var stopped = false
     private var startWatch: Job? = null
     private var savedMs: Long? = null
@@ -489,9 +491,18 @@ class PlayerModel(
         }
     }
 
-    /** The ten-second report: throughput telemetry, which carries the position. */
+    /**
+     * The ten-second report: throughput telemetry, which carries the position. Paused, the pause is
+     * reported once and nothing after it until play.
+     */
     suspend fun tick() {
         if (output.receiver != null) return
+        if (output.isPaused) {
+            if (!pausedReported) reportPosition()
+            return
+        }
+        // Played on without [resume], as a Watch together does.
+        if (pausedReported) return resume()
         if (isLocal) return recordLocal(output.positionMs)
         val session = stream?.sessionId ?: return
         val telemetry = output.telemetry().copy(positionMs = output.positionMs)
@@ -504,15 +515,28 @@ class PlayerModel(
         }
     }
 
-    suspend fun reportPosition() {
-        if (isLocal) return recordLocal(output.positionMs)
-        val session = stream?.sessionId ?: return
+    /** Whether the server answered that it no longer has the session. */
+    suspend fun reportPosition(): Boolean {
+        pausedReported = output.isPaused
+        if (isLocal) return false.also { recordLocal(output.positionMs) }
+        val session = stream?.sessionId ?: return false
         val report = PositionReport(output.positionMs, output.isPaused)
-        runCatching {
+        val error = runCatching {
             api.call {
                 playback.reportPlaybackPosition(sessionId = session, positionReport = report)
             }
         }
+            .exceptionOrNull()
+        return error?.let(ApiError::from)?.status == 404
+    }
+
+    /**
+     * Play after a pause. The server ends a session that reports nothing for 30 minutes, as a
+     * paused one may; the session then starts again where it stopped.
+     */
+    suspend fun resume() {
+        if (stopped || output.receiver != null || stream == null) return
+        if (reportPosition()) start(if (station != null) 0 else output.positionMs, audioTrackId)
     }
 
     /**
@@ -784,7 +808,7 @@ class PlayerModel(
         reporter = scope.launch {
             while (isActive) {
                 delay(REPORT_MS)
-                recordLocal(output.positionMs)
+                tick()
             }
         }
     }

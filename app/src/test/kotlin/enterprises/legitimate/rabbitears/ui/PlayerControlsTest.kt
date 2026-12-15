@@ -136,6 +136,17 @@ class PlayerControlsTest {
     }
 
     @Test
+    fun playWithoutAWatchTogetherChecksTheSessionAndPauseReportsIt() = runBlocking {
+        val done = mutableListOf<String>()
+        val commands =
+            PlayerCommands(output, { null }, this, { done += "resume" }) { done += "report" }
+        commands.setPlaying(true)
+        commands.setPlaying(false)
+        coroutineContext[Job]!!.children.forEach { it.join() }
+        assertEquals(listOf("resume", "report"), done)
+    }
+
+    @Test
     fun withoutAWatchTogetherTheKeysMoveTheOutputAndTellNoServer() = runBlocking {
         var reported = 0
         val commands = PlayerCommands(output, { null }, this) { reported++ }

@@ -243,6 +243,33 @@ class MusicPlayerTest {
         assertEquals(1, server.called("DELETE /playback/sessions/7").size)
     }
 
+    private fun positions() =
+        server.called("PUT /playback/sessions/7/position").map { it.body.contains("true") }
+
+    @Test
+    fun pausedTheTenSecondReportSendsNothingAfterThePauseReport() = runBlocking {
+        answers(7)
+        player.play(songs, source = "x")
+        player.tick()
+        assertEquals(listOf(false), positions())
+        player.pause()
+        repeat(3) { player.tick() }
+        assertEquals(listOf(false, true), positions())
+
+        player.resume()
+        player.tick()
+        assertEquals(listOf(false, true, true, false), positions())
+    }
+
+    @Test
+    fun aPauseTheSystemMadeIsReportedOnceAtTheNextTick() = runBlocking {
+        answers(7)
+        player.play(songs, source = "x")
+        output.pause()
+        repeat(3) { player.tick() }
+        assertEquals(listOf(true), positions())
+    }
+
     @Test
     fun aVideoEndsTheSongsSessionAndPlayStartsItAgainWhereItStopped() = runBlocking {
         answers(7)
