@@ -86,6 +86,10 @@ class Catalog(
 
     fun watching(states: List<WatchState>): Catalog = copy(watch = states)
 
+    /** A copy whose watch states of [ids] are [states], an id with none in them dropped. */
+    fun watching(ids: Set<String>, states: List<WatchState>): Catalog =
+        copy(watch = (watch - ids + states.associateBy { it.itemId }).values)
+
     fun with(item: Item): Catalog = copy(items = items.values.filter { it.id != item.id } + item)
 
     /** A copy whose kids' titles of [kinds] are [found], those of other kinds kept. */

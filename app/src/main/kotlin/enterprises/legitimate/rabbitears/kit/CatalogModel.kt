@@ -113,21 +113,23 @@ class CatalogModel(
                 profileId = profileId,
             )
         }
-        heard(Replica.Group.Watched)
+        watched(targets.map { it.id }.toSet())
     }
 
     /** Takes a movie or episode out of progress, keeping whether it was watched. */
     suspend fun dismiss(item: Item) {
         attempt({ error = it }) { queue.dismissWatchState(item.id, profileId) }
-        heard(Replica.Group.Watched)
+        watched(setOf(item.id))
     }
 
     /** Marks a selection; a show or season marks each episode. */
     suspend fun setWatched(watched: Boolean, items: List<Item>) {
-        attempt({ error = it }) {
-            queue.putWatchStates(watched, items.map { it.id }, profileId, replica)
-        }
-        heard(Replica.Group.Watched)
+        val marked =
+            attempt({ error = it }) {
+                queue.putWatchStates(watched, items.map { it.id }, profileId, replica)
+            }
+        // A failure may follow chunks already marked, so every state is read again.
+        watched(marked?.toSet())
     }
 
     /** Marks a selection of movies and shows for [audience]. */
@@ -164,6 +166,15 @@ class CatalogModel(
     }
 
     /**
+     * Takes the watch states of [ids] as the replica holds them now, dropping each it no longer
+     * has, or every watch state again when null.
+     */
+    suspend fun watched(ids: Set<String>?) {
+        val fresh = runCatching { replica.read { watch(profileId, it, ids) } }.getOrNull() ?: return
+        catalog = if (ids == null) catalog.watching(fresh) else catalog.watching(ids, fresh)
+    }
+
+    /**
      * Takes what a commit to the replica changed: the watch states, or everything when the library
      * or the profiles changed.
      */
@@ -171,11 +182,7 @@ class CatalogModel(
         when (group) {
             Replica.Group.Library,
             Replica.Group.Household -> load()
-            Replica.Group.Watched -> {
-                val fresh =
-                    runCatching { replica.read { watch(profileId, it) } }.getOrNull() ?: return
-                catalog = catalog.watching(fresh)
-            }
+            Replica.Group.Watched -> watched(null)
             Replica.Group.Playlists,
             Replica.Group.Stations,
             Replica.Group.Favorites -> {}
@@ -540,13 +547,22 @@ class CatalogModel(
             )
         }
 
-        /** The profile's watch states of what it browses, as listWatchStates answers them. */
-        private fun watch(profile: String, db: SQLiteConnection): List<WatchState> {
+        /**
+         * The profile's watch states of what it browses, as listWatchStates answers them, of [ids]
+         * alone unless null.
+         */
+        private fun watch(
+            profile: String,
+            db: SQLiteConnection,
+            ids: Set<String>? = null,
+        ): List<WatchState> {
             val me = ReplicaRows.id(profile)
+            val only = ids?.let { " AND ${ReplicaRows.inIds("item_id", "?")}" }.orEmpty()
             return db.rows(
-                "SELECT * FROM watch_state WHERE account_id = ? AND item_id $BROWSED_BY",
+                "SELECT * FROM watch_state WHERE account_id = ? AND item_id $BROWSED_BY$only",
                 me,
                 me,
+                *listOfNotNull(ids?.let { ReplicaRows.json(it.toList()) }).toTypedArray(),
             ) {
                 ReplicaRows.watchState(it.row())
             }

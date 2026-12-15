@@ -79,14 +79,14 @@ suspend fun ActionQueue.putWatchState(
  * putWatchStates: marks a selection with no position, a show or season as each episode of it the
  * profile may see and a channel as each of its videos. The episodes and videos are sent themselves,
  * in as many actions as the call's item limit needs. Nothing is queued when the profile may not see
- * an item or it is of a kind not watched.
+ * an item or it is of a kind not watched. Returns the items marked.
  */
 suspend fun ActionQueue.putWatchStates(
     watched: Boolean,
     items: List<String>,
     profileId: String,
     replica: Replica,
-) {
+): List<String> {
     val targets = replica.read { ActionQueue.targets(items, profileId, it) }
     for (chunk in targets.chunked(ActionQueue.ITEMS_LIMIT)) {
         act(
@@ -102,6 +102,7 @@ suspend fun ActionQueue.putWatchStates(
             apply = { db, at -> ActionQueue.mark(db, profileId, chunk, watched, at) },
         )
     }
+    return targets
 }
 
 /**

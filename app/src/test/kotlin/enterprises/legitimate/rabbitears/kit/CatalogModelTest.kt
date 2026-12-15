@@ -374,21 +374,28 @@ class CatalogModelTest {
     }
 
     @Test
-    fun aChangeToTheWatchedGroupRereadsEveryWatchStateAndALibraryChangeEverything() = runBlocking {
+    fun aWatchChangePatchesOnlyItsItemsAndEverythingRereadsAll() = runBlocking {
         val replica = household { db ->
             db.watch(20, profile = 1, watched = true)
             db.watch(2, profile = 1, position = 60_000)
+            db.watch(12, profile = 1, position = 30_000)
         }
         val model = loaded(replica, 1)
         replica.seed { db ->
             db.execute("DELETE FROM watch_state WHERE item_id = ${sqlId(20)}")
             db.watch(1, profile = 1, watched = true)
             db.watch(2, profile = 2, watched = true)
+            db.execute("UPDATE watch_state SET watched = 1 WHERE item_id = ${sqlId(12)}")
         }
-        model.heard(Replica.Group.Watched)
+
+        model.watched(setOf(uid(20), uid(1), uid(2)))
         assertFalse(model.catalog.isWatched(uid(20)))
         assertTrue(model.catalog.isWatched(uid(1)))
         assertTrue("Robin's mark is Robin's", model.catalog.isInProgress(uid(2)))
+        assertFalse("an item not named is not read", model.catalog.isWatched(uid(12)))
+
+        model.watched(null)
+        assertTrue(model.catalog.isWatched(uid(12)))
 
         replica.seed { it.item(40, "movie", "Flow", rating = "PG") }
         model.heard(Replica.Group.Playlists)
