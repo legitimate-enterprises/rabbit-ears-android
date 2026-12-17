@@ -262,10 +262,13 @@ private fun Browse(app: AppModel) {
     LaunchedEffect(nav, app.offline, onDevice, app.live.library) {
         if (!app.offline) downloads.store.keepArt(api, session.replica)
     }
-    // The catalog reads the replica again on each commit to what it shows, the first snapshot's
-    // among them.
+    // The catalog reads the replica again after commits to what it shows, the first snapshot's
+    // among them; once loaded, it waits a second first, so a burst of commits costs one read.
     val live = app.live
-    LaunchedEffect(nav, live.library, live.household) { nav.catalog.load() }
+    LaunchedEffect(nav, live.library, live.household) {
+        if (nav.catalog.loaded) delay(1_000)
+        nav.catalog.load()
+    }
     // A held link acts once this profile's catalog is read, and only once.
     val link = app.link
     LaunchedEffect(nav, link, nav.catalog.loaded) {

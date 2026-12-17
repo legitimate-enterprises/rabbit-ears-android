@@ -22,6 +22,8 @@ import enterprises.legitimate.rabbitears.api.models.WatchState
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Every page of a paged listing, following nextOffset until it is absent. */
 suspend fun <T> pages(fetch: suspend (offset: Int?) -> Pair<List<T>, Int?>): List<T> {
@@ -66,6 +68,12 @@ class CatalogModel(
     private var loads = 0
 
     /**
+     * One read of the replica into [catalog] at a time, so a cancelled read, which runs on to its
+     * end, holds no second reader and no read lands over a later one.
+     */
+    private val reading = Mutex()
+
+    /**
      * Reads every movie, show, season and episode the profile browses, as the replica's views
      * decide, and under Hide kids' content the kids' titles apart, for the Kids pill alone. Before
      * the replica's first snapshot nothing is loaded. shortcut: the whole catalog is held in
@@ -74,18 +82,21 @@ class CatalogModel(
      */
     suspend fun load() {
         val mine = ++loads
-        try {
-            val next = replica.read { catalogIn(profileId, it) }
+        reading.withLock {
             if (mine != loads) return
-            catalog = next
-            error = null
-        } catch (e: Replica.Failure.Empty) {
-            return
-        } catch (e: Exception) {
-            if (mine != loads) return
-            error = AppError.from(e, AppError.SignedOut).message
+            try {
+                val next = replica.read { catalogIn(profileId, it) }
+                if (mine != loads) return
+                catalog = next
+                error = null
+            } catch (e: Replica.Failure.Empty) {
+                return
+            } catch (e: Exception) {
+                if (mine != loads) return
+                error = AppError.from(e, AppError.SignedOut).message
+            }
+            loaded = true
         }
-        loaded = true
     }
 
     suspend fun reload() = load()
@@ -143,26 +154,28 @@ class CatalogModel(
      * up, since the server decides when a position counts as watched.
      */
     suspend fun refreshWatchState(id: String) {
-        val profile = ReplicaRows.id(profileId)
-        val state =
-            try {
-                replica.read { db ->
-                    db.rows(
-                            "SELECT * FROM watch_state WHERE account_id = ? AND item_id = ? " +
-                                "AND item_id $SEEN_BY",
-                            profile,
-                            ReplicaRows.id(id),
-                            profile,
-                        ) {
-                            ReplicaRows.watchState(it.row())
-                        }
-                        .firstOrNull()
+        reading.withLock {
+            val profile = ReplicaRows.id(profileId)
+            val state =
+                try {
+                    replica.read { db ->
+                        db.rows(
+                                "SELECT * FROM watch_state WHERE account_id = ? AND item_id = ? " +
+                                    "AND item_id $SEEN_BY",
+                                profile,
+                                ReplicaRows.id(id),
+                                profile,
+                            ) {
+                                ReplicaRows.watchState(it.row())
+                            }
+                            .firstOrNull()
+                    }
+                } catch (e: Exception) {
+                    return
                 }
-            } catch (e: Exception) {
-                return
-            }
-        // None, as after Mark as unwatched on another device.
-        catalog = if (state != null) catalog.with(state) else catalog.without(id)
+            // None, as after Mark as unwatched on another device.
+            catalog = if (state != null) catalog.with(state) else catalog.without(id)
+        }
     }
 
     /**
@@ -170,8 +183,11 @@ class CatalogModel(
      * has, or every watch state again when null.
      */
     suspend fun watched(ids: Set<String>?) {
-        val fresh = runCatching { replica.read { watch(profileId, it, ids) } }.getOrNull() ?: return
-        catalog = if (ids == null) catalog.watching(fresh) else catalog.watching(ids, fresh)
+        reading.withLock {
+            val fresh =
+                runCatching { replica.read { watch(profileId, it, ids) } }.getOrNull() ?: return
+            catalog = if (ids == null) catalog.watching(fresh) else catalog.watching(ids, fresh)
+        }
     }
 
     /**
