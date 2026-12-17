@@ -64,8 +64,9 @@ class ServerRoute(
 
     /**
      * Sends a request addressed to [key] to [origin]. Finding no server there, or another key
-     * there, rediscovers the server, and the request is sent once more where it was found; any
-     * other failure, and every answer of any status, is the caller's.
+     * there, rediscovers the server, and the request is sent once more where it was found when it
+     * surely never reached a server or is a read; any other failure, and every answer of any
+     * status, is the caller's.
      */
     fun send(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -75,6 +76,8 @@ class ServerRoute(
             return chain.proceed(toward(request))
         } catch (e: IOException) {
             if (!triggers(e) || !rediscover(tried)) throw e
+            // A timeout may come after the server took the request, which a write must not repeat.
+            if (request.method != "GET" && request.method != "HEAD" && timedOut(e)) throw e
             return chain.proceed(toward(request))
         }
     }
@@ -155,6 +158,9 @@ class ServerRoute(
                         it is PinMismatch ||
                         (it is InterruptedIOException && it.message == "timeout")
                 }
+
+        private fun timedOut(error: Throwable): Boolean =
+            generateSequence(error) { it.cause }.any { it is InterruptedIOException }
     }
 }
 

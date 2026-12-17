@@ -114,6 +114,30 @@ class ServerRouteTest {
     }
 
     @Test
+    fun aTimedOutRequestIsSentAgainOnlyWhenItIsSafeToRepeat() = runBlocking {
+        found = listOf(FoundServer("Den", new, id))
+        answering("https://192.168.1.31:8477" to id)
+        val elsewhere = server.respond
+        server.respond = { request ->
+            if (request.url.host != "192.168.1.20") elsewhere(request)
+            else {
+                synchronized(asked) { asked += "${request.method} ${request.url}" }
+                throw SocketTimeoutException("timeout")
+            }
+        }
+        server.on("POST /me/lock", 204)
+
+        route()
+        assertTrue(runCatching { me().call { profiles.lockDevice() } }.isFailure)
+        assertEquals("rediscovered all the same", new, ServerRoute.current?.at)
+        assertEquals(1, asked.count { it.startsWith("POST") })
+
+        route()
+        me().call { system.getHealth() }
+        assertEquals("GET https://192.168.1.31:8477/api/v2/health", asked.last())
+    }
+
+    @Test
     fun anAnswerOfAnyStatusIsNoTrigger() = runBlocking {
         route()
         found = listOf(FoundServer("Den", new, id))
