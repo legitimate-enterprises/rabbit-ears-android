@@ -106,10 +106,10 @@ class LiveFeed {
     }
 
     /**
-     * Follows the stream until cancelled. A failed poll is tried again after a growing wait; a
-     * server without the stream, or a device signed out or locked, is not asked again. Following
-     * again resumes from the last answer, which the server says it can no longer continue with a
-     * resync. True says the server no longer knows this device.
+     * Follows the stream until cancelled. A failed poll is tried again after a growing wait, except
+     * a 401 or a locked device, which is not asked again. Following again resumes from the last
+     * answer, which the server says it can no longer continue with a resync. True says the server
+     * no longer knows this device.
      */
     suspend fun follow(api: Api, sleep: suspend (Long) -> Unit = { delay(it) }): Boolean {
         if (cursorFor !== api) {
@@ -128,8 +128,7 @@ class LiveFeed {
                 throw e
             } catch (e: Exception) {
                 val error = ApiError.from(e)
-                // A timeout or a rate limit is refused for now, so it waits like a failure.
-                if (error != null && error.status < 500 && error.status !in RETRIED)
+                if (error != null && (error.status == 401 || error.code == "device_locked"))
                     return error.code == "unauthorized"
                 sleep(wait)
                 wait = Backoff.next(wait)
@@ -138,8 +137,6 @@ class LiveFeed {
     }
 
     private companion object {
-        val RETRIED = setOf(408, 429)
-
         /** The tables keyed first by the profile whose row it is. */
         val OWN = setOf("watch_state", "playlist_progress", "collection_progress")
 

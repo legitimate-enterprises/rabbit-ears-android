@@ -564,20 +564,29 @@ class SyncEngineTest {
     }
 
     @Test
-    fun failuresBackOffUpToThirtySeconds() = runBlocking {
+    fun everyFailureButA401BacksOffUpToThirtySeconds() = runBlocking {
         adopt(version = 5, titles = listOf("Antenna"))
+        val failures =
+            listOf(
+                500 to "internal",
+                404 to "not_found",
+                400 to "bad_request",
+                403 to "forbidden",
+                409 to "conflict",
+                429 to "too_many_requests",
+                503 to "unavailable",
+            )
         var asked = 0
-        changes { if (++asked <= 7) error(500, "internal") else error(404, "not_found") }
+        changes {
+            failures.getOrNull(asked++)?.let { (status, code) -> error(status, code) }
+                ?: (401 to "<html>401 Authorization Required</html>")
+        }
         val slept = mutableListOf<Long>()
 
         engine().follow(sleep = { slept += it })
 
         assertEquals(listOf(1, 2, 4, 8, 16, 30, 30).map { it * 1_000L }, slept)
-        assertEquals(
-            "a server without sync is not asked again, and nobody is signed out",
-            0,
-            signOuts.get(),
-        )
+        assertEquals("a proxy's 401 stops without signing out", 0, signOuts.get())
     }
 
     @Test

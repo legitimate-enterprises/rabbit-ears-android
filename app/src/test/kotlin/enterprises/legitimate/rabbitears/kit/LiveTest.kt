@@ -30,12 +30,14 @@ class LiveTest {
 
     private val down = 500 to """{"code":"internal","message":"x"}"""
 
-    /** Answers each poll with the next of [answers]; once they run out the stream is gone. */
+    /** A reverse proxy's 401, which ends following without signing out. */
+    private val proxyRefusal = 401 to "<html>401 Authorization Required</html>"
+
+    /** Answers each poll with the next of [answers]; once they run out, with [proxyRefusal]. */
     private suspend fun follow(vararg answers: Pair<Int, String>) {
         val left = answers.toMutableList()
         server.before = {
-            val (status, body) =
-                left.removeFirstOrNull() ?: (404 to """{"code":"not_found","message":"x"}""")
+            val (status, body) = left.removeFirstOrNull() ?: proxyRefusal
             server.on("GET /events", status, body)
         }
         feed.follow(api) { waits += it }
@@ -152,14 +154,17 @@ class LiveTest {
     }
 
     @Test
-    fun aPollRefusedForNowIsAskedAgainAfterAWait() = runBlocking {
+    fun aPollRefusedButForSignOutOrALockIsAskedAgainAfterAWait() = runBlocking {
         follow(
             page("c0"),
             429 to """{"code":"too_many_requests","message":"x"}""",
             408 to """{"code":"timeout","message":"x"}""",
+            404 to """{"code":"not_found","message":"x"}""",
+            400 to """{"code":"bad_request","message":"x"}""",
+            403 to """{"code":"forbidden","message":"x"}""",
             page("c1", """{"kind":"playlist"}"""),
         )
-        assertEquals(listOf(1000L, 2000L), waits)
+        assertEquals(listOf(1000L, 2000L, 4000L, 8000L, 16000L), waits)
         assertEquals(1, feed.playlists)
     }
 
@@ -187,8 +192,7 @@ class LiveTest {
         follow(page("c0"))
         val answers = mutableListOf(page("d0"))
         server.before = {
-            val (status, body) =
-                answers.removeFirstOrNull() ?: (404 to """{"code":"not_found","message":"x"}""")
+            val (status, body) = answers.removeFirstOrNull() ?: proxyRefusal
             server.on("GET /events", status, body)
         }
         feed.follow(server.api()) { waits += it }

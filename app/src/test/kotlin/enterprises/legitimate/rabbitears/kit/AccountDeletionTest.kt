@@ -84,7 +84,6 @@ class AccountDeletionTest {
             listOf(
                 Triple(401, "unauthorized", true),
                 Triple(403, "device_locked", false),
-                Triple(404, "not_found", false),
             )) {
             server.error("GET /events", status, code)
             assertEquals(code, gone, LiveFeed().follow(server.api()) {})

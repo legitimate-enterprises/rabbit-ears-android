@@ -527,7 +527,7 @@ class SyncSessionTest {
     fun loopsEndingAsViewsComeAndGoLeaveOneLoopTheLastViewStops() = runBlocking {
         val sync = synced()
         server.respond = { null }
-        server.error("GET /sync/changes", 403, "forbidden")
+        server.on("GET /sync/changes", 401, "<html>401 Authorization Required</html>")
         (1..8)
             .map {
                 launch(Dispatchers.Default) {

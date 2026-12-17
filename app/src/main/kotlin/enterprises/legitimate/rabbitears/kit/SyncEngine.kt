@@ -135,9 +135,9 @@ class SyncEngine(
     /**
      * Catches up, then again on each ring of the server's doorbell, until cancelled or unsupported.
      * A failure is tried again after a wait that doubles up to [Backoff.LONGEST], cut short by
-     * [wake]. A refusal stops; one saying the server no longer knows the device signs it out first.
-     * `device_locked` is tried again instead: a pass begun at Who's watching brings it after a
-     * profile is picked, and a device locked again leaves the views that follow.
+     * [wake], except a 401, which stops, signing the device out first when it is the server's
+     * unauthorized. `device_locked` is tried again too: a pass begun at Who's watching brings it
+     * after a profile is picked, and a device locked again leaves the views that follow.
      */
     suspend fun follow(sleep: suspend (Long) -> Unit = { delay(it) }) {
         var wait = Backoff.FIRST
@@ -151,7 +151,7 @@ class SyncEngine(
                 throw e
             } catch (e: Exception) {
                 val error = ApiError.from(e)
-                if (error != null && error.status < 500 && error.code != "device_locked") {
+                if (error != null && error.status == 401) {
                     if (error.code == "unauthorized") signOut()
                     return
                 }
