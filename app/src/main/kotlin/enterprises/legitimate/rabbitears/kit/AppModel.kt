@@ -730,9 +730,11 @@ class AppModel(
             // A cancelled request fails as an IOException, which is not the server out of reach.
             currentCoroutineContext().ensureActive()
             if (ApiError.from(e)?.code == "forbidden") throw AppError.WrongPin
-            // Out of reach, a profile without a PIN is switched to on this device alone.
+            // Out of reach, a profile without a PIN is switched to on this device alone, and
+            // [reconnect] makes it the server's once the server answers.
             val failure = AppError.from(e, AppError.SignedOut)
             if (failure != AppError.Unreachable || hasPin(profile)) throw failure
+            offline = true
         }
         me = me?.copy(activeProfileId = profile.id, locked = false)?.also(::keep)
     }

@@ -191,6 +191,35 @@ class ProfileSwitchTest {
         )
     }
 
+    /** A reverse proxy answers 502 while the server restarts, with Avery's change unsent. */
+    @Test
+    fun aSwitchTheServerFailedOnIsMadeThereOnceItAnswers() = runBlocking {
+        val app = whoIsWatchingOffline { db -> db.account(3, "Sam", kind = "kid") }
+        app.choose(app.profiles.single { it.id == uid(1) })
+        serverBack(active = 1)
+        app.reconnect()
+        val session = app.sync!!
+        server.respond = {
+            if (it.url.encodedPath.endsWith("/sync/actions")) 502 to "Bad Gateway" else null
+        }
+        server.on("POST /me/lock", 502, "Bad Gateway")
+        FavoritesModel(session.replica, session.queue, uid(1)).set(uid(20), true)
+
+        app.switchProfile()
+        app.choose(app.sam())
+
+        assertEquals(uid(3), app.activeProfile?.id)
+        assertTrue("the server still answers as Avery", app.offline)
+        serverBack(active = 1)
+        server.calls.clear()
+        app.reconnect()
+        assertFalse(app.offline)
+        assertEquals(
+            listOf("POST /sync/actions", "POST /profiles/${uid(3)}/unlock"),
+            routes("POST /sync/actions", "POST /profiles/${uid(3)}/unlock").distinct(),
+        )
+    }
+
     @Test
     fun backOnlineAProfileTheServerNoLongerUnlocksReturnsToWhoIsWatching() = runBlocking {
         val app = whoIsWatchingOffline { db -> db.account(3, "Sam", kind = "kid") }
