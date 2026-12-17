@@ -367,9 +367,11 @@ class SyncSessionTest {
         app.restore()
 
         assertEquals("kept across launches", false, app.sync?.replica?.isEmpty)
+        until { fixture.kept().size == 2 }
         assertEquals(listOf("a", "me https://192.168.1.20"), fixture.kept())
 
         app.signIn("192.168.1.20", "a@example.com", "x")
+        until { fixture.kept().isNotEmpty() }
         assertEquals(
             "another server or household's queue is not kept",
             listOf("me https://192.168.1.20"),
@@ -391,6 +393,7 @@ class SyncSessionTest {
         app.restore()
 
         assertEquals(true, app.sync?.replica?.isEmpty)
+        until { fixture.kept().size == 2 }
         assertEquals(listOf("a", "me https://192.168.1.20"), fixture.kept())
     }
 

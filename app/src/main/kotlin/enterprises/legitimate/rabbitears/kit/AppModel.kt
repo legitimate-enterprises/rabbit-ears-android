@@ -25,10 +25,12 @@ import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
 import java.time.ZoneId
+import java.util.concurrent.Executors
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -361,10 +363,11 @@ class AppModel(
     }
 
     /** The Me the replica's queue keeps, while there is a library or a download to show with it. */
-    private fun kept(): Me? {
+    private suspend fun kept(): Me? {
         val replica = sync?.replica ?: return null
         if (!hasDownloads() && replica.isEmpty) return null
-        val kept = store.server?.let { replica.kept(keptMe(it)) } ?: return null
+        val key = store.server?.let(::keptMe) ?: return null
+        val kept = withContext(keeping) { replica.kept(key) } ?: return null
         return runCatching {
             DownloadStore.json.decodeFromString(Me.serializer(), kept.decodeToString())
         }
@@ -1087,6 +1090,9 @@ class AppModel(
     private suspend fun ending(wipe: Boolean, flush: Boolean = true) {
         val ending = sync ?: return
         sync = null
+        // Its Me still being kept would write the queue back after the wipe. Nested, so a cancelled
+        // caller is not thrown out on the way back, before the session ends.
+        withContext(NonCancellable) { withContext(keeping) {} }
         ending.end(wipe, flush)
     }
 
@@ -1101,12 +1107,15 @@ class AppModel(
 
     /**
      * Keeps [me] in the replica's queue for [browseOffline], so a launch without a server opens as
-     * this device stands, and for the downloads, which read it while no screen is up.
+     * this device stands, and for the downloads, which read it while no screen is up. The queue is
+     * written on [keeping], off the caller's thread: the sync writer can hold it for seconds.
      */
     private fun keep(me: Me) {
         val json = DownloadStore.json.encodeToString(Me.serializer(), me)
         downloads?.setMe(json)
-        store.server?.let { sync?.replica?.keep(json.toByteArray(), keptMe(it)) }
+        val replica = sync?.replica ?: return
+        val key = keptMe(store.server ?: return)
+        keeping.executor.execute { replica.keep(json.toByteArray(), key) }
     }
 
     /** Keeps the server's answer [me], whose household drops the downloads of profiles it lost. */
@@ -1176,6 +1185,15 @@ class AppModel(
     }
 
     companion object {
+        /**
+         * The one thread every model writes and reads its kept Me on: writes land in the order
+         * kept, so no older Me, such as an unlocked one, replaces a lock's, and a launch reads the
+         * last.
+         */
+        private val keeping =
+            Executors.newSingleThreadExecutor { Thread(it, "kept-me").apply { isDaemon = true } }
+                .asCoroutineDispatcher()
+
         /** The key the replica's queue keeps the server at [base]'s last Me under. */
         fun keptMe(base: String) = "me $base"
 

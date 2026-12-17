@@ -10,6 +10,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -176,6 +177,77 @@ class KeptLaunchTest {
         assertNull(store.token)
         assertNull(next.me)
         assertNull("nor the kept Me", Replica(fixture.directory).kept(AppModel.keptMe(base)))
+    }
+
+    /**
+     * The sync writer holds the queue's lock as the household is read again; the caller's thread
+     * goes on to let it go, and the next launch out of reach opens on what was read.
+     */
+    @Test
+    fun theHouseholdReadAgainIsKeptOffTheCallersThread() = runBlocking {
+        val app = relaunch()
+        app.restore()
+        server.on("GET /me", body = me.replace("\"Avery\"", "\"Ava\""))
+        val held = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val writer =
+            launch(Dispatchers.IO) {
+                app.sync!!.replica.write {
+                    held.countDown()
+                    release.await()
+                    Replica.Written(Unit, Replica.Changed.NONE)
+                }
+            }
+        held.await()
+        // Runs on this thread, which a keep made here would hold until it gives up.
+        val releasing = launch {
+            delay(300)
+            release.countDown()
+        }
+
+        app.reload()
+        releasing.join()
+        writer.join()
+
+        server.before = { throw IOException("connection refused") }
+        val next = AppModel(store, "Pixel 9", server.http, replicaDirectory = fixture.directory)
+        next.restore()
+        assertTrue(next.offline)
+        assertEquals("Ava", next.activeProfile?.name)
+    }
+
+    /** A sign-out whose screen goes while a Me is still being kept ends the session regardless. */
+    @Test
+    fun aSignOutCancelledWhileAMeIsKeptStillEndsTheSession() = runBlocking {
+        val app = relaunch()
+        app.restore()
+        val replica = app.sync!!.replica
+        val held = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val writer =
+            launch(Dispatchers.IO) {
+                replica.write {
+                    held.countDown()
+                    release.await()
+                    Replica.Written(Unit, Replica.Changed.NONE)
+                }
+            }
+        held.await()
+        app.reload()
+        val signingOut = launch { app.signOut() }
+        yield()
+        signingOut.cancel()
+        release.countDown()
+        writer.join()
+        signingOut.join()
+
+        val before = app.live.household
+        replica.write {
+            it.execute("INSERT INTO account(id, kind, name) VALUES (${sqlId(9)}, 'kid', 'Sam')")
+            Replica.Written(Unit, Replica.Changed.Rows(mapOf("account" to setOf(listOf(uid(9))))))
+        }
+        delay(500)
+        assertEquals("the ended session no longer follows its replica", before, app.live.household)
     }
 
     @Test

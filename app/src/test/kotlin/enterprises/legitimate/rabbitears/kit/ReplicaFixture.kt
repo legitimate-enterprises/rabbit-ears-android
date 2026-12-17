@@ -128,14 +128,17 @@ class ReplicaFixture {
         }
     }
 
-    /** The keys of the queue's `meta`, in order. */
+    /** The keys of the queue's `meta`, in order, waiting out the app's write of its Me. */
     fun kept(): List<String> =
         driver.open(queue.path).use { db ->
+            db.execute("PRAGMA busy_timeout = 2000")
             db.rows("SELECT key FROM meta ORDER BY key") { it.getText(0) }
         }
 
+    /** The queued actions' ids, in order, waiting out the app's write of its Me. */
     fun queuedActions(): List<String> =
         driver.open(queue.path).use { db ->
+            db.execute("PRAGMA busy_timeout = 2000")
             db.rows("SELECT uuid FROM action ORDER BY seq") { it.getText(0) }
         }
 
