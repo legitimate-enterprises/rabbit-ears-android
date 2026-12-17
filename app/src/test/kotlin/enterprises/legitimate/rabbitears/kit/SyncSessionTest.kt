@@ -448,6 +448,33 @@ class SyncSessionTest {
         assertTrue(sync.engine.unsupported)
     }
 
+    /** From now on the server's ranges are [ranges], and it refuses every action replayed. */
+    private fun excluding(ranges: String) {
+        replay = {
+            ActionQueueCase.answer(it, rejecting = mapOf("putWatchState" to "unsupported_version"))
+        }
+        val respond = server.respond
+        server.respond = { request ->
+            if (request.url.encodedPath.endsWith("/sync/changes"))
+                200 to SyncFixture.diff(2, ranges = ranges)
+            else respond(request)
+        }
+    }
+
+    @Test
+    fun aServerThatNoLongerSyncsWithThisBuildIsToldThoughAChangeIsQueued() = runBlocking {
+        val sync = synced()
+        sync.replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
+        excluding(SyncFixture.ranges("99.0.0", "100.0.0"))
+
+        sync.follow()
+        until { app.live.notice != null }
+        sync.unfollow()
+
+        assertEquals("Update Rabbit Ears to keep this device in sync.", app.live.notice)
+        assertTrue(sync.engine.unsupported)
+    }
+
     @Test
     fun aQueueLostToDamageIsToldAtOpen() = runBlocking {
         fixture.closedWithAKeptValue()

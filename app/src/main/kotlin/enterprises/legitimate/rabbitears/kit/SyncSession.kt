@@ -160,6 +160,7 @@ private constructor(
             val api = Api(endpoint, token, http)
             // The engine the queue wakes after a flush, set once both exist.
             var woken: SyncEngine? = null
+            var refused = false
             val queue =
                 ActionQueue(
                     replica,
@@ -185,8 +186,11 @@ private constructor(
                                 ActionQueue.Flush.Done -> {}
                                 // The engine signs out on it, as on a refused read.
                                 is ActionQueue.Flush.Refused -> throw flushed.error
-                                ActionQueue.Flush.Offline,
-                                ActionQueue.Flush.Unsupported -> throw Unsent()
+                                ActionQueue.Flush.Offline -> throw Unsent()
+                                // Once, so the pull reads the ranges that say why; ranges that
+                                // still take this build would only meet the same actions again.
+                                ActionQueue.Flush.Unsupported ->
+                                    if (refused) throw Unsent() else refused = true
                             }
                     },
                     // Signing out ends the loop it runs in, which must not cut it short. A loop its
