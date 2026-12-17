@@ -1162,9 +1162,13 @@ class AppModel(
     private suspend fun asksPin(profile: Account) =
         hasPin(profile) && (locked || !profileMemory.skipPin)
 
-    /** The server answered device_locked, so another profile must be picked. */
+    /**
+     * The server answered device_locked, so another profile must be picked, with the server: no
+     * [reconnect] runs at Who's watching.
+     */
     private fun lockedOut() {
         if (me == null) return
+        offline = false
         me = me?.copy(locked = true)?.also(::keep)
         activeProfile = null
         pinFor = null

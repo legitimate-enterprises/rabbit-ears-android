@@ -191,9 +191,11 @@ class ProfileSwitchTest {
         )
     }
 
-    /** A reverse proxy answers 502 while the server restarts, with Avery's change unsent. */
-    @Test
-    fun aSwitchTheServerFailedOnIsMadeThereOnceItAnswers() = runBlocking {
+    /**
+     * Avery browsing online switched to Sam while a reverse proxy answers 502 to the queue and the
+     * lock, as while the server restarts, with Avery's change unsent.
+     */
+    private suspend fun switchedToSamWhileTheServerFails(): AppModel {
         val app = whoIsWatchingOffline { db -> db.account(3, "Sam", kind = "kid") }
         app.choose(app.profiles.single { it.id == uid(1) })
         serverBack(active = 1)
@@ -204,9 +206,14 @@ class ProfileSwitchTest {
         }
         server.on("POST /me/lock", 502, "Bad Gateway")
         FavoritesModel(session.replica, session.queue, uid(1)).set(uid(20), true)
-
         app.switchProfile()
         app.choose(app.sam())
+        return app
+    }
+
+    @Test
+    fun aSwitchTheServerFailedOnIsMadeThereOnceItAnswers() = runBlocking {
+        val app = switchedToSamWhileTheServerFails()
 
         assertEquals(uid(3), app.activeProfile?.id)
         assertTrue("the server still answers as Avery", app.offline)
@@ -218,6 +225,17 @@ class ProfileSwitchTest {
             listOf("POST /sync/actions", "POST /profiles/${uid(3)}/unlock"),
             routes("POST /sync/actions", "POST /profiles/${uid(3)}/unlock").distinct(),
         )
+    }
+
+    @Test
+    fun aLockedAnswerAfterThatSwitchAsksWhoIsWatchingOnline() = runBlocking {
+        val app = switchedToSamWhileTheServerFails()
+        server.error("GET /libraries", 403, "device_locked")
+
+        runCatching { app.signedIn().call { libraries.listLibraries() } }
+
+        assertEquals(Phase.ChoosingProfile, app.phase)
+        assertFalse("the server answered", app.offline)
     }
 
     @Test
