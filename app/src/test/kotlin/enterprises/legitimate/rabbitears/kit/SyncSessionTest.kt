@@ -476,6 +476,19 @@ class SyncSessionTest {
     }
 
     @Test
+    fun aServerOlderThanThisBuildIsToldToBeUpdated() = runBlocking {
+        val sync = synced()
+        sync.replica.seed { it.execute(ReplicaFixture.enqueue("a")) }
+        excluding(SyncFixture.ranges("0.21.0", "0.52.0"))
+
+        sync.follow()
+        until { app.live.notice != null }
+        sync.unfollow()
+
+        assertEquals("Update the Rabbit Ears server to keep this device in sync.", app.live.notice)
+    }
+
+    @Test
     fun aQueueLostToDamageIsToldAtOpen() = runBlocking {
         fixture.closedWithAKeptValue()
         ReplicaFixture.breakHeader(fixture.queue)

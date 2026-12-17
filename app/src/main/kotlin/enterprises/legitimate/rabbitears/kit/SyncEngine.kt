@@ -62,6 +62,13 @@ class SyncEngine(
     var ranges: SyncRanges? = null
         private set
 
+    /** Whether [ranges] end below this build's API version, so the server is the one to update. */
+    val serverOlder: Boolean
+        get() {
+            val max = ranges?.apiMax ?: return false
+            return compare(numbers(max), numbers(BuildConfig.API_VERSION)) < 0
+        }
+
     /** When the last pass caught up, as epoch milliseconds; none before one has. */
     @Volatile
     var lastSyncMs: Long? = null

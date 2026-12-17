@@ -104,7 +104,9 @@ private constructor(
     private fun check() {
         if (!engine.unsupported || toldUnsupported) return
         toldUnsupported = true
-        live.notice = "Update Rabbit Ears to keep this device in sync."
+        live.notice =
+            if (engine.serverOlder) "Update the Rabbit Ears server to keep this device in sync."
+            else "Update Rabbit Ears to keep this device in sync."
     }
 
     private class Unsent : Exception("Actions wait unsent.")
