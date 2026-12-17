@@ -1,9 +1,10 @@
 name: ci
 
 # Each job is one `make` target on Linux, on the runner's own JDK 21 and
-# Android SDK. The end-to-end tests also take the latest stable Go and a static
-# build of the latest stable ffmpeg, since a distribution's own ffmpeg is older
-# than the server supports.
+# Android SDK: checks first, then android-lint, test-unit and test-e2e side by
+# side, then upload on main. The end-to-end tests also take the latest stable
+# Go and a static build of the latest stable ffmpeg, since a distribution's own
+# ffmpeg is older than the server supports.
 #
 # `branches` is spelled out: a bare `push:` also matches tags.
 #
@@ -21,65 +22,63 @@ permissions:
   contents: read
 
 jobs:
-  style:
+  # The cheap static checks gate the slower jobs, which then run side by side.
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-      # Each job keeps its own: a cache holds only what the job that first
-      # saved it downloaded and built.
-      - &gradle-cache
-        uses: actions/cache@v6
+      # One Gradle User Home entry, keyed by the build files alone, serves every
+      # job: test-unit writes it on main, since its tasks are also test-e2e's,
+      # and the other jobs only read it. Basic caching never prunes the entry,
+      # and a branch that changes a build file starts cold.
+      - uses: gradle/actions/setup-gradle@v6
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ github.job }}-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}
+          cache-provider: basic
+          cache-read-only: true
       - run: make deps
-      - run: make style
+      - run: make checks
 
-  lint:
-    needs: style
+  android-lint:
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-      - *gradle-cache
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
       - run: make deps
-      - run: make lint
-
-  build:
-    needs: lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-      - *gradle-cache
-      - run: make deps
-      - run: make build
+      - run: make android-lint
 
   test-unit:
-    needs: lint
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-      - *gradle-cache
+      # Saves on main only, the action's default.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - run: make deps
       - run: make test-unit
 
   test-e2e:
-    needs: test-unit
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-      - *gradle-cache
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
       # The server's source, and so its go.mod, is cloned by the test itself.
       - uses: actions/setup-go@v7
         with:
@@ -94,10 +93,11 @@ jobs:
       - run: make test-e2e
 
   # Play takes each versionCode once, and it is main's commit count, so only a
-  # push to main uploads, and only after every gate passed.
+  # push to main uploads, and only after every gate passed. Its bundleRelease is
+  # the only packaged build CI makes.
   upload:
     if: github.ref == 'refs/heads/main'
-    needs: [build, test-e2e]
+    needs: [android-lint, test-unit, test-e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -106,7 +106,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-      - *gradle-cache
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
       - run: make deps
       - run: make upload
         env:

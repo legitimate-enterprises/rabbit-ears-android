@@ -41,6 +41,11 @@ jobs:
       - name: Tag must be the version of its commit
         run: scripts/cut-release.sh --check "$GITHUB_REF_NAME"
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      # Restores ci's test-unit entry; a tag never writes one.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
       - run: make deps
       - run: make release
         env:

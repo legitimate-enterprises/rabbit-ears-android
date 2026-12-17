@@ -16,14 +16,14 @@ export GRADLE_OPTS := -Dorg.gradle.daemon=false $(GRADLE_OPTS)
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help deps server-deps generate spec build run sim sims-up sims-down screenshots screenshots-phone screenshots-tablet screenshots-tv screenshots-auto test test-unit test-e2e style lint drift format release amazon amazon-status upload listing deploy clean
+.PHONY: help deps server-deps generate spec build run sim sims-up sims-down screenshots screenshots-phone screenshots-tablet screenshots-tv screenshots-auto test test-unit test-e2e style checks android-lint lint drift format release amazon amazon-status upload listing deploy clean
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
 # Without Homebrew, JAVA_HOME and ANDROID_HOME name a JDK and an SDK that are
 # already there, and Gradle fetches the SDK packages that SDK lacks.
-deps: ## Install a JDK, the Android SDK, ruff and shellcheck, generate the API client
+deps: ## Install a JDK, the Android SDK, ruff and shellcheck
 ifneq ($(BREW),)
 	brew list --formula openjdk@21 >/dev/null 2>&1 || brew install openjdk@21
 	brew list --cask android-commandlinetools >/dev/null 2>&1 || brew install --cask android-commandlinetools
@@ -34,7 +34,6 @@ else
 	command -v ruff >/dev/null || pipx install ruff
 	command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
 endif
-	$(MAKE) --no-print-directory generate
 
 # Without Homebrew, Go and ffmpeg at their latest stable releases are already
 # on PATH.
@@ -151,10 +150,14 @@ format: ## ktfmt and ruff format in place
 	$(GRADLE) :app:ktfmtFormat
 	ruff format scripts
 
-lint: drift ## Android lint, ruff, shellcheck and API client drift
-	$(GRADLE) :app:lintDebug
+checks: style drift ## ktfmt, ruff, shellcheck and API client drift: every linter but Android lint
 	ruff check scripts
 	shellcheck -x gradlew scripts/*.sh
+
+android-lint: ## Android lint
+	$(GRADLE) :app:lintDebug
+
+lint: checks android-lint ## Every linter
 
 release: ## CI only, on a v* tag: build the signed APK and put its versionCode on Closed testing
 	ANDROID_BUILD_TOOLS="$(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)" scripts/release.sh promote
