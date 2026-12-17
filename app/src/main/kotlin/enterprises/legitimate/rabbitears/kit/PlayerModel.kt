@@ -631,20 +631,22 @@ class PlayerModel(
     ) {
         if (isLocal) return
         val session = stream?.sessionId
+        val mine = attempt
+        // An answer that lands after close, or after its session was left or replaced, must not
+        // bring the player back nor show its failure.
+        fun left() = stopped || mine != attempt || stream?.sessionId != session
         if (!telemetry) adjusting = true
         try {
             if (!positioned) reportPosition()
             val update = api.call(send)
-            // An answer that lands after close, or after its session was left, must not bring
-            // the player back.
-            if (stopped || stream?.sessionId != session) return
+            if (left()) return
             if (update.action == PlaybackUpdate.Action.restart || api.endpoint.streamMoved) {
                 if (!unplayable(update.stream)) load(update.stream, play = !output.isPaused)
             } else stream = update.stream
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (!telemetry) fail(e)
+            if (!telemetry && !left()) fail(e)
         } finally {
             if (!telemetry) adjusting = false
         }

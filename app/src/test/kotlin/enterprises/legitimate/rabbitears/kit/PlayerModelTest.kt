@@ -3,6 +3,8 @@ package enterprises.legitimate.rabbitears.kit
 import enterprises.legitimate.rabbitears.api.infrastructure.Serializer
 import enterprises.legitimate.rabbitears.api.models.Item
 import enterprises.legitimate.rabbitears.api.models.ThroughputTelemetry
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -448,6 +450,33 @@ class PlayerModelTest {
         val body = server.called("PUT /playback/sessions/7/audio-route").single().body
         assertTrue(body.contains(""""channels":6"""))
         assertEquals(1, output.loads.size)
+    }
+
+    @Test
+    fun aFailureOfASessionBeingReplacedShowsNothing() = runBlocking {
+        started()
+        server.on("PUT /playback/sessions/7/position", 204)
+        server.error("PUT /playback/sessions/7/audio-route", 404, "not_found")
+        server.on("POST /playback/sessions", 201, stream(session = 8))
+        val starting = CountDownLatch(1)
+        val held = CountDownLatch(1)
+        server.before = { route ->
+            when (route) {
+                "PUT /playback/sessions/7/audio-route" -> {
+                    scope.launch { model.start(startMs = 0) }
+                    starting.await(5, TimeUnit.SECONDS)
+                }
+                "POST /playback/sessions" -> {
+                    starting.countDown()
+                    held.await(5, TimeUnit.SECONDS)
+                }
+            }
+        }
+        model.capabilitiesChanged(CapabilityGroup.AudioRoute)
+        assertNull(model.error)
+        held.countDown()
+        withTimeout(5_000) { while (model.stream?.sessionId != "8") delay(5) }
+        assertNull(model.error)
     }
 
     @Test
