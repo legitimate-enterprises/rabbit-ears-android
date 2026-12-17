@@ -19,9 +19,10 @@ import kotlinx.serialization.Serializable
 
 /**
  * Errors worth the server admin's attention, queued in [file] for the signed-in device and sent as
- * written, once, to the server's Logs, which scrubs, cuts and names them. Writes are synchronous,
- * so an entry taken just before the process dies is on disk. [shared] is the one the app reports
- * to, set at launch.
+ * written, once, to the server's Logs, which scrubs, cuts and names them. A report reaches the file
+ * off the caller's thread; an uncaught one, a batch about to go and a clear reach it before they
+ * return, so a crash is on disk and nothing is sent twice or outlives the sign-in. [shared] is the
+ * one the app reports to, set at launch.
  */
 class ClientErrors(
     private val file: File,
@@ -37,6 +38,11 @@ class ClientErrors(
     @Volatile private var queue = read()
 
     private var sending = false
+
+    /**
+     * Held while [file] is written, apart from the queue's own lock, so no caller waits on disk.
+     */
+    private val disk = Any()
 
     val entries: List<ClientError>
         get() = queue.entries
@@ -57,8 +63,9 @@ class ClientErrors(
                 context = context.ifEmpty { "app" },
                 detail = detail?.ifEmpty { null },
             )
-        write(Queue(queue.entries + entry))
+        queue = Queue((queue.entries + entry).takeLast(LIMIT))
         recent = (recent + entry).takeLast(RECENT)
+        scope.launch(Dispatchers.IO) { save() }
     }
 
     fun report(error: Throwable, context: String = where(error)) =
@@ -110,6 +117,7 @@ class ClientErrors(
                 }
             try {
                 withContext(Dispatchers.IO) {
+                    save()
                     api.system.reportClientErrors(ClientErrorBatch(appVersion, osVersion, batch))
                 }
             } catch (e: CancellationException) {
@@ -119,10 +127,12 @@ class ClientErrors(
     }
 
     /** Forgets everything, as the signed-in device goes. */
-    @Synchronized
     fun clear() {
-        write(Queue())
-        recent = emptyList()
+        synchronized(this) {
+            queue = Queue()
+            recent = emptyList()
+        }
+        save()
     }
 
     /**
@@ -132,36 +142,42 @@ class ClientErrors(
     fun install() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { report(error, "uncaught") }
+            runCatching {
+                report(error, "uncaught")
+                save()
+            }
             previous?.uncaughtException(thread, error)
         }
     }
 
     @Synchronized
     private fun take(): List<ClientError> =
-        queue.entries.take(BATCH).also { write(Queue(queue.entries.drop(it.size))) }
+        queue.entries.take(BATCH).also { queue = Queue(queue.entries.drop(it.size)) }
 
     private fun read(): Queue = runCatching {
         json.decodeFromString(Queue.serializer(), file.readText())
     }
         .getOrDefault(Queue())
 
-    /** A write that fails leaves the last whole file. */
-    private fun write(next: Queue) {
-        queue = next
-        runCatching {
-            file.parentFile?.mkdirs()
-            val tmp = File(file.path + ".tmp")
-            tmp.writeText(json.encodeToString(Queue.serializer(), next))
-            tmp.renameTo(file)
+    /** Writes the queue as it is now; one that fails leaves the last whole file. */
+    private fun save() =
+        synchronized(disk) {
+            runCatching {
+                file.parentFile?.mkdirs()
+                val tmp = File(file.path + ".tmp")
+                tmp.writeText(json.encodeToString(Queue.serializer(), queue))
+                tmp.renameTo(file)
+            }
         }
-    }
 
     companion object {
         @Volatile var shared: ClientErrors? = null
 
         /** The most entries the server takes in one batch. */
         const val BATCH = 25
+
+        /** The most entries the server stores from one device in an hour; it refuses more. */
+        const val LIMIT = 100
 
         /** How many of the errors this device took Troubleshooting lists. */
         const val RECENT = 10

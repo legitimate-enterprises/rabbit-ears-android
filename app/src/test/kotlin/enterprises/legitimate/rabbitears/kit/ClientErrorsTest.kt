@@ -9,7 +9,9 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -96,6 +98,13 @@ class ClientErrorsTest {
     }
 
     @Test
+    fun theQueueKeepsTheNewestHundredTheServerTakesInAnHour() {
+        repeat(ClientErrors.LIMIT + 1) { errors.report("home", "error $it") }
+        assertEquals(100, errors.entries.size)
+        assertEquals("error 1", errors.entries.first().message)
+    }
+
+    @Test
     fun boundedCountsCodePoints() {
         val face = "😀"
         assertEquals(face.repeat(2), ClientErrors.bounded(face.repeat(3), 2))
@@ -131,9 +140,15 @@ class ClientErrorsTest {
     }
 
     @Test
-    fun theQueueOutlastsALaunch() {
+    fun theQueueOutlastsALaunch() = runBlocking {
         errors.report("home", "Something broke", "trace")
-        val reopened = errors()
+        // Written off the caller's thread.
+        val reopened =
+            withTimeout(5_000) {
+                var read = errors()
+                while (read.entries.isEmpty()) read = errors().also { delay(5) }
+                read
+            }
         assertEquals(errors.entries, reopened.entries)
         assertEquals("trace", reopened.entries.single().detail)
     }
