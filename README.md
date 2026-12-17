@@ -1,5 +1,5 @@
 # Rabbit Ears for Android
-The Android app for [Rabbit Ears](https://github.com/legitimate-enterprises/rabbit-ears),
+The Android app for [Rabbit Ears](https://github.com/rabbitears-media/server),
 a self-hosted open-source media server, for phones and tablets.
 
 ------------------------------------------------------------------------

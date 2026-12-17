@@ -14,7 +14,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 # Laid over the server's own test package, which the checkout keeps as it is.
-cat >"$tmp/export_test.go" <<'EOF'
+cat >"$tmp/export_test.go.in" <<'EOF'
 package replica_test
 
 import (
@@ -25,7 +25,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"@MODULE@/internal/uid"
 )
 
 func TestExportSnapshot(t *testing.T) {
@@ -63,6 +63,9 @@ func TestExportSnapshot(t *testing.T) {
 	}
 }
 EOF
+# Tags up to v0.54.1 declare the module path legitimate-enterprises/rabbit-ears/server.
+module="$(awk '/^module /{print $2}' "$server/server/go.mod")"
+sed "s#@MODULE@#$module#" "$tmp/export_test.go.in" >"$tmp/export_test.go"
 printf '{"Replace":{"%s":"%s"}}' "$server/server/internal/replica/zz_export_test.go" "$tmp/export_test.go" >"$tmp/overlay.json"
 (cd "$server/server" && REPLICA_SNAPSHOT="$tmp/snapshot.sqlite" REPLICA_VIEWS="$resources/views.txt" \
     go test -count=1 -overlay "$tmp/overlay.json" -run '^TestExportSnapshot$' ./internal/replica >/dev/null)
