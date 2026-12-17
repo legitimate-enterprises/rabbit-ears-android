@@ -110,7 +110,10 @@ androidComponents {
 tasks.withType<Test>().configureEach {
     // ChangelogTest decodes the root file.
     inputs.file(changelogFile)
-    maxParallelForks = Runtime.getRuntime().availableProcessors()
+    // The end-to-end classes share one server, which only one may set up.
+    maxParallelForks =
+        if (System.getenv("RABBIT_EARS_E2E") != null) 1
+        else Runtime.getRuntime().availableProcessors()
     afterTest(
         KotlinClosure2<TestDescriptor, TestResult, Unit>(
             { test, result ->

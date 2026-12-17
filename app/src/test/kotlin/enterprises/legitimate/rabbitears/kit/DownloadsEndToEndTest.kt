@@ -248,7 +248,12 @@ class DownloadsEndToEndTest {
                 api.call { music.listMusicAlbums(q = "First Light") }
                     .items
                     .firstOrNull { it.songCount == SONGS }
-            if (album != null) return album.id
+            // Songs are listed before the scan has measured them.
+            val scanned =
+                api.call { libraries.listLibraries() }
+                    .items
+                    .any { it.kind == LibraryKind.music && it.lastScannedAt != null }
+            if (album != null && scanned) return album.id
             delay(1_000)
         }
         error("First Light was never scanned")
