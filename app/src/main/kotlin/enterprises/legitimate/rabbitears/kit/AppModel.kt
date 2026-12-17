@@ -788,6 +788,8 @@ class AppModel(
      */
     suspend fun lock() {
         me?.let { keep(it.copy(locked = true)) }
+        // Written before Who's watching shows, so an app killed there still asks the PIN.
+        withContext(keeping) {}
         if (offline) {
             return
         }
