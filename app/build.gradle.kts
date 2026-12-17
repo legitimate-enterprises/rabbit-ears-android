@@ -110,6 +110,7 @@ androidComponents {
 tasks.withType<Test>().configureEach {
     // ChangelogTest decodes the root file.
     inputs.file(changelogFile)
+    maxParallelForks = Runtime.getRuntime().availableProcessors()
     afterTest(
         KotlinClosure2<TestDescriptor, TestResult, Unit>(
             { test, result ->
