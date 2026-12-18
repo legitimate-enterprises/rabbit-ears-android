@@ -786,17 +786,18 @@ class AppModel(
      * Holds this device at Who's watching; a server that does not answer stays as it was. The
      * household kept for offline is held regardless, so no relaunch without a server skips a PIN.
      */
-    suspend fun lock() {
-        me?.let { keep(it.copy(locked = true)) }
-        // Written before Who's watching shows, so an app killed there still asks the PIN.
-        withContext(keeping) {}
-        if (offline) {
-            return
-        }
-        val api = api ?: return
-        val sent = CompletableDeferred<Unit>()
-        locking = sent
+    suspend fun lock() = lock(pendingLock())
+
+    private fun pendingLock() = CompletableDeferred<Unit>().also { locking = it }
+
+    /** Completes [sent], already [locking], however the lock ends. */
+    private suspend fun lock(sent: CompletableDeferred<Unit>) {
         try {
+            me?.let { keep(it.copy(locked = true)) }
+            // Written before Who's watching shows, so an app killed there still asks the PIN.
+            withContext(keeping) {}
+            if (offline) return
+            val api = api ?: return
             // A PIN profile's queued actions are refused once the device is locked.
             flushQueue()
             runCatching { api.call { profiles.lockDevice() } }
@@ -806,8 +807,8 @@ class AppModel(
         }
     }
 
-    /** The lock last sent, which an unlock waits on. */
-    private var locking: CompletableDeferred<Unit>? = null
+    /** The lock last begun, which an unlock waits on. */
+    @Volatile private var locking: CompletableDeferred<Unit>? = null
 
     /**
      * Saves a profile's color, as the server's uppercase hex, its Autoplay, its skip amounts or,
@@ -1137,8 +1138,10 @@ class AppModel(
         pinFor = null
         profileMemory = store.profileMemory(memoryKey(me), blankMemory)
         if (launching && profileMemory.remember && resume()) return
+        // Pending before Who's watching shows, so a profile picked there unlocks only after it.
+        val sent = if (me.locked != true) pendingLock() else null
         phase = Phase.ChoosingProfile
-        if (me.locked != true) lock()
+        sent?.let { lock(it) }
     }
 
     /**
