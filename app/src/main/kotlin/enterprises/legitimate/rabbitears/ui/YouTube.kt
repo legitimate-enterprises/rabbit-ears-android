@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -478,100 +480,130 @@ fun VideoScreen(id: String) {
             value = model.neighbors(id)
         }
     val uri = LocalUriHandler.current
-    androidx.compose.foundation.lazy.LazyColumn(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item { BackBar("Back") }
-        val v = video ?: return@LazyColumn item { model.error?.let { Text(it) } }
-        item {
-            Art(
-                v.posterUrl,
-                artColor(v.id),
-                Modifier.widthIn(max = Layout.READING_MAX)
-                    .fillMaxWidth()
-                    .aspectRatio(Aspect.WIDE)
-                    .clip(MaterialTheme.shapes.large),
-                PlaceholderKind.Video,
-            ) {
-                v.resumeProgress()?.let { TileBar(it) }
-            }
-        }
-        item {
-            Column(
-                Modifier.widthIn(max = Layout.READING_MAX),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(v.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-                        Subline.video(v.durationMs, v.publishedOn, null)
-                            .takeIf { it.isNotEmpty() }
-                            ?.let { Text(it + Subline.SEP, color = Palette.dim) }
+    val tv = LocalTv.current
+    val list = rememberLazyListState()
+    CompositionLocalProvider(LocalPageList provides list) {
+        androidx.compose.foundation.lazy.LazyColumn(
+            Modifier.fillMaxSize(),
+            list,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item { BackBar("Back") }
+            val v = video ?: return@LazyColumn item { model.error?.let { Text(it) } }
+            // A television sets the art beside the text, so Play is in view with the header whole.
+            val art =
+                @Composable { modifier: Modifier ->
+                    Art(
+                        v.posterUrl,
+                        artColor(v.id),
+                        modifier.clip(MaterialTheme.shapes.large),
+                        PlaceholderKind.Video,
+                    ) {
+                        v.resumeProgress()?.let { TileBar(it) }
+                    }
+                }
+            val text =
+                @Composable { modifier: Modifier ->
+                    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            v.channelTitle,
-                            Modifier.tvLink(LocalTv.current).clickable {
-                                nav.open(Route.Channel(v.channelId))
-                            },
-                            color = Palette.accent,
+                            v.title,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 30.sp,
                         )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
+                                Subline.video(v.durationMs, v.publishedOn, null)
+                                    .takeIf { it.isNotEmpty() }
+                                    ?.let { Text(it + Subline.SEP, color = Palette.dim) }
+                                Text(
+                                    v.channelTitle,
+                                    Modifier.tvLink(LocalTv.current).clickable {
+                                        nav.open(Route.Channel(v.channelId))
+                                    },
+                                    color = Palette.accent,
+                                )
+                            }
+                            media?.formatLine()?.takeIf { it.isNotEmpty() }?.let { FormatLine(it) }
+                        }
+                        together?.let { TogetherLobby(it) }
+                        val resuming = v.positionMs > 0
+                        val menu = videoMenu(v, { version++ }, together)
+                        ControlRow(
+                            Subject.Video,
+                            play = {
+                                PlayButton(resuming, together, true) {
+                                    nav.play(
+                                        v.id,
+                                        if (resuming) v.positionMs else 0,
+                                        title = v.title,
+                                    )
+                                }
+                            },
+                            watched = {
+                                WatchedButton(v.status()) {
+                                    scope.launch { if (model.setWatched(v, it)) version++ }
+                                }
+                            },
+                            favorite = { FavoriteStar(v.id, FavoriteKind.video) },
+                            more = { SubjectMore(menu) },
+                        )
+                        v.overview
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { Text(it, color = Palette.secondary, lineHeight = 22.sp) }
+                        Column {
+                            SectionTitle("Details", Modifier.padding(bottom = 6.dp))
+                            media
+                                ?.chapterCount
+                                ?.takeIf { it > 0 }
+                                ?.let { KeyValue("Chapters") { Text("$it") } }
+                            media
+                                ?.takeIf { it.subtitles.isNotEmpty() }
+                                ?.let { KeyValue("Subtitles") { Text(it.subtitleLine) } }
+                            media?.videoLine?.let {
+                                KeyValue("Video") { Text(verdictLine(it, verdict)) }
+                            }
+                            KeyValue("Added") { Text(added(v)) }
+                            v.sourceUrl?.let { url ->
+                                KeyValue("Source") {
+                                    Text(
+                                        "Open on YouTube",
+                                        Modifier.tvLink(LocalTv.current).clickable {
+                                            runCatching { uri.openUri(url) }
+                                        },
+                                        color = Palette.accent,
+                                    )
+                                }
+                            }
+                        }
                     }
-                    media?.formatLine()?.takeIf { it.isNotEmpty() }?.let { FormatLine(it) }
                 }
-                together?.let { TogetherLobby(it) }
-                val resuming = v.positionMs > 0
-                val menu = videoMenu(v, { version++ }, together)
-                ControlRow(
-                    Subject.Video,
-                    play = {
-                        PlayButton(resuming, together, true) {
-                            nav.play(v.id, if (resuming) v.positionMs else 0, title = v.title)
-                        }
-                    },
-                    watched = {
-                        WatchedButton(v.status()) {
-                            scope.launch { if (model.setWatched(v, it)) version++ }
-                        }
-                    },
-                    favorite = { FavoriteStar(v.id, FavoriteKind.video) },
-                    more = { SubjectMore(menu) },
-                )
-                v.overview
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { Text(it, color = Palette.secondary, lineHeight = 22.sp) }
-                Column {
-                    SectionTitle("Details", Modifier.padding(bottom = 6.dp))
-                    media
-                        ?.chapterCount
-                        ?.takeIf { it > 0 }
-                        ?.let { KeyValue("Chapters") { Text("$it") } }
-                    media
-                        ?.takeIf { it.subtitles.isNotEmpty() }
-                        ?.let { KeyValue("Subtitles") { Text(it.subtitleLine) } }
-                    media?.videoLine?.let { KeyValue("Video") { Text(verdictLine(it, verdict)) } }
-                    KeyValue("Added") { Text(added(v)) }
-                    v.sourceUrl?.let { url ->
-                        KeyValue("Source") {
-                            Text(
-                                "Open on YouTube",
-                                Modifier.tvLink(LocalTv.current).clickable {
-                                    runCatching { uri.openUri(url) }
-                                },
-                                color = Palette.accent,
-                            )
-                        }
+            if (tv)
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                        art(Modifier.width(280.dp).height(158.dp))
+                        text(Modifier.weight(1f))
                     }
+                }
+            else {
+                item {
+                    art(
+                        Modifier.widthIn(max = Layout.READING_MAX)
+                            .fillMaxWidth()
+                            .aspectRatio(Aspect.WIDE),
+                    )
+                }
+                item { text(Modifier.widthIn(max = Layout.READING_MAX)) }
+            }
+            neighborItems("video", around.first?.marked(), around.second?.marked()) {
+                Box(Modifier.width(170.dp)) {
+                    VideoTile(it, channel = false, replace = true) { version++ }
                 }
             }
-        }
-        neighborItems("video", around.first?.marked(), around.second?.marked()) {
-            Box(Modifier.width(170.dp)) {
-                VideoTile(it, channel = false, replace = true) { version++ }
-            }
-        }
-        item {
-            Strip("More from ${v.channelTitle}", more.map { it.marked() }) {
-                Box(Modifier.width(170.dp)) { VideoTile(it, channel = false) { version++ } }
+            item {
+                Strip("More from ${v.channelTitle}", more.map { it.marked() }) {
+                    Box(Modifier.width(170.dp)) { VideoTile(it, channel = false) { version++ } }
+                }
             }
         }
     }

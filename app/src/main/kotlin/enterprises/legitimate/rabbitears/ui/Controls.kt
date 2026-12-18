@@ -7,14 +7,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -26,6 +30,20 @@ import enterprises.legitimate.rabbitears.kit.controlRows
 import enterprises.legitimate.rabbitears.kit.controls
 import enterprises.legitimate.rabbitears.kit.playLabel
 import enterprises.legitimate.rabbitears.ui.theme.Palette
+import kotlinx.coroutines.launch
+
+/**
+ * The list of the details page shown, which a television scrolls back to its top for the header.
+ */
+val LocalPageList = compositionLocalOf<LazyListState?> { null }
+
+/** On a television, brings the whole page header into view as focus enters the one it marks. */
+@Composable
+private fun Modifier.showsHeaderOnFocus(): Modifier {
+    val list = LocalPageList.current ?: return this
+    val scope = rememberCoroutineScope()
+    return onFocusChanged { if (it.hasFocus) scope.launch { list.animateScrollToItem(0) } }
+}
 
 /** The goldenrod Play or Resume button of a page, as wide as its label. */
 @Composable
@@ -114,7 +132,9 @@ fun ControlRow(
             Row(
                 (if (phone) Modifier.fillMaxWidth() else Modifier).then(
                     // Focus enters the first row at its start, Play, not the leftmost button.
-                    if (tv && i == 0) Modifier.focusRequester(first).focusGroup() else Modifier,
+                    if (tv && i == 0)
+                        Modifier.focusRequester(first).showsHeaderOnFocus().focusGroup()
+                    else Modifier,
                 ),
                 horizontalArrangement =
                     if (phone) Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
