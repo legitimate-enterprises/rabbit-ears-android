@@ -7,6 +7,7 @@ import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.util.UUID
 import java.util.zip.GZIPInputStream
+import kotlinx.coroutines.withContext
 
 /** uid.N(n) as the server's tests write it, as its canonical string. */
 fun uid(n: Int): String = "00000000-0000-7000-8000-%012x".format(n)
@@ -107,11 +108,13 @@ class ReplicaFixture {
     }
 
     /** [me] as the app keeps it for the server at [base], which a launch out of reach opens on. */
-    suspend fun keepMe(me: String, base: String = "https://192.168.1.20") {
-        val replica = open()
-        replica.keep(me.toByteArray(), AppModel.keptMe(base))
-        replica.close()
-    }
+    /** On the models' own thread, so a Me a model kept earlier never lands over this one. */
+    suspend fun keepMe(me: String, base: String = "https://192.168.1.20") =
+        withContext(AppModel.keeping) {
+            val replica = open()
+            replica.keep(me.toByteArray(), AppModel.keptMe(base))
+            replica.close()
+        }
 
     /** The name `current` holds. */
     fun current(): String = pointer.readText()

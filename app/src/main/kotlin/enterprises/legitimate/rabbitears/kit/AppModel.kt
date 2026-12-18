@@ -1195,7 +1195,7 @@ class AppModel(
          * kept, so no older Me, such as an unlocked one, replaces a lock's, and a launch reads the
          * last.
          */
-        private val keeping =
+        internal val keeping =
             Executors.newSingleThreadExecutor { Thread(it, "kept-me").apply { isDaemon = true } }
                 .asCoroutineDispatcher()
 
