@@ -564,14 +564,14 @@ fun VideoScreen(id: String) {
                 }
             }
         }
-        item {
-            Strip("More from ${v.channelTitle}", more.map { it.marked() }) {
-                Box(Modifier.width(170.dp)) { VideoTile(it, channel = false) { version++ } }
-            }
-        }
         neighborItems("video", around.first?.marked(), around.second?.marked()) {
             Box(Modifier.width(170.dp)) {
                 VideoTile(it, channel = false, replace = true) { version++ }
+            }
+        }
+        item {
+            Strip("More from ${v.channelTitle}", more.map { it.marked() }) {
+                Box(Modifier.width(170.dp)) { VideoTile(it, channel = false) { version++ } }
             }
         }
     }

@@ -135,7 +135,7 @@ private fun LazyListScope.occasionStrips(rows: List<OccasionShelf>, width: @Comp
     }
 }
 
-/** The "Next <kind>" and "Previous <kind>" sections that end a video's details page. */
+/** The "Next <kind>" and "Previous <kind>" sections of a details page, after its own content. */
 internal fun <T> LazyListScope.neighborItems(
     kind: String,
     previous: T?,
