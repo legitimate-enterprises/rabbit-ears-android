@@ -76,4 +76,15 @@ class ChangelogTest {
         assertEquals(entries.sortedByDescending { it.date }, entries)
         entries.forEach { assertTrue("${it.date} lists no changes", it.changes.isNotEmpty()) }
     }
+
+    /** A release's notes on Play are its newest day whole, as scripts/whats-new.sh writes them. */
+    @Test
+    fun theNewestDayFitsPlaysReleaseNotes() {
+        val day = Changelog.decode(File("../changelog-android.json").readText()).first()
+        val notes = day.changes.joinToString("\n") { "· $it" }
+        assertTrue(
+            "${day.date} is ${notes.length} characters; Play allows 500",
+            notes.length <= 500,
+        )
+    }
 }
