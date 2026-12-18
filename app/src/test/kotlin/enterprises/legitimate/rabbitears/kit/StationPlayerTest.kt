@@ -255,14 +255,20 @@ class StationPlayerTest {
         answers(7)
         model.start(0)
         answers(8, position = 0)
+        // The first end's answer is held until the second is heard, as when both come at once; a
+        // fake answered at once would let the first finish before the second began.
+        val second = CountDownLatch(1)
+        server.before = { if (it == "DELETE /playback/sessions/7") second.await() }
         coroutineScope {
             launch { model.programEnded() }
-            launch { model.programEnded() }
+            launch {
+                model.programEnded()
+                second.countDown()
+            }
         }
         assertEquals(1, server.called("DELETE /playback/sessions/7").size)
         assertEquals("8", model.stream?.sessionId)
-        val calls = synchronized(server.calls) { server.calls.map { it.route } }
-        assertEquals(calls.toString(), 2, server.called("POST /stations/3/playback").size)
+        assertEquals(2, server.called("POST /stations/3/playback").size)
     }
 
     @Test
