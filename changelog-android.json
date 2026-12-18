@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-12-18",
+    "changes": [
+      "Library filters no longer offer In progress.",
+      "A station's Edit is a pencil; On now and Next get lines; no Contents list.",
+      "A video's Next and Previous come before More from.",
+      "TV: the song playing shows on every screen, and Now playing has Previous and Next buttons.",
+      "TV: a details page's header comes fully into view; a season is centered.",
+      "TV: Troubleshooting rows are not clipped; Clear and Reset are red."
+    ]
+  },
+  {
     "date": "2026-12-17",
     "changes": [
       "Shuffle matches the buttons beside it.",
