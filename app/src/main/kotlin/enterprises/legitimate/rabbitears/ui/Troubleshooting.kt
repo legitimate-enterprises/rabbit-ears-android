@@ -120,6 +120,7 @@ fun TroubleshootingPage() {
                 )
             }
             message?.let { Text(it, color = Palette.secondary) }
+            HorizontalDivider(color = Palette.divider)
             Heading("Danger")
             Column {
                 Clearing.entries.forEach { clearing ->
@@ -130,6 +131,7 @@ fun TroubleshootingPage() {
                         clearing.detail(page.sizes, app.offline),
                         enabled = !offline,
                         callout = clearing.callout,
+                        destructive = true,
                     ) {
                         asking = clearing
                     }

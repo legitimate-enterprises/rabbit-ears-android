@@ -309,6 +309,12 @@ fun Modifier.tvBleed(tv: Boolean): Modifier =
         }
 
 /**
+ * On a television, room each side of a scrolled column for a lifted row; with [tvBleed] it keeps
+ * its place.
+ */
+fun Modifier.tvSideRoom(tv: Boolean): Modifier = if (tv) padding(horizontal = LIFT_ROOM_X) else this
+
+/**
  * A screen's grid of tiles, as many at least [min] wide as fit; on a television [tvColumns] to a
  * line, as the Apple TV app's, with room for their lift.
  */

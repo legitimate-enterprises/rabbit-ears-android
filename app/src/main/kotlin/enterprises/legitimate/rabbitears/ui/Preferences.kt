@@ -159,8 +159,10 @@ private suspend fun failure(block: suspend () -> Unit): String? = runCatching {
 
 @Composable
 internal fun Page(title: String, error: String?, content: @Composable ColumnScope.() -> Unit) {
+    val tv = LocalTv.current
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        // The scroll clips a focused row's lift at the page's edge, so the page keeps room for it.
+        Modifier.fillMaxSize().tvBleed(tv).verticalScroll(rememberScrollState()).tvSideRoom(tv),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         BackBar("Back")
@@ -335,6 +337,7 @@ internal fun LinkRow(
     trailing: @Composable RowScope.() -> Unit = {},
     enabled: Boolean = true,
     callout: String? = null,
+    destructive: Boolean = false,
     onClick: () -> Unit,
 ) {
     val tv = LocalTv.current
@@ -367,7 +370,11 @@ internal fun LinkRow(
     ) {
         LitContent(lit) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    title,
+                    color = if (destructive && !lit) Palette.bad else Color.Unspecified,
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 detail?.let { Text(it, color = rowDetail()) }
                 callout?.let { Text(it, color = Palette.warn) }
             }
