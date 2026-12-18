@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -45,16 +44,14 @@ fun PlayPill(
         enabled = enabled,
     )
 
-/** Shuffle: an icon alone, in secondary gray. */
+/** Shuffle: an icon alone, in the foreground of its sibling buttons. */
 @Composable
 fun ShuffleButton(onClick: () -> Unit, enabled: Boolean = true) {
     if (LocalTv.current)
         return TvButton(onClick, enabled = enabled, padding = 10.dp) {
             Icon(painterResource(R.drawable.ic_shuffle), "Shuffle", Modifier.size(18.dp))
         }
-    IconButton(onClick, enabled = enabled) {
-        Icon(painterResource(R.drawable.ic_shuffle), "Shuffle", tint = Palette.secondary)
-    }
+    IconAction(R.drawable.ic_shuffle, "Shuffle", onClick, enabled = enabled)
 }
 
 /**
