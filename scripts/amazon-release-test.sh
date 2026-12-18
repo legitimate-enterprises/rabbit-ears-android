@@ -18,7 +18,7 @@ echo "tv 2" > "$stack/screenshots/tv/02-movie.png"
 apk="$stack/build/rabbit-ears-android-v1.20.7.apk"
 echo apk-bytes > "$apk"
 
-# Logs "<method> <url> [If-Match: <etag>] [body]" and answers as Amazon would:
+# Logs "<method> <url> [If-Match: <etag>] [fileName: <name>] [body]" and answers as Amazon would:
 # a write whose If-Match is not the ETag of the resource it changes is refused
 # with 412, and one without credentials, timeouts or the token's form fields is
 # refused outright. FAKE_FAIL names a URL fragment that answers 500.
@@ -28,7 +28,7 @@ case " $* " in *" --connect-timeout 30 --max-time 1800 "*) ;; *) echo "curl with
 for a in "$@"; do
     case "$a" in *fake-client-id* | *fake-secret* | *fake-access-token*) echo "credential in curl's arguments: $a" >&2; exit 99 ;; esac
 done
-method=GET url="" match="" auth="" body="" form=""
+method=GET url="" match="" name="" auth="" body="" form=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -X) method="$2"; shift ;;
@@ -36,6 +36,7 @@ while [ $# -gt 0 ]; do
             case "$h" in @*) h="$(cat "${h#@}")" ;; esac
             case "$h" in
                 "If-Match: "*) match="${h#If-Match: }" ;;
+                "fileName: "*) name="${h#fileName: }" ;;
                 "Authorization: Bearer fake-access-token") auth=1 ;;
                 "Content-Type: "*) ;;
                 *) echo "unexpected header: $h" >&2; exit 97 ;;
@@ -58,7 +59,7 @@ if [ "$url" = https://api.amazon.com/auth/o2/token ]; then
     exit 0
 fi
 [ -n "$auth" ] || { echo "no credentials: $method $url" >&2; exit 96; }
-echo "$method $url${match:+ If-Match: $match}${body:+ $body}" >> "$FAKE_DIR/log"
+echo "$method $url${match:+ If-Match: $match}${name:+ fileName: $name}${body:+ $body}" >> "$FAKE_DIR/log"
 
 base=https://developer.amazon.com/api/appstore/v1/applications/enterprises.legitimate.rabbitears/edits
 path="${url#"$base"}"
@@ -212,7 +213,7 @@ GET $edits
 POST $edits
 GET $edits/e1/apks
 GET $edits/e1/apks/A1
-PUT $edits/e1/apks/A1/replace If-Match: \"apk-etag\" @$apk
+PUT $edits/e1/apks/A1/replace If-Match: \"apk-etag\" fileName: rabbit-ears-android-v1.20.7.apk @$apk
 GET $edits/e1/listings/en-US
 PUT $edits/e1/listings/en-US If-Match: \"listing-etag\" $listing
 $(images screenshots screenshots/tablet/01-home.png screenshots/tablet/02-movie.png)

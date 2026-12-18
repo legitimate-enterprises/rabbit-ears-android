@@ -141,8 +141,9 @@ fi
 
 notes="$(whats_new "$live" "$notes_limit" Amazon Amazon)"
 
+# Without fileName, the console lists the APK under a random id.
 guarded "$edits/$edit/apks/$apk_id" -X PUT -H 'Content-Type: application/octet-stream' \
-    --data-binary @"$apk" "$edits/$edit/apks/$apk_id/replace"
+    -H "fileName: $(basename "$apk")" --data-binary @"$apk" "$edits/$edit/apks/$apk_id/replace"
 
 # The whole listing goes back, as the API has no partial update.
 call -H @<(auth) "$edits/$edit/listings/en-US"
