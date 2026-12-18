@@ -89,11 +89,7 @@ fun Grid(kind: ItemKind) {
         nav.controls(
             list,
             GridSort.entries.map { Option(it.label, it == sort) { sort = it } },
-            listOfNotNull(
-                ListFilter.Unwatched,
-                ListFilter.InProgress,
-                ListFilter.Favorites,
-            ),
+            listOfNotNull(ListFilter.Unwatched, ListFilter.Favorites),
             "Show ${Format.plural(titles.size, noun)}",
             options = c.genres(kind).map { it.id to it.name },
             audiences = true,

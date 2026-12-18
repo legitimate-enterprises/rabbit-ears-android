@@ -75,6 +75,5 @@ class RereadsTest {
         assertTrue(Rereads.watchDerived(VideoSort.Played, emptySet()))
         assertTrue(Rereads.watchDerived(SongSort.Popular, emptySet()))
         assertTrue(Rereads.watchDerived(VideoSort.Title, setOf(ListFilter.Unwatched)))
-        assertTrue(Rereads.watchDerived(VideoSort.Title, setOf(ListFilter.InProgress)))
     }
 }

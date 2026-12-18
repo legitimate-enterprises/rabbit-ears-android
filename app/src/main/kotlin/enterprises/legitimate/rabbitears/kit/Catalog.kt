@@ -12,7 +12,6 @@ import java.time.OffsetDateTime
 /** The toggles a list's filters may hold; each list offers its own of them. */
 enum class ListFilter(val label: String) {
     Unwatched("Unwatched"),
-    InProgress("In progress"),
     Favorites("Favorites"),
 }
 
@@ -230,7 +229,6 @@ class Catalog(
             .filter { audience == null || it.shownAudience == audience }
             .filter { item -> genre == null || item.genres.orEmpty().any { it.id == genre } }
             .filter { ListFilter.Unwatched !in on || unwatchedCount(it.id) > 0 }
-            .filter { ListFilter.InProgress !in on || isInProgress(it.id) || showStarted(it) }
             .filter { ListFilter.Favorites !in on || it.id in favorites }
             .sortedWith(
                 ReplicaRows.ordered(
@@ -343,13 +341,6 @@ class Catalog(
     /** A show's seasons without specials. */
     fun seasons(showId: String): List<Item> =
         children(showId).filter { it.kind == ItemKind.season && it.seasonNumber != 0 }
-
-    private fun showStarted(item: Item): Boolean {
-        if (item.kind != ItemKind.show) return false
-        val episodes = episodes(item.id)
-        return episodes.any { isInProgress(it.id) } ||
-            (episodes.any { isWatched(it.id) } && episodes.any { !isWatched(it.id) })
-    }
 
     private fun latestPlayed(items: List<Item>): Item? =
         items.filter { watch[it.id] != null }.maxByOrNull { watch[it.id]?.lastPlayedAt ?: EPOCH }

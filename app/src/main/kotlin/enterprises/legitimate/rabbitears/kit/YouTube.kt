@@ -57,7 +57,6 @@ class YouTubeModel(
         sort: VideoSort,
         reversed: Boolean = false,
         unwatched: Boolean = false,
-        inProgress: Boolean = false,
         channelId: String? = null,
         limit: Int = ALL,
     ): List<YouTubeVideo> = read { db, me ->
@@ -67,7 +66,6 @@ class YouTubeModel(
                 YouTubeRows.VideoFilter(
                     channelId = channelId,
                     unwatched = unwatched,
-                    inProgress = inProgress,
                     sort = sort.api,
                     reversed = reversed,
                     limit = limit,

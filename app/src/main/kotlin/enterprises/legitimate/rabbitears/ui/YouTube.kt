@@ -138,7 +138,6 @@ fun YouTubeTab() {
                     sort,
                     reversed.value,
                     unwatched = ListFilter.Unwatched in filters.on,
-                    inProgress = ListFilter.InProgress in filters.on,
                     channelId = filters.pick,
                 )
                 .takeIf { model.error == null }
@@ -185,7 +184,7 @@ fun YouTubeTab() {
             nav.controls(
                 list,
                 VideoSort.entries.map { Option(it.label, it == sort) { sort = it } },
-                listOf(ListFilter.Unwatched, ListFilter.InProgress, ListFilter.Favorites),
+                listOf(ListFilter.Unwatched, ListFilter.Favorites),
                 "Show ${Format.plural(videos?.size ?: 0, "video")}",
                 pickName = "Channel",
                 options = model.channels.orEmpty().map { it.id to it.title },

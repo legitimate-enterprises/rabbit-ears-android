@@ -54,9 +54,7 @@ class Rereads(
          * Whether a list read with [sort] and [filters] orders or keeps its rows by watch state.
          */
         fun watchDerived(sort: Enum<*>, filters: Set<ListFilter>): Boolean =
-            sort in WATCH_SORTS ||
-                ListFilter.Unwatched in filters ||
-                ListFilter.InProgress in filters
+            sort in WATCH_SORTS || ListFilter.Unwatched in filters
 
         private val WATCH_SORTS: Set<Enum<*>> = setOf(VideoSort.Played, SongSort.Popular)
     }

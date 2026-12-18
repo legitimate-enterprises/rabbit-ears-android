@@ -103,7 +103,6 @@ object YouTubeRows {
         val channelId: String? = null,
         val id: String? = null,
         val unwatched: Boolean = false,
-        val inProgress: Boolean = false,
         /** Only the profile's favorites; the server's listing takes no such filter. */
         val favorites: Boolean = false,
         /** Only these, as the Downloaded filter keeps; null is no constraint. */
@@ -155,7 +154,7 @@ object YouTubeRows {
                         "JOIN media_file uf ON uf.id = ux.media_file_id WHERE ux.item_id = v.id) AS unavailable " +
                         "${videosFrom(filter)} " +
                         "ORDER BY ${if (filter.reversed) ReplicaRows.reversed(by) else by} " +
-                        "LIMIT ?9 OFFSET ?10",
+                        "LIMIT ?8 OFFSET ?9",
                     *arguments(profile, filter),
                     filter.limit + 1,
                     filter.offset,
@@ -206,8 +205,8 @@ object YouTubeRows {
             .single()
 
     /**
-     * Binds ?1 me, ?2 channel, ?3 id, ?4 unwatched, ?5 q, ?6 progress, ?7 favorites, ?8 onDevice,
-     * each of which it names.
+     * Binds ?1 me, ?2 channel, ?3 id, ?4 unwatched, ?5 q, ?6 favorites, ?7 onDevice, each of which
+     * it names.
      */
     private fun videosFrom(filter: VideoFilter) =
         "FROM item v JOIN item c ON c.id = v.parent_id " +
@@ -218,11 +217,10 @@ object YouTubeRows {
             "AND (?2 IS NULL OR v.parent_id = ?2) AND (?3 IS NULL OR v.id = ?3) " +
             "AND (NOT ?4 OR COALESCE(w.watched, 0) = 0) " +
             "AND (?5 IS NULL OR instr(lower(v.parsed_title), lower(?5)) > 0) " +
-            "AND (NOT ?6 OR COALESCE(w.position_ms, 0) > 0) " +
-            "AND (NOT ?7 OR v.id IN (SELECT item_id FROM favorite WHERE account_id = ?1)) " +
-            "AND (?8 IS NULL OR ${ReplicaRows.inIds("v.id", "?8")})"
+            "AND (NOT ?6 OR v.id IN (SELECT item_id FROM favorite WHERE account_id = ?1)) " +
+            "AND (?7 IS NULL OR ${ReplicaRows.inIds("v.id", "?7")})"
 
-    /** A page's limit and offset follow at ?9 and ?10. */
+    /** A page's limit and offset follow at ?8 and ?9. */
     private fun arguments(profile: String, filter: VideoFilter): Array<Any?> =
         arrayOf(
             ReplicaRows.id(profile),
@@ -230,7 +228,6 @@ object YouTubeRows {
             filter.id?.let(ReplicaRows::id),
             filter.unwatched,
             filter.query,
-            filter.inProgress,
             filter.favorites,
             filter.onDevice?.let { ReplicaRows.json(it.toList()) },
         )

@@ -216,7 +216,7 @@ class YouTubeTest {
 
     /** Avery starred Gears (73) and its channel, Clockwork Corner (61). */
     @Test
-    fun inProgressAndFavoritesCombineAndTheCountIsOfEveryMatch() = runBlocking {
+    fun favoritesAndTheCountIsOfEveryMatch() = runBlocking {
         val replica = library { db ->
             for (item in listOf(73, 61)) db.execute(
                 "INSERT INTO favorite VALUES (?, ?, ?)",
@@ -225,8 +225,6 @@ class YouTubeTest {
                 1_800_000_000_000,
             )
         }
-        val model = model(replica)
-        assertEquals(ids(70, 73), model.videos(VideoSort.Newest, inProgress = true).map { it.id })
         assertEquals(
             "a starred channel stars none of its videos",
             ids(73),
@@ -236,11 +234,7 @@ class YouTubeTest {
             emptyList<String>(),
             videos(
                     replica,
-                    YouTubeRows.VideoFilter(
-                        channelId = uid(60),
-                        inProgress = true,
-                        favorites = true,
-                    ),
+                    YouTubeRows.VideoFilter(channelId = uid(60), favorites = true),
                 )
                 .first,
         )

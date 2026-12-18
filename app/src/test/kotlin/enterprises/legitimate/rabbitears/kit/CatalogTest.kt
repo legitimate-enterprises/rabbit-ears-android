@@ -340,22 +340,10 @@ class CatalogTest {
         )
         assertEquals(listOf("1"), c.grid(ItemKind.movie, Filters(pick = "1")).map { it.id })
         assertEquals(
-            listOf("10"),
-            c.grid(ItemKind.show, Filters(setOf(ListFilter.InProgress))).map { it.id },
-        )
-        assertEquals(
             listOf("20"),
             c.grid(ItemKind.show, Filters(audience = Audience.kids)).map { it.id },
         )
-        val started = catalog(Json.watch(2, position = 1000))
-        assertEquals(
-            listOf("2"),
-            started.grid(ItemKind.movie, Filters(setOf(ListFilter.InProgress))).map { it.id },
-        )
-        assertEquals(
-            listOf("Unwatched", "In progress", "Favorites"),
-            ListFilter.entries.map { it.label },
-        )
+        assertEquals(listOf("Unwatched", "Favorites"), ListFilter.entries.map { it.label })
         assertEquals(listOf("Drama"), c.genres(ItemKind.show).map { it.name })
         assertEquals(5, c.unwatchedCount("10"))
     }
@@ -393,10 +381,6 @@ class CatalogTest {
             },
         )
         assertTrue(c.grid(ItemKind.movie, unwatched.copy(pick = "1")).isEmpty())
-        assertEquals(
-            listOf("3"),
-            c.grid(ItemKind.movie, unwatched.flip(ListFilter.InProgress)).map { it.id },
-        )
         assertEquals(Filters(), unwatched.flip(ListFilter.Unwatched))
         assertEquals(0, Filters().count)
         assertEquals(2, unwatched.copy(pick = "1").count)
@@ -526,7 +510,7 @@ class CatalogTest {
             "5" !in c.grid(ItemKind.movie, Filters(setOf(ListFilter.Unwatched))).map { it.id },
         )
         assertTrue(
-            "30" !in c.grid(ItemKind.show, Filters(setOf(ListFilter.InProgress))).map { it.id },
+            "30" !in c.grid(ItemKind.show, Filters(setOf(ListFilter.Unwatched))).map { it.id },
         )
 
         assertEquals("Bing", Catalog.title(c.item("30")!!))
