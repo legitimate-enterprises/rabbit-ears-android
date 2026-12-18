@@ -261,7 +261,8 @@ class StationPlayerTest {
         }
         assertEquals(1, server.called("DELETE /playback/sessions/7").size)
         assertEquals("8", model.stream?.sessionId)
-        assertEquals(2, server.called("POST /stations/3/playback").size)
+        val calls = synchronized(server.calls) { server.calls.map { it.route } }
+        assertEquals(calls.toString(), 2, server.called("POST /stations/3/playback").size)
     }
 
     @Test
