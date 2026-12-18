@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.sp
 import enterprises.legitimate.rabbitears.R
 import enterprises.legitimate.rabbitears.RabbitEarsApp
 import enterprises.legitimate.rabbitears.api.models.LibraryKind
-import enterprises.legitimate.rabbitears.api.models.PlaylistEntry
 import enterprises.legitimate.rabbitears.api.models.PlaylistEntryKind
 import enterprises.legitimate.rabbitears.api.models.Station
 import enterprises.legitimate.rabbitears.api.models.StationOnAir
@@ -73,7 +72,6 @@ import enterprises.legitimate.rabbitears.kit.StationForm
 import enterprises.legitimate.rabbitears.kit.StationRows
 import enterprises.legitimate.rabbitears.kit.StationTuner
 import enterprises.legitimate.rabbitears.kit.Stations
-import enterprises.legitimate.rabbitears.kit.isEditable
 import enterprises.legitimate.rabbitears.kit.title
 import enterprises.legitimate.rabbitears.ui.theme.Palette
 import java.time.LocalDate
@@ -306,11 +304,6 @@ fun StationScreen(id: String) {
     LaunchedEffect(id, nav.app.live.stations) { model.get(id) }
     val station = model.stations.firstOrNull { it.id == id }
     val owned = station?.mine == true
-    var version by remember { mutableStateOf(0) }
-    val entries by
-        produceState<List<PlaylistEntry>?>(null, station?.playlistId, version, owned) {
-            value = station?.takeIf { owned }?.let { nav.playlists.entries(it.playlistId) }
-        }
     val programs by
         produceState<List<StationProgram>?>(null, id, station?.modifiedAt) {
             value = model.schedule(id, LocalDate.now(nav.app.serverZone))
@@ -325,10 +318,7 @@ fun StationScreen(id: String) {
     val saveRules: suspend (SmartDraft) -> Boolean = { draft ->
         val playlistId = station?.playlistId
         (playlistId != null && nav.playlists.saveRules(playlistId, draft)).also {
-            if (it) {
-                version++
-                rescheduling = model.get(id)
-            }
+            if (it) rescheduling = model.get(id)
         }
     }
     if (asking && station != null)
@@ -391,7 +381,10 @@ fun StationScreen(id: String) {
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Pill(
                     "Tune in",
                     { tuneIn(nav, process, station) },
@@ -399,7 +392,12 @@ fun StationScreen(id: String) {
                     icon = R.drawable.ic_play,
                 )
                 if (owned && !nav.tv) {
-                    Pill("Edit station", { nav.open(Route.StationEditor(station.id)) })
+                    IconAction(
+                        R.drawable.ic_edit,
+                        "Edit station",
+                        { nav.open(Route.StationEditor(station.id)) },
+                        tonal = true,
+                    )
                     if (station.smart == true)
                         Pill("Edit rules…", { editing = true }, enabled = !nav.app.offline)
                     else Pill("Use rules…", { asking = true }, enabled = !nav.app.offline)
@@ -413,28 +411,8 @@ fun StationScreen(id: String) {
                 else "Plays in order"
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(order, color = Palette.secondary)
-                Text(
-                    Stations.caption(station.onAir, station.kind, LocalNav.current.app.serverZone)
-                        .joinToString(". "),
-                )
-            }
-        }
-        if (owned) {
-            item { SectionTitle("Contents") }
-            entryRows(
-                nav,
-                entries,
-                // A station's songs are not a queue; the song's album is the way in.
-                { entry -> entry.song?.let { nav.open(Route.Album(it.albumId)) } },
-                "Nothing here yet. Add from any title’s More menu.",
-                // A station's own playlist is listed nowhere and is the owner's to edit.
-                editable =
-                    station.smart != true &&
-                        nav.playlists.playlists
-                            .firstOrNull { it.id == station.playlistId }
-                            ?.isEditable ?: true,
-            ) {
-                version++
+                Stations.caption(station.onAir, station.kind, LocalNav.current.app.serverZone)
+                    .forEach { Text(it) }
             }
         }
         item { SectionTitle("Today") }
