@@ -2,6 +2,8 @@
   {
     "date": "2026-12-17",
     "changes": [
+      "Shuffle's icon matches the other buttons beside Play.",
+      "The player's seek bar and times show where playback starts and the title's length at once, not 0:00.",
       "A profile picked while the server restarts becomes active there once it answers.",
       "Sync says whether to update the app or the server, even with changes waiting.",
       "Live updates and sync keep retrying after a server error.",
