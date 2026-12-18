@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -114,6 +115,8 @@ fun ControlRow(
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    // Under rows that sit centered, a television's season column.
+                    textAlign = if (spanBelow && tv) TextAlign.Center else null,
                 )
             }
         }
@@ -148,6 +151,6 @@ fun ControlRow(
                 }
             }
         }
-        if (spanBelow) spanText(Modifier)
+        if (spanBelow) spanText(if (tv) Modifier.fillMaxWidth() else Modifier)
     }
 }

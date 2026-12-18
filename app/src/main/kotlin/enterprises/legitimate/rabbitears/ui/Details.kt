@@ -234,7 +234,7 @@ class EyebrowLink(val text: String, val onClick: () -> Unit)
 
 /**
  * Title block beside the poster: an optional eyebrow of links, the title with its rating badge, and
- * the [meta] lines.
+ * the [meta] lines, centered when [centered].
  */
 @Composable
 private fun Titles(
@@ -243,11 +243,16 @@ private fun Titles(
     rating: String?,
     meta: @Composable () -> Unit,
     big: Boolean,
+    centered: Boolean = false,
 ) {
     val tv = LocalTv.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val across = if (centered) Alignment.CenterHorizontally else Alignment.Start
+    Column(horizontalAlignment = across, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (eyebrow.isNotEmpty())
-            FlowRow(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FlowRow(
+                horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 eyebrow.forEachIndexed { i, link ->
                     if (i > 0) Text(Subline.SEP, color = Palette.accent)
                     Text(
@@ -259,7 +264,11 @@ private fun Titles(
                 }
             }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement =
+                Arrangement.spacedBy(
+                    10.dp,
+                    if (centered) Alignment.CenterHorizontally else Alignment.Start,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -268,6 +277,7 @@ private fun Titles(
                 fontSize = if (big) 36.sp else 24.sp,
                 lineHeight = if (big) 44.sp else 30.sp,
                 fontWeight = FontWeight.Medium,
+                textAlign = if (centered) TextAlign.Center else null,
             )
             rating?.let { RatingBadge(it) }
         }
@@ -758,6 +768,7 @@ private fun Season(item: Item) {
                 c.rating(item),
                 { Meta({ Facts(c.facts(item)) }) },
                 big = false,
+                centered = LocalTv.current && twoPanes,
             )
         }
     val actions =
@@ -778,6 +789,7 @@ private fun Season(item: Item) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
                 Column(
                     Modifier.width(340.dp).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = if (tv) Alignment.CenterHorizontally else Alignment.Start,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     // Smaller on a TV, so the column holds Play without scrolling the poster away.
