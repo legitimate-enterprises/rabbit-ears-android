@@ -43,9 +43,9 @@ class TvBrowseTest {
     }
 
     @Test
-    fun nowPlayingSidewaysChangesTrackUpTurnsToTheArtDownToTheControls() {
-        assertEquals(NowPlayingKey.Previous, nowPlayingKey(KeyEvent.KEYCODE_DPAD_LEFT))
-        assertEquals(NowPlayingKey.Next, nowPlayingKey(KeyEvent.KEYCODE_DPAD_RIGHT))
+    fun nowPlayingSidewaysOnlyMovesFocusUpTurnsToTheArtDownToTheControls() {
+        assertNull(nowPlayingKey(KeyEvent.KEYCODE_DPAD_LEFT))
+        assertNull(nowPlayingKey(KeyEvent.KEYCODE_DPAD_RIGHT))
         assertEquals(NowPlayingKey.Art, nowPlayingKey(KeyEvent.KEYCODE_DPAD_UP))
         assertEquals(NowPlayingKey.Controls, nowPlayingKey(KeyEvent.KEYCODE_DPAD_DOWN))
         assertNull(nowPlayingKey(KeyEvent.KEYCODE_DPAD_CENTER))

@@ -833,10 +833,8 @@ fun NowPlaying(route: Route.NowPlaying) {
         }
 }
 
-/** What a remote's arrow does on the television's Now playing while its surface has focus. */
+/** What a remote's up and down do on the television's Now playing while its surface has focus. */
 internal enum class NowPlayingKey {
-    Previous,
-    Next,
     Art,
     Controls,
 }
@@ -844,8 +842,6 @@ internal enum class NowPlayingKey {
 /** Select and the media keys are not its: the surface's click and the media session take them. */
 internal fun nowPlayingKey(keyCode: Int): NowPlayingKey? =
     when (RemoteKey.of(keyCode)) {
-        RemoteKey.Left -> NowPlayingKey.Previous
-        RemoteKey.Right -> NowPlayingKey.Next
         RemoteKey.Up -> NowPlayingKey.Art
         RemoteKey.Down -> NowPlayingKey.Controls
         else -> null
@@ -853,10 +849,10 @@ internal fun nowPlayingKey(keyCode: Int): NowPlayingKey? =
 
 /**
  * The television's Now playing, after the Apple TV app's. Its surface holds focus: a click plays or
- * pauses, left and right change track, up reaches the art while the stream has file details, and
- * down the controls, whose up comes back. Up next beside plays an entry on a click, removes one
- * from its long-press menu, and clears; it does not reorder, which a remote does poorly. Back
- * closes it.
+ * pauses, up reaches the art while the stream has file details, and down the controls, whose up
+ * comes back; left and right only move focus, and Previous and Next are buttons of the controls. Up
+ * next beside plays an entry on a click, removes one from its long-press menu, and clears; it does
+ * not reorder, which a remote does poorly. Back closes it.
  */
 @Composable
 private fun TvNowPlaying(player: MusicPlayer, song: MusicSong) {
@@ -879,8 +875,6 @@ private fun TvNowPlaying(player: MusicPlayer, song: MusicSong) {
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (nowPlayingKey(event.nativeKeyEvent.keyCode)) {
-                        NowPlayingKey.Previous -> player.scope.launch { player.previous() }
-                        NowPlayingKey.Next -> player.scope.launch { player.next() }
                         NowPlayingKey.Art -> if (audio != null) art.requestFocus()
                         NowPlayingKey.Controls -> controls.requestFocus()
                         null -> return@onPreviewKeyEvent false
@@ -995,7 +989,7 @@ private fun TvProgress(now: Long, length: Long) {
     }
 }
 
-/** Shuffle, Repeat, the star and Stop, each goldenrod while on, then how to change track. */
+/** Previous, Next, Shuffle, Repeat, the star and Stop, each goldenrod while on. */
 @Composable
 private fun TvTransport(player: MusicPlayer, song: MusicSong, modifier: Modifier) {
     val nav = LocalNav.current
@@ -1020,6 +1014,10 @@ private fun TvTransport(player: MusicPlayer, song: MusicSong, modifier: Modifier
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        toggle(R.drawable.ic_previous, "Previous", false) {
+            player.scope.launch { player.previous() }
+        }
+        toggle(R.drawable.ic_next, "Next", false) { player.scope.launch { player.next() } }
         toggle(R.drawable.ic_shuffle, "Shuffle", q.shuffled) { player.setShuffle(!q.shuffled) }
         toggle(q.repeatMode.icon, q.repeatMode.label, q.repeatMode != RepeatMode.Off) {
             player.setRepeat(q.repeatMode.next)
@@ -1032,12 +1030,6 @@ private fun TvTransport(player: MusicPlayer, song: MusicSong, modifier: Modifier
             player.scope.launch { nav.favorites.set(song.id, !starred) }
         }
         toggle(R.drawable.ic_stop, "Stop", false) { player.scope.launch { player.stop() } }
-        Text(
-            "Click left or right to change track",
-            Modifier.padding(start = 4.dp),
-            color = Palette.secondary,
-            fontSize = 14.sp,
-        )
     }
 }
 
