@@ -25,6 +25,10 @@ object Editions {
         return (watch.editionId ?: default(editions)?.id) == chosen.id
     }
 
+    /** The runtime of the edition [requested], else the default, that a play of it shows. */
+    fun runtimeMs(editions: List<Edition>, requested: String?): Long? =
+        (editions.firstOrNull { it.id == requested } ?: default(editions))?.runtimeMs
+
     /** `Extended · 3h 48m · 4K, 1080p`. */
     fun label(edition: Edition): String =
         listOfNotNull(

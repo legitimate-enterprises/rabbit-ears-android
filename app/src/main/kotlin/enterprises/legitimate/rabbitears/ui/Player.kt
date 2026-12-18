@@ -72,6 +72,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -131,6 +132,7 @@ import enterprises.legitimate.rabbitears.SystemCaptions
 import enterprises.legitimate.rabbitears.VideoControls
 import enterprises.legitimate.rabbitears.VideoSessionEffect
 import enterprises.legitimate.rabbitears.api.apis.TogetherApi.ScopeLeaveWatchTogether
+import enterprises.legitimate.rabbitears.api.models.Edition
 import enterprises.legitimate.rabbitears.api.models.ItemKind
 import enterprises.legitimate.rabbitears.api.models.PlaybackSession
 import enterprises.legitimate.rabbitears.api.models.Station
@@ -147,6 +149,7 @@ import enterprises.legitimate.rabbitears.kit.POSITION_POLL_MS
 import enterprises.legitimate.rabbitears.kit.PlayerModel
 import enterprises.legitimate.rabbitears.kit.QualityChoice
 import enterprises.legitimate.rabbitears.kit.QualityOption
+import enterprises.legitimate.rabbitears.kit.ScrubStart
 import enterprises.legitimate.rabbitears.kit.StationTuner
 import enterprises.legitimate.rabbitears.kit.Stations
 import enterprises.legitimate.rabbitears.kit.UP_NEXT_SECONDS
@@ -279,6 +282,12 @@ private fun PlayerScreen(route: Route.Player) {
     }
     val catalog = nav.catalog.catalog
     val item = catalog.item(route.itemId)
+    // The position start asked for, which the bar shows until the stream loads.
+    var asked by remember { mutableLongStateOf(route.startMs) }
+    val editions by
+        produceState(emptyList<Edition>(), route.itemId) {
+            value = nav.catalog.editions(route.itemId)
+        }
     // A playlist's next row stands in for the show's next episode.
     val upcoming = route.run?.next()
     val next =
@@ -335,6 +344,7 @@ private fun PlayerScreen(route: Route.Player) {
         }
     }
     val begin = { startMs: Long ->
+        asked = startMs
         sessions.launch {
             nav.music?.yieldToVideo()
             // Everyone waits on a hold, so the stream loads paused on it.
@@ -495,8 +505,19 @@ private fun PlayerScreen(route: Route.Player) {
     else VideoSessionEffect(output.sessionPlayer, controls)
     LaunchedEffect(Unit) {
         while (true) {
-            now = output.positionMs
-            duration = output.durationMs
+            // A Watch together's start is the group's, not guessed here.
+            val guess = together?.current == null
+            now =
+                if (guess) ScrubStart.position(model.stream != null, asked, output.positionMs)
+                else output.positionMs
+            duration =
+                if (guess)
+                    ScrubStart.duration(
+                        output.durationMs,
+                        Editions.runtimeMs(editions, route.run?.editionId ?: route.editionId),
+                        nav.catalog.catalog.durationMs(route.itemId),
+                    )
+                else output.durationMs
             delay(POSITION_POLL_MS)
         }
     }

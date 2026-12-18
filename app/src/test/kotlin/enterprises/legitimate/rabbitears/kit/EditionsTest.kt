@@ -53,6 +53,14 @@ class EditionsTest {
     }
 
     @Test
+    fun theEditionPlayedIsTheRequestedOneElseTheDefault() {
+        assertEquals(13_680_000L, Editions.runtimeMs(both, "32"))
+        assertEquals(8_160_000L, Editions.runtimeMs(both, null))
+        assertEquals(8_160_000L, Editions.runtimeMs(both, "99"))
+        assertNull(Editions.runtimeMs(emptyList(), null))
+    }
+
+    @Test
     fun aChoiceReadsItsNameRuntimeAndQualities() {
         assertEquals("Extended · 3h 48m · 4K, 1080p", Editions.label(extended))
         assertEquals("Bare", Editions.label(Edition("33", "Bare", false, listOf(EditionCopy("5")))))
