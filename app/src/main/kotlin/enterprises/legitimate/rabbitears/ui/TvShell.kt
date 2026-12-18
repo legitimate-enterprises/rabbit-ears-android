@@ -110,6 +110,12 @@ fun TvShell(nav: Navigator, tabs: List<Tab>, route: Route?, tabStates: SaveableS
                 }
             }
             Spacer(Modifier.height(20.dp))
+        } else if (nav.music?.current != null) {
+            // A screen has no bar, but the chip keeps its place, with a band of its own above it.
+            Box(Modifier.fillMaxWidth()) {
+                nav.music?.let { NowPlayingChip(it, Modifier.align(Alignment.CenterStart)) }
+            }
+            Spacer(Modifier.height(20.dp))
         }
         Destination(
             tab,
@@ -142,7 +148,7 @@ private fun TabButton(tab: Tab, current: Boolean, focus: FocusRequester, select:
     }
 }
 
-/** The song playing, at the bar's start; it opens Now playing. */
+/** The song playing, at the top left of every screen; it opens Now playing. */
 @Composable
 private fun NowPlayingChip(player: MusicPlayer, modifier: Modifier) {
     val song = player.current ?: return
