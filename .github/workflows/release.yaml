@@ -65,7 +65,7 @@ jobs:
             fi
           else
             scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
-            gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file "$RUNNER_TEMP/notes.md" "$apk"
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Android ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md" "$apk"
           fi
       # Also when Play refused it, as it refuses an app's first upload, which
       # only Play Console takes.
